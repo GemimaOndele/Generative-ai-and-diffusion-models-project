@@ -2,7 +2,7 @@
 
 Pilote : Omar · binôme : Gémima · relecteur : Elias. Le MLD et le SQL sont livrés par RCS-42.
 
-✅ **MCD saisi dans JMerise (24/11)** : `docs/jmerise/RCS41_MCD_RoboCare.mcd` (fichier JMerise 0.6.3) et son export `docs/jmerise/RCS41_MCD_RoboCare.png`. Il reste la **relecture métier** (Elias) avant de clore le ticket.
+✅ **MCD saisi dans JMerise (24/11)** : `docs/jmerise/RCS41_MCD_RoboCare.mcd` (fichier JMerise 0.6.3) et son export `docs/jmerise/RCS41_MCD_RoboCare.png`. Il reste l'assainissement éventuel de l'export, la génération effective du MLD et la **relecture métier** (Elias) avant de clore le ticket.
 
 ![MCD RoboCare Sentinel — export JMerise](jmerise/RCS41_MCD_RoboCare.png)
 
@@ -54,8 +54,8 @@ AUDIT est volontairement non relié par clé étrangère (journal append-only, l
 
 
 ## Alignement SQL canonique (#19)
-Le champ documentaire `EXPERIMENT_RUN.commit_sha` reprend le nom SQL canonique. Le binaire JMerise et le PNG ci-dessus n'ont pas été modifiés par cette correction : Omar doit contrôler/aligner leur attribut, régénérer le MLD depuis JMerise puis comparer au SQL, et Elias doit valider visuellement la v1.
-Alerte et observation liée doivent partager l'équipement ; décision terminale avec acteur et date ; clé métrique (run_id, nom, split non nul). Run sans métrique possible avant clôture : 0..n en SQL, 1..n exigé à la clôture. Intervention manuelle sans alerte : concept cible, pas implémenté par l'API RCS-50. Audit append-only par convention, non garanti en SQL.
+Le champ documentaire `EXPERIMENT_RUN.commit_sha` reprend le nom SQL canonique. La revue Ayoub du 26/11 rapporte sa présence dans le binaire et le PNG. Cela ne valide pas les codes internes, le SQL embarqué ou les cardinalités sérialisées signalés par Elias le 27/11. Omar doit ouvrir et assainir le MCD si nécessaire dans JMerise, régénérer le MLD puis comparer au SQL ; Elias doit valider visuellement la V1.
+Alerte et observation liée doivent partager l'équipement ; décision terminale avec acteur et date ; clé métrique (run_id, nom, split non nul). RG10 : 0..n en SQL ; 1..n à la clôture est une cible non implémentée (aucun statut de run). RG7 : rôle habilité contrôlé côté application, pas par la FK SQL. RG8 : alerte validée contrôlée côté application, pas par la FK SQL ; intervention manuelle sans alerte non exposée par l'API RCS-50. RG6 : le score >= seuil est une règle métier non imposée par le DDL. Audit append-only par convention, non garanti en SQL.
 
 ```mermaid
 erDiagram
@@ -81,10 +81,10 @@ Diagramme Mermaid de lecture rapide ; la référence est l'export JMerise ci-des
 | `docs/jmerise/RCS41_MCD_RoboCare.mcd` | MCD JMerise 0.6.3 : 11 entités, 11 associations, 22 liens et cardinalités, règles de gestion RG1 à RG10 (avec RG6b et RG7b) dans les propriétés du MCD |
 | `docs/jmerise/RCS41_MCD_RoboCare.png` | Export image du MCD complet depuis JMerise |
 
-Ouvrir : JMerise → Fichier → Ouvrir → `docs/jmerise/RCS41_MCD_RoboCare.mcd`. Le MLD peut être régénéré depuis JMerise et comparé au SQL de la PR #19.
+Ouvrir : JMerise → Fichier → Ouvrir → `docs/jmerise/RCS41_MCD_RoboCare.mcd`. La génération effective du MLD depuis cet export reste à démontrer : vérifier les codes internes, cardinalités sérialisées et SQL de démonstration résiduel, puis comparer l'export au SQL de la PR #19.
 
-MLD dérivé et comparaison au SQL canonique : [`25b_rcs41_mld_vs_sql.md`](25b_rcs41_mld_vs_sql.md). L’attribut `commit_sha` est déjà présent dans le `.mcd` et le PNG.
+MLD dérivé et comparaison au SQL canonique : [`25b_rcs41_mld_vs_sql.md`](25b_rcs41_mld_vs_sql.md). La présence de `commit_sha` est rapportée par la revue du 26/11 ; les autres réserves JMerise restent ouvertes. La table de correspondance des noms accentués/ASCII et les écarts entre SQLite et PostgreSQL figurent dans ce même document.
 
 ## Périmètre v1 et évolution v2
 
-Le guide BDD du 25/11/2026 reçu d'Omar propose une cible PostgreSQL 16 / stockage objet / Parquet (médaillon Bronze/Silver/Gold) et un brouillon SQL multimodal de 30 tables. Ce brouillon n'est pas une livraison de cette PR, ni une preuve de migration ou de validation collective. Conserver la v1 SQLite/AI4I, traiter MCD v2 et MPD PostgreSQL dans les compléments RCS-41/RCS-42 ou un ticket dédié après arbitrage d'équipe ; aucun nouveau branchement TP08 avant feu vert collectif. La comparaison JMerise v1/SQL reste requise.
+Le guide BDD du 25/11/2026 reçu d'Omar propose une cible PostgreSQL 16 / stockage objet / Parquet (médaillon Bronze/Silver/Gold) et un brouillon SQL multimodal de 30 tables. Ce brouillon n'est pas une livraison de cette PR, ni une preuve de migration ou de validation collective. Conserver la v1 SQLite/AI4I, traiter MCD v2 et MPD PostgreSQL dans les compléments RCS-41/RCS-42 ou un ticket dédié après arbitrage d'équipe ; les préparations V2 sont à réaliser sur la branche permanente `dev/data-benchmark` sans remplacer le POC ni dupliquer la PR #18. La comparaison JMerise v1/SQL reste requise.
