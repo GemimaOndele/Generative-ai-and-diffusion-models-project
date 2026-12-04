@@ -1,0 +1,66 @@
+# RCS-95 — TP08 : préparation du dossier de décision et des preuves
+
+**Date : 04/12/2026. Statut : préparatoire, NON RATIFIÉ.** Responsable Jira : Gémima ; contributions : Omar (coûts/charge), Aminata (sécurité/UX), Elias (IA), Ayoub (exploitation). Référence du socle inspecté : `a660eace7e800e94cfabc73095828bc21d7d7236`. Ce document ne remplace ni `docs/deployment_decision.md` (RCS-91), ni la décision finale à compléter après RCS-92–94.
+
+## 1. Périmètre et état des preuves
+
+Maintenance assistée des équipements biomédicaux, sans commande de machine ni décision clinique. Aucune donnée patient, aucun secret ni prompt brut dans Git. AI4I est un substitut industriel non médical. L'orchestration de démonstration et la diffusion J1 restent des jalons distincts de l'inférence TP08.
+
+Le contrôle du socle et des tickets au 04/12 ne montre pas de preuve TP08 intégrée d'inférence, de charge ou de reprise. Les documents déjà intégrés de RCS-79, RCS-89 et RCS-90 fournissent des garde-fous et des méthodes, pas des résultats TP08.
+
+| Axe | Condition de passage | État au contrôle | Référence attendue |
+|---|---|---|---|
+| Fonctionnel | Inférence réellement exécutée sur modèle autorisé ; /healthz, /readyz, /v1/generate ; modèle/version, latence, trace_id et commande reproductible | ND, bloquant | RCS-92 ; evidence/smoke.json |
+| Sécurité | Réseau privé, API loopback, secrets hors Git, droits modèle/données, traces minimisées, refus et validation humaine | Exigences documentées ; preuve de déploiement ND, bloquant | RCS-91/66/89 ; schéma et tests négatifs |
+| Capacité | Hypothèse et seuils préalables, au moins deux paliers sur même service/charge | ND | RCS-93 ; outputs/load_*.csv/.json |
+| Fiabilité | Arrêt du propre backend, contrôle readiness, redémarrage, nouvelle inférence, durée de reprise | ND | RCS-94 ; docs/incident_runbook.md |
+| Économie | Dépenses, hypothèses, temps humain, couverture et coût par succès métier distingués | ND | RCS-90/82 ; preuves autorisées et registre |
+| Revue | Preuves liées au commit et à la configuration, revue indépendante et ratification collective | ND | RCS-95 |
+
+**Décision de préparation : NO-GO technique tant qu'aucune inférence réelle n'est attestée ; NO-GO sécurité si une fuite reste possible.** Ce n'est pas une décision collective finale ni une qualification clinique. La capacité, fiabilité et économie ne peuvent être déclarées validées sur données absentes. Une décision conditionnelle ne se discute qu'après preuve fonctionnelle et sécurité.
+
+## 2. Arbitrage d'architecture à instruire avec Ayoub
+
+| Parcours | Hypothèse et frontière | À vérifier avant exécution |
+|---|---|---|
+| A — local CPU (préférence pédagogique, non ratifiée) | Docker Compose, Ollama, FastAPI loopback, moteur réseau privé | Matériel disponible, licence/modèle, RAM, temps de réponse, autorisation et absence d'exposition publique |
+| B — GPU distant (option) | VM NVIDIA autorisée, vLLM, tunnel SSH, aucun port d'inférence public | Budget explicite, droits et région/rétention, accès, arrêt des ressources, preuves de facturation |
+| C — sans inférence | Tests préparatoires et blocage honnête | Expliquer la cause, ne pas transformer un mock en preuve, NO-GO technique |
+
+Aucune ressource payante autorisée par ce document. L'architecture effective et le choix final sont à reporter dans RCS-91.
+
+## 3. Protocole avant mesure et SLO proposés
+
+À ratifier avant les essais et à référencer avec le commit/configuration. Ne pas modifier des seuils après observation pour obtenir un GO.
+
+- Charge : paliers pédagogiques proposés 1 concurrent/12 requêtes et 3 concurrents/18 requêtes ; adapter au CPU autorisé avant mesure. Même modèle/version, prompts fictifs, paramètres et max_tokens. Consigner matériel, N, succès, erreurs, moyenne, p95 indicatif et débit ; petits échantillons insuffisants pour valider un SLO.
+- Latence J2 : seuils d'attention > 8 s et critique > 20 s issus des propositions RCS-89 (fenêtre 15 min). Ne pas les présenter comme des SLO approuvés ; définir un objectif adapté au modèle et à l'environnement avant les mesures.
+- Erreurs : seuils proposés RCS-89 > 2 % et > 5 % sur 15 min, minimum 20 requêtes. Les essais courts ne suffisent pas à confirmer ces seuils.
+- Reprise : mesurer la durée entre interruption contrôlée et première inférence valide après retour à readiness. Objectif de reprise à ratifier avant test ; aucune durée inventée.
+- Sécurité : aucune fuite de prompt, secret ou donnée non autorisée ; aucune commande de machine ; refus/attente si dégradation non maîtrisée. Test négatif sur service propre uniquement.
+
+## 4. FinOps : règles et calculs à compléter
+
+Réutiliser `planning/rcs90_costs.csv` et `planning/rcs90_worklogs.csv` ; pas de registre parallèle. Coûts réels documentés uniquement à partir de factures/justificatifs autorisés. Valorisation humaine séparée des décaissements. Les exemples pédagogiques API 150 EUR et GPU 120 EUR sont **hypothétiques** (écart arithmétique 30 EUR), non des tarifs ou factures du projet ; périmètre et workload identiques non démontrés. Ne pas en déduire un choix économique.
+
+- Local : énergie mesurée ou estimée sur frontière documentée × prix kWh documenté ; amortissement/allocation du matériel, exploitation et stockage à distinguer.
+- Cloud : GPU/VM (durée facturée × tarif), stockage, réseau et autres services non inclus. API : consommation facturée ou hypothèse de tokens × tarifs correspondants, en évitant les doubles comptes.
+- Coût par succès métier = coût alloué au même workload / nombre de succès métier validés, seulement si le coût est documenté et le nombre de succès strictement positif. HTTP 200 ne vaut pas succès métier. Si périmètre incomplet ou preuve absente : ND.
+- Énergie et CO2e : jamais déduites de la latence. CodeCarbon ne couvre que le calcul local ; pour API distante et hybride, appliquer les limites RCS-89. Pas de ROI sans hypothèses et preuves comparables.
+
+## 5. Registre de remise des preuves (à compléter)
+
+| Ticket | Pilote | Livrable attendu | Statut |
+|---|---|---|---|
+| RCS-91 | Ayoub | docs/deployment_decision.md et choix ratifié | À recevoir |
+| RCS-92 | Elias | evidence/smoke.json, commandes, modèle/version, matériel | À recevoir |
+| RCS-93 | Omar | outputs/load_*.csv/.json, hypothèse antérieure, résultats | À recevoir |
+| RCS-94 | Ayoub | docs/incident_runbook.md, traces avant/pendant/après | À recevoir |
+| RCS-95 | Gémima | Synthèse, README, hash Git et décision ratifiée | En préparation |
+| Revue | Aminata / équipe | UX, risques, contrôle des critères et validation indépendante | À recevoir |
+
+Pour chaque preuve : SHA du commit d'exécution, date UTC, environnement, modèle/version, configuration/empreinte, commande, résultat et limites, emplacement autorisé, auteur et relecteur. Aucun contenu sensible. Utiliser ND pour une valeur absente ; aucune preuve synthétique ne devient mesure réelle.
+
+## 6. Reproduction et contrôle documentaire
+
+Vérifier sur la branche de rôle avec `git diff --check` et `git diff main...HEAD -- docs/50_rcs95_tp08_decision_preparation.md`, puis la CI de la PR. Ces commandes sont des contrôles à exécuter ; aucune exécution du service n'est revendiquée. Références : `docs/43_revue_pedagogique_tp08_architectures.md`, `docs/15_rcs90_budget_execution.md`, `docs/41_rcs89_monitoring_traces_seuils.md`, `governance/rcs79/decision.json`, Jira RCS-91–95. Le document pédagogique du dépôt et les descriptions Jira sont les sources inspectées ; le PDF TP08 original n'a pas été rouvert.
