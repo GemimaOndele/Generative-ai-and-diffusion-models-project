@@ -1,5 +1,6 @@
 -- RoboCare Sentinel — migration 001, portage PostgreSQL (>= 13) de sql/001_init_schema.sql (SQLite).
--- Même modèle (11 tables, mêmes clés, mêmes contraintes), mêmes noms de colonnes.
+-- Portage relationnel V1 (11 tables, clés et noms correspondants), pas une équivalence complète des contraintes.
+-- Écarts physiques et limites : docs/25b_rcs41_mld_vs_sql.md ; SQLite demeure canonique pour le POC.
 -- Différences de portage :
 --   * INTEGER PRIMARY KEY AUTOINCREMENT  -> BIGINT GENERATED ALWAYS AS IDENTITY
 --   * TEXT horodatage ISO-8601           -> TIMESTAMPTZ ; date_verif -> DATE
