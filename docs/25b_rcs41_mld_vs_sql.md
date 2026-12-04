@@ -4,7 +4,7 @@ Statut : **dérivation documentaire, à confirmer par l'export MLD de JMerise.**
 
 ## 0. Contrôle préalable `commit` / `commit_sha` (revue Ayoub du 26/11)
 
-Le binaire `.mcd` contient l'attribut `commit_sha` dans `EXPERIMENT_RUN` (chaîne `commit_sha` présente, aucune chaîne `commit` seule). L'export PNG affiche aussi `commit_sha VARCHAR(40)`. **Aucun réalignement n'est donc nécessaire** : le MCD JMerise utilise déjà le nom canonique de `sql/001_init_schema.sql`.
+Le binaire `.mcd` contient l'attribut `commit_sha` dans `EXPERIMENT_RUN` (chaîne `commit_sha` présente, aucune chaîne `commit` seule). L'export PNG affiche aussi `commit_sha VARCHAR(40)`. La présence du nom canonique est rapportée par cette revue ; elle ne valide ni le code interne de l'entité, ni les associations/cardinalités sérialisées. L'export MLD réellement généré reste requis (réserve Elias du 27/11).
 
 ## 1. Règles de passage appliquées
 
@@ -47,26 +47,32 @@ Notation : clé primaire en **gras**, clé étrangère préfixée par `#`.
 | experiment_run | PK id_run, commit_sha | `id`, `commit_sha TEXT`, `CHECK jalon IN ('J1','J2')` | Conforme |
 | experiment_metric | PK (id_run, nom, split) | `PRIMARY KEY (run_id, nom, split)` | Conforme |
 
-**Bilan : 11 tables, 11 clés étrangères, toutes présentes dans le SQL avec la même optionalité.** Aucun écart structurel.
+**Bilan documentaire : 11 tables et 11 clés étrangères attendues dans le SQL, avec la même optionalité des relations.** Il ne s'agit pas encore d'une comparaison de l'export MLD JMerise ni d'une preuve d'équivalence de toutes les contraintes physiques.
 
 ## 4. Écarts conceptuel / physique (déjà documentés, conservés)
 
 | Écart | MCD | SQL | Justification |
 |---|---|---|---|
-| Run sans métrique | EVALUE (1,n) côté run | un run peut exister sans métrique | Le run est créé avant que ses métriques soient calculées ; (1,n) s'applique à la clôture du run |
-| Intervention manuelle | OUVRE (0,1) côté intervention : intervention sans alerte possible | `alerte_id` nullable | Concept cible, pas encore exposé par l'API RCS-50 |
+| RG10 — Run sans métrique | EVALUE (1,n) côté run | un run peut exister sans métrique ; aucun statut de run ni mécanisme SQL de clôture | 1..n à la clôture est une cible conceptuelle non implémentée en V1 |
+| RG8 — Intervention | Alerte validée ou incident manuel | `alerte_id` nullable ; le SQL ne contraint pas le statut de l'alerte référencée | Le workflow applicatif impose une alerte validée ; intervention manuelle non exposée par l'API RCS-50. Ne pas présenter ces règles comme garanties SQL |
+| RG7 — Habilitation du décideur | Technicien ou responsable | La FK `decide_par` peut référencer un utilisateur admin | Contrôle d'habilitation applicatif ; les accès SQL directs ne garantissent pas la règle |
+| RG6 — Seuil | Alerte issue d'une analyse satisfaisant le seuil | FK unique, mais pas de contrainte score >= seuil sur alerte | Règle métier, non garantie par le DDL |
 | Audit append-only | règle de gestion | aucune garantie SQL (pas de trigger anti-UPDATE/DELETE) | Convention applicative ; un trigger pourra l'imposer en v2 |
 | Types | VARCHAR(n), DECIMAL, BOOLEAN, DATETIME | TEXT, REAL, INTEGER 0/1 + CHECK, TEXT ISO-8601 | Affinités de types SQLite ; les longueurs VARCHAR ne sont pas imposées par SQLite |
-| Nommage | `id_<entité>` | `id`, `<table>_id` | Convention SQL du projet |
+| Nommage | `id_<entité>` et libellés français accentués | `id`, `<table>_id`, identifiants ASCII | Convention SQL du projet ; correspondance ci-dessous |
+
+### Correspondance des identifiants
+
+Dans le MLD, les clés primaires `id_source`, `id_lot`, `id_equipement`, `id_observation`, `id_utilisateur`, `id_analyse`, `id_alerte`, `id_intervention`, `id_audit` et `id_run` deviennent `id` dans leur table respective. Les clés étrangères prennent les noms SQL `source_id`, `lot_id`, `equipement_id`, `observation_id`, `analyse_id`, `alerte_id`, `run_id`, `decide_par` (ALERTE) et `responsable_id` (INTERVENTION). Les libellés français `catégorie`, `nb_acceptées`, `nb_rejetées`, `importé_le`, `modèle`, `criticité`, `état`, `clé_source`, `créé_le`, `gravité`, `rôle`, `événement`, `matériel`, `unité` correspondent à leurs formes ASCII `categorie`, `nb_acceptees`, `nb_rejetees`, `importe_le`, `modele`, `criticite`, `etat`, `cle_source`, `cree_le`, `gravite`, `role`, `evenement`, `materiel`, `unite`.
 
 ## 5. Ce qui reste à faire par un humain
 
-1. Ouvrir le `.mcd` dans JMerise 0.6.3 et lancer « Générer le MLD ». Vérifier que l'export correspond aux sections 2 et 3, puis le joindre à `docs/jmerise/` (MLD en PNG et, si JMerise le propose, SQL généré).
+1. Ouvrir le `.mcd` dans JMerise 0.6.3 ; examiner les codes internes, cardinalités sérialisées et éventuelles références au modèle de démonstration signalées par Elias le 27/11. Assainir le fichier via JMerise si nécessaire, puis lancer « Générer le MLD ». Vérifier l'export contre les sections 2 et 3 et joindre le MLD PNG et, si possible, le SQL généré à `docs/jmerise/`. Ne pas substituer un SQL rédigé à la main à cette preuve.
 2. Contrôle visuel des cardinalités (Elias), à consigner ici avec la date et la version de JMerise.
 
 ## 6. Version PostgreSQL du schéma
 
-`sql/001_init_schema.sql` est écrit pour SQLite (`AUTOINCREMENT`, `PRAGMA`, triggers `RAISE(ABORT)`) et échoue sur PostgreSQL. Le portage `sql/postgresql/001_init_schema.pg.sql` reprend le même MLD (11 tables, mêmes clés et contraintes, mêmes noms de colonnes) avec les types PostgreSQL : identités `GENERATED ALWAYS AS IDENTITY`, `TIMESTAMPTZ`, `BOOLEAN`, `JSONB` pour `experiment_run.config`, triggers en PL/pgSQL.
+`sql/001_init_schema.sql` est écrit pour SQLite (`AUTOINCREMENT`, `PRAGMA`, triggers `RAISE(ABORT)`) et échoue sur PostgreSQL. Le portage `sql/postgresql/001_init_schema.pg.sql` reprend la structure relationnelle V1 (11 tables, clés et noms de colonnes correspondants, contraintes physiques à comparer) avec les types PostgreSQL : identités `GENERATED ALWAYS AS IDENTITY`, `TIMESTAMPTZ`, `BOOLEAN`, `JSONB` pour `experiment_run.config`, triggers en PL/pgSQL.
 
 ```bash
 createdb robocare
@@ -75,3 +81,20 @@ psql -d robocare -v ON_ERROR_STOP=1 -f sql/postgresql/001_smoke_test.pg.sql   # 
 ```
 
 Vérifié sur PostgreSQL 16 : création idempotente, 11 tables, et le test de fumée refuse bien les 5 cas invalides (alerte sur un autre équipement, décision sans acteur, lot déjà importé, observation déplacée, métrique en double). Le workflow `rcs41-postgres.yml` rejoue ces étapes en CI. Le schéma cible v2 (multimodal, Bronze/Silver/Gold) reste hors du périmètre de cette PR.
+
+## 7. Écarts entre moteurs et contrôle de parité V1 (04/12/2026)
+
+SQLite demeure le schéma canonique du POC. PostgreSQL V1 est un portage isolé, non une migration applicative. Les différences suivantes sont intentionnellement visibles et nécessitent une décision avant migration :
+
+| Élément | SQLite | PostgreSQL |
+|---|---|---|
+| Compteurs d'import | INTEGER NOT NULL sans CHECK de signe | CHECK >= 0 |
+| Empreinte SHA-256 | TEXT UNIQUE sans longueur imposée | CHAR(64) UNIQUE ; ne vérifie pas à lui seul un SHA-256 hexadécimal |
+| Dates | TEXT ; format ISO-8601 par convention | DATE/TIMESTAMPTZ : parsing et types natifs |
+| Configuration | TEXT, convention JSON | JSONB : syntaxe JSON imposée |
+| Identifiants texte PK | SQLite rowid-table peut accepter NULL pour une PK texte sans NOT NULL explicite | PK impose NOT NULL |
+| Triggers de cohérence équipement | 4 triggers (INSERT/UPDATE séparés sur alerte) | 3 triggers (INSERT/UPDATE combinés sur alerte) |
+
+Le contrôle automatisé `tools/rcs41_schema_parity.py` compare les schémas effectivement chargés : tables, colonnes, clés primaires ordonnées, FK et leur optionalité hors PK, et contraintes UNIQUE non-PK. Il ne valide ni les CHECK, ni la sémantique complète des triggers, ni les droits, ni les cardinalités du fichier JMerise. Les tests de fumée PostgreSQL et tests SQLite restent complémentaires. Exécution prévue en CI ; la revue du résultat et du MLD reste requise.
+
+**Périmètre sources** : V1 modélise des observations AI4I (S04) ; la table source_donnees est un catalogue, pas une preuve d'ingestion multimodale. V2 et la matrice Excel → modalités → tables/objets → traitements sont distinctes et doivent s'appuyer sur le catalogue original, les droits et les décisions d'équipe. Ne pas inventer de lignes ni de couverture.
