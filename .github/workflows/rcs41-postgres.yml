@@ -32,3 +32,5 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f sql/postgresql/001_smoke_test.pg.sql
       - name: Vérifier les 11 tables
         run: test "$(psql -tAc "select count(*) from information_schema.tables where table_schema='public'")" = "11"
+      - name: Comparer les structures SQLite et PostgreSQL chargées
+        run: python3 tools/rcs41_schema_parity.py
