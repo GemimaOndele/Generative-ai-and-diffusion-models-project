@@ -4,15 +4,16 @@ let generation = 0;
 const el = id => document.getElementById(id);
 const roleNames = {clinical_staff:"Médecin",operator:"Manipulateur",midwife:"Sage-femme",biomedical_technician:"Technicien biomédical",biomedical_manager:"Responsable biomédical",finance:"Finance",procurement:"Achats",supplier:"Fournisseur",it_admin:"Administrateur IT"};
 const actions = {report:"Signaler",qualify:"Qualifier",validate:"Valider techniquement",record:"Enregistrer l'intervention",propose:"Approuver la proposition technique",financial_approve:"Valider le budget",request_quote:"Demander un devis",submit:"Soumettre le devis"};
-async function request(path, data, session=token) {
+async function request(path, data, session=token, method=null) {
   const options={headers:{Authorization:"Bearer "+session},cache:"no-store"};
+  if(method)options.method=method;
   if(data){options.method="POST";options.headers["Content-Type"]="application/json";options.body=JSON.stringify(data);}
   const response=await fetch(path,options);
   if(!response.ok) throw new Error(response.status===401?"Session refusée":response.status===403?"Action non autorisée":"Requête impossible");
   return response.json();
 }
 function clearSession(){
-  generation++;el("account-panel").hidden=true;el("account-list").replaceChildren();el("account-status").textContent="";token="";el("token").value="";el("identity").textContent="Non connecté";
+  generation++;el("account-panel").hidden=true;el("account-list").replaceChildren();el("account-status").textContent="";el("session-metrics").textContent="";el("session-log").textContent="";token="";el("token").value="";el("identity").textContent="Non connecté";
   el("tasks").replaceChildren();el("status").textContent="";el("result").textContent="";el("quality").disabled=true;el("monitor").disabled=true;el("probe").disabled=true;el("metrics").replaceChildren();el("traces").textContent="";el("multimodal").disabled=true;el("lake-status").textContent="Gris — données non consultées";el("lake-metrics").replaceChildren();el("lake-proof").textContent="";
 }
 async function refresh(g){
@@ -40,8 +41,11 @@ async function refresh(g){
   }
 }
 el("login").addEventListener("click",async()=>{
-  const candidate=el("token").value.trim();clearSession();token=candidate;const g=generation;
+  const candidate=el("token").value.trim(),old=token;clearSession();if(old)request("/api/session",null,old,"DELETE").catch(()=>{});const g=generation;
   try{
+    const opened=await request("/api/session",null,candidate,"POST");
+    if(g!==generation){await request("/api/session",null,opened.session_token,"DELETE").catch(()=>{});return;}
+    token=opened.session_token;
     const me=await request("/api/me");
     if(g!==generation)return;
     el("identity").textContent=roleNames[me.role]||me.role;
@@ -54,7 +58,7 @@ el("login").addEventListener("click",async()=>{
     await refresh(g);
   }catch(e){if(g===generation){clearSession();el("status").textContent=e.message;}}
 });
-el("logout").addEventListener("click",clearSession);
+el("logout").addEventListener("click",()=>{const old=token;clearSession();if(old)request("/api/session",null,old,"DELETE").catch(()=>{});});
 el("quality").addEventListener("click",async()=>{
   const g=generation;
   try{const r=await request("/api/quality");if(g===generation)el("result").textContent=JSON.stringify(r,null,2);}
@@ -97,7 +101,9 @@ el("multimodal").addEventListener("click",async()=>{
 
 async function showAccounts(g){
   try{
-    const r=await request("/api/accounts");if(g!==generation)return;
+    const [r,s]=await Promise.all([request("/api/accounts"),request("/api/sessions")]);if(g!==generation)return;
+    el("session-metrics").textContent="Sessions actives : "+s.active_sessions+" · événements : "+s.events.length;
+    el("session-log").textContent=JSON.stringify(s.events,null,2);
     const root=el("account-list");root.replaceChildren();
     for(const a of r.accounts){
       const row=document.createElement("article");
