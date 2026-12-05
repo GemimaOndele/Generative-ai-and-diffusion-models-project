@@ -44,6 +44,26 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.call("/api/me",Role.CLINICAL)[1]["role"],"clinical_staff")
         self.assertEqual(self.call("/api/advance",Role.CLINICAL,{"resource_id":"DEMO-INCIDENT","action":"validate","role":"biomedical_manager"})[0],400)
         self.assertEqual(self.advance(Role.CLINICAL,"validate")[0],403)
+    def test_session_issue_revoke_and_admin_audit(self):
+        self.assertEqual(self.call("/api/session",REQUEST_METHOD="POST")[0],401)
+        code, result = self.call("/api/session",Role.FINANCE,REQUEST_METHOD="POST")
+        self.assertEqual(code,200)
+        token = result["session_token"]
+        self.assertEqual(result["expires_in"],1800)
+        self.assertEqual(self.call("/api/me",token=token)[1]["role"],Role.FINANCE.value)
+        self.assertEqual(self.call("/api/sessions",token=token)[0],403)
+        self.assertEqual(self.call("/api/session",token=token,REQUEST_METHOD="POST")[0],403)
+        code, audit = self.call("/api/sessions",Role.ADMIN)
+        self.assertEqual(code,200)
+        self.assertEqual(audit["active_sessions"],1)
+        self.assertNotIn(token,json.dumps(audit))
+        self.assertEqual(self.call("/api/session",token=token,REQUEST_METHOD="DELETE")[0],200)
+        self.assertEqual(self.call("/api/me",token=token)[0],401)
+        token = self.call("/api/session",Role.FINANCE,REQUEST_METHOD="POST")[1]["session_token"]
+        self.call("/api/accounts",Role.ADMIN,{"role":Role.FINANCE.value,"active":False})
+        self.call("/api/accounts",Role.ADMIN,{"role":Role.FINANCE.value,"active":True})
+        self.assertEqual(self.call("/api/me",token=token)[0],401)
+        self.assertEqual(self.call("/api/sessions",Role.ADMIN)[1]["active_sessions"],0)
     def test_admin_directory_and_revocation(self):
         self.assertEqual(self.call("/api/accounts")[0],401)
         for role in Role:
