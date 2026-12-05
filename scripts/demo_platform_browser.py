@@ -11,14 +11,17 @@ from playwright.sync_api import sync_playwright, expect
 from rcs.access_policy import Role
 from rcs.demo_api import make_app, make_credentials, QuietHandler
 from rcs.demo_persistence import SQLiteDemoWorkflow
+from rcs.multimodal_demo import run as build_lake
 
 def run():
     output=Path("artifacts/rcs-platform-visual")
     output.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory() as root:
         store=SQLiteDemoWorkflow(root)
+        lake=Path(root)/"lake"
+        build_lake(lake)
         tokens, identities=make_credentials()
-        with make_server("127.0.0.1",8765,make_app(identities,store),handler_class=QuietHandler) as server:
+        with make_server("127.0.0.1",8765,make_app(identities,store,lake_dir=lake),handler_class=QuietHandler) as server:
             thread=threading.Thread(target=server.serve_forever,daemon=True)
             thread.start()
             try:
@@ -43,6 +46,7 @@ def run():
                     login(Role.OPERATOR,"Manipulateur")
                     expect(page.get_by_role("button",name="Signaler",exact=True)).to_be_visible()
                     expect(page.locator("#monitor")).to_be_disabled()
+                    expect(page.locator("#multimodal")).to_be_disabled()
                     shot("01_operateur")
                     advance("Signaler","reported")
                     login(Role.TECHNICIAN,"Technicien biomédical")
@@ -50,6 +54,28 @@ def run():
                     page.locator("#quality").click()
                     expect(page.locator("#result")).to_contain_text('"accepted": 1')
                     shot("02_technicien_qualite")
+                    page.locator("#multimodal").click()
+                    expect(page.locator("#lake-status")).to_contain_text("Intégrité vérifiée")
+                    expect(page.locator("#lake-metrics")).to_contain_text("Objets vérifiés : 4")
+                    expect(page.locator("#lake-proof")).to_contain_text("source_sha256")
+                    shot("08_multimodal")
+                    gold=lake/"gold"/"summary.json"
+                    original=gold.read_bytes()
+                    try:
+                        gold.write_bytes(b"tampered")
+                        page.locator("#multimodal").click()
+                        expect(page.locator("#lake-status")).to_contain_text("Gris")
+                        expect(page.locator("#lake-metrics")).to_be_empty()
+                        expect(page.locator("#lake-proof")).to_be_empty()
+                        shot("09_multimodal_indisponible")
+                    finally:
+                        gold.write_bytes(original)
+                    page.locator("#multimodal").click()
+                    expect(page.locator("#lake-status")).to_contain_text("Intégrité vérifiée")
+                    page.set_viewport_size({"width":390,"height":844})
+                    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+                    shot("10_multimodal_mobile")
+                    page.set_viewport_size({"width":1440,"height":1000})
                     advance("Qualifier","qualified")
                     login(Role.MANAGER,"Responsable biomédical")
                     advance("Valider techniquement","technically_validated")
@@ -60,6 +86,9 @@ def run():
                     login(Role.MANAGER,"Responsable biomédical")
                     advance("Approuver la proposition technique","technical_approved")
                     login(Role.FINANCE,"Finance")
+                    expect(page.locator("#multimodal")).to_be_disabled()
+                    expect(page.locator("#lake-metrics")).to_be_empty()
+                    expect(page.locator("#lake-proof")).to_be_empty()
                     expect(page.get_by_role("button",name="Valider le budget",exact=True)).to_be_visible()
                     shot("04_finance")
                     advance("Valider le budget","financial_approved")
@@ -92,7 +121,7 @@ def run():
                     assert not errors, "browser errors"
                     assert store.event_count()==8
                     browser.close()
-                report={"scope":"synthetic_local_browser_recipe","result":"PASS","screenshots":sorted(p.name for p in output.glob("*.png")),"workflow_events":8,"browser":"Chromium","limitations":"Automated browser recipe, not independent human UX validation; no LLM, no medical system."}
+                report={"scope":"synthetic_local_browser_recipe","result":"PASS","screenshots":sorted(p.name for p in output.glob("*.png")),"workflow_events":8,"multimodal_objects":4,"multimodal_corruption_refused":True,"multimodal_mobile_no_horizontal_overflow":True,"browser":"Chromium","limitations":"Automated browser recipe, not independent human UX validation; no LLM, no medical system."}
                 (output/"report.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
                 print(json.dumps(report))
             finally:
