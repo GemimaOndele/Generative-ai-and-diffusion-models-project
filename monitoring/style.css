@@ -39,3 +39,5 @@ footer{color:var(--muted);font-size:11px;padding:28px 0}
 .reason-select{min-width:140px;font-size:11px;padding:7px}
 
 .preview-back{font-size:12px;margin:0 0 12px;color:#226f78}.preview-back a{color:#146c78;text-decoration:underline;text-underline-offset:3px}.preview-back a:focus-visible{outline:2px solid #187c85;outline-offset:3px}
+
+.platform-entry{display:inline-block;background:#086f70;color:#fff!important;padding:12px 18px;font-weight:700;border-radius:8px;text-decoration:none;max-width:100%;overflow-wrap:anywhere}.platform-entry:hover{text-decoration:underline}.platform-entry:focus-visible{outline:3px solid #e8a73c;outline-offset:3px}
