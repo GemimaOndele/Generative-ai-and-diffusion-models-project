@@ -68,3 +68,23 @@ Démonstration TP09 : 5 minutes par groupe (distincte du format de soutenance fi
 RCS-43/91 architecture et lancement ; RCS-87 versionnement (acquis à réutiliser), RCS-46/48 CI/branches (acquis) ; RCS-38/78/86/89 instrumentation, dashboard et alertes ; RCS-66/84/88 sécurité/qualité ; RCS-60/74/81 gel ; RCS-61/64/77/79/82/83/85 benchmark et optimisation ; RCS-92/93/94 inférence, charge, incident ; RCS-90/95 coût et décision ; RCS-68 démonstration ; RCS-49/50/54 persistance et parcours. Suivre les nouvelles preuves de rollback et avant/après dans RCS-95 et les tickets ouverts correspondants ; si leur périmètre est insuffisant, décider explicitement d'une extension TP09 après revue du backlog. Aucun ticket clos n'est rouvert automatiquement.
 
 Références : TP09 p.1–5 ; cours 05/12 slides 6–27 (LLMOps), 28–39 (sécurité), 40–51 (évaluation), 53–68 (adaptation), 69–81 (optimisation), 89 (TP09). Le Kahoot, Q10, Q14–20, rappelle le coût par succès, l'énergie non mesurée, la confidentialité et la non-régression.
+
+
+## 8. Incrément plateforme et preuves exécutées le 05/12
+
+La plateforme locale de démonstration dispose désormais d'une persistance optionnelle **dans une base SQLite synthétique distincte** de la base AI4I V1, avec transactions et journal append-only. Lancer `PYTHONPATH=src python -m rcs.demo_api --state-dir /chemin/prive/rcs-demo` (PowerShell : `$env:PYTHONPATH="src"; python -m rcs.demo_api --state-dir "$env:LOCALAPPDATA/rcs-demo"`). Utiliser un dossier dédié hors Git ; jamais une base hospitalière. Les jetons restent temporaires à chaque démarrage ; aucune authentification institutionnelle ni accès public.
+
+- `/healthz` et `/readyz` contrôlent le processus et l'accès à la table d'audit du workflow ; readiness ne contrôle pas un LLM.
+- `/api/monitoring` réservé à l'administrateur IT et au responsable biomédical du périmètre fictif : fenêtre maximale de 100 requêtes, P50/P95 du traitement API côté serveur, statuts, erreurs, request_id et lien avec la trace métier. Pas de corps, jetons, identité, URL libre ni données patient. La fenêtre est en mémoire, réinitialisée au redémarrage.
+- Règle de disponibilité : ouverture automatique après 3 sondes readiness consécutives en échec, résolution au premier 200 suivant. L'interface permet une sonde et l'actualisation manuelle du dashboard. L'alerte est indépendante du LLM. Ce n'est pas un système de surveillance clinique ni un dispositif d'alerte de production.
+- [Run 47546598190](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47546598190) au SHA c46c7e2 : 28 tests dédiés réussis, dont persistance après réouverture, deux transitions concurrentes (une seule validée), protection audit, refus DB étrangère, HTTP réel avec fichier de test temporairement indisponible, 3×503, OPEN, restauration, 200, RESOLVED et conservation de l'événement. Cette expérience concerne le stockage local du workflow, pas un moteur LLM. Aucune panne sur système hospitalier.
+- [Run 47546782095](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47546782095) sur 372ed102b0b2eb0acc85675ae2269a226abfb732 : même suite + charge HTTP de l'API métier `/api/tasks`, 2 warmups exclus, 20 requêtes/palier ; serveur WSGI mono-thread, Python 3.12.16, SQLite 3.46.1. Résultats effectivement mesurés :
+
+| Concurrence | Succès contrat | Erreurs HTTP | P50 client ms | P95 client ms | Débit req/s |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 20/20 | 0 | 1,105 | 1,181 | 870,407 |
+| 5 | 20/20 | 0 | 4,631 | 5,185 | 962,545 |
+
+JSON : `evidence/tp09_business_api_load_47546782095.json`. La latence client englobe connexion HTTP, attente et réponse ; la latence du dashboard est côté serveur, ne pas les confondre. Le p95 augmente sous concurrence ; le petit N et l'environnement CI limitent l'interprétation. Ce test n'évalue ni l'ingestion télémétrique ni le chemin d'alerting de parc ni la capacité réelle d'une architecture distribuée. Aucun coût/énergie mesuré. Les résultats constituent une première baseline locale indépendante des modèles, pas le benchmark Multi-LLM. RCS-93 doit encore exécuter deux paliers sur la véritable inférence autorisée, RCS-94 la panne/reprise du moteur, RCS-95 le rollback et l'optimisation avant/après sans régression de qualité. Recette visuelle, intégration #32/#53 et revue indépendante restent requises.
+
+MCD/MLD : #18 au SHA 5379246, export JMerise réellement déposé (SQL MySQL tronqué après six tables, captures pour compléter). Section 8 de docs/25b comparée au SQL canonique. Les 27 workflows sont réussis. #54 actualisée pour référencer ces preuves, 25 workflows verts au SHA 3ce39db ; migration 002 intacte et revue indépendante Elias/Aminata attendue.
