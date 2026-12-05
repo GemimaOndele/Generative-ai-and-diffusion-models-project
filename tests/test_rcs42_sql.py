@@ -73,6 +73,24 @@ def _alert_fixture(c):
     c.execute("INSERT INTO utilisateur VALUES ('U','demo','technicien')")
 
 
+def test_observation_unique_equipment_source_key(conn):
+    _alert_fixture(conn)
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(
+            "INSERT INTO observation(equipement_id,lot_id,cle_source,air_temp_k,process_temp_k,rpm,torque_nm,tool_wear_min,label,label_origine) "
+            "VALUES ('E1',1,'1',300,310,1000,40,0,0,'synthetic')"
+        )
+
+
+def test_analysis_unique_observation_model_version(conn):
+    _alert_fixture(conn)
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(
+            "INSERT INTO analyse_modele(observation_id,model_version,score,seuil,cree_le) "
+            "VALUES (1,'v1',2,1,'t2')"
+        )
+
+
 def test_alert_equipment_consistency(conn):
     _alert_fixture(conn)
     with pytest.raises(sqlite3.IntegrityError):
