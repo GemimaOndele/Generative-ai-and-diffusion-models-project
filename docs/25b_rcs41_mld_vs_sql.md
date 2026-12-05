@@ -1,0 +1,189 @@
+# RCS-41 : MLD dérivé du MCD JMerise et comparaison au SQL canonique (#19)
+
+Statut (05/12/2026) : **MLD réellement généré par JMerise, voir section 8.** Les sections 1 à 3 restent la grille de contrôle documentaire ; la section 8 confronte l'export JMerise à cette grille et au SQL.
+
+Statut initial : dérivation documentaire, à confirmer par l'export MLD de JMerise. Le MLD ci-dessous applique les règles Merise standard au MCD `docs/jmerise/RCS41_MCD_RoboCare.mcd` (JMerise 0.6.3), tel qu'il apparaît dans l'export `RCS41_MCD_RoboCare.png`. Il sert de grille de contrôle pour l'export « Générer le MLD » de JMerise : chaque ligne doit s'y retrouver à l'identique.
+
+## 0. Contrôle préalable `commit` / `commit_sha` (revue Ayoub du 26/11)
+
+Le binaire `.mcd` contient l'attribut `commit_sha` dans `EXPERIMENT_RUN` (chaîne `commit_sha` présente, aucune chaîne `commit` seule). L'export PNG affiche aussi `commit_sha VARCHAR(40)`. La présence du nom canonique est rapportée par cette revue ; elle ne valide ni le code interne de l'entité, ni les associations/cardinalités sérialisées. L'export MLD réellement généré reste requis (réserve Elias du 27/11).
+
+## 1. Règles de passage appliquées
+
+1. Chaque entité devient une table, et son identifiant devient la clé primaire.
+2. Une association binaire (x,n)–(x,1) devient une clé étrangère du côté (x,1). Elle est `NOT NULL` si le minimum vaut 1, et nullable s'il vaut 0.
+3. Les attributs portés par une association (x,n)–(0,1) migrent vers la table côté (0,1).
+4. Une identification relative (cardinalité entre parenthèses côté entité faible) fait entrer la clé étrangère dans la clé primaire.
+
+## 2. MLD dérivé
+
+Notation : clé primaire en **gras**, clé étrangère préfixée par `#`.
+
+| Table | Colonnes | Association d'origine |
+|---|---|---|
+| SOURCE_DONNEES | **id_source**, nom, url, licence, categorie, date_verif | — |
+| LOT_IMPORT | **id_lot**, #id_source, fichier, sha256, nb_lignes, nb_acceptees, nb_rejetees, nb_doublons, importe_le | FOURNIT (0,n)–(1,1) |
+| EQUIPEMENT | **id_equipement**, type, modele, site, criticite, etat, est_fictif | — |
+| OBSERVATION | **id_observation**, #id_equipement, #id_lot, cle_source, air_temp_k, process_temp_k, rpm, torque_nm, tool_wear_min, label, label_origine | MESURE (0,n)–(1,1), CONTIENT (0,n)–(1,1) |
+| UTILISATEUR | **id_utilisateur**, pseudonyme, role | — |
+| ANALYSE_MODELE | **id_analyse**, #id_observation, model_version, score, seuil, cree_le | SCORE (0,n)–(1,1) |
+| ALERTE | **id_alerte**, #id_analyse, #id_equipement, #id_utilisateur (nullable), gravite, statut, decide_le, commentaire, cree_le | PRODUIT (0,1)–(1,1), CONCERNE (0,n)–(1,1), DECIDE (0,n)–(0,1) avec ses attributs |
+| INTERVENTION | **id_intervention**, #id_alerte (nullable), #id_equipement, #id_utilisateur, statut, compte_rendu, cree_le | OUVRE (0,n)–(0,1), CIBLE (0,n)–(1,1), RESPONSABLE (0,n)–(1,1) |
+| AUDIT | **id_audit**, acteur, evenement, cible, horodatage | — |
+| EXPERIMENT_RUN | **id_run**, jalon, config, seed, materiel, commit_sha, cree_le | — |
+| EXPERIMENT_METRIC | **#id_run, nom, split**, valeur, unite | EVALUE (1,n)–((1,1)) identification relative |
+
+## 3. Comparaison au SQL canonique `sql/001_init_schema.sql`
+
+| Table | Clés et FK du MLD dérivé | SQL canonique | Verdict |
+|---|---|---|---|
+| source_donnees | PK id_source | `id TEXT PRIMARY KEY` | Conforme (renommage `id_source` → `id`) |
+| lot_import | FK id_source NOT NULL | `source_id NOT NULL REFERENCES source_donnees` + `sha256 UNIQUE` | Conforme ; l'unicité de `sha256` (idempotence) est une contrainte physique en plus |
+| equipement | PK id_equipement | `id TEXT PRIMARY KEY`, `CHECK criticite`, `est_fictif DEFAULT 1` | Conforme ; les domaines sont des CHECK physiques |
+| observation | FK id_equipement, id_lot NOT NULL | les deux FK NOT NULL + `UNIQUE(equipement_id, cle_source)` | Conforme ; la déduplication logique est une contrainte physique en plus |
+| utilisateur | PK id_utilisateur | `id TEXT PRIMARY KEY`, `CHECK role` | Conforme |
+| analyse_modele | FK id_observation NOT NULL | FK NOT NULL + `UNIQUE(observation_id, model_version)` | Conforme ; l'unicité par version de modèle est un ajout physique |
+| alerte | FK id_analyse NOT NULL (côté 1,1) et unique (côté 0,1) ; FK id_equipement NOT NULL ; FK utilisateur nullable + decide_le, commentaire | `analyse_id NOT NULL UNIQUE`, `equipement_id NOT NULL`, `decide_par` nullable, `decide_le`, `commentaire` | Conforme. La règle « décision terminale = acteur + date » est un CHECK SQL ; la cohérence alerte/observation sur l'équipement est assurée par 4 triggers |
+| intervention | FK id_alerte nullable, id_equipement NOT NULL, id_utilisateur NOT NULL | `alerte_id` nullable, `equipement_id NOT NULL`, `responsable_id NOT NULL` | Conforme |
+| audit | aucune FK | aucune FK | Conforme |
+| experiment_run | PK id_run, commit_sha | `id`, `commit_sha TEXT`, `CHECK jalon IN ('J1','J2')` | Conforme |
+| experiment_metric | PK (id_run, nom, split) | `PRIMARY KEY (run_id, nom, split)` | Conforme |
+
+**Bilan documentaire : 11 tables et 11 clés étrangères attendues dans le SQL, avec la même optionalité des relations.** Il ne s'agit pas encore d'une comparaison de l'export MLD JMerise ni d'une preuve d'équivalence de toutes les contraintes physiques.
+
+## 4. Écarts conceptuel / physique (déjà documentés, conservés)
+
+| Écart | MCD | SQL | Justification |
+|---|---|---|---|
+| RG10 — Run sans métrique | EVALUE (1,n) côté run | un run peut exister sans métrique ; aucun statut de run ni mécanisme SQL de clôture | 1..n à la clôture est une cible conceptuelle non implémentée en V1 |
+| RG8 — Intervention | Alerte validée ou incident manuel | `alerte_id` nullable ; le SQL ne contraint pas le statut de l'alerte référencée | Le workflow applicatif impose une alerte validée ; intervention manuelle non exposée par l'API RCS-50. Ne pas présenter ces règles comme garanties SQL |
+| RG7 — Habilitation du décideur | Technicien ou responsable | La FK `decide_par` peut référencer un utilisateur admin | Contrôle d'habilitation applicatif ; les accès SQL directs ne garantissent pas la règle |
+| RG6 — Seuil | Alerte issue d'une analyse satisfaisant le seuil | FK unique, mais pas de contrainte score >= seuil sur alerte | Règle métier, non garantie par le DDL |
+| Audit append-only | règle de gestion | aucune garantie SQL (pas de trigger anti-UPDATE/DELETE) | Convention applicative ; un trigger pourra l'imposer en v2 |
+| Types | VARCHAR(n), DECIMAL, BOOLEAN, DATETIME | TEXT, REAL, INTEGER 0/1 + CHECK, TEXT ISO-8601 | Affinités de types SQLite ; les longueurs VARCHAR ne sont pas imposées par SQLite |
+| Nommage | `id_<entité>` et libellés français accentués | `id`, `<table>_id`, identifiants ASCII | Convention SQL du projet ; correspondance ci-dessous |
+
+### Correspondance des identifiants
+
+Dans le MLD, les clés primaires `id_source`, `id_lot`, `id_equipement`, `id_observation`, `id_utilisateur`, `id_analyse`, `id_alerte`, `id_intervention`, `id_audit` et `id_run` deviennent `id` dans leur table respective. Les clés étrangères prennent les noms SQL `source_id`, `lot_id`, `equipement_id`, `observation_id`, `analyse_id`, `alerte_id`, `run_id`, `decide_par` (ALERTE) et `responsable_id` (INTERVENTION). Les libellés français `catégorie`, `nb_acceptées`, `nb_rejetées`, `importé_le`, `modèle`, `criticité`, `état`, `clé_source`, `créé_le`, `gravité`, `rôle`, `événement`, `matériel`, `unité` correspondent à leurs formes ASCII `categorie`, `nb_acceptees`, `nb_rejetees`, `importe_le`, `modele`, `criticite`, `etat`, `cle_source`, `cree_le`, `gravite`, `role`, `evenement`, `materiel`, `unite`.
+
+## 5. Ce qui reste à faire par un humain
+
+1. Ouvrir le `.mcd` dans JMerise 0.6.3 ; examiner les codes internes, cardinalités sérialisées et éventuelles références au modèle de démonstration signalées par Elias le 27/11. Assainir le fichier via JMerise si nécessaire, puis lancer « Générer le MLD ». Vérifier l'export contre les sections 2 et 3 et joindre le MLD PNG et, si possible, le SQL généré à `docs/jmerise/`. Ne pas substituer un SQL rédigé à la main à cette preuve.
+2. Contrôle visuel des cardinalités (Elias), à consigner ici avec la date et la version de JMerise.
+
+## 6. Version PostgreSQL du schéma
+
+`sql/001_init_schema.sql` est écrit pour SQLite (`AUTOINCREMENT`, `PRAGMA`, triggers `RAISE(ABORT)`) et échoue sur PostgreSQL. Le portage `sql/postgresql/001_init_schema.pg.sql` reprend la structure relationnelle V1 (11 tables, clés et noms de colonnes correspondants, contraintes physiques à comparer) avec les types PostgreSQL : identités `GENERATED ALWAYS AS IDENTITY`, `TIMESTAMPTZ`, `BOOLEAN`, `JSONB` pour `experiment_run.config`, triggers en PL/pgSQL.
+
+```bash
+createdb robocare
+psql -d robocare -v ON_ERROR_STOP=1 -f sql/postgresql/001_init_schema.pg.sql
+psql -d robocare -v ON_ERROR_STOP=1 -f sql/postgresql/001_smoke_test.pg.sql   # annulé par ROLLBACK
+```
+
+Vérifié sur PostgreSQL 16 : création idempotente, 11 tables, et le test de fumée refuse bien les 5 cas invalides (alerte sur un autre équipement, décision sans acteur, lot déjà importé, observation déplacée, métrique en double). Le workflow `rcs41-postgres.yml` rejoue ces étapes en CI. Le schéma cible v2 (multimodal, Bronze/Silver/Gold) reste hors du périmètre de cette PR.
+
+## 7. Écarts entre moteurs et contrôle de parité V1 (04/12/2026)
+
+SQLite demeure le schéma canonique du POC. PostgreSQL V1 est un portage isolé, non une migration applicative. Les différences suivantes sont intentionnellement visibles et nécessitent une décision avant migration :
+
+| Élément | SQLite | PostgreSQL |
+|---|---|---|
+| Compteurs d'import | INTEGER NOT NULL sans CHECK de signe | CHECK >= 0 |
+| Empreinte SHA-256 | TEXT UNIQUE sans longueur imposée | CHAR(64) UNIQUE ; ne vérifie pas à lui seul un SHA-256 hexadécimal |
+| Dates | TEXT ; format ISO-8601 par convention | DATE/TIMESTAMPTZ : parsing et types natifs |
+| Configuration | TEXT, convention JSON | JSONB : syntaxe JSON imposée |
+| Identifiants texte PK | SQLite rowid-table peut accepter NULL pour une PK texte sans NOT NULL explicite | PK impose NOT NULL |
+| Triggers de cohérence équipement | 4 triggers (INSERT/UPDATE séparés sur alerte) | 3 triggers (INSERT/UPDATE combinés sur alerte) |
+
+Le contrôle automatisé `tools/rcs41_schema_parity.py` compare les schémas effectivement chargés : tables, colonnes, clés primaires ordonnées, FK et leur optionalité hors PK, et contraintes UNIQUE non-PK. Il ne valide ni les CHECK, ni la sémantique complète des triggers, ni les droits, ni les cardinalités du fichier JMerise. Les tests de fumée PostgreSQL et tests SQLite restent complémentaires. Exécution prévue en CI ; la revue du résultat et du MLD reste requise.
+
+**Périmètre sources** : V1 modélise des observations AI4I (S04) ; la table source_donnees est un catalogue, pas une preuve d'ingestion multimodale. V2 et la matrice Excel → modalités → tables/objets → traitements sont distinctes et doivent s'appuyer sur le catalogue original, les droits et les décisions d'équipe. Ne pas inventer de lignes ni de couverture.
+
+## 8. MLD généré par JMerise et comparaison au SQL (05/12/2026, Omar)
+
+### 8.1 Correction du fichier `.mcd`
+
+Le `.mcd` avait été construit à partir du modèle d'exemple de JMerise et en gardait les codes internes : les 11 entités avaient le code `CLIENT`, les 11 associations `PASSER PAR` et les 64 attributs `NUM`. JMerise refusait donc la conversion en MLD (codes en double). Correction appliquée (commit `fix(RCS-41)`) :
+
+- code de chaque entité, association et attribut = son nom en majuscules (`ALERTE`, `DECIDE`, `ID_ALERTE`, ...) ;
+- patte EVALUE → EXPERIMENT_METRIC marquée en identification relative, ce que la cardinalité `(1,1)` affichait déjà sans que l'indicateur interne soit positionné ;
+- noms, types, positions et cardinalités inchangés.
+
+### 8.2 Contrôle des cardinalités
+
+Relevé des 22 pattes lues dans le fichier (mesuré) :
+
+| Association | Patte 1 | Patte 2 | Règle |
+|---|---|---|---|
+| FOURNIT | SOURCE_DONNEES 0,n | LOT_IMPORT 1,1 | RG1 |
+| CONTIENT | LOT_IMPORT 0,n | OBSERVATION 1,1 | RG3 |
+| MESURE | EQUIPEMENT 0,n | OBSERVATION 1,1 | RG4 |
+| SCORE | OBSERVATION 0,n | ANALYSE_MODELE 1,1 | RG5 |
+| PRODUIT | ANALYSE_MODELE 0,1 | ALERTE 1,1 | RG6 |
+| CONCERNE | EQUIPEMENT 0,n | ALERTE 1,1 | RG6b |
+| DECIDE (decide_le, commentaire) | UTILISATEUR 0,n | ALERTE 0,1 | RG7 |
+| OUVRE | ALERTE 0,n | INTERVENTION 0,1 | RG8 |
+| RESPONSABLE | UTILISATEUR 0,n | INTERVENTION 1,1 | RG8 |
+| CIBLE | EQUIPEMENT 0,n | INTERVENTION 1,1 | RG8 |
+| EVALUE | EXPERIMENT_RUN 1,n | EXPERIMENT_METRIC (1,1) relatif | RG10 |
+
+Les 22 cardinalités sont conformes aux règles RG1 à RG10 ; aucune n'a été modifiée. La validation indépendante reste à faire par Elias.
+
+### 8.3 Génération dans JMerise
+
+JMerise 0.6.3 (version étudiante), MCD ouvert depuis `docs/jmerise/RCS41_MCD_RoboCare.mcd` :
+
+1. Merise > Vérifier le MCD : **« le MCD est Correct »** ;
+2. Merise > Convertir le MCD (F9) : MLD et script SQL générés ;
+3. export image du MLD.
+
+Fichiers produits :
+
+| Fichier | Contenu |
+|---|---|
+| `docs/jmerise/RCS41_MLD_RoboCare.png` | export image JMerise (8 tables sur 11 : la version étudiante coupe l'image à 1200 × 1200 px) |
+| `docs/jmerise/RCS41_MLD_RoboCare_suite_audit.jpg` | capture d'écran de la table AUDIT dans la fenêtre MLD |
+| `docs/jmerise/RCS41_MLD_RoboCare_suite_experiment.jpg` | capture d'écran de EXPERIMENT_RUN et EXPERIMENT_METRIC dans la fenêtre MLD |
+| `docs/jmerise/RCS41_MLD_RoboCare_jmerise_mysql.sql` | script SQL généré par JMerise (dialecte MySQL par défaut), **tronqué par la version étudiante après la 6e table** |
+
+### 8.4 MLD généré comparé à la grille (section 2)
+
+| Table générée | Clé primaire | Clés étrangères générées | Conforme à la section 2 |
+|---|---|---|---|
+| SOURCE_DONNEES | id_source | — | Oui |
+| LOT_IMPORT | id_lot | id_source | Oui |
+| OBSERVATION | id_observation | id_lot, id_equipement | Oui |
+| EQUIPEMENT | id_equipement | — | Oui |
+| ANALYSE_MODELE | id_analyse | id_observation | Oui |
+| ALERTE | id_alerte | id_analyse, id_equipement, id_utilisateur ; decide_le et commentaire migrés depuis DECIDE | Oui |
+| UTILISATEUR | id_utilisateur | — | Oui |
+| INTERVENTION | id_intervention | id_alerte, id_utilisateur, id_equipement | Oui |
+| AUDIT | id_audit | — | Oui |
+| EXPERIMENT_RUN | id_run | — | Oui |
+| EXPERIMENT_METRIC | (id_run, nom, split) | id_run (dans la clé) | Oui |
+
+Bilan mesuré : **11 tables et 11 clés étrangères** dans le MLD JMerise, identiques à la grille documentaire.
+
+### 8.5 MLD généré comparé au SQL SQLite et PostgreSQL
+
+| Contrôle | MLD JMerise | `sql/001_init_schema.sql` (SQLite) | `sql/postgresql/001_init_schema.pg.sql` |
+|---|---|---|---|
+| Nombre de tables | 11 | 11 | 11 |
+| Nombre de clés étrangères | 11 | 11 | 11 |
+| Clé composée EXPERIMENT_METRIC | (id_run, nom, split) | `PRIMARY KEY (run_id, nom, split)` | idem |
+| ALERTE → ANALYSE_MODELE | FK id_analyse | `analyse_id NOT NULL UNIQUE` | idem |
+| ALERTE → UTILISATEUR (DECIDE 0,1) | FK id_utilisateur | `decide_par` nullable | idem |
+| INTERVENTION → ALERTE (OUVRE 0,1) | FK id_alerte | `alerte_id` nullable | idem |
+| LOT_IMPORT → SOURCE_DONNEES | `id_source ... NOT NULL` (lu dans le SQL JMerise) | `source_id NOT NULL` | idem |
+
+Correspondance des noms : voir section 4 (`id_<entité>` → `id`, FK `id_<entité>` → `<entité>_id`, `id_utilisateur` → `decide_par` dans ALERTE et `responsable_id` dans INTERVENTION). La parité SQLite / PostgreSQL elle-même est contrôlée par `tools/rcs41_schema_parity.py` (section 7).
+
+Ajouts physiques présents dans le SQL mais absents du MLD, attendus car hors du formalisme Merise : `UNIQUE(sha256)`, `UNIQUE(equipement_id, cle_source)`, `UNIQUE(observation_id, model_version)`, `UNIQUE(analyse_id)`, CHECK de domaines, triggers de cohérence équipement. Écarts conceptuels déjà listés en section 4 (RG6, RG7, RG8, RG10, audit append-only) : inchangés.
+
+### 8.6 Limites
+
+- L'optionalité (NOT NULL) des FK n'apparaît pas sur l'image du MLD, et le script SQL JMerise est coupé après LOT_IMPORT : pour ALERTE et INTERVENTION, la nullabilité est déduite des cardinalités 0,1 (règle 2 de la section 1), pas lue dans un export JMerise.
+- Le script JMerise est en dialecte MySQL (`ENGINE=InnoDB`, `TINYINT(1)`) : il sert de preuve de génération, pas de schéma à exécuter.
+- À faire par Elias : contrôle visuel des cardinalités et du MLD. À faire par Aminata : reprise des critères d'acceptation RCS-42.
