@@ -44,6 +44,25 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.call("/api/me",Role.CLINICAL)[1]["role"],"clinical_staff")
         self.assertEqual(self.call("/api/advance",Role.CLINICAL,{"resource_id":"DEMO-INCIDENT","action":"validate","role":"biomedical_manager"})[0],400)
         self.assertEqual(self.advance(Role.CLINICAL,"validate")[0],403)
+    def test_admin_directory_and_revocation(self):
+        self.assertEqual(self.call("/api/accounts")[0],401)
+        for role in Role:
+            if role != Role.ADMIN:
+                self.assertEqual(self.call("/api/accounts",role)[0],403)
+                self.assertEqual(self.call("/api/accounts",role,{"role":Role.FINANCE.value,"active":False})[0],403)
+        code, result = self.call("/api/accounts",Role.ADMIN)
+        self.assertEqual(code,200)
+        self.assertEqual(len(result["accounts"]),9)
+        self.assertTrue(all(set(a)=={"role","active","protected"} for a in result["accounts"]))
+        self.assertEqual(self.call("/api/accounts",Role.ADMIN,{"role":Role.ADMIN.value,"active":False})[0],403)
+        self.assertEqual(self.call("/api/accounts",Role.ADMIN,{"role":Role.FINANCE.value,"active":"false"})[0],400)
+        self.assertEqual(self.call("/api/accounts",Role.ADMIN,{"role":"invalid","active":False})[0],403)
+        self.assertEqual(self.call("/api/accounts",Role.ADMIN,{"role":Role.FINANCE.value,"active":False})[0],200)
+        self.assertEqual(self.call("/api/me",Role.FINANCE)[0],401)
+        self.assertEqual(self.call("/api/tasks",Role.FINANCE)[0],401)
+        self.assertEqual(self.call("/api/accounts",Role.ADMIN,{"role":Role.FINANCE.value,"active":True})[0],200)
+        self.assertEqual(self.call("/api/me",Role.FINANCE)[0],200)
+        self.assertEqual(self.call("/api/accounts",Role.ADMIN,{"role":Role.FINANCE.value,"active":False},HTTP_ORIGIN="https://external.example")[0],403)
     def test_workflow_http_contract(self):
         for role,action in [(Role.CLINICAL,"report"),(Role.TECHNICIAN,"qualify"),(Role.MANAGER,"validate"),(Role.TECHNICIAN,"record")]:
             code,r=self.advance(role,action)
