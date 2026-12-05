@@ -64,6 +64,50 @@ class APITests(unittest.TestCase):
         self.call("/api/accounts",Role.ADMIN,{"role":Role.FINANCE.value,"active":True})
         self.assertEqual(self.call("/api/me",token=token)[0],401)
         self.assertEqual(self.call("/api/sessions",Role.ADMIN)[1]["active_sessions"],0)
+    def test_invitation_registration_and_individual_revocation(self):
+        for role in Role:
+            if role!=Role.ADMIN:
+                self.assertEqual(self.call("/api/invitations",role,{"role":Role.OPERATOR.value})[0],403)
+        for role in (Role.ADMIN,Role.SUPPLIER):
+            self.assertEqual(self.call("/api/invitations",Role.ADMIN,{"role":role.value})[0],403)
+        self.assertEqual(self.call("/api/register",body={"invitation":"wrong"})[0],403)
+        self.assertEqual(self.call("/api/invitations",Role.ADMIN,{"role":"invalid"})[0],400)
+        code, invitation=self.call("/api/invitations",Role.ADMIN,{"role":Role.OPERATOR.value})
+        self.assertEqual(code,201)
+        self.assertEqual(invitation["expires_in"],600)
+        self.assertEqual(self.call("/api/register",body={"invitation":invitation["invitation"],"role":Role.ADMIN.value})[0],400)
+        code, registered=self.call("/api/register",body={"invitation":invitation["invitation"]})
+        self.assertEqual(code,201)
+        self.assertEqual(registered["role"],Role.OPERATOR.value)
+        self.assertEqual(self.call("/api/register",body={"invitation":invitation["invitation"]})[0],403)
+        account,credential=registered["account"],registered["bootstrap_token"]
+        self.assertTrue(account.startswith("DEMO-NEW-"))
+        self.assertEqual(self.call("/api/me",token=credential)[1]["role"],Role.OPERATOR.value)
+        self.assertEqual(self.call("/api/registered-accounts",token=credential)[0],403)
+        self.assertEqual(self.call("/api/advance",token=credential,body={"resource_id":"DEMO-INCIDENT","action":"validate"})[0],403)
+        code, opened=self.call("/api/session",token=credential,REQUEST_METHOD="POST")
+        self.assertEqual(code,200)
+        session=opened["session_token"]
+        code, directory=self.call("/api/registered-accounts",Role.ADMIN)
+        self.assertEqual(code,200)
+        self.assertEqual(directory["accounts"],[{"account":account,"role":Role.OPERATOR.value,"active":True}])
+        self.assertNotIn(credential,json.dumps(directory))
+        self.assertNotIn(session,json.dumps(self.call("/api/sessions",Role.ADMIN)[1]))
+        self.assertEqual(self.call("/api/registered-accounts",Role.ADMIN,{"account":account,"active":False})[0],200)
+        self.assertEqual(self.call("/api/me",token=session)[0],401)
+        self.assertEqual(self.call("/api/me",token=credential)[0],401)
+        self.assertEqual(self.call("/api/me",Role.OPERATOR)[0],200)
+        self.assertEqual(self.call("/api/registered-accounts",Role.ADMIN,{"account":account,"active":True})[0],200)
+        self.assertEqual(self.call("/api/me",token=session)[0],401)
+        self.assertEqual(self.call("/api/me",token=credential)[0],200)
+    def test_invitation_expiry_and_origin(self):
+        from unittest.mock import patch
+        with patch("rcs.demo_api.time.monotonic",return_value=1000):
+            code, invitation=self.call("/api/invitations",Role.ADMIN,{"role":Role.CLINICAL.value})
+        self.assertEqual(code,201)
+        with patch("rcs.demo_api.time.monotonic",return_value=1601):
+            self.assertEqual(self.call("/api/register",body={"invitation":invitation["invitation"]})[0],403)
+        self.assertEqual(self.call("/api/register",body={"invitation":"x"},HTTP_ORIGIN="https://external.example")[0],403)
     def test_admin_directory_and_revocation(self):
         self.assertEqual(self.call("/api/accounts")[0],401)
         for role in Role:
