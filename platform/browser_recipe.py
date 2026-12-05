@@ -21,19 +21,38 @@ async def main():
         await page.goto("http://127.0.0.1:8000/")
         await page.get_by_role("link",name="Ouvrir la plateforme interactive ↗").click()
         await page.wait_for_url("**/platform/")
-        await page.get_by_role("heading",name="Connexion",exact=True).wait_for()
+        await page.goto("http://127.0.0.1:8000/platform/?utm_source=chatgpt.com")
+        await page.locator("html[data-portal-ready=v5]").wait_for()
         assert await page.locator("#workspace").is_hidden()
+        assert await page.locator("#access-screen").evaluate("(e)=>getComputedStyle(e).display")=="grid"
+        assert await page.locator("#background-ct svg").count()==1
         await page.screenshot(path=str(out/"16_connexion.png"),full_page=True)
+        async def login(name):
+            if await page.locator("#workspace").is_visible():
+                await page.locator("#logout").click()
+            await page.locator("#login-name").fill(name)
+            await page.locator("#login-password").fill("RoboCareDemo2026!")
+            await page.locator("#login-button").click()
+            await page.locator("#workspace").wait_for(state="visible")
+        await page.locator("#login-name").fill("admin")
+        await page.locator("#login-password").fill("wrong-demo-password")
+        await page.locator("#login-button").click()
+        await page.get_by_text("Identifiant ou mot de passe incorrect, ou compte suspendu.",exact=True).wait_for()
+        await login("admin")
+        await page.locator("[data-module=admin]").click()
+        await page.get_by_role("heading",name="Journal des sessions").wait_for()
+        await page.locator("#logout").click()
         await page.get_by_role("button",name="Créer un compte de démonstration").click()
         assert await page.locator("#signup-role option[value=it_admin]").count()==0
+        await page.locator("#signup-name").fill("manip-demo")
         await page.locator("#signup-role").select_option("operator")
+        await page.locator("#signup-password").fill("RoboCareDemo2026!")
         await page.get_by_role("button",name="Créer mon espace").click()
-        await page.get_by_text("SIM-NEW-001",exact=True).wait_for()
+        await page.get_by_text("manip-demo · SIM-NEW-001",exact=True).wait_for()
         assert await page.locator("[data-module=admin]").count()==0
-        await page.get_by_role("button",name="Se déconnecter").click()
-        assert await page.locator("#workspace").is_hidden()
-        await page.locator("#login-account").select_option(label="Responsable biomédical · SIM-USR-02")
-        await page.get_by_role("button",name="Se connecter",exact=True).click()
+        await page.locator("#logout").click()
+        await login("manip-demo")
+        await login("responsable")
         await page.get_by_role("heading",name="Vue d’ensemble",exact=True).wait_for()
         await page.wait_for_function("Boolean(navigator.serviceWorker.controller)",timeout=30000)
         manifest=await (await page.request.get("http://127.0.0.1:8000/platform/manifest.webmanifest")).json()
@@ -45,9 +64,10 @@ async def main():
           if(own.length!==1)throw Error('cache scope');
           return (await (await caches.open(own[0])).keys()).map(r=>new URL(r.url).pathname).sort();
         }""")
-        assert len(cache_paths)==12 and all(x.startswith("/platform/") for x in cache_paths),cache_paths
+        assert len(cache_paths)==8 and all(x.startswith("/platform/") for x in cache_paths),cache_paths
         async def view(role,module):
-            await page.locator("#role").select_option(role)
+            names={"it_admin":"admin","biomedical_manager":"responsable","biomedical_technician":"technicien","clinical_staff":"medecin","operator":"manipulateur","midwife":"sage-femme","finance":"finance","procurement":"achats","supplier":"fournisseur"}
+            await login(names[role])
             await page.locator("[data-module='"+module+"']").click()
         async def shot(name):
             await page.screenshot(path=str(out/(name+".png")),full_page=True)
@@ -105,7 +125,7 @@ async def main():
         await shot("09_finops")
         await view("it_admin","admin")
         await page.get_by_role("heading",name="Journal des sessions").wait_for()
-        await page.get_by_text("SIM-NEW-001",exact=True).first.wait_for()
+        await page.get_by_text("SIM-NEW-001",exact=False).first.wait_for()
         await page.locator("#account-search").fill("Finance")
         await page.get_by_role("button",name="Suspendre Finance / direction").click()
         assert await page.locator("#role option[value=finance]").is_disabled()
@@ -130,13 +150,15 @@ async def main():
         await page.locator("#viewer-device").select_option("SIM-006")
         await page.get_by_role("img",name="Vue 3D schématique de Pompe à perfusion").wait_for()
         await shot("14_mobile_3d")
-        # A browser-controlled offline reload, not merely a CSS preview.
+        # A browser-controlled offline reload of the canonical URL.
+        await page.goto("http://127.0.0.1:8000/platform/")
+        await page.locator("html[data-portal-ready=v5]").wait_for()
         await page.context.set_offline(True)
         try:
             await page.reload(wait_until="load")
             await page.get_by_role("heading",name="Connexion",exact=True).wait_for()
             assert await page.locator("#workspace").is_hidden()
-            await page.get_by_role("button",name="Se connecter",exact=True).click()
+            await login("responsable")
             await page.get_by_role("heading",name="Vue d’ensemble",exact=True).wait_for()
             await page.get_by_text("Hors ligne — démonstration locale",exact=True).wait_for()
             await view("biomedical_manager","fleet")
@@ -150,7 +172,7 @@ async def main():
         assert not errors,errors
         assert not external,external
         await browser.close()
-    report={"scope":"public_static_synthetic_prototype","result":"PASS","screenshots":17,"mimii_playback_metadata":True,"session_lifecycle":True,"dataset_catalog":True,"verified_log_aggregate":True,"workflow_transitions":8,"legacy_entry_points_verified":True,"pwa_manifest":True,"offline_reload":True,"offline_cache_paths":cache_paths,"state_not_persisted":True,"interactive_3d_rotation":True,"simulated_account_suspension":True,"tablet_and_mobile":True,"browser_errors":0,"external_requests":0,"local_blob_requests":len(local_blobs),"limitations":"No real authentication, model inference, clinical telemetry or purchases"}
+    report={"scope":"public_static_synthetic_prototype","result":"PASS","screenshots":17,"mimii_playback_metadata":True,"session_lifecycle":True,"credential_form":True,"invalid_password_rejected":True,"admin_login":True,"query_url_verified":True,"css_loaded":True,"dataset_catalog":True,"verified_log_aggregate":True,"workflow_transitions":8,"legacy_entry_points_verified":True,"pwa_manifest":True,"offline_reload":True,"offline_cache_paths":cache_paths,"state_not_persisted":True,"interactive_3d_rotation":True,"simulated_account_suspension":True,"tablet_and_mobile":True,"browser_errors":0,"external_requests":0,"local_blob_requests":len(local_blobs),"limitations":"No real authentication, model inference, clinical telemetry or purchases"}
     (out/"report.json").write_text(json.dumps(report,indent=2))
     print(json.dumps(report))
 asyncio.run(main())

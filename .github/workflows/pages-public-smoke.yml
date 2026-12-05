@@ -8,19 +8,47 @@ permissions:
 jobs:
   public-smoke:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
-      - name: Verify the historical and current public URLs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Verify the actual HTTPS site and release assets
         shell: bash
         run: |
           set -eu
           base="https://gemimaondele.github.io/Generative-ai-and-diffusion-models-project"
           for attempt in $(seq 1 36); do
-            if curl -fsS --max-time 10 "$base/" -o /tmp/rcs-index.html && curl -fsS --max-time 10 "$base/platform/" -o /tmp/rcs-platform.html && curl -fsS --max-time 10 "$base/platform/catalog.mjs" -o /tmp/rcs-catalog.mjs && curl -fsS --max-time 10 "$base/platform/mimii_samples.mjs" -o /tmp/rcs-mimii.mjs && grep -q 'b11f0108f9f0a8fd7cae63ad030fecc3adcd06b0a1b99e9bb681f640aeabeb79' /tmp/rcs-mimii.mjs && grep -q 'login-button' /tmp/rcs-platform.html && grep -q '08f7fd73e8cc48ad3fa6a6a7ae97a726a6e66634' /tmp/rcs-catalog.mjs; then
-              echo "PASS: public URLs and expected release assets verified over HTTPS."
+            if curl -fsS --max-time 10 "$base/" -o /tmp/rcs-index.html && curl -fsS --max-time 10 "$base/platform/?utm_source=chatgpt.com&v=5" -o /tmp/rcs-platform.html && grep -q 'portal-v5.js' /tmp/rcs-platform.html && curl -fsS --max-time 10 "$base/platform/portal-v5.css" -o /tmp/rcs-style.css && curl -fsS --max-time 15 "$base/platform/portal-v5.js" -o /tmp/rcs-app.js && grep -q 'float-equipment' /tmp/rcs-style.css && grep -q 'RoboCareDemo2026!' /tmp/rcs-app.js; then
+              echo "PASS: public release assets fetched over HTTPS."
               exit 0
             fi
             sleep 10
           done
-          echo "Public release not verified; check Pages deployment or visibility."
           exit 1
+      - name: Real browser — verify styled login and administrator navigation
+        shell: bash
+        run: |
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright,expect
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              page=browser.new_page(viewport={"width":1440,"height":960})
+              errors=[]
+              page.on("pageerror",lambda e: errors.append(str(e)))
+              page.goto("https://gemimaondele.github.io/Generative-ai-and-diffusion-models-project/platform/?utm_source=chatgpt.com&v=5")
+              expect(page.locator("html")).to_have_attribute("data-portal-ready","v5",timeout=30000)
+              expect(page.locator("#access-screen")).to_have_css("display","grid")
+              expect(page.locator("#background-ct svg")).to_have_count(1)
+              page.locator("#login-name").fill("admin")
+              page.locator("#login-password").fill("RoboCareDemo2026!")
+              page.locator("#login-button").click()
+              expect(page.locator("#workspace")).to_be_visible()
+              page.locator("[data-module=admin]").click()
+              expect(page.get_by_role("heading",name="Journal des sessions")).to_be_visible()
+              assert not errors, errors
+              print("PASS: live HTTPS Chromium — CSS, JS, administrator login and session dashboard.")
+              browser.close()
+          PY

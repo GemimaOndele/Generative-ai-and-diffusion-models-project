@@ -2,14 +2,14 @@
    query strings, external URLs, API responses, accounts, or conversation state. */
 const root = new URL("./", self.location.href);
 const prefix = "rcs-public-console:" + root.pathname + ":";
-const cacheName = prefix + "2026-12-05-pwa4";
-const paths = ["./", "index.html", "platform.css", "app.mjs", "core.mjs",
-  "equipment3d.mjs", "mimii_samples.mjs", "catalog.mjs", "pwa.mjs", "manifest.webmanifest", "icon.svg", "icon-maskable.svg"];
+const cacheName = prefix + "2026-12-05-pwa5";
+const paths = ["./", "index.html", "portal-v5.css", "portal-v5.js", "pwa.mjs.js", "manifest.webmanifest", "icon.svg", "icon-maskable.svg"];
 const urls = new Set(paths.map(p => new URL(p, root).href));
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
     const cache = await caches.open(cacheName);
     await cache.addAll([...urls].map(url => new Request(url, {cache:"reload", credentials:"same-origin"})));
+    await self.skipWaiting();
   })());
 });
 self.addEventListener("activate", event => {
@@ -25,6 +25,7 @@ self.addEventListener("fetch", event => {
   if (request.method !== "GET" || !urls.has(request.url)) return;
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
+    if(request.mode==="navigate"){try{const response=await fetch(request,{cache:"no-cache"});if(response.ok)return response;}catch{}}
     const cached = await cache.match(request);
     if (cached) return cached;
     // Do not store runtime responses; only the explicitly versioned shell.
