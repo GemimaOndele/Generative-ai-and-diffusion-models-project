@@ -1,0 +1,121 @@
+"""Loopback-only synthetic MVP API; no hospital data or device control.
+
+Ephemeral demo credentials, not institutional IAM. Run as module; tokens are
+written to a private temporary directory outside the repository. Never deploy
+this HTTP demo server to a public network.
+"""
+from dataclasses import asdict
+import hashlib
+import json
+from pathlib import Path
+import secrets
+import tempfile
+from wsgiref.simple_server import make_server, WSGIRequestHandler
+
+from .access_policy import Principal, Role
+from .demo_workflow import DemoWorkflow
+from .data_preflight import inspect_batch
+from .ingestion import SOURCE_AI4I
+
+MAX_BODY = 2048
+UI = Path(__file__).with_name("ui") / "demo_roles.html"
+FIXTURE = {"UDI":"1","Type":"L","Air temperature [K]":"298",
+           "Process temperature [K]":"308","Rotational speed [rpm]":"1400",
+           "Torque [Nm]":"40","Tool wear [min]":"10","Machine failure":"0"}
+
+def digest(token):
+    return hashlib.sha256(token.encode("ascii")).hexdigest()
+
+def make_credentials():
+    """Generate fresh demo-only credentials; no client-supplied role claims."""
+    tokens, identities = {}, {}
+    for role in Role:
+        token = secrets.token_urlsafe(32)
+        tokens[role.value] = token
+        identity = "DEMO-SUPPLIER" if role == Role.SUPPLIER else "DEMO-" + role.value
+        identities[digest(token)] = Principal(identity, "DEMO", frozenset({"RAD"}), role)
+    return tokens, identities
+
+def make_app(identities, workflow=None):
+    workflow = workflow if workflow is not None else DemoWorkflow()
+    identities = dict(identities)
+    def app(env, start_response):
+        def reply(code, body, content_type="application/json; charset=utf-8"):
+            payload = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
+            start_response(code, [("Content-Type", content_type), ("Content-Length", str(len(payload))),
+                ("Cache-Control","no-store"), ("X-Content-Type-Options","nosniff"),
+                ("Referrer-Policy","no-referrer"), ("X-Frame-Options","DENY"),
+                ("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'")])
+            return [payload]
+        host = env.get("HTTP_HOST","")
+        if host not in {"127.0.0.1:8765","localhost:8765"}:
+            return reply("403 Forbidden", {"error":"host_denied"})
+        if env.get("REMOTE_ADDR") not in {"127.0.0.1","::1"}:
+            return reply("403 Forbidden", {"error":"loopback_only"})
+        if env.get("HTTP_ORIGIN") not in (None,"http://127.0.0.1:8765","http://localhost:8765"):
+            return reply("403 Forbidden", {"error":"origin_denied"})
+        path, method = env.get("PATH_INFO",""), env.get("REQUEST_METHOD","")
+        if env.get("QUERY_STRING"):
+            return reply("400 Bad Request", {"error":"query_not_allowed"})
+        if method == "GET" and path in {"/","/demo.js","/demo.css"}:
+            filename, ctype = {"/":(UI,"text/html"),"/demo.js":(UI.with_name("demo_roles.js"),"application/javascript"),"/demo.css":(UI.with_name("demo_roles.css"),"text/css")}[path]
+            return reply("200 OK",filename.read_bytes(),ctype+"; charset=utf-8")
+        auth = env.get("HTTP_AUTHORIZATION","")
+        if not auth.startswith("Bearer ") or len(auth) > 160:
+            return reply("401 Unauthorized", {"error":"authentication_required"})
+        try:
+            principal = identities.get(digest(auth[7:]))
+        except (UnicodeError, ValueError):
+            principal = None
+        if principal is None or principal.active is not True:
+            return reply("401 Unauthorized", {"error":"authentication_required"})
+        if method == "GET" and path == "/api/me":
+            return reply("200 OK", {"role":principal.role.value,"scope":"synthetic_demo_only"})
+        if method == "GET" and path == "/api/tasks":
+            return reply("200 OK", {"tasks":workflow.task_view(principal)})
+        if method == "GET" and path == "/api/quality":
+            if principal.role not in {Role.TECHNICIAN, Role.MANAGER} or principal.organisation != "DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            return reply("200 OK", inspect_batch([FIXTURE,dict(FIXTURE),{**FIXTURE,"Torque [Nm]":"invalid"}],SOURCE_AI4I))
+        if method == "POST" and path == "/api/advance":
+            if env.get("CONTENT_TYPE","").split(";")[0] != "application/json":
+                return reply("415 Unsupported Media Type", {"error":"json_required"})
+            try:
+                n=int(env.get("CONTENT_LENGTH",""))
+                if not 0 < n <= MAX_BODY:
+                    raise ValueError()
+                data=json.loads(env["wsgi.input"].read(n))
+                if not isinstance(data,dict) or set(data)!={"resource_id","action"} or any(not isinstance(v,str) or not 1<=len(v)<=80 for v in data.values()):
+                    raise ValueError()
+            except (ValueError,TypeError,UnicodeError):
+                return reply("400 Bad Request", {"error":"invalid_request"})
+            try:
+                event=workflow.advance(principal,data["resource_id"],data["action"])
+            except PermissionError:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            return reply("200 OK", {"event":asdict(event)})
+        return reply("404 Not Found", {"error":"not_found"})
+    return app
+
+class QuietHandler(WSGIRequestHandler):
+    def log_message(self, format, *args):
+        pass
+
+def main():
+    tokens, identities = make_credentials()
+    directory = Path(tempfile.mkdtemp(prefix="rcs-demo-"))
+    credentials = directory / "tokens.json"
+    with credentials.open("x", encoding="utf-8") as f:
+        credentials.chmod(0o600)
+        json.dump(tokens,f,indent=2)
+    print("DEMO SYNTHETIQUE — http://127.0.0.1:8765")
+    print("Jetons éphémères locaux (ne pas partager ni versionner) :",credentials)
+    try:
+        with make_server("127.0.0.1",8765,make_app(identities),handler_class=QuietHandler) as server:
+            server.serve_forever()
+    finally:
+        credentials.unlink(missing_ok=True)
+        directory.rmdir()
+
+if __name__=="__main__":
+    main()
