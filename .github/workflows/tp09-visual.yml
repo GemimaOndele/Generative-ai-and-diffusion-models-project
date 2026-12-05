@@ -21,7 +21,13 @@ jobs:
       - name: Acquire public AI4I CSV with pinned SHA-256
         run: python scripts/download_ai4i.py
       - run: python scripts/run_rcs_mvp.py --prepare-only
+      - name: Acquire and decode original audiovisual research candidate
+        run: |
+          command -v ffprobe && command -v ffmpeg
+          python scripts/acquire_rcs_av.py --out "$RUNNER_TEMP/rcs-av" --report artifacts/rcs-av-provenance.json
       - run: python scripts/demo_platform_browser.py
+        env:
+          RCS_AV_FILE: ${{ runner.temp }}/rcs-av/AV-CNC-01.webm
       - uses: actions/upload-artifact@v4
         with:
           name: rcs-platform-visual
