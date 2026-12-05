@@ -4,10 +4,10 @@ Pilote : Omar · binôme : Ayoub · revue des critères : Aminata. Dépendance d
 
 ## État réel des livrables
 
-- **SQL V1 SQLite** : `sql/001_init_schema.sql`, migration fusionnée dans `main` via la PR [#19](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/pull/19) le 24/11/2026. Elle est appliquée par `src/rcs/db.py` et enregistrée dans `schema_migrations`.
+- **SQL V1 SQLite** : `sql/001_init_schema.sql`, migration fusionnée dans `main` via la PR [#19](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/pull/19) le 24/11/2026. La migration additive `sql/002_text_primary_keys_not_null.sql` complète le schéma sans modifier l'historique de 001. Les deux sont appliquées par `src/rcs/db.py` et enregistrées dans `schema_migrations`.
 - **MLD décrit ici** : transcription documentaire du modèle relationnel, utile pour la revue. Ce n'est pas la preuve d'un MLD exporté par JMerise.
 - **Génération JMerise** : reste à produire et à joindre par Omar. Il faudra comparer le résultat réellement généré au SQL canonique de la PR #19.
-- **Tests** : neuf fonctions dans `tests/test_rcs42_sql.py`, exécutées par `.github/workflows/rcs42-sql.yml`. Le résultat CI historique vérifié est le run [#137](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/45982537840), terminé avec succès le 27/11/2026. Le présent correctif renforce le test des clés étrangères et ajoute deux cas ciblés sur les contraintes UNIQUE ; son résultat CI devra être vérifié avant fusion.
+- **Tests** : dix fonctions dans `tests/test_rcs42_sql.py`, exécutées par `.github/workflows/rcs42-sql.yml`. Le run CI de la PR #54 (avant la migration 002) était vert ; la version incluant 002 doit repasser la CI avant fusion. Les tests couvrent les clés étrangères, les contraintes UNIQUE et le rejet des identifiants NULL.
 
 La fusion du SQL ne signifie donc pas que le ticket RCS-42 est entièrement accepté : la preuve de génération JMerise et la comparaison MLD/SQL restent attendues.
 
@@ -56,7 +56,7 @@ Ne pas modifier rétroactivement `001_init_schema.sql`, déjà appliquée et ver
 
 ## 5. Migrations et exécution des tests
 
-Les migrations sont chargées dans l'ordre depuis `sql/NNN_*.sql`. `connect()` active `PRAGMA foreign_keys = ON` après application des migrations. La suite RCS-42 est lancée par :
+Les migrations sont chargées dans l'ordre depuis `sql/NNN_*.sql` : `001_init_schema.sql`, puis `002_text_primary_keys_not_null.sql`. `connect()` active `PRAGMA foreign_keys = ON` après application des migrations. La suite RCS-42 est lancée par :
 
 ```bash
 python -m pytest -q tests/test_rcs42_sql.py
