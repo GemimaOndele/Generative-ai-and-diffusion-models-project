@@ -14,15 +14,12 @@ async def main():
             elif not r.url.startswith("http://127.0.0.1:8000/"):
                 external.append(r.url)
         page.on("request",audit_request)
-        await page.goto("http://127.0.0.1:8000/monitoring/")
-        await page.get_by_role("link",name="Ouvrir la plateforme interactive RoboCare Sentinel →").click()
-        await page.wait_for_url("**/platform/")
-        # Both historical entry points lead to the same console.
-        await page.goto("http://127.0.0.1:8000/")
-        await page.get_by_role("link",name="Ouvrir la plateforme interactive ↗").click()
-        await page.wait_for_url("**/platform/")
+        for entry in ("http://127.0.0.1:8000/monitoring/","http://127.0.0.1:8000/"):
+            await page.goto(entry)
+            await page.wait_for_url("**/platform/")
+            await page.locator("html[data-portal-ready=v6]").wait_for()
         await page.goto("http://127.0.0.1:8000/platform/?utm_source=chatgpt.com")
-        await page.locator("html[data-portal-ready=v5]").wait_for()
+        await page.locator("html[data-portal-ready=v6]").wait_for()
         assert await page.locator("#workspace").is_hidden()
         assert await page.locator("#access-screen").evaluate("(e)=>getComputedStyle(e).display")=="grid"
         assert await page.locator("#background-ct svg").count()==1
@@ -89,6 +86,12 @@ async def main():
         await page.get_by_text("Scénario T4",exact=True).wait_for(timeout=10000)
         await page.get_by_role("button",name="Mettre en pause le flux fictif").click()
         await page.get_by_role("img",name="Série d’indices synthétiques").wait_for()
+        await page.get_by_role("heading",name="Inspection audiovisuelle — vidéo et son synchronisés").wait_for()
+        assert await page.locator("#av-file").get_attribute("accept")=="video/mp4,video/webm,video/ogg"
+        await page.locator("#av-brand").fill("Marque à vérifier")
+        await page.locator("#av-model").fill("ND")
+        await page.get_by_role("button",name="Retirer la vidéo").click()
+        assert await page.locator("#av-brand").input_value()==""
         await page.get_by_role("button",name="Charger les enregistrements MIMII").click()
         await page.wait_for_function("document.querySelectorAll('.real-audio-list audio').length === 2 && Array.from(document.querySelectorAll('.real-audio-list audio')).every(a=>a.readyState>=1 && Math.abs(a.duration-10)<0.01)")
         await shot("17_mimii")
@@ -152,7 +155,7 @@ async def main():
         await shot("14_mobile_3d")
         # A browser-controlled offline reload of the canonical URL.
         await page.goto("http://127.0.0.1:8000/platform/")
-        await page.locator("html[data-portal-ready=v5]").wait_for()
+        await page.locator("html[data-portal-ready=v6]").wait_for()
         await page.context.set_offline(True)
         try:
             await page.reload(wait_until="load")
@@ -172,7 +175,7 @@ async def main():
         assert not errors,errors
         assert not external,external
         await browser.close()
-    report={"scope":"public_static_synthetic_prototype","result":"PASS","screenshots":17,"mimii_playback_metadata":True,"session_lifecycle":True,"credential_form":True,"invalid_password_rejected":True,"admin_login":True,"query_url_verified":True,"css_loaded":True,"dataset_catalog":True,"verified_log_aggregate":True,"workflow_transitions":8,"legacy_entry_points_verified":True,"pwa_manifest":True,"offline_reload":True,"offline_cache_paths":cache_paths,"state_not_persisted":True,"interactive_3d_rotation":True,"simulated_account_suspension":True,"tablet_and_mobile":True,"browser_errors":0,"external_requests":0,"local_blob_requests":len(local_blobs),"limitations":"No real authentication, model inference, clinical telemetry or purchases"}
+    report={"scope":"public_static_synthetic_prototype","result":"PASS","screenshots":17,"mimii_playback_metadata":True,"session_lifecycle":True,"credential_form":True,"single_portal":True,"av_review_form":True,"invalid_password_rejected":True,"admin_login":True,"query_url_verified":True,"css_loaded":True,"dataset_catalog":True,"verified_log_aggregate":True,"workflow_transitions":8,"legacy_entry_points_verified":True,"pwa_manifest":True,"offline_reload":True,"offline_cache_paths":cache_paths,"state_not_persisted":True,"interactive_3d_rotation":True,"simulated_account_suspension":True,"tablet_and_mobile":True,"browser_errors":0,"external_requests":0,"local_blob_requests":len(local_blobs),"limitations":"No real authentication, model inference, clinical telemetry or purchases"}
     (out/"report.json").write_text(json.dumps(report,indent=2))
     print(json.dumps(report))
 asyncio.run(main())
