@@ -3,6 +3,7 @@ let token = "";
 let generation = 0;
 const el = id => document.getElementById(id);
 const roleNames = {clinical_staff:"Médecin",operator:"Manipulateur",midwife:"Sage-femme",biomedical_technician:"Technicien biomédical",biomedical_manager:"Responsable biomédical",finance:"Finance",procurement:"Achats",supplier:"Fournisseur",it_admin:"Administrateur IT"};
+const roleDescriptions={clinical_staff:'Consulte les équipements et signale les incidents.',operator:'Signale les anomalies observées.',midwife:'Signale les incidents de son périmètre.',biomedical_technician:'Qualifie les incidents et consigne les interventions.',biomedical_manager:'Supervise le parc et valide techniquement les dossiers.',finance:'Valide les propositions financières.',procurement:'Gère les demandes de devis.',supplier:'Répond aux devis attribués.',it_admin:'Administre les comptes, sessions et paramètres, sans validation métier.'};
 const actions = {report:"Signaler",qualify:"Qualifier",validate:"Valider techniquement",record:"Enregistrer l'intervention",propose:"Approuver la proposition technique",financial_approve:"Valider le budget",request_quote:"Demander un devis",submit:"Soumettre le devis"};
 async function request(path, data, session=token, method=null) {
   const options={headers:{Authorization:"Bearer "+session},cache:"no-store"};
@@ -13,7 +14,7 @@ async function request(path, data, session=token, method=null) {
   return response.json();
 }
 function clearSession(){
-  generation++;el("account-panel").hidden=true;el("account-list").replaceChildren();el("account-status").textContent="";el("session-metrics").textContent="";el("session-log").textContent="";token="";el("token").value="";el("identity").textContent="Non connecté";
+  generation++;el("workspace").hidden=true;el("role-description").textContent="";el("registered-list").replaceChildren();el("invite-code").value="";el("invite-output").hidden=true;el("invite-status").textContent="";el("invitation").value="";el("new-credential").value="";el("credential-panel").hidden=true;el("registration-status").textContent="";el("account-panel").hidden=true;el("account-list").replaceChildren();el("account-status").textContent="";el("session-metrics").textContent="";el("session-log").textContent="";token="";el("token").value="";el("identity").textContent="Non connecté";
   el("tasks").replaceChildren();el("status").textContent="";el("result").textContent="";el("quality").disabled=true;el("monitor").disabled=true;el("probe").disabled=true;el("metrics").replaceChildren();el("traces").textContent="";el("multimodal").disabled=true;el("lake-status").textContent="Gris — données non consultées";el("lake-metrics").replaceChildren();el("lake-proof").textContent="";el("sources").disabled=true;el("sources-table").replaceChildren();el("ai4i").disabled=true;el("ai4i-metrics").textContent="";el("ai4i-table").replaceChildren();el("ai4i-proof").textContent="";
 }
 async function refresh(g){
@@ -49,15 +50,24 @@ el("login").addEventListener("click",async()=>{
     const me=await request("/api/me");
     if(g!==generation)return;
     el("identity").textContent=roleNames[me.role]||me.role;
+    el("role-description").textContent=roleDescriptions[me.role]||"";
+    el("workspace").hidden=false;
     el("quality").disabled=!["biomedical_technician","biomedical_manager"].includes(me.role);
     el("monitor").disabled=!["it_admin","biomedical_manager"].includes(me.role);
     el("probe").disabled=el("monitor").disabled;
     el("multimodal").disabled=el("quality").disabled;
     el("sources").disabled=el("ai4i").disabled=![ "biomedical_technician","biomedical_manager","it_admin"].includes(me.role);
     el("account-panel").hidden=me.role!=="it_admin";
+    el("nav-admin").hidden=el("account-panel").hidden;
+    el("data-panel").hidden=el("sources").disabled;
+    el("nav-data").hidden=el("data-panel").hidden;
+    el("quality-panel").hidden=el("quality").disabled;
+    el("lake-panel").hidden=el("multimodal").disabled;
+    el("monitor-panel").hidden=el("monitor").disabled;
+    el("nav-monitor").hidden=el("monitor-panel").hidden;
     if(me.role==="it_admin")await showAccounts(g);
     await refresh(g);
-  }catch(e){if(g===generation){clearSession();el("status").textContent=e.message;}}
+  }catch(e){if(g===generation){const failed=token;clearSession();if(failed)request("/api/session",null,failed,"DELETE").catch(()=>{});el("status").textContent=e.message;}}
 });
 el("logout").addEventListener("click",()=>{const old=token;clearSession();if(old)request("/api/session",null,old,"DELETE").catch(()=>{});});
 el("quality").addEventListener("click",async()=>{
@@ -102,7 +112,7 @@ el("multimodal").addEventListener("click",async()=>{
 
 async function showAccounts(g){
   try{
-    const [r,s]=await Promise.all([request("/api/accounts"),request("/api/sessions")]);if(g!==generation)return;
+    const [r,s,registered]=await Promise.all([request("/api/accounts"),request("/api/sessions"),request("/api/registered-accounts")]);if(g!==generation)return;
     el("session-metrics").textContent="Sessions actives : "+s.active_sessions+" · événements : "+s.events.length;
     el("session-log").textContent=JSON.stringify(s.events,null,2);
     const root=el("account-list");root.replaceChildren();
@@ -118,6 +128,15 @@ async function showAccounts(g){
         catch(e){if(g===generation){el("account-status").textContent=e.message;b.disabled=false;}}
       });
       row.append(title,status,b);root.append(row);
+    }
+    const invitedRoot=el("registered-list");invitedRoot.replaceChildren();
+    if(!registered.accounts.length)invitedRoot.textContent="Aucun compte invité.";
+    for(const a of registered.accounts){
+      const row=document.createElement("article"),title=document.createElement("strong"),status=document.createElement("span"),b=document.createElement("button");
+      title.textContent=a.account+" · "+roleNames[a.role];status.textContent=a.active?"Actif":"Suspendu";b.textContent=a.active?"Suspendre":"Réactiver";
+      b.setAttribute("aria-label",b.textContent+" "+a.account);
+      b.addEventListener("click",async()=>{if(g!==generation)return;b.disabled=true;try{await request("/api/registered-accounts",{account:a.account,active:!a.active});if(g===generation)await showAccounts(g);}catch(e){if(g===generation){el("account-status").textContent=e.message;b.disabled=false;}}});
+      row.append(title,status,b);invitedRoot.append(row);
     }
   }catch(e){if(g===generation){el("account-list").replaceChildren();el("account-status").textContent=e.message;}}
 }
@@ -142,3 +161,16 @@ el("sources").addEventListener("click",async()=>{
   for(const s of r.sources){const row=document.createElement("article");const h=document.createElement("h3");h.textContent=s.name+" · "+s.modality;const p=document.createElement("p");p.textContent=s.status+" — "+s.volume+" — "+s.rights;row.append(h,p);if(s.url){const a=document.createElement("a");a.href=s.url;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Consulter la source";row.append(a)}root.append(row)}
  }catch(e){if(g===generation)root.textContent="Catalogue indisponible ou accès refusé."}
 });
+
+for(const [role,label] of Object.entries(roleNames)){if(["it_admin","supplier"].includes(role))continue;const o=document.createElement("option");o.value=role;o.textContent=label;el("invite-role").append(o);}
+el("create-invite").addEventListener("click",async()=>{
+ const g=generation;el("invite-code").value="";el("invite-output").hidden=true;el("invite-status").textContent="";
+ try{const r=await request("/api/invitations",{role:el("invite-role").value});if(g!==generation)return;el("invite-code").value=r.invitation;el("invite-output").hidden=false;el("invite-status").textContent="Invitation créée pour "+roleNames[r.role]+".";}catch(e){if(g===generation)el("invite-status").textContent=e.message;}
+});
+el("clear-invite").addEventListener("click",()=>{el("invite-code").value="";el("invite-output").hidden=true;});
+el("register").addEventListener("click",async()=>{
+ const g=generation,invitation=el("invitation").value.trim();el("invitation").value="";el("new-credential").value="";el("credential-panel").hidden=true;el("registration-status").textContent="Création en cours…";el("register").disabled=true;
+ try{const r=await request("/api/register",{invitation},"");if(g!==generation)return;el("new-credential").value=r.bootstrap_token;el("credential-panel").hidden=false;el("registration-status").textContent="Compte "+r.account+" créé · "+roleNames[r.role]+". Conservez le jeton localement.";}catch(e){if(g===generation)el("registration-status").textContent=e.message;}finally{el("register").disabled=false;}
+});
+el("use-credential").addEventListener("click",()=>{el("token").value=el("new-credential").value;el("new-credential").value="";el("credential-panel").hidden=true;el("token").focus();});
+el("clear-credential").addEventListener("click",()=>{el("new-credential").value="";el("credential-panel").hidden=true;});
