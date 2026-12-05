@@ -25,7 +25,10 @@ def history(db_path, equipment=None, status=None, limit=100):
            i.cree_le AS created_at, a.id AS alert_id, a.statut AS alert_status,
            a.gravite AS alert_severity, a.decide_le AS decision_at,
            u.role AS responsible_role, m.model_version, l.sha256 AS source_sha256,
-           s.id AS source_id
+           s.id AS source_id,
+           (SELECT max(au.horodatage) FROM audit au
+             WHERE au.cible='intervention:' || i.id
+               AND au.evenement='intervention_ouverte') AS opening_audit_at
       FROM intervention i
       JOIN equipement e ON e.id=i.equipement_id
       JOIN alerte a ON a.id=i.alerte_id AND a.equipement_id=i.equipement_id
