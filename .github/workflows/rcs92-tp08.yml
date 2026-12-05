@@ -1,0 +1,31 @@
+name: RCS-92 TP08 service contract
+on:
+  pull_request:
+    paths:
+      - 'src/tp08_service.py'
+      - 'scripts/tp08_smoke.py'
+      - 'tests/test_tp08_service.py'
+      - 'docs/60_rcs92_tp08_inference_contract.md'
+      - '.github/workflows/rcs92-tp08.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/tp08_service.py'
+      - 'scripts/tp08_smoke.py'
+      - 'tests/test_tp08_service.py'
+      - 'docs/60_rcs92_tp08_inference_contract.md'
+      - '.github/workflows/rcs92-tp08.yml'
+permissions:
+  contents: read
+jobs:
+  tp08-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Unit tests
+        run: python -m unittest discover -s tests -p 'test_tp08_service.py' -v
+      - name: Compile service and smoke probe
+        run: python -m py_compile src/tp08_service.py scripts/tp08_smoke.py
