@@ -44,3 +44,19 @@ Ouvrir http://127.0.0.1:8765 et utiliser le jeton du technicien indiqué dans le
 Tests ajoutés : 401 sans jeton, autorisations des neuf rôles, refus hors organisation/service, 405 pour écriture, refus d'origine externe, absence/corruption Bronze/Silver/Gold, restauration, lecture HTTP loopback réelle. Recette Chromium enrichie : lecture, affichage de quatre objets, refus de corruption, état gris, récupération, mobile 390 px, effacement à la transition de profil ; parcours métier et rollback précédents conservés. Les résultats d'exécution de ce nouveau SHA doivent être vérifiés dans la CI avant validation indépendante ; aucun PASS visuel présumé.
 
 La PR #57 reste la console publique statique, sans connexion au serveur local. La version authentifiée locale est l'incrément de #53. Pas de vidéo ni de données réelles ; aucun LLM ou DDPM n'est appelé par cette route ; l'intégration scientifique et l'hébergement distant restent hors de ce livrable.
+
+
+## Portail, sessions et registre des six modalités — 05/12/2026
+
+Prototype public #58 fusionné dans gh-pages (8c5c097) : écran de connexion, inscription de comptes fictifs, journal en mémoire, rôles expliqués, catalogue et preuve AI4I. Recette 47566985969 réussie. Aucune saisie d'identifiants personnels ou mot de passe ; ne pas assimiler ce portail statique à un IAM réel. URL historique conservée ; vérification HTTP publique encore distincte.
+
+MVP local #53 : les jetons d'amorçage locaux permettent au navigateur d'obtenir un jeton de session valable 30 minutes. POST /api/session ouvre, DELETE /api/session révoque ; /api/sessions est réservé à l'administrateur du périmètre DEMO/RAD. Suspension d'un compte révoque ses sessions ; aucun jeton dans le journal. Les anciens clients de test conservent les jetons d'amorçage : ce n'est pas une authentification institutionnelle ni un IAM prêt pour production. Annuaire limité à neuf comptes préconfigurés ; inscription dynamique côté serveur non livrée.
+
+Le catalogue public et `src/rcs/source_catalog.json` distinguent la source effectivement importée des références candidates : audio MIMII/MIMII DUE, image MedEquip30/MVTec AD, vidéo IPAD, logs Loghub, séquences NASA C-MAPSS, texte openFDA et corpus J2. Les données brutes candidates ne sont ni téléchargées ni redistribuées par cet incrément. Droits, contenu, anonymisation et représentativité restent à vérifier avant ingestion. AI4I synthétique industriel ne prouve aucune performance biomédicale.
+
+```bash
+python scripts/download_ai4i.py
+PYTHONPATH=src python -m rcs.demo_api --ai4i-csv data/raw/ai4i2020.csv
+```
+
+/api/ai4i lit uniquement le CSV exact (SHA-256 épinglé), calcule agrégats, labels et 12 observations numériques, sans mutation ni inférence ; /api/sources expose le registre aux techniciens, responsables et administrateurs DEMO/RAD. Fichier absent ou altéré : 503 ; accès non autorisé : 403 ; aucune chronologie fictive issue des identifiants AI4I. Les quatre fixtures multimodales antérieures restent isolées. La vidéo réelle, les logs de machines médicales, les sons et images acquis et le pipeline générique à six modalités restent des extensions à valider. La recette TP09 télécharge le CSV via le script déjà versionné et vérifie son affichage. Vérifier la CI du SHA final avant merge. Pas de nouvelle dépense ni donnée hospitalière.
