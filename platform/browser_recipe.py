@@ -88,6 +88,10 @@ async def main():
         await page.get_by_role("img",name="Série d’indices synthétiques").wait_for()
         await page.get_by_role("heading",name="Inspection audiovisuelle — vidéo et son synchronisés").wait_for()
         assert await page.locator("#av-file").get_attribute("accept")=="video/mp4,video/webm,video/ogg"
+        if os.environ.get("RCS_AV_FILE"):
+            await page.locator("#av-file").set_input_files(os.environ["RCS_AV_FILE"])
+            await page.wait_for_function("document.querySelector('.card video').videoWidth === 1280")
+            await page.get_by_text("Durée :",exact=False).filter(has_text="1280 × 720").wait_for()
         await page.locator("#av-brand").fill("Marque à vérifier")
         await page.locator("#av-model").fill("ND")
         await page.get_by_role("button",name="Retirer la vidéo").click()
@@ -175,7 +179,7 @@ async def main():
         assert not errors,errors
         assert not external,external
         await browser.close()
-    report={"scope":"public_static_synthetic_prototype","result":"PASS","screenshots":17,"mimii_playback_metadata":True,"session_lifecycle":True,"credential_form":True,"single_portal":True,"av_review_form":True,"invalid_password_rejected":True,"admin_login":True,"query_url_verified":True,"css_loaded":True,"dataset_catalog":True,"verified_log_aggregate":True,"workflow_transitions":8,"legacy_entry_points_verified":True,"pwa_manifest":True,"offline_reload":True,"offline_cache_paths":cache_paths,"state_not_persisted":True,"interactive_3d_rotation":True,"simulated_account_suspension":True,"tablet_and_mobile":True,"browser_errors":0,"external_requests":0,"local_blob_requests":len(local_blobs),"limitations":"No real authentication, model inference, clinical telemetry or purchases"}
+    report={"scope":"public_static_synthetic_prototype","result":"PASS","screenshots":17,"mimii_playback_metadata":True,"session_lifecycle":True,"credential_form":True,"single_portal":True,"av_review_form":True,"av_candidate_loaded":bool(os.environ.get("RCS_AV_FILE")),"invalid_password_rejected":True,"admin_login":True,"query_url_verified":True,"css_loaded":True,"dataset_catalog":True,"verified_log_aggregate":True,"workflow_transitions":8,"legacy_entry_points_verified":True,"pwa_manifest":True,"offline_reload":True,"offline_cache_paths":cache_paths,"state_not_persisted":True,"interactive_3d_rotation":True,"simulated_account_suspension":True,"tablet_and_mobile":True,"browser_errors":0,"external_requests":0,"local_blob_requests":len(local_blobs),"limitations":"No real authentication, model inference, clinical telemetry or purchases"}
     (out/"report.json").write_text(json.dumps(report,indent=2))
     print(json.dumps(report))
 asyncio.run(main())
