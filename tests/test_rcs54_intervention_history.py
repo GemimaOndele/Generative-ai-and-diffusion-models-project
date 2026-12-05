@@ -8,6 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from rcs.ui.intervention_history import history
+from rcs.ingestion import SOURCE_AI4I
 
 
 class HistoryTests(unittest.TestCase):
@@ -17,8 +18,8 @@ class HistoryTests(unittest.TestCase):
         self.db = Path(self.temp.name) / "poc.sqlite"
         with sqlite3.connect(self.db) as c:
             c.executescript((ROOT / "sql/001_init_schema.sql").read_text())
+            c.execute('INSERT INTO source_donnees VALUES (:id,:nom,:url,:licence,:categorie,:date_verif)', SOURCE_AI4I)
             c.executescript("""
-            INSERT INTO source_donnees VALUES ('S04','AI4I','fixture','fixture','substitut NON médical','2026-12-05');
             INSERT INTO source_donnees VALUES ('S99','other','fixture','fixture','non autorisé','2026-12-05');
             INSERT INTO lot_import VALUES (1,'S04','fixture','aaaaaaaa',1,1,0,0,'2026-12-05');
             INSERT INTO lot_import VALUES (2,'S99','fixture','bbbbbbbb',1,1,0,0,'2026-12-05');
@@ -69,6 +70,11 @@ class HistoryTests(unittest.TestCase):
         self.assertTrue(item["opening_audit_at"])
         self.assertNotIn("PRIVATE-FIXTURE", str(item))
         self.assertNotIn("responsable_id", item)
+
+    def test_wrong_source_metadata_excluded(self):
+        with sqlite3.connect(self.db) as c:
+            c.execute("UPDATE source_donnees SET licence='unknown' WHERE id='S04'")
+        self.assertEqual(history(self.db)["rows"], [])
 
     def test_bad_arguments(self):
         for kwargs in ({"limit": 0}, {"limit": True}, {"limit": 501}, {"status": "invalid"}, {"equipment": "MED-1"}):
