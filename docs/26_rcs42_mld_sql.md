@@ -6,10 +6,10 @@ Pilote : Omar · binôme : Ayoub · revue des critères : Aminata. Dépendance d
 
 - **SQL V1 SQLite** : `sql/001_init_schema.sql`, migration fusionnée dans `main` via la PR [#19](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/pull/19) le 24/11/2026. La migration additive `sql/002_text_primary_keys_not_null.sql` complète le schéma sans modifier l'historique de 001. Les deux sont appliquées par `src/rcs/db.py` et enregistrées dans `schema_migrations`.
 - **MLD décrit ici** : transcription documentaire du modèle relationnel, utile pour la revue. Ce n'est pas la preuve d'un MLD exporté par JMerise.
-- **Génération JMerise** : reste à produire et à joindre par Omar. Il faudra comparer le résultat réellement généré au SQL canonique de la PR #19.
-- **Tests** : seize fonctions dans `tests/test_rcs42_sql.py`, exécutées par `.github/workflows/rcs42-sql.yml`. La CI doit être verte sur le dernier commit de la PR #54 avant toute fusion ; un ancien run vert ne valide pas les commits ajoutés ensuite. Les tests couvrent les migrations, les clés étrangères des principales relations, les contraintes UNIQUE, les domaines CHECK, la cohérence inter-tables et le rejet des identifiants NULL. La couverture comprend aussi des cas ciblés pour les FK observation, analyse, alerte, intervention et métrique.
+- **Génération JMerise** : export et comparaison fournis dans la PR #18 (SHA 5379246). SQL MySQL partiel en raison de la version étudiante, captures complémentaires et section 8 de la comparaison ; revue Elias/Aminata attendue.
+- **Tests** : vingt cas de test dans `tests/test_rcs42_sql.py`, exécutées par `.github/workflows/rcs42-sql.yml`. La CI doit être verte sur le dernier commit de la PR #54 avant toute fusion ; un ancien run vert ne valide pas les commits ajoutés ensuite. Les tests couvrent les migrations, les clés étrangères des principales relations, les contraintes UNIQUE, les domaines CHECK, la cohérence inter-tables et le rejet des identifiants NULL. La couverture comprend aussi des cas ciblés pour les FK observation, analyse, alerte, intervention et métrique.
 
-La fusion du SQL ne signifie donc pas que le ticket RCS-42 est entièrement accepté : la preuve de génération JMerise et la comparaison MLD/SQL restent attendues.
+La fusion du SQL ne signifie donc pas que le ticket RCS-42 est entièrement accepté : la preuve de génération et la comparaison ont été déposées dans #18 ; leur revue reste attendue.
 
 ## 1. MLD documentaire (11 tables)
 
@@ -66,8 +66,8 @@ Le test des clés étrangères vérifie explicitement le réglage `PRAGMA foreig
 
 ## 6. Éléments attendus pour l'acceptation
 
-1. Omar joint le MLD réellement généré par JMerise à partir du MCD corrigé.
-2. Omar documente la comparaison MLD généré ↔ SQL canonique : tables, attributs, PK, FK, optionalité et écarts physiques.
+1. Omar a joint le MLD généré et les captures dans #18.
+2. Omar a documenté la comparaison dans la section 8 de docs/25b (PR #18). Les limites de l'export sont à prendre en compte.
 3. Elias confirme la cohérence du MCD/MLD et des cardinalités dans JMerise.
 4. Aminata vérifie les critères d'acceptation sur les preuves finales.
 5. La CI de cette proposition de correction doit être verte avant fusion.
