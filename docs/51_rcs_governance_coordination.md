@@ -47,3 +47,19 @@ Contrôle de la liste des utilisateurs assignables du projet RCS : les cinq memb
 Calendrier constaté : S0 actif (24–29/11), S1 futur (30/11–06/12), S2 futur (07–13/12), S3 futur (14–15/12). Objectif S3 actualisé dans Jira : marge 16–17/12 et soutenance 18/12 à 15h15–19h30. Proposition de régularisation : inventorier les tickets S0 non terminés, reporter explicitement ceux qui restent nécessaires vers le sprint approprié et acter les capacités ; ne pas falsifier la date de démarrage. Ayoub doit valider calendrier et périmètre avant changement des états. Réunion synchrone facultative, suivi asynchrone quotidien, revue à chaque livraison.
 
 RCS-13 : profils et scores déclarés sont déjà compilés. Pour la validation des niveaux encore ND, chaque membre confirme ses compétences maîtrisées et ses objectifs d'apprentissage ; ne pas déduire une note numérique d'une contribution GitHub. Les preuves techniques de la coordination incluent RCS-54 (API/permissions, tests et interface), RCS-38 (monitoring et qualité), RCS-26/27 (cartographie des données), RCS-69/81 (protocoles), RCS-95 (préparation TP08). Ces éléments justifient un profil qualitatif, pas une autoévaluation signée.
+
+
+## RCS-13 — preuves qualitatives de contribution et validation restante
+
+La contribution de coordination est documentée avec des liens vérifiables, sans transformer les contributions en notes d'autoévaluation :
+
+| Domaine | Preuve de réalisation | Niveau personnel |
+|---|---|---|
+| Jira / gouvernance | Affectations RCS, registre des décisions et dossier de coordination | ND — à déclarer |
+| Python / API / tests | [PR #53](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/pull/53), recette [47569271760](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47569271760) | ND — à déclarer |
+| Frontend / UX | PR #57 à #60 ; [prototype publié](https://gemimaondele.github.io/Generative-ai-and-diffusion-models-project/platform/) | ND — à déclarer |
+| Données / provenance | AI4I, Loghub agrégé, MIMII vérifié ; [preuve MVP](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47569271760) | ND — à déclarer |
+| FinOps / décision | Calculateur RCS-90 et scénarios hypothétiques, dossier RCS-95 | ND — à déclarer |
+| IA générative | Protocoles et intégration de préparation ; aucune inférence réelle revendiquée | ND — à déclarer |
+
+À valider par chacun des cinq membres : niveau 0–3 par compétence, objectif de progression, preuve et confirmation de la matrice. Aminata contrôle les critères. Ce complément termine la collecte des preuves disponibles de coordination, pas l'autoévaluation des personnes.
