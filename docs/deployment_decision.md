@@ -17,7 +17,7 @@
 ```mermaid
 flowchart LR
   subgraph Actual["AS BUILT — PR #55, tests"]
-    S["Smoke local, fixture fixe"] --> H["API loopback WSGI HTTP"]
+    S["Smoke local, fixture fixe"] --> H["API loopback HTTP standard-library"]
     H --> Z["health 200"]
     H --> R["readiness 503 / inférence désactivée"]
     R --> N["NO-GO technique"]
