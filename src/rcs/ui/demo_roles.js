@@ -13,7 +13,7 @@ async function request(path, data, session=token) {
 }
 function clearSession(){
   generation++;token="";el("token").value="";el("identity").textContent="Non connecté";
-  el("tasks").replaceChildren();el("status").textContent="";el("result").textContent="";el("quality").disabled=true;
+  el("tasks").replaceChildren();el("status").textContent="";el("result").textContent="";el("quality").disabled=true;el("monitor").disabled=true;el("probe").disabled=true;el("metrics").replaceChildren();el("traces").textContent="";
 }
 async function refresh(g){
   const payload=await request("/api/tasks");
@@ -46,6 +46,8 @@ el("login").addEventListener("click",async()=>{
     if(g!==generation)return;
     el("identity").textContent=roleNames[me.role]||me.role;
     el("quality").disabled=!["biomedical_technician","biomedical_manager"].includes(me.role);
+    el("monitor").disabled=!["it_admin","biomedical_manager"].includes(me.role);
+    el("probe").disabled=el("monitor").disabled;
     await refresh(g);
   }catch(e){if(g===generation){clearSession();el("status").textContent=e.message;}}
 });
@@ -54,4 +56,22 @@ el("quality").addEventListener("click",async()=>{
   const g=generation;
   try{const r=await request("/api/quality");if(g===generation)el("result").textContent=JSON.stringify(r,null,2);}
   catch(e){if(g===generation)el("result").textContent=e.message;}
+});
+
+async function showMetrics(g){
+  try{
+    const r=await request("/api/monitoring");
+    if(g!==generation)return;
+    const root=el("metrics");root.replaceChildren();
+    for(const [label,value] of [["Requêtes observées",r.n],["P50 API (ms)",r.p50_ms],["P95 API (ms)",r.p95_ms],["Erreurs serveur",r.server_errors],["Alerte readiness",r.readiness_alert_active?"ACTIVE":"Aucune"]]){
+      const p=document.createElement("p");p.textContent=label+" : "+(value===null?"ND":value);root.append(p);
+    }
+    el("traces").textContent=JSON.stringify({alerts:r.alerts,recent_requests:r.recent_requests},null,2);
+  }catch(e){if(g===generation)el("metrics").textContent=e.message;}
+}
+el("monitor").addEventListener("click",()=>showMetrics(generation));
+el("probe").addEventListener("click",async()=>{
+  const g=generation;
+  try{await request("/readyz");}catch(e){/* failure is recorded server-side */}
+  if(g===generation)await showMetrics(g);
 });
