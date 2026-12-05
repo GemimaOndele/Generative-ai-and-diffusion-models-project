@@ -1,0 +1,26 @@
+name: RCS Pages — disponibilité publique
+on:
+  push:
+    branches: [gh-pages]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Verify the historical and current public URLs
+        shell: bash
+        run: |
+          set -eu
+          base="https://gemimaondele.github.io/Generative-ai-and-diffusion-models-project"
+          for attempt in $(seq 1 36); do
+            if curl -fsS --max-time 10 "$base/" -o /tmp/rcs-index.html && curl -fsS --max-time 10 "$base/platform/" -o /tmp/rcs-platform.html && curl -fsS --max-time 10 "$base/platform/catalog.mjs" -o /tmp/rcs-catalog.mjs && grep -q 'login-button' /tmp/rcs-platform.html && grep -q '08f7fd73e8cc48ad3fa6a6a7ae97a726a6e66634' /tmp/rcs-catalog.mjs; then
+              echo "PASS: public URLs and expected release assets verified over HTTPS."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Public release not verified; check Pages deployment or visibility."
+          exit 1
