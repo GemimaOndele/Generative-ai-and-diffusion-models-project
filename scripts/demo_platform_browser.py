@@ -20,8 +20,9 @@ def run():
         store=SQLiteDemoWorkflow(root)
         lake=Path(root)/"lake"
         build_lake(lake)
+        csv_path=Path("data/raw/ai4i2020.csv")
         tokens, identities=make_credentials()
-        with make_server("127.0.0.1",8765,make_app(identities,store,lake_dir=lake),handler_class=QuietHandler) as server:
+        with make_server("127.0.0.1",8765,make_app(identities,store,lake_dir=lake,ai4i_csv=csv_path if csv_path.is_file() else None),handler_class=QuietHandler) as server:
             thread=threading.Thread(target=server.serve_forever,daemon=True)
             thread.start()
             try:
@@ -54,6 +55,15 @@ def run():
                     page.locator("#quality").click()
                     expect(page.locator("#result")).to_contain_text('"accepted": 1')
                     shot("02_technicien_qualite")
+                    if csv_path.is_file():
+                        page.locator("#ai4i").click()
+                        expect(page.locator("#ai4i-metrics")).to_contain_text("339 labels de panne")
+                        expect(page.locator("#ai4i-table tr")).to_have_count(13)
+                        expect(page.locator("#ai4i-proof")).to_contain_text("dc6630cd9b1f0f853922fad78a1b6436570d3f1ec863f1dd5c4340ac56bc8a8e")
+                        shot("12_ai4i_source")
+                    else:
+                        page.locator("#ai4i").click()
+                        expect(page.locator("#ai4i-metrics")).to_contain_text("Gris")
                     page.locator("#multimodal").click()
                     expect(page.locator("#lake-status")).to_contain_text("Intégrité vérifiée")
                     expect(page.locator("#lake-metrics")).to_contain_text("Objets vérifiés : 4")
@@ -98,6 +108,7 @@ def run():
                     advance("Soumettre le devis","submitted")
                     login(Role.ADMIN,"Administrateur IT")
                     expect(page.locator("#account-list article")).to_have_count(9)
+                    expect(page.locator("#session-metrics")).to_contain_text("Sessions actives : 1")
                     expect(page.get_by_role("button",name="Suspendre Administrateur IT")).to_be_disabled()
                     page.get_by_role("button",name="Suspendre Finance",exact=True).click()
                     expect(page.get_by_role("button",name="Réactiver Finance",exact=True)).to_be_visible()
@@ -136,7 +147,7 @@ def run():
                     assert not errors, "browser errors"
                     assert store.event_count()==8
                     browser.close()
-                report={"scope":"synthetic_local_browser_recipe","result":"PASS","screenshots":sorted(p.name for p in output.glob("*.png")),"workflow_events":8,"multimodal_objects":4,"server_account_suspension":True,"multimodal_corruption_refused":True,"multimodal_mobile_no_horizontal_overflow":True,"browser":"Chromium","limitations":"Automated browser recipe, not independent human UX validation; no LLM, no medical system."}
+                report={"scope":"synthetic_local_browser_recipe","result":"PASS","screenshots":sorted(p.name for p in output.glob("*.png")),"workflow_events":8,"server_sessions":True,"ai4i_csv_verified":csv_path.is_file(),"multimodal_objects":4,"server_account_suspension":True,"multimodal_corruption_refused":True,"multimodal_mobile_no_horizontal_overflow":True,"browser":"Chromium","limitations":"Automated browser recipe, not independent human UX validation; no LLM, no medical system."}
                 (output/"report.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
                 print(json.dumps(report))
             finally:
