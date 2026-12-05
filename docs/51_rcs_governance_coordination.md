@@ -36,3 +36,6 @@ Priorités proposées : avant le 06/12, revue PR #18/#32, prérequis données et
 
 ## Contrôle de coordination
 Gémima pilote et fournit preuves ; les relecteurs Jira restent inchangés. Aucun résultat de vote, permission, disponibilité ou capacité n'est inventé.
+
+## Contrôle Jira réel du 05/12 — Scrum board 1
+Le Sprint S0 (24–29/11) est toujours **actif** et hors date ; S1 (30/11–06/12), S2 (07–13/12) et S3 (14–15/12) sont **futurs**. Les dates historiques sont configurées mais l'état de lancement réel n'est pas aligné. Ne pas clôturer S0 ou déplacer automatiquement les tickets : vérifier le contenu restant et faire approuver le report lors d'un point collectif. Soutenance 16/12. Jira est la source de vérité pour statuts et engagements. Les cinq capacités restent à confirmer.
