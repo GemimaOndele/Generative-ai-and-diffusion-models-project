@@ -16,7 +16,7 @@ jobs:
           set -eu
           base="https://gemimaondele.github.io/Generative-ai-and-diffusion-models-project"
           for attempt in $(seq 1 36); do
-            if curl -fsS --max-time 10 "$base/" -o /tmp/rcs-index.html && curl -fsS --max-time 10 "$base/platform/" -o /tmp/rcs-platform.html && curl -fsS --max-time 10 "$base/platform/catalog.mjs" -o /tmp/rcs-catalog.mjs && grep -q 'login-button' /tmp/rcs-platform.html && grep -q '08f7fd73e8cc48ad3fa6a6a7ae97a726a6e66634' /tmp/rcs-catalog.mjs; then
+            if curl -fsS --max-time 10 "$base/" -o /tmp/rcs-index.html && curl -fsS --max-time 10 "$base/platform/" -o /tmp/rcs-platform.html && curl -fsS --max-time 10 "$base/platform/catalog.mjs" -o /tmp/rcs-catalog.mjs && curl -fsS --max-time 10 "$base/platform/mimii_samples.mjs" -o /tmp/rcs-mimii.mjs && grep -q 'b11f0108f9f0a8fd7cae63ad030fecc3adcd06b0a1b99e9bb681f640aeabeb79' /tmp/rcs-mimii.mjs && grep -q 'login-button' /tmp/rcs-platform.html && grep -q '08f7fd73e8cc48ad3fa6a6a7ae97a726a6e66634' /tmp/rcs-catalog.mjs; then
               echo "PASS: public URLs and expected release assets verified over HTTPS."
               exit 0
             fi
