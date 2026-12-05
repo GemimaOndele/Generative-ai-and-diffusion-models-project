@@ -22,6 +22,7 @@ from .demo_persistence import SQLiteDemoWorkflow
 from .demo_telemetry import DemoTelemetry
 from .data_preflight import inspect_batch
 from .ingestion import SOURCE_AI4I
+from . import multimodal_demo
 
 MAX_BODY = 2048
 UI = Path(__file__).with_name("ui") / "demo_roles.html"
@@ -42,7 +43,33 @@ def make_credentials():
         identities[digest(token)] = Principal(identity, "DEMO", frozenset({"RAD"}), role)
     return tokens, identities
 
-def make_app(identities, workflow=None, telemetry=None):
+def read_multimodal_snapshot(root):
+    """Read-only verification against the four approved synthetic fixtures."""
+    root = Path(root)
+    records = []
+    for kind, payload in multimodal_demo.fixtures().items():
+        sha = multimodal_demo.digest(payload)
+        if multimodal_demo.digest((root / "bronze" / sha).read_bytes()) != sha:
+            raise ValueError("bronze integrity failure")
+        expected = {"schema_version": 1, "source": "rcs-original-synthetic-v1",
+                    "scope": "academic-only", "equipment": "SIM-001", "modality": kind,
+                    "sha256": sha, "bytes": len(payload),
+                    "features": multimodal_demo.features(kind, payload)}
+        record = json.loads((root / "silver" / (sha + ".json")).read_text(encoding="utf-8"))
+        if record != expected:
+            raise ValueError("silver integrity failure")
+        records.append(expected)
+    expected = {"schema_version": 1, "scope": "synthetic-only", "equipment": "SIM-001",
+                "modalities": {r["modality"]: r["features"] for r in records},
+                "objects": len(records), "total_bytes": sum(r["bytes"] for r in records),
+                "source_sha256": sorted(r["sha256"] for r in records),
+                "clinical_status": "ND", "model_inference": False}
+    if json.loads((root / "gold" / "summary.json").read_text(encoding="utf-8")) != expected:
+        raise ValueError("gold integrity failure")
+    return expected
+
+
+def make_app(identities, workflow=None, telemetry=None, lake_dir=None):
     workflow = workflow if workflow is not None else DemoWorkflow()
     identities = dict(identities)
     telemetry = telemetry if telemetry is not None else DemoTelemetry()
@@ -103,6 +130,18 @@ def make_app(identities, workflow=None, telemetry=None):
             if principal.role not in {Role.ADMIN, Role.MANAGER} or principal.organisation != "DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden", {"error":"operation_denied"})
             return reply("200 OK", telemetry.snapshot())
+        if path == "/api/multimodal":
+            if principal.role not in {Role.TECHNICIAN, Role.MANAGER} or principal.organisation != "DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            if method != "GET":
+                return reply("405 Method Not Allowed", {"error":"read_only"})
+            if lake_dir is None:
+                return reply("503 Service Unavailable", {"error":"snapshot_unavailable","status":"unknown"})
+            try:
+                result = read_multimodal_snapshot(lake_dir)
+            except (OSError, ValueError, UnicodeError):
+                return reply("503 Service Unavailable", {"error":"snapshot_unavailable","status":"unknown"})
+            return reply("200 OK", result)
         if method == "GET" and path == "/api/quality":
             if principal.role not in {Role.TECHNICIAN, Role.MANAGER} or principal.organisation != "DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden", {"error":"operation_denied"})
@@ -136,6 +175,7 @@ class QuietHandler(WSGIRequestHandler):
 def main():
     parser = argparse.ArgumentParser(description="Local synthetic demo only")
     parser.add_argument("--state-dir", help="Dedicated local directory for synthetic SQLite state (omit for memory)")
+    parser.add_argument("--lake-dir", help="Existing dedicated synthetic Bronze/Silver/Gold directory; read-only API")
     args = parser.parse_args()
     workflow = SQLiteDemoWorkflow(args.state_dir) if args.state_dir else DemoWorkflow()
     tokens, identities = make_credentials()
@@ -147,7 +187,7 @@ def main():
     print("DEMO SYNTHETIQUE — http://127.0.0.1:8765")
     print("Jetons éphémères locaux (ne pas partager ni versionner) :",credentials)
     try:
-        with make_server("127.0.0.1",8765,make_app(identities, workflow),handler_class=QuietHandler) as server:
+        with make_server("127.0.0.1",8765,make_app(identities, workflow, lake_dir=args.lake_dir),handler_class=QuietHandler) as server:
             server.serve_forever()
     finally:
         credentials.unlink(missing_ok=True)
