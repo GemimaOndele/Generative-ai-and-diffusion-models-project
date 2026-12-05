@@ -13,7 +13,7 @@ async function request(path, data, session=token) {
 }
 function clearSession(){
   generation++;token="";el("token").value="";el("identity").textContent="Non connecté";
-  el("tasks").replaceChildren();el("status").textContent="";el("result").textContent="";el("quality").disabled=true;el("monitor").disabled=true;el("probe").disabled=true;el("metrics").replaceChildren();el("traces").textContent="";
+  el("tasks").replaceChildren();el("status").textContent="";el("result").textContent="";el("quality").disabled=true;el("monitor").disabled=true;el("probe").disabled=true;el("metrics").replaceChildren();el("traces").textContent="";el("multimodal").disabled=true;el("lake-status").textContent="Gris — données non consultées";el("lake-metrics").replaceChildren();el("lake-proof").textContent="";
 }
 async function refresh(g){
   const payload=await request("/api/tasks");
@@ -48,6 +48,7 @@ el("login").addEventListener("click",async()=>{
     el("quality").disabled=!["biomedical_technician","biomedical_manager"].includes(me.role);
     el("monitor").disabled=!["it_admin","biomedical_manager"].includes(me.role);
     el("probe").disabled=el("monitor").disabled;
+    el("multimodal").disabled=el("quality").disabled;
     await refresh(g);
   }catch(e){if(g===generation){clearSession();el("status").textContent=e.message;}}
 });
@@ -74,4 +75,20 @@ el("probe").addEventListener("click",async()=>{
   const g=generation;
   try{await request("/readyz");}catch(e){/* failure is recorded server-side */}
   if(g===generation)await showMetrics(g);
+});
+
+el("multimodal").addEventListener("click",async()=>{
+  const g=generation;
+  el("lake-metrics").replaceChildren();el("lake-proof").textContent="";
+  el("lake-status").textContent="Lecture en cours";
+  try{
+    const r=await request("/api/multimodal");
+    if(g!==generation)return;
+    const rows=[["Objets vérifiés",r.objects],["Série : points",r.modalities.series.samples],["Série : moyenne synthétique",r.modalities.series.mean],["Audio : fréquence (Hz)",r.modalities.audio.sample_rate_hz],["Audio : durée (s)",r.modalities.audio.duration_s],["Capture : dimensions",r.modalities.image.width_px+" × "+r.modalities.image.height_px],["Texte : lignes",r.modalities.text.lines]];
+    for(const [label,value] of rows){
+      const p=document.createElement("p");p.textContent=label+" : "+value;el("lake-metrics").append(p);
+    }
+    el("lake-proof").textContent=JSON.stringify({scope:r.scope,source_sha256:r.source_sha256,clinical_status:r.clinical_status,model_inference:r.model_inference},null,2);
+    el("lake-status").textContent="Intégrité vérifiée — état machine gris (non évalué)";
+  }catch(e){if(g===generation)el("lake-status").textContent="Gris — données indisponibles ou accès refusé";}
 });
