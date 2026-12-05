@@ -14,7 +14,7 @@ async function request(path, data, session=token, method=null) {
 }
 function clearSession(){
   generation++;el("account-panel").hidden=true;el("account-list").replaceChildren();el("account-status").textContent="";el("session-metrics").textContent="";el("session-log").textContent="";token="";el("token").value="";el("identity").textContent="Non connecté";
-  el("tasks").replaceChildren();el("status").textContent="";el("result").textContent="";el("quality").disabled=true;el("monitor").disabled=true;el("probe").disabled=true;el("metrics").replaceChildren();el("traces").textContent="";el("multimodal").disabled=true;el("lake-status").textContent="Gris — données non consultées";el("lake-metrics").replaceChildren();el("lake-proof").textContent="";
+  el("tasks").replaceChildren();el("status").textContent="";el("result").textContent="";el("quality").disabled=true;el("monitor").disabled=true;el("probe").disabled=true;el("metrics").replaceChildren();el("traces").textContent="";el("multimodal").disabled=true;el("lake-status").textContent="Gris — données non consultées";el("lake-metrics").replaceChildren();el("lake-proof").textContent="";el("ai4i").disabled=true;el("ai4i-metrics").textContent="";el("ai4i-table").replaceChildren();el("ai4i-proof").textContent="";
 }
 async function refresh(g){
   const payload=await request("/api/tasks");
@@ -53,6 +53,7 @@ el("login").addEventListener("click",async()=>{
     el("monitor").disabled=!["it_admin","biomedical_manager"].includes(me.role);
     el("probe").disabled=el("monitor").disabled;
     el("multimodal").disabled=el("quality").disabled;
+    el("ai4i").disabled=![ "biomedical_technician","biomedical_manager","it_admin"].includes(me.role);
     el("account-panel").hidden=me.role!=="it_admin";
     if(me.role==="it_admin")await showAccounts(g);
     await refresh(g);
@@ -121,3 +122,16 @@ async function showAccounts(g){
   }catch(e){if(g===generation){el("account-list").replaceChildren();el("account-status").textContent=e.message;}}
 }
 el("account-refresh").addEventListener("click",()=>showAccounts(generation));
+
+el("ai4i").addEventListener("click",async()=>{
+ const g=generation;el("ai4i-table").replaceChildren();el("ai4i-proof").textContent="";el("ai4i-metrics").textContent="Lecture vérifiée…";
+ try{
+  const r=await request("/api/ai4i");if(g!==generation)return;
+  el("ai4i-metrics").textContent=r.rows.toLocaleString("fr-FR")+" observations · "+r.failure_labels+" labels de panne · proxy industriel non médical";
+  const table=document.createElement("table"),head=document.createElement("tr"),keys=Object.keys(r.statistics);
+  for(const name of ["Observation","Type",...keys]){const cell=document.createElement("th");cell.textContent=name;head.append(cell)}table.append(head);
+  for(const row of r.samples){const tr=document.createElement("tr");for(const value of [row.record_id,row.type,...keys.map(k=>row.measurements[k])]){const td=document.createElement("td");td.textContent=value;tr.append(td)}table.append(tr)}
+  el("ai4i-table").append(table);
+  el("ai4i-proof").textContent=JSON.stringify({source:r.source,source_url:r.source_url,license:r.license,sha256:r.sha256,temporal:r.temporal,statistics:r.statistics},null,2);
+ }catch(e){if(g===generation)el("ai4i-metrics").textContent="Gris — source approuvée indisponible ou accès refusé."}
+});
