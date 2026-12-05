@@ -1,0 +1,38 @@
+# RCS-11 / RCS-13 / RCS-15 / RCS-17 — dossier de coordination (05/12/2026)
+
+Proposition soumise à l'équipe, pas d'accord présumé. Référence : fiche équipe V1 contenant actualisation du 24/11, bibliothèque V3.8, CDC V1.5 de l'archive OneDrive du 05/12. PR #49 fusionnée ; branches de rôle protégées.
+
+## RCS-11 — Charte à ratifier
+- Canal quotidien : Jira pour état, preuves et blocages ; WhatsApp pour coordination ; OneDrive pour documents privés ; GitHub pour code et preuves autorisées.
+- Un responsable par branche permanente, PR cohérente vers main, revue indépendante, CI, résolutions des discussions. Merge commit pour branche permanente, squash pour temporaires ; aucune suppression dev/* ni force push. Tickets Jira dans commits/PR. Ne pas déplacer les travaux des PR historiques non intégrées.
+- Toute décision importante : objet, options, risque, responsable, date et preuve dans le registre. Désaccord : discussion avec binôme, puis arbitrage collectif. Pas de vote ou approbation inventés.
+- Cadence proposée jusqu'au 16/12 : point asynchrone quotidien (avancement, obstacle, prochaine action), revue courte après changement significatif, rétrospective à la revue finale. Créneaux à confirmer ; pas de disponibilité individuelle publiée.
+- DoR : critère, source/licence, périmètre et dépendances, pilote/relecteur. DoD : livrable, tests, preuve, limites, revue, Jira synchronisé. Cas sensibles refusés, pas de commande machine, aucune dépense sans accord.
+- Ratification : Gémima, Aminata, Omar, Elias, Ayoub : chacun confirme ou propose amendement dans le canal privé. État de ratification : ND.
+
+## RCS-13 — Matrice 0–3 préparée sur les déclarations du document équipe
+ND = niveau non déclaré ; les scores ci-dessous sont uniquement les déclarations explicites sur les sous-compétences, non des agrégats ni des notes attribuées par IA. Les profils Gémima et Aminata décrivent des compétences qualitatives mais sans niveau chiffré. Le groupe doit compléter la matrice et la valider.
+| Compétence | Gémima | Aminata | Omar | Elias | Ayoub |
+|---|---|---|---|---|---|
+| Analyse fonctionnelle/BPMN | ND | ND | ND | ND | 1 (analyse/chiffrage) |
+| Jira/Agile | ND | ND | 2 (Agile) | ND | 2 (Agile) |
+| Python | ND | ND | 2 | 3 | 1 |
+| API/full stack | ND | ND | ND | 2 | 3 |
+| SQL/BDD | ND | ND | 2 | 2 | 3 |
+| JMerise | ND | ND | ND | ND | ND |
+| ML/diffusion | ND | ND | 1 (data science/IA) | 2 (PyTorch ; TF 1) | 1 (IA) |
+| LLM/Green AI | ND | ND | 1 (GenAI) | ND | 1 (GenAI) |
+| Git/GitHub | ND | ND | 2 | 2 | 3 |
+| Tests/QA | ND | ND | ND | ND | 3 |
+| Communication écrite | ND | ND | ND | 1–2 | ND |
+Niveaux 0 découverte, 1 bases, 2 autonome sur tâches courantes, 3 avancé. Ne jamais transformer ND en zéro. Chaque membre valide/ajuste son autoévaluation et cible ; preuve de progression reliée à un ticket.
+
+## RCS-15 — Contrôle des accès
+Jira RCS répond et contient 95 tickets ; attributions des cinq membres visibles. Cela prouve l'accès de la coordination, pas les permissions effectives des autres. Test à réaliser par chaque membre : ouvrir RCS, consulter son ticket, créer un ticket test uniquement si convenu puis l'archiver/identifier sans perturber le backlog ; attester compte, date, résultat et erreur si applicable. Pas de mot de passe ni capture de données personnelles. Omar relit. Aucun accès individuel présumé.
+
+## RCS-17 — reprise du calendrier
+Référentiel OneDrive du 24/11 : S0 24–29/11, S1 30/11–06/12, S2 07–13/12, S3 14–15/12, soutenance 16/12. Les anciens créneaux proposés dans docs/15_rcs17_sprint0_demarrage.md sont historiques. Ne pas démarrer/fermer de sprint sur cette seule proposition. Capacité réelle à confirmer séparément via planning/rcs17_capacity.csv (agrégats autorisés uniquement).
+Priorités proposées : avant le 06/12, revue PR #18/#32, prérequis données et gel J1/J2 ; 07–13/12, TP08 local si autorisé, tests, intégration et preuves ; 14–15/12, consolidation, soutenance et répétition. Toute date est une cible, non une validation. Préparer les interfaces en parallèle. Si preuve absente, montrer la limitation et le plan C honnête. Ayoub valide périmètre/calendrier, cinq membres valident engagements.
+
+## Contrôle de coordination
+Gémima pilote et fournit preuves ; les relecteurs Jira restent inchangés. Aucun résultat de vote, permission, disponibilité ou capacité n'est inventé.
