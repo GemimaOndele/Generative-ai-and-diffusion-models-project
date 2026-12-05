@@ -6,6 +6,7 @@ pseudonyms, audit actors or patient data are exported. No write operation.
 from pathlib import Path
 import sqlite3
 from contextlib import closing
+from rcs.ingestion import SOURCE_AI4I
 
 
 def history(db_path, equipment=None, status=None, limit=100):
@@ -38,7 +39,7 @@ def history(db_path, equipment=None, status=None, limit=100):
       JOIN source_donnees s ON s.id=l.source_id
       JOIN utilisateur u ON u.id=i.responsable_id
      WHERE e.est_fictif=1 AND e.id GLOB 'AI4I-*' AND s.id='S04'
-       AND lower(s.categorie)='substitut non médical'
+       AND s.categorie=? AND s.url=? AND s.licence=?
        AND a.statut='validee' AND u.role IN ('technicien','responsable')
        AND (? IS NULL OR e.id=?) AND (? IS NULL OR i.statut=?)
      ORDER BY i.cree_le DESC, i.id DESC LIMIT ?
@@ -46,7 +47,7 @@ def history(db_path, equipment=None, status=None, limit=100):
     with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA query_only=ON")
-        rows = [dict(r) for r in db.execute(query, (equipment, equipment, status, status, limit))]
+        rows = [dict(r) for r in db.execute(query, (SOURCE_AI4I['categorie'], SOURCE_AI4I['url'], SOURCE_AI4I['licence'], equipment, equipment, status, status, limit))]
     return {"source_mode": "industrial_proxy_non_medical", "medical_data": False,
             "clinical_use": False, "read_only": True, "control_enabled": False,
             "actions": [], "rows": rows,
