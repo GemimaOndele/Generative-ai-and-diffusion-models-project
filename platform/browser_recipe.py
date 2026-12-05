@@ -19,7 +19,16 @@ async def main():
         await shot("01_overview")
         await view("biomedical_manager","fleet")
         await page.get_by_text("Gris — données insuffisantes",exact=True).last.wait_for()
+        await page.locator("#viewer-device").select_option("SIM-004")
+        scene=page.get_by_role("img",name="Vue 3D schématique de IRM")
+        await scene.wait_for()
+        before=await scene.locator("polygon").first.get_attribute("points")
+        await page.locator("#scene-angle").fill("90")
+        assert await scene.locator("polygon").first.get_attribute("points")!=before
+        await page.get_by_role("button",name="Réinitialiser la vue").click()
+        assert await page.locator("#scene-angle").input_value()=="28"
         await shot("02_fleet")
+        await shot("12_3d_irm")
         await view("biomedical_technician","signals")
         await page.get_by_role("button",name="Lire le flux fictif").click()
         await page.get_by_text("Scénario T4",exact=True).wait_for(timeout=10000)
@@ -52,7 +61,18 @@ async def main():
         await view("finance","cost")
         await shot("09_finops")
         await view("it_admin","admin")
+        await page.locator("#account-search").fill("Finance")
+        await page.get_by_role("button",name="Suspendre Finance / direction").click()
+        assert await page.locator("#role option[value=finance]").is_disabled()
+        await page.get_by_role("button",name="Réactiver Finance / direction").click()
+        assert await page.locator("#role option[value=finance]").is_enabled()
+        await page.locator("#account-search").fill("")
+        assert await page.get_by_role("button",name="Suspendre Administrateur IT").is_disabled()
         await shot("10_admin")
+        await page.set_viewport_size({"width":1024,"height":768})
+        await view("biomedical_manager","overview")
+        assert await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        await shot("13_tablette")
         await page.set_viewport_size({"width":390,"height":844})
         await view("biomedical_manager","overview")
         assert await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), await page.evaluate("({width:window.innerWidth,scroll:document.documentElement.scrollWidth})")
@@ -61,10 +81,14 @@ async def main():
             assert await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), module
         await view("biomedical_manager","overview")
         await shot("11_mobile")
+        await view("biomedical_manager","fleet")
+        await page.locator("#viewer-device").select_option("SIM-006")
+        await page.get_by_role("img",name="Vue 3D schématique de Pompe à perfusion").wait_for()
+        await shot("14_mobile_3d")
         assert not errors,errors
         assert not external,external
         await browser.close()
-    report={"scope":"public_static_synthetic_prototype","result":"PASS","screenshots":11,"workflow_transitions":8,"browser_errors":0,"external_requests":0,"limitations":"No real authentication, model inference, clinical telemetry or purchases"}
+    report={"scope":"public_static_synthetic_prototype","result":"PASS","screenshots":14,"workflow_transitions":8,"interactive_3d_rotation":True,"simulated_account_suspension":True,"tablet_and_mobile":True,"browser_errors":0,"external_requests":0,"limitations":"No real authentication, model inference, clinical telemetry or purchases"}
     (out/"report.json").write_text(json.dumps(report,indent=2))
     print(json.dumps(report))
 asyncio.run(main())
