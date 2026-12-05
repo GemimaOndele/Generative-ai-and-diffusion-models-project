@@ -40,7 +40,7 @@ async def main():
           if(own.length!==1)throw Error('cache scope');
           return (await (await caches.open(own[0])).keys()).map(r=>new URL(r.url).pathname).sort();
         }""")
-        assert len(cache_paths)==11 and all(x.startswith("/platform/") for x in cache_paths),cache_paths
+        assert len(cache_paths)==12 and all(x.startswith("/platform/") for x in cache_paths),cache_paths
         async def view(role,module):
             await page.locator("#role").select_option(role)
             await page.locator("[data-module='"+module+"']").click()
@@ -64,6 +64,9 @@ async def main():
         await page.get_by_text("Scénario T4",exact=True).wait_for(timeout=10000)
         await page.get_by_role("button",name="Mettre en pause le flux fictif").click()
         await page.get_by_role("img",name="Série d’indices synthétiques").wait_for()
+        await page.get_by_role("button",name="Charger les enregistrements MIMII").click()
+        await page.wait_for_function("document.querySelectorAll('.real-audio-list audio').length === 2 && Array.from(document.querySelectorAll('.real-audio-list audio')).every(a=>a.readyState>=1 && Math.abs(a.duration-10)<0.01)")
+        await shot("17_mimii")
         await shot("03_multimodal")
         for role,action in [("operator","Signaler l’incident fictif"),("biomedical_technician","Qualifier techniquement"),("biomedical_manager","Valider le dossier"),("biomedical_technician","Enregistrer l’intervention fictive")]:
             await view(role,"alerts")
@@ -142,7 +145,7 @@ async def main():
         assert not errors,errors
         assert not external,external
         await browser.close()
-    report={"scope":"public_static_synthetic_prototype","result":"PASS","screenshots":16,"session_lifecycle":True,"dataset_catalog":True,"verified_log_aggregate":True,"workflow_transitions":8,"legacy_entry_points_verified":True,"pwa_manifest":True,"offline_reload":True,"offline_cache_paths":cache_paths,"state_not_persisted":True,"interactive_3d_rotation":True,"simulated_account_suspension":True,"tablet_and_mobile":True,"browser_errors":0,"external_requests":0,"limitations":"No real authentication, model inference, clinical telemetry or purchases"}
+    report={"scope":"public_static_synthetic_prototype","result":"PASS","screenshots":17,"mimii_playback_metadata":True,"session_lifecycle":True,"dataset_catalog":True,"verified_log_aggregate":True,"workflow_transitions":8,"legacy_entry_points_verified":True,"pwa_manifest":True,"offline_reload":True,"offline_cache_paths":cache_paths,"state_not_persisted":True,"interactive_3d_rotation":True,"simulated_account_suspension":True,"tablet_and_mobile":True,"browser_errors":0,"external_requests":0,"limitations":"No real authentication, model inference, clinical telemetry or purchases"}
     (out/"report.json").write_text(json.dumps(report,indent=2))
     print(json.dumps(report))
 asyncio.run(main())
