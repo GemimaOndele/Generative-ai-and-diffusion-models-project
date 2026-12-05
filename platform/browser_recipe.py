@@ -9,7 +9,13 @@ async def main():
         errors=[];external=[]
         page.on("pageerror",lambda e: errors.append(str(e)))
         page.on("request",lambda r: external.append(r.url) if not r.url.startswith("http://127.0.0.1:8000/") else None)
-        await page.goto("http://127.0.0.1:8000/platform/")
+        await page.goto("http://127.0.0.1:8000/monitoring/")
+        await page.get_by_role("link",name="Ouvrir la plateforme interactive RoboCare Sentinel →").click()
+        await page.wait_for_url("**/platform/")
+        # Both historical entry points lead to the same console.
+        await page.goto("http://127.0.0.1:8000/")
+        await page.get_by_role("link",name="Ouvrir la plateforme interactive ↗").click()
+        await page.wait_for_url("**/platform/")
         await page.get_by_role("heading",name="Vue d’ensemble",exact=True).wait_for()
         await page.wait_for_function("Boolean(navigator.serviceWorker.controller)",timeout=30000)
         manifest=await (await page.request.get("http://127.0.0.1:8000/platform/manifest.webmanifest")).json()
@@ -113,7 +119,7 @@ async def main():
         assert not errors,errors
         assert not external,external
         await browser.close()
-    report={"scope":"public_static_synthetic_prototype","result":"PASS","screenshots":15,"workflow_transitions":8,"pwa_manifest":True,"offline_reload":True,"offline_cache_paths":cache_paths,"state_not_persisted":True,"interactive_3d_rotation":True,"simulated_account_suspension":True,"tablet_and_mobile":True,"browser_errors":0,"external_requests":0,"limitations":"No real authentication, model inference, clinical telemetry or purchases"}
+    report={"scope":"public_static_synthetic_prototype","result":"PASS","screenshots":15,"workflow_transitions":8,"legacy_entry_points_verified":True,"pwa_manifest":True,"offline_reload":True,"offline_cache_paths":cache_paths,"state_not_persisted":True,"interactive_3d_rotation":True,"simulated_account_suspension":True,"tablet_and_mobile":True,"browser_errors":0,"external_requests":0,"limitations":"No real authentication, model inference, clinical telemetry or purchases"}
     (out/"report.json").write_text(json.dumps(report,indent=2))
     print(json.dumps(report))
 asyncio.run(main())
