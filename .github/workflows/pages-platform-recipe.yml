@@ -21,7 +21,15 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install playwright==1.51.0
       - run: python -m playwright install --with-deps chromium
-      - run: |
+      - name: Acquire audiovisual candidate for private testing
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y ffmpeg
+          command -v ffprobe
+          command -v ffmpeg
+          python platform/acquire_rcs_av.py --out "$RUNNER_TEMP/rcs-av" --report "$RUNNER_TEMP/av-provenance.json"
+      - env:
+          RCS_AV_FILE: ${{ runner.temp }}/rcs-av/AV-CNC-01.webm
+        run: |
           python -m http.server 8000 --bind 127.0.0.1 > /tmp/rcs-pages-server.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/platform/ >/dev/null && break; sleep 1; done
           python platform/browser_recipe.py
