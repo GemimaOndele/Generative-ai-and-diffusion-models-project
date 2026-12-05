@@ -53,6 +53,23 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(history(self.db, status="cloturee")["rows"], [])
         self.assertEqual(before, hashlib.sha256(self.db.read_bytes()).digest())
 
+    def test_alert_to_intervention_with_audit(self):
+        from rcs.alerts import decider_alerte, ouvrir_intervention
+        with sqlite3.connect(self.db) as c:
+            c.row_factory = sqlite3.Row
+            c.execute("PRAGMA foreign_keys=ON")
+            c.execute("INSERT INTO analyse_modele VALUES (4,1,'model-fixture-2',1,0.5,'2026-12-05')")
+            c.execute("INSERT INTO alerte(id,analyse_id,equipement_id,gravite,cree_le) VALUES (4,4,'AI4I-M1','attention','2026-12-05')")
+            c.commit()
+            decider_alerte(c, 4, "U1", "validee")
+            iid = ouvrir_intervention(c, 4, "U1")
+        item = next(x for x in history(self.db)["rows"] if x["intervention_id"] == iid)
+        self.assertEqual(item["alert_status"], "validee")
+        self.assertTrue(item["decision_at"])
+        self.assertTrue(item["opening_audit_at"])
+        self.assertNotIn("PRIVATE-FIXTURE", str(item))
+        self.assertNotIn("responsable_id", item)
+
     def test_bad_arguments(self):
         for kwargs in ({"limit": 0}, {"limit": True}, {"limit": 501}, {"status": "invalid"}, {"equipment": "MED-1"}):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
