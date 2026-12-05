@@ -1,1 +1,11 @@
 entry_id,jira_ticket,category,cost_class,status,amount_eur,currency,included_in_api,source_ref,notes
+"C01","RCS-92","api","variable","estimated","","EUR","no","docs/15_rcs90_budget_execution.md","API distante éventuelle; aucun appel facturé attesté"
+"C02","RCS-91","cloud","variable","estimated","","EUR","no","docs/15_rcs90_budget_execution.md","VM/GPU éventuel; heures et tarif non fournis"
+"C03","RCS-50","storage","variable","estimated","","EUR","no","docs/15_rcs90_budget_execution.md","Stockage et sauvegardes; volume et tarif non fournis"
+"C04","RCS-66","license","fixed","estimated","","EUR","no","docs/15_rcs90_budget_execution.md","Licences et droits; aucun paiement attesté"
+"C05","RCS-89","monitoring","variable","estimated","","EUR","no","docs/15_rcs90_budget_execution.md","Logs, traces, rétention, supervision"
+"C06","RCS-91","equipment","fixed","estimated","","EUR","no","docs/15_rcs90_budget_execution.md","Allocation poste CPU/GPU et amortissement"
+"C07","RCS-83","other","variable","estimated","","EUR","no","docs/15_rcs90_budget_execution.md","Electricité locale; kWh et prix non confirmés"
+"C08","RCS-91","other","variable","estimated","","EUR","no","docs/15_rcs90_budget_execution.md","Réseau et transfert hors API"
+"C09","RCS-54","other","variable","estimated","","EUR","no","docs/15_rcs90_budget_execution.md","Intervention et maintenance équipement (scénario métier)"
+"C10","RCS-65","other","variable","estimated","","EUR","no","docs/15_rcs90_budget_execution.md","Immobilisation du parc (coût indirect, non décaissement à calculer séparément)"
