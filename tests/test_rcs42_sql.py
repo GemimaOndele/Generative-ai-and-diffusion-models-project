@@ -143,3 +143,57 @@ def test_text_primary_keys_reject_null_on_insert_and_update(conn):
     ):
         with pytest.raises(sqlite3.IntegrityError):
             conn.execute(query)
+
+def test_observation_foreign_keys_reject_unknown_equipment_and_lot(conn):
+    _alert_fixture(conn)
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(
+            "INSERT INTO observation(equipement_id,lot_id,cle_source,air_temp_k,process_temp_k,rpm,torque_nm,tool_wear_min,label,label_origine) "
+            "VALUES ('E_INCONNU',1,'x',300,310,1000,40,0,0,'synthetic')"
+        )
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(
+            "INSERT INTO observation(equipement_id,lot_id,cle_source,air_temp_k,process_temp_k,rpm,torque_nm,tool_wear_min,label,label_origine) "
+            "VALUES ('E1',999,'y',300,310,1000,40,0,0,'synthetic')"
+        )
+
+
+def test_analysis_foreign_key_rejects_unknown_observation(conn):
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(
+            "INSERT INTO analyse_modele(observation_id,model_version,score,seuil,cree_le) "
+            "VALUES (999,'v1',0.9,0.8,'t')"
+        )
+
+
+def test_alert_foreign_keys_and_analysis_uniqueness(conn):
+    _alert_fixture(conn)
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO alerte(analyse_id,equipement_id,gravite,cree_le) VALUES (999,'E1','info','t')")
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO alerte(analyse_id,equipement_id,gravite,decide_par,cree_le) VALUES (1,'E1','info','U_INCONNU','t')")
+    conn.execute("INSERT INTO alerte(analyse_id,equipement_id,gravite,cree_le) VALUES (1,'E1','info','t')")
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO alerte(analyse_id,equipement_id,gravite,cree_le) VALUES (1,'E1','attention','t2')")
+
+
+def test_intervention_foreign_keys_reject_unknown_references(conn):
+    _alert_fixture(conn)
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO intervention(alerte_id,equipement_id,responsable_id,cree_le) VALUES (999,'E1','U','t')")
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO intervention(equipement_id,responsable_id,cree_le) VALUES ('E_INCONNU','U','t')")
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO intervention(equipement_id,responsable_id,cree_le) VALUES ('E1','U_INCONNU','t')")
+
+
+def test_intervention_alert_reference_is_optional(conn):
+    _alert_fixture(conn)
+    # La colonne alerte_id est nullable dans le modèle SQL V1.
+    conn.execute("INSERT INTO intervention(equipement_id,responsable_id,cree_le) VALUES ('E1','U','t')")
+
+
+def test_experiment_metric_foreign_key_rejects_unknown_run(conn):
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO experiment_metric(run_id,nom,split,valeur) VALUES (999,'f1','test',0.9)")
+
