@@ -199,3 +199,67 @@ def test_experiment_metric_foreign_key_rejects_unknown_run(conn):
     with pytest.raises(sqlite3.IntegrityError):
         conn.execute("INSERT INTO experiment_metric(run_id,nom,split,valeur) VALUES (999,'f1','test',0.9)")
 
+def _legacy_database(path):
+    """Create an actual V1 database with only migration 001 recorded."""
+    from rcs.db import SQL_DIR
+    with sqlite3.connect(path) as old:
+        old.executescript((SQL_DIR / "001_init_schema.sql").read_text(encoding="utf-8"))
+        old.execute("CREATE TABLE schema_migrations (version TEXT PRIMARY KEY, applied_at TEXT NOT NULL)")
+        old.execute("INSERT INTO schema_migrations VALUES ('001_init_schema.sql','2026-12-05')")
+        _alert_fixture(old)
+        old.execute("INSERT INTO alerte(analyse_id,equipement_id,gravite,cree_le) VALUES (1,'E1','info','t')")
+        old.execute("INSERT INTO intervention(alerte_id,equipement_id,responsable_id,cree_le) VALUES (1,'E1','U','t')")
+        old.commit()
+
+
+def test_upgrade_existing_v1_preserves_records_and_relationships(tmp_path):
+    db = tmp_path / "legacy.sqlite"
+    _legacy_database(db)
+    with sqlite3.connect(db) as old:
+        tables = ["source_donnees", "lot_import", "equipement", "observation",
+                  "analyse_modele", "alerte", "intervention", "utilisateur"]
+        before = {table: old.execute(f"SELECT * FROM {table} ORDER BY id").fetchall()
+                  for table in tables}
+    upgraded = connect(db)
+    try:
+        assert {r[0] for r in upgraded.execute("SELECT version FROM schema_migrations")} == {
+            "001_init_schema.sql", "002_text_primary_keys_not_null.sql"}
+        assert upgraded.execute("PRAGMA foreign_key_check").fetchall() == []
+        for table in tables:
+            assert [tuple(row) for row in upgraded.execute(f"SELECT * FROM {table} ORDER BY id")] == before[table]
+        with pytest.raises(sqlite3.IntegrityError, match="must not be NULL"):
+            upgraded.execute("INSERT INTO equipement(id,type) VALUES (NULL,'t')")
+    finally:
+        upgraded.close()
+    reopened = connect(db)
+    try:
+        assert reopened.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0] == 2
+    finally:
+        reopened.close()
+
+
+@pytest.mark.parametrize("table,insert", [
+    ("source_donnees", "INSERT INTO source_donnees VALUES (NULL,'n','u','l','c','d')"),
+    ("equipement", "INSERT INTO equipement(id,type) VALUES (NULL,'t')"),
+    ("utilisateur", "INSERT INTO utilisateur VALUES (NULL,'u','technicien')"),
+])
+def test_upgrade_refuses_existing_null_without_marking_migration(tmp_path, table, insert):
+    db = tmp_path / "legacy-invalid.sqlite"
+    _legacy_database(db)
+    with sqlite3.connect(db) as old:
+        old.execute(insert)
+    with pytest.raises(sqlite3.IntegrityError):
+        connect(db)
+    with sqlite3.connect(db) as check:
+        assert check.execute(f"SELECT COUNT(*) FROM {table} WHERE id IS NULL").fetchone()[0] == 1
+        assert check.execute("SELECT version FROM schema_migrations").fetchall() == [("001_init_schema.sql",)]
+        assert check.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name LIKE '%_id_not_null_%'").fetchone()[0] == 0
+    # Repair only the deliberately invalid fixture, then retry the migration.
+    with sqlite3.connect(db) as repair:
+        repair.execute(f"DELETE FROM {table} WHERE id IS NULL")
+    repaired = connect(db)
+    try:
+        assert repaired.execute("PRAGMA foreign_key_check").fetchall() == []
+        assert repaired.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0] == 2
+    finally:
+        repaired.close()
