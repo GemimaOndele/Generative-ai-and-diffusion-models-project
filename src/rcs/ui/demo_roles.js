@@ -12,7 +12,7 @@ async function request(path, data, session=token) {
   return response.json();
 }
 function clearSession(){
-  generation++;token="";el("token").value="";el("identity").textContent="Non connecté";
+  generation++;el("account-panel").hidden=true;el("account-list").replaceChildren();el("account-status").textContent="";token="";el("token").value="";el("identity").textContent="Non connecté";
   el("tasks").replaceChildren();el("status").textContent="";el("result").textContent="";el("quality").disabled=true;el("monitor").disabled=true;el("probe").disabled=true;el("metrics").replaceChildren();el("traces").textContent="";el("multimodal").disabled=true;el("lake-status").textContent="Gris — données non consultées";el("lake-metrics").replaceChildren();el("lake-proof").textContent="";
 }
 async function refresh(g){
@@ -49,6 +49,8 @@ el("login").addEventListener("click",async()=>{
     el("monitor").disabled=!["it_admin","biomedical_manager"].includes(me.role);
     el("probe").disabled=el("monitor").disabled;
     el("multimodal").disabled=el("quality").disabled;
+    el("account-panel").hidden=me.role!=="it_admin";
+    if(me.role==="it_admin")await showAccounts(g);
     await refresh(g);
   }catch(e){if(g===generation){clearSession();el("status").textContent=e.message;}}
 });
@@ -92,3 +94,24 @@ el("multimodal").addEventListener("click",async()=>{
     el("lake-status").textContent="Intégrité vérifiée — état machine gris (non évalué)";
   }catch(e){if(g===generation)el("lake-status").textContent="Gris — données indisponibles ou accès refusé";}
 });
+
+async function showAccounts(g){
+  try{
+    const r=await request("/api/accounts");if(g!==generation)return;
+    const root=el("account-list");root.replaceChildren();
+    for(const a of r.accounts){
+      const row=document.createElement("article");
+      const title=document.createElement("strong");title.textContent=roleNames[a.role]||a.role;
+      const status=document.createElement("span");status.textContent=a.active?"Actif":"Suspendu";
+      const b=document.createElement("button");b.textContent=a.active?"Suspendre":"Réactiver";b.disabled=a.protected;
+      b.setAttribute("aria-label",b.textContent+" "+title.textContent);
+      b.addEventListener("click",async()=>{
+        if(g!==generation)return;b.disabled=true;
+        try{await request("/api/accounts",{role:a.role,active:!a.active});if(g!==generation)return;el("account-status").textContent="Modification appliquée côté serveur.";await showAccounts(g);}
+        catch(e){if(g===generation){el("account-status").textContent=e.message;b.disabled=false;}}
+      });
+      row.append(title,status,b);root.append(row);
+    }
+  }catch(e){if(g===generation){el("account-list").replaceChildren();el("account-status").textContent=e.message;}}
+}
+el("account-refresh").addEventListener("click",()=>showAccounts(generation));
