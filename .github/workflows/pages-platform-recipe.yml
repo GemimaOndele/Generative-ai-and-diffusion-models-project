@@ -23,7 +23,9 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - name: Acquire audiovisual candidate for private testing
         run: |
-          command -v ffprobe && command -v ffmpeg
+          sudo apt-get update -qq && sudo apt-get install -y ffmpeg
+          command -v ffprobe
+          command -v ffmpeg
           python platform/acquire_rcs_av.py --out "$RUNNER_TEMP/rcs-av" --report "$RUNNER_TEMP/av-provenance.json"
       - env:
           RCS_AV_FILE: ${{ runner.temp }}/rcs-av/AV-CNC-01.webm
