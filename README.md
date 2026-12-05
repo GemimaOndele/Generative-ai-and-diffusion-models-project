@@ -188,3 +188,5 @@ Les documents collaboratifs **fiche d'équipe V5, bibliothèque V3.6 et cahier d
 - Historique industriel local : `streamlit run src/rcs/ui/interventions_app.py --server.address 127.0.0.1` avec base AI4I POC autorisée (`RCS_DB`). Lecture seule, aucune commande machine, aucune base hospitalière. Test : `python -m unittest discover -s tests -p test_rcs54_intervention_history.py -v`.
 
 Ces livrables sont préparés sur la branche permanente de gouvernance ; validation indépendante, données/gel et preuves de TP08 restent nécessaires.
+
+- [Architecture multi-utilisateurs, valeur et contrôle des données](docs/54_rcs_multiuser_architecture_value.md) — cible MVP ; politique de référence `src/rcs/access_policy.py` et tests `tests/test_rcs_multiuser_policy.py`. Authentification et intégration serveur non démontrées. Soutenance annoncée le 18/12/2026, 15h15–19h30.
