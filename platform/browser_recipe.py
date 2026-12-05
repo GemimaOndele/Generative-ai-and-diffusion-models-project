@@ -54,7 +54,11 @@ async def main():
         await shot("10_admin")
         await page.set_viewport_size({"width":390,"height":844})
         await view("biomedical_manager","overview")
-        assert await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        assert await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), await page.evaluate("({width:window.innerWidth,scroll:document.documentElement.scrollWidth})")
+        for module in ["fleet","signals","alerts","purchase","assistant","models","monitor","cost"]:
+            await view("biomedical_manager",module)
+            assert await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), module
+        await view("biomedical_manager","overview")
         await shot("11_mobile")
         assert not errors,errors
         assert not external,external
