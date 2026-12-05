@@ -84,6 +84,60 @@ export const sourceCatalog=Object.freeze([
     "20 et 250 mises à jour",
     "Original pédagogique",
     ""
+  ],
+  [
+    "CAND-IMG",
+    "MedEquip30 — Mendeley Data",
+    "Image réelle d'équipements",
+    "Référencé, non ingéré",
+    "30 catégories médicales et premiers secours",
+    "Licence et contenu à vérifier avant import",
+    "https://data.mendeley.com/datasets/6skm7ngr8k/1"
+  ],
+  [
+    "CAND-VIDEO",
+    "IPAD — Industrial Process Anomaly Detection",
+    "Vidéo réelle et synthétique",
+    "Référencé, non ingéré",
+    "16 dispositifs industriels, plus de 6 h",
+    "Droits de redistribution à vérifier ; non médical",
+    "https://ljf1113.github.io/IPAD_VAD/"
+  ],
+  [
+    "CAND-LOG",
+    "Loghub — HDFS / BGL",
+    "Logs techniques",
+    "Référencé, non ingéré",
+    "Journaux systèmes informatiques",
+    "Conditions Loghub, anonymisation avant import ; non médical",
+    "https://github.com/logpai/loghub"
+  ],
+  [
+    "CAND-SEQ",
+    "NASA C-MAPSS",
+    "Séries séquentielles",
+    "Référencé, non ingéré",
+    "Cycles de dégradation simulés",
+    "Source NASA ; moteur aéronautique, non médical",
+    "https://data.nasa.gov/dataset/c-mapss-aircraft-engine-simulator-data"
+  ],
+  [
+    "CAND-AUDIO",
+    "MIMII — Hitachi",
+    "Audio de machines",
+    "Référencé, non ingéré",
+    "Enregistrements de pompes, vannes, ventilateurs",
+    "CC BY-SA 4.0 ; industriel",
+    "https://zenodo.org/records/3384388"
+  ],
+  [
+    "CAND-DEFECT",
+    "MVTec AD",
+    "Images de défauts",
+    "Référencé, non ingéré",
+    "Images d'inspection industrielle",
+    "Conditions de recherche à vérifier ; non médical",
+    "https://www.mvtec.com/research-teaching/datasets/mvtec-ad"
   ]
 ]);
 export const roleDescriptions=Object.freeze({
