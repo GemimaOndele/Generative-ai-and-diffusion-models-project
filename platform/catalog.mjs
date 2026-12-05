@@ -105,12 +105,12 @@ export const sourceCatalog=Object.freeze([
   ],
   [
     "CAND-LOG",
-    "Loghub — HDFS / BGL",
-    "Logs techniques",
-    "Référencé, non ingéré",
-    "Journaux systèmes informatiques",
-    "Conditions Loghub, anonymisation avant import ; non médical",
-    "https://github.com/logpai/loghub"
+    "Loghub — HDFS (échantillon 2k)",
+    "Logs techniques réels",
+    "Échantillon public analysé ; agrégats vérifiés",
+    "2 000 lignes · 1 920 INFO · 80 WARN",
+    "Recherche académique, Zhu et al. (ISSRE 2023) ; non médical ; aucun message brut redistribué",
+    "https://github.com/logpai/loghub/blob/master/HDFS/HDFS_2k.log"
   ],
   [
     "CAND-SEQ",
@@ -151,3 +151,5 @@ export const roleDescriptions=Object.freeze({
   "procurement": "Gère les demandes de devis et le suivi des achats après validation.",
   "supplier": "Répond uniquement aux demandes de devis attribuées."
 });
+
+export const logEvidence=Object.freeze({source:"Loghub HDFS_2k.log",blob:"08f7fd73e8cc48ad3fa6a6a7ae97a726a6e66634",rows:2000,levels:{INFO:1920,WARN:80},rawPublished:false,scope:"system_log_research_non_medical",citation:"Zhu et al., Loghub: A Large Collection of System Log Datasets for AI-driven Log Analytics, ISSRE 2023"});
