@@ -63,6 +63,50 @@ class APITests(unittest.TestCase):
         r=self.call("/api/quality",Role.TECHNICIAN)[1]
         self.assertEqual(r["counts"],{"accepted":1,"duplicate":1,"rejected":1})
         self.assertFalse(r["ingested"])
+    def test_multimodal_read_only_and_roles(self):
+        import tempfile
+        from rcs.multimodal_demo import run
+        with tempfile.TemporaryDirectory() as td:
+            expected = run(td)
+            self.app = validator(make_app({digest(self.tokens[r.value]): Principal("DEMO-"+r.value,"DEMO",frozenset({"RAD"}),r) for r in Role}, lake_dir=td))
+            self.assertEqual(self.call("/api/multimodal")[0],401)
+            for role in Role:
+                code, payload = self.call("/api/multimodal",role)
+                if role in {Role.TECHNICIAN, Role.MANAGER}:
+                    self.assertEqual(code,200)
+                    self.assertEqual(payload,expected)
+                    self.assertEqual(payload["clinical_status"],"ND")
+                    self.assertFalse(payload["model_inference"])
+                else:
+                    self.assertEqual(code,403)
+            self.assertEqual(self.call("/api/multimodal",Role.TECHNICIAN,{"anything":"invalid"})[0],405)
+            self.assertEqual(self.call("/api/multimodal",Role.MANAGER,HTTP_ORIGIN="https://external.example")[0],403)
+
+    def test_multimodal_unavailable_and_corruption(self):
+        import tempfile
+        from rcs.multimodal_demo import run
+        self.assertEqual(self.call("/api/multimodal",Role.TECHNICIAN)[0],503)
+        tokens, identities = make_credentials()
+        self.tokens = tokens
+        identities[digest("wrong-service")] = Principal("DEMO-X","DEMO",frozenset({"OTHER"}),Role.MANAGER)
+        identities[digest("wrong-org")] = Principal("DEMO-X","OTHER",frozenset({"RAD"}),Role.TECHNICIAN)
+        with tempfile.TemporaryDirectory() as td:
+            self.app = validator(make_app(identities,lake_dir=td))
+            self.assertEqual(self.call("/api/multimodal",Role.MANAGER)[0],503)
+            run(td)
+            self.assertEqual(self.call("/api/multimodal",token="wrong-service")[0],403)
+            self.assertEqual(self.call("/api/multimodal",token="wrong-org")[0],403)
+            root = Path(td)
+            for path in [next((root/"bronze").iterdir()),next((root/"silver").iterdir()),root/"gold"/"summary.json"]:
+                original = path.read_bytes()
+                path.write_bytes(b"tampered")
+                code,payload = self.call("/api/multimodal",Role.MANAGER)
+                self.assertEqual(code,503)
+                self.assertEqual(payload,{"error":"snapshot_unavailable","status":"unknown"})
+                self.assertEqual(path.read_bytes(),b"tampered")
+                path.write_bytes(original)
+            self.assertEqual(self.call("/api/multimodal",Role.MANAGER)[0],200)
+
     def test_host_origin_and_assets(self):
         self.assertEqual(self.call("/",HTTP_HOST="external.example")[0],403)
         self.assertEqual(self.call("/",REMOTE_ADDR="192.0.2.1")[0],403)
@@ -81,7 +125,12 @@ class LoopbackSmokeTests(unittest.TestCase):
         from wsgiref.simple_server import make_server
         from rcs.demo_api import QuietHandler
         tokens, identities = make_credentials()
-        with make_server("127.0.0.1", 0, make_app(identities), handler_class=QuietHandler) as server:
+        import tempfile
+        from rcs.multimodal_demo import run
+        lake = tempfile.TemporaryDirectory()
+        self.addCleanup(lake.cleanup)
+        expected = run(lake.name)
+        with make_server("127.0.0.1", 0, make_app(identities,lake_dir=lake.name), handler_class=QuietHandler) as server:
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
@@ -99,6 +148,10 @@ class LoopbackSmokeTests(unittest.TestCase):
                 self.assertEqual(call("GET", "/")[0], 200)
                 self.assertEqual(call("GET", "/api/tasks")[0], 401)
                 self.assertEqual(call("GET", "/api/me", Role.OPERATOR)[0], 200)
+                code,body = call("GET","/api/multimodal",Role.TECHNICIAN)
+                self.assertEqual(code,200)
+                self.assertEqual(json.loads(body),expected)
+                self.assertEqual(call("GET","/api/multimodal",Role.OPERATOR)[0],403)
                 for role, action in [(Role.OPERATOR,"report"),(Role.TECHNICIAN,"qualify"),(Role.MANAGER,"validate"),(Role.TECHNICIAN,"record")]:
                     code, body = call("POST","/api/advance",role,{"resource_id":"DEMO-INCIDENT","action":action})
                     self.assertEqual(code,200)
