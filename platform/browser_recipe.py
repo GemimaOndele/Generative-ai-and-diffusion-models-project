@@ -87,6 +87,9 @@ async def main():
         await view("it_admin","models")
         await page.get_by_role("heading",name="Catalogue des sources et droits").wait_for()
         await page.get_by_text("339",exact=True).wait_for()
+        await page.get_by_role("heading",name="Journaux techniques — Loghub HDFS").wait_for()
+        await page.get_by_text("Git blob SHA-1 : 08f7fd73e8cc48ad3fa6a6a7ae97a726a6e66634",exact=True).wait_for()
+        assert await page.get_by_text("96 % des lignes",exact=True).count()==1
         await shot("07_models")
         await view("it_admin","monitor")
         await shot("08_monitoring")
@@ -139,7 +142,7 @@ async def main():
         assert not errors,errors
         assert not external,external
         await browser.close()
-    report={"scope":"public_static_synthetic_prototype","result":"PASS","screenshots":16,"session_lifecycle":True,"dataset_catalog":True,"workflow_transitions":8,"legacy_entry_points_verified":True,"pwa_manifest":True,"offline_reload":True,"offline_cache_paths":cache_paths,"state_not_persisted":True,"interactive_3d_rotation":True,"simulated_account_suspension":True,"tablet_and_mobile":True,"browser_errors":0,"external_requests":0,"limitations":"No real authentication, model inference, clinical telemetry or purchases"}
+    report={"scope":"public_static_synthetic_prototype","result":"PASS","screenshots":16,"session_lifecycle":True,"dataset_catalog":True,"verified_log_aggregate":True,"workflow_transitions":8,"legacy_entry_points_verified":True,"pwa_manifest":True,"offline_reload":True,"offline_cache_paths":cache_paths,"state_not_persisted":True,"interactive_3d_rotation":True,"simulated_account_suspension":True,"tablet_and_mobile":True,"browser_errors":0,"external_requests":0,"limitations":"No real authentication, model inference, clinical telemetry or purchases"}
     (out/"report.json").write_text(json.dumps(report,indent=2))
     print(json.dumps(report))
 asyncio.run(main())
