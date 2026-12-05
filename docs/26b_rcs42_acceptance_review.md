@@ -13,6 +13,7 @@ Cette matrice distingue les contraintes effectivement présentes dans le SQL V1,
 | Domaines CHECK | Plusieurs CHECK | `test_check_constraints` et tests décision | Couverture partielle des domaines |
 | Hash d'import unique | UNIQUE(sha256) | `test_unique_lot_hash` | Test présent |
 | Observation unique par équipement et clé source | UNIQUE(equipement_id, cle_source) | `test_observation_unique_equipment_source_key` | Test ajouté dans la PR #54 |
+| PK textuelles non nulles | Six triggers INSERT/UPDATE sur `source_donnees`, `equipement`, `utilisateur` | `test_text_primary_keys_reject_null_on_insert_and_update` | Migration additive 002 ; métadonnées `table_info.notnull` inchangées |
 | Une analyse par observation/version | UNIQUE(observation_id, model_version) | `test_analysis_unique_observation_model_version` | Test ajouté dans la PR #54 |
 | Cohérence équipement observation/analyse/alerte | Quatre triggers | `test_alert_equipment_consistency` | Test présent pour insert et mises à jour principales |
 | Décision terminale avec décideur et date | CHECK sur statut/décideur/date | `test_terminal_decision_requires_actor_and_timestamp` | Test présent ; habilitation du rôle non garantie par SQL |
@@ -27,5 +28,5 @@ Cette matrice distingue les contraintes effectivement présentes dans le SQL V1,
 
 ## Points de revue proposés
 
-- Étudier une migration additive pour rendre explicitement NOT NULL les trois clés primaires textuelles de la migration historique : `source_donnees.id`, `equipement.id`, `utilisateur.id`. Ne pas réécrire la migration 001.
+- La migration additive 002 bloque désormais les identifiants NULL à l'insertion et à la mise à jour. Une future reconstruction de tables pourra, si nécessaire, rendre aussi le drapeau physique `NOT NULL` visible dans `PRAGMA table_info`.
 - Garder RG6/RG7/RG8/RG9/RG10 explicitement séparées des garanties SQL tant qu'elles ne sont pas implémentées et testées.
