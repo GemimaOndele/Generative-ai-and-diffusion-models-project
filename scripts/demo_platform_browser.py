@@ -88,7 +88,8 @@ def run():
                     shot("02_technicien_qualite")
                     page.locator("#real-audio").click()
                     expect(page.locator("#audio-list audio")).to_have_count(2)
-                    page.wait_for_function("Array.from(document.querySelectorAll('#audio-list audio')).every(a=>a.readyState>=1 && Math.abs(a.duration-10)<0.01)")
+                    for player in page.locator("#audio-list audio").all():
+                        expect(player).to_have_js_property("duration",10,timeout=15000)
                     shot("15_mimii_audio")
                     if csv_path.is_file():
                         page.locator("#ai4i").click()
