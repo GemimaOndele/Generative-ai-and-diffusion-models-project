@@ -198,3 +198,15 @@ Ces livrables sont préparés sur la branche permanente de gouvernance ; validat
 - [TP09 — Industrialisation, monitoring, optimisation et readiness](docs/industrialisation.md) — audit des acquis, dimensionnement, SLO candidats, protocole de charge/incident/rollback et comparaison avant/après ; preuves manquantes explicites.
 
 - [Console publique unifiée — PR #57 et recette](docs/README_PAGES.md#extension-interactive-tp09--05122026) : source unique gh-pages, 10 modules/9 rôles, mode fictif sans inférence ni données réelles ; publication après revue.
+
+
+## Accès aux deux applications — état vérifié du 05/12/2026
+
+Les sections historiques ci-dessus documentent les versions antérieures et ne remplacent pas cette actualisation.
+
+- **[Prototype interactif public](https://gemimaondele.github.io/Generative-ai-and-diffusion-models-project/platform/)** — PR #57–60 intégrées dans gh-pages, connexion simulée, neuf métiers, 3D schématique, achats/interventions, catalogue et lecteurs MIMII. [Disponibilité HTTPS vérifiée](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47569701443). Ne saisir aucune donnée personnelle.
+- **[MVP local — PR #53](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/pull/53)** — branche dev/governance-integration, [recette fonctionnelle](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47569271760). Authentification par jetons/invitations locaux, SQLite, rôles, sessions, API, AI4I et MIMII vérifiés. Démarrage reproductible : `python scripts/run_rcs_mvp.py --download-ai4i`, puis http://127.0.0.1:8765. Ne pas exposer ce serveur à Internet. Revue indépendante avant intégration main.
+- **[RCS-90 : scénarios hypothétiques et coûts](docs/15_rcs90_budget_execution.md)** — `python -m tools.rcs90_scenarios` ; registres réels séparés, hypothèses non ratifiées.
+- **[RCS-95 : décision de coordination](docs/50_rcs95_tp08_decision_preparation.md#7-dossier-consolidé-de-décision--05122026)** — NO-GO inférence TP08 faute de preuve live et topologie ratifiée ; pas de GO clinique ou de production.
+
+La console publique n'est pas le serveur MVP. Aucune dépense, preuve de charge moteur, reprise d'inférence ou validation scientifique n'est présumée.
