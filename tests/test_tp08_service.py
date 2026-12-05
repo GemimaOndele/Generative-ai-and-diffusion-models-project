@@ -89,5 +89,40 @@ class TP08ServiceTests(unittest.TestCase):
         self.assertTrue(any(isinstance(h, NoRedirect) for h in handlers))
         self.assertFalse(any(isinstance(h, ProxyHandler) and h.proxies for h in handlers))
 
+    def test_real_http_disabled_smoke_records_no_go(self):
+        import tempfile
+        import threading
+        import urllib.request
+        import urllib.error
+        from http.server import ThreadingHTTPServer
+        from scripts import tp08_smoke
+        settings = self.settings(enabled=False)
+        with ThreadingHTTPServer(("127.0.0.1", 0), make_handler(settings)) as server:
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            base = f"http://127.0.0.1:{server.server_port}"
+            try:
+                with tempfile.TemporaryDirectory() as directory:
+                    out = Path(directory) / "smoke.json"
+                    with patch.object(sys, "argv", ["tp08_smoke", "--base-url", base, "--allow-live", "--out", str(out)]):
+                        self.assertEqual(tp08_smoke.main(), 1)
+                    result = json.loads(out.read_text())
+                    self.assertEqual(result["healthz"]["http_status"], 200)
+                    self.assertEqual(result["readyz"]["http_status"], 503)
+                    self.assertFalse(result["inference"]["attempted"])
+                    self.assertEqual(result["decision"], "NO_GO_TECHNIQUE")
+                    self.assertNotIn(SMOKE_PROMPT, out.read_text())
+                request = urllib.request.Request(base + "/healthz", headers={"Host": "external.invalid"})
+                with self.assertRaises(urllib.error.HTTPError) as err:
+                    local_opener().open(request, timeout=5)
+                self.assertEqual(err.exception.code, 403)
+                request = urllib.request.Request(base + "/healthz", headers={"Origin": "https://external.invalid"})
+                with self.assertRaises(urllib.error.HTTPError) as err:
+                    local_opener().open(request, timeout=5)
+                self.assertEqual(err.exception.code, 403)
+            finally:
+                server.shutdown()
+                worker.join(timeout=5)
+
 if __name__ == "__main__":
     unittest.main()
