@@ -23,6 +23,8 @@ from .demo_telemetry import DemoTelemetry
 from .data_preflight import inspect_batch
 from .ingestion import SOURCE_AI4I
 from . import multimodal_demo
+from .ai4i_snapshot import read_ai4i_snapshot
+from datetime import datetime, timezone
 
 MAX_BODY = 2048
 UI = Path(__file__).with_name("ui") / "demo_roles.html"
@@ -69,7 +71,7 @@ def read_multimodal_snapshot(root):
     return expected
 
 
-def make_app(identities, workflow=None, telemetry=None, lake_dir=None):
+def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=None):
     workflow = workflow if workflow is not None else DemoWorkflow()
     identities = dict(identities)
     # This directory is deliberately limited to server-issued synthetic accounts.
@@ -83,7 +85,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None):
     session_ttl = 1800
     session_events = []
     def record_session(action, principal):
-        session_events.append({"action":action,"role":principal.role.value,"timestamp_utc":__import__('datetime').datetime.now(__import__('datetime').timezone.utc).isoformat()})
+        session_events.append({"action":action,"role":principal.role.value,"timestamp_utc":datetime.now(timezone.utc).isoformat()})
         del session_events[:-100]
     admin_resource = Resource("DEMO", "RAD", "DEMO-DIRECTORY", "identity", "active")
     telemetry = telemetry if telemetry is not None else DemoTelemetry()
@@ -207,6 +209,18 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None):
             if principal.role not in {Role.ADMIN, Role.MANAGER} or principal.organisation != "DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden", {"error":"operation_denied"})
             return reply("200 OK", telemetry.snapshot())
+        if path == "/api/ai4i":
+            if principal.role not in {Role.TECHNICIAN, Role.MANAGER, Role.ADMIN} or principal.organisation != "DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            if method != "GET":
+                return reply("405 Method Not Allowed", {"error":"read_only"})
+            if ai4i_csv is None:
+                return reply("503 Service Unavailable", {"error":"approved_source_unavailable"})
+            try:
+                result = read_ai4i_snapshot(ai4i_csv)
+            except (OSError, ValueError, UnicodeError, KeyError):
+                return reply("503 Service Unavailable", {"error":"approved_source_unavailable"})
+            return reply("200 OK", result)
         if path == "/api/multimodal":
             if principal.role not in {Role.TECHNICIAN, Role.MANAGER} or principal.organisation != "DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden", {"error":"operation_denied"})
@@ -253,6 +267,7 @@ def main():
     parser = argparse.ArgumentParser(description="Local synthetic demo only")
     parser.add_argument("--state-dir", help="Dedicated local directory for synthetic SQLite state (omit for memory)")
     parser.add_argument("--lake-dir", help="Existing dedicated synthetic Bronze/Silver/Gold directory; read-only API")
+    parser.add_argument("--ai4i-csv", help="Local AI4I CSV with exact approved UCI SHA-256; read-only")
     args = parser.parse_args()
     workflow = SQLiteDemoWorkflow(args.state_dir) if args.state_dir else DemoWorkflow()
     tokens, identities = make_credentials()
@@ -264,7 +279,7 @@ def main():
     print("DEMO SYNTHETIQUE — http://127.0.0.1:8765")
     print("Jetons éphémères locaux (ne pas partager ni versionner) :",credentials)
     try:
-        with make_server("127.0.0.1",8765,make_app(identities, workflow, lake_dir=args.lake_dir),handler_class=QuietHandler) as server:
+        with make_server("127.0.0.1",8765,make_app(identities, workflow, lake_dir=args.lake_dir, ai4i_csv=args.ai4i_csv),handler_class=QuietHandler) as server:
             server.serve_forever()
     finally:
         credentials.unlink(missing_ok=True)
