@@ -6,9 +6,9 @@ Cette matrice distingue les contraintes effectivement présentes dans le SQL V1,
 |---|---|---|---|
 | Migration reproductible et versionnée | `schema_migrations`, migration 001 | `test_migrations_versioned_and_applied_once` | Test présent |
 | Référence lot → source | FK `lot_import.source_id` | `test_foreign_keys_enforced` | Test renforcé pour isoler la FK |
-| Référence observation → équipement/lot | Deux FK NOT NULL | Test FK générique | Couverture ciblée à compléter si besoin |
-| Référence analyse → observation | FK NOT NULL | Test FK générique | Pas de cas dédié |
-| Référence alerte → analyse/équipement/décideur | FK ; analyse_id UNIQUE | `test_alert_foreign_keys_and_analysis_uniqueness`, `test_alert_equipment_consistency` | FK, unicité analyse/alerte et cohérence équipement |
+| Référence observation → équipement/lot | Deux FK NOT NULL | `test_observation_foreign_keys_reject_unknown_equipment_and_lot` | Deux références testées séparément |
+| Référence analyse → observation | FK NOT NULL | `test_analysis_foreign_key_rejects_unknown_observation` | Cas dédié présent |
+| Référence alerte → analyse/équipement/décideur | FK ; analyse_id UNIQUE | `test_alert_foreign_keys_and_analysis_uniqueness`, `test_alert_equipment_consistency` | FK analyse et décideur, unicité analyse/alerte et cohérence équipement testées |
 | Référence intervention → alerte/équipement/responsable | FK, alerte nullable | `test_intervention_foreign_keys_reject_unknown_references`, `test_intervention_alert_reference_is_optional` | FK vérifiées ; la FK ne vérifie pas le statut validé de l'alerte |
 | Domaines CHECK | Plusieurs CHECK | `test_check_constraints` et tests décision | Couverture partielle des domaines |
 | Hash d'import unique | UNIQUE(sha256) | `test_unique_lot_hash` | Test présent |
