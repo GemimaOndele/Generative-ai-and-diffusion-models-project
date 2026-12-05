@@ -18,8 +18,10 @@ flowchart LR
     end
     subgraph INC["Incréments en revue — non fusionnés"]
       DB -. export en lecture seule .-> A["PR 32 monitoring AI4I"]
-      U["PR 53 rôles et interface locale"] --> W["État mémoire / workflow synthétique"]
+      U["PR 53 rôles et interface locale"] --> W["Workflow synthétique mémoire ou SQLite dédiée"]
       U --> P["Précontrôle qualité"]
+      U --> M["Monitoring API et audit persisté"]
+      UI["PR 57 console Pages statique fictive"]
       DB -.-> I["PR 53 historique lecture seule"]
       C["PR 18 MCD et portage SQL V1"]
     end
@@ -62,3 +64,7 @@ flowchart LR
 PR #16/19/12/20/14/23/31/30/34/29/33 intégrées. PR #18/#32/#53 restent distinctes et non fusionnées au contrôle. Voir docs/02_architecture_v1.md, docs/05_tp04_architecture_v2.md, docs/43_revue_pedagogique_tp08_architectures.md, docs/54_rcs_multiuser_architecture_value.md et docs/57_rcs_demo_api_and_operational_decisions.md. Le contrat SQL V1 n'est pas modifié.
 
 Les preuves TP08 RCS-91–95 restent à produire. Le dossier d'architecture est un livrable de conception, pas une certification de production. Ce complément, préparé par la coordination en relais d'Ayoub, doit être relu indépendamment par un membre non auteur ; ne pas assimiler les approbations de la PR #24 à une validation du complément.
+
+## Complément stockage multimodal et hébergement — 05/12
+
+Voir [architecture des données hétérogènes](60_rcs43_multimodal_storage_hosting.md). PostgreSQL/JSONB pour métier et métadonnées, stockage objet privé pour médias autorisés, couches Bronze/Silver/Gold et Parquet ; TimescaleDB et pgvector conditionnels aux benchmarks. Pages pour démonstration, backend local privé pour preuves, Vercel/front et cloud privé candidats sans achat. Aucun déploiement cloud, aucune ingestion réelle de médias, aucune migration SQL revendiqués.

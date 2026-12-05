@@ -51,3 +51,7 @@ RCS-91 : document et comparaison prêts ; choix et frontière à relire/ratifier
 ## 6. Économie et décision
 
 Comparaison pédagogique 150 EUR API / 120 EUR GPU = 30 EUR d'écart arithmétique, non une facture ni une comparaison validée. Coût par succès métier = coût alloué au même workload / succès métier validés, ND si coût incomplet ou zéro succès. Énergie et CO2e ND sans mesure/estimation sourcée. Réutiliser les registres RCS-90. Voir docs/50_rcs95_tp08_decision_preparation.md et docs/59_rcs43_architecture_as_built_target.md. Le choix de préparation C n'autorise aucune dépense, ni inférence réelle, ni transfert de données.
+
+## Hébergement multimodal cible
+
+Voir docs/60_rcs43_multimodal_storage_hosting.md : Pages public statique + MVP local privé en premier ; front Vercel éventuellement, API et PostgreSQL/objet privés en cloud seulement après benchmark, droits, sécurité, budget et approbation. Pas de publication de données réelles ni connexion automatique à localhost. Candidats non déployés.
