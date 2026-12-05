@@ -139,6 +139,22 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.advance(Role.FINANCE,"financial_approve",r)[0],403)
         for role,action in [(Role.MANAGER,"propose"),(Role.FINANCE,"financial_approve"),(Role.PROCUREMENT,"request_quote"),(Role.SUPPLIER,"submit")]:
             self.assertEqual(self.advance(role,action,r)[0],200)
+    def test_verified_audio_access(self):
+        self.assertEqual(self.call("/api/audio")[0],401)
+        self.assertEqual(self.call("/api/audio",Role.SUPPLIER)[0],403)
+        self.assertEqual(self.call("/api/audio",Role.TECHNICIAN,{"x":True})[0],405)
+        code, result=self.call("/api/audio",Role.TECHNICIAN)
+        self.assertEqual(code,200)
+        self.assertEqual(result["license"],"CC BY-SA 4.0")
+        self.assertEqual({s["condition"] for s in result["samples"]},{"normal","anomaly"})
+        from rcs.mimii_snapshot import read_mimii_samples
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            p=Path(td)/"audio.json"
+            result["samples"][0]["base64"]="AAAA"
+            p.write_text(json.dumps(result))
+            with self.assertRaises(ValueError):
+                read_mimii_samples(p)
     def test_source_catalog_permissions(self):
         self.assertEqual(self.call("/api/sources")[0],401)
         self.assertEqual(self.call("/api/sources",Role.SUPPLIER)[0],403)
