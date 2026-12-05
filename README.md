@@ -178,3 +178,13 @@ Les documents collaboratifs **fiche d'équipe V5, bibliothèque V3.6 et cahier d
 *ECE Paris · MSc2 AI · 2026–2027*
 
 </div>
+
+## Préparation des livrables Gémima — PR de rôle (05/12/2026)
+
+- [Charte, compétences, accès et Sprint](docs/51_rcs_governance_coordination.md) — RCS-11/13/15/17.
+- [Faisabilité des données et note C2](docs/52_rcs26_27_29_data_feasibility.md) — RCS-26/27/29 ; [cartographie conceptuelle des 46 entrées](planning/rcs26_source_mapping_v2_candidate.csv) (V2 candidate, pas une preuve d'ingestion).
+- [Préparation des gels, traces, coûts et historique](docs/53_rcs_readiness_and_individual_evidence.md) — RCS-54/69/78/81/90.
+- [Matrice de décision TP08](docs/50_rcs95_tp08_decision_preparation.md) — RCS-95 ; aucune inférence réelle ni GO présumé.
+- Historique industriel local : `streamlit run src/rcs/ui/interventions_app.py --server.address 127.0.0.1` avec base AI4I POC autorisée (`RCS_DB`). Lecture seule, aucune commande machine, aucune base hospitalière. Test : `python -m unittest discover -s tests -p test_rcs54_intervention_history.py -v`.
+
+Ces livrables sont préparés sur la branche permanente de gouvernance ; validation indépendante, données/gel et preuves de TP08 restent nécessaires.
