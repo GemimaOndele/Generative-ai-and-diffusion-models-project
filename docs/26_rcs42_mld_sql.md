@@ -7,7 +7,7 @@ Pilote : Omar · binôme : Ayoub · revue des critères : Aminata. Dépendance d
 - **SQL V1 SQLite** : `sql/001_init_schema.sql`, migration fusionnée dans `main` via la PR [#19](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/pull/19) le 24/11/2026. La migration additive `sql/002_text_primary_keys_not_null.sql` complète le schéma sans modifier l'historique de 001. Les deux sont appliquées par `src/rcs/db.py` et enregistrées dans `schema_migrations`.
 - **MLD décrit ici** : transcription documentaire du modèle relationnel, utile pour la revue. Ce n'est pas la preuve d'un MLD exporté par JMerise.
 - **Génération JMerise** : reste à produire et à joindre par Omar. Il faudra comparer le résultat réellement généré au SQL canonique de la PR #19.
-- **Tests** : dix fonctions dans `tests/test_rcs42_sql.py`, exécutées par `.github/workflows/rcs42-sql.yml`. Le run CI de la PR #54 (avant la migration 002) était vert ; la version incluant 002 doit repasser la CI avant fusion. Les tests couvrent les clés étrangères, les contraintes UNIQUE et le rejet des identifiants NULL.
+- **Tests** : dix fonctions dans `tests/test_rcs42_sql.py`, exécutées par `.github/workflows/rcs42-sql.yml`. La CI doit être verte sur le dernier commit de la PR #54 avant toute fusion ; un ancien run vert ne valide pas les commits ajoutés ensuite. Les tests couvrent les migrations, les clés étrangères des principales relations, les contraintes UNIQUE, les domaines CHECK, la cohérence inter-tables et le rejet des identifiants NULL. La suite est complétée dans la PR #54 ; son statut CI doit être vérifié sur le dernier commit.
 
 La fusion du SQL ne signifie donc pas que le ticket RCS-42 est entièrement accepté : la preuve de génération JMerise et la comparaison MLD/SQL restent attendues.
 
@@ -52,11 +52,11 @@ Ces règles sont respectivement métier, applicatives ou des objectifs non impl�
 
 Dans la migration historique, `source_donnees.id`, `equipement.id` et `utilisateur.id` sont déclarés `TEXT PRIMARY KEY` sans `NOT NULL` explicite. SQLite peut accepter une valeur NULL dans une clé primaire non-`INTEGER PRIMARY KEY` d'une table rowid classique. Ce comportement a été reproduit indépendamment lors de la revue.
 
-Ne pas modifier rétroactivement `001_init_schema.sql`, déjà appliquée et versionnée. Avant d'utiliser ces tables au-delà du POC, décider avec le responsable BDD d'une migration additive (reconstruction contrôlée des tables avec `NOT NULL`, vérification des données et des dépendances). Ce point n'est pas corrigé par le présent changement documentaire/test.
+Ne pas modifier rétroactivement `001_init_schema.sql`, déjà appliquée et versionnée. La migration additive `002_text_primary_keys_not_null.sql` bloque les insertions et mises à jour avec identifiant NULL et refuse de s'appliquer si des lignes historiques NULL existent. Elle ne modifie toutefois pas les métadonnées physiques `PRAGMA table_info(...).notnull` : une reconstruction contrôlée des tables pourra être envisagée si cette propriété doit aussi apparaître dans le DDL physique.
 
 ## 5. Migrations et exécution des tests
 
-Les migrations sont chargées dans l'ordre depuis `sql/NNN_*.sql` : `001_init_schema.sql`, puis `002_text_primary_keys_not_null.sql`. `connect()` active `PRAGMA foreign_keys = ON` après application des migrations. La suite RCS-42 est lancée par :
+Les migrations sont chargées dans l'ordre depuis `sql/NNN_*.sql` : `001_init_schema.sql`, puis `002_text_primary_keys_not_null.sql`. `connect()` active `PRAGMA foreign_keys = ON` après application des migrations. La migration 002 vérifie d'abord l'absence de clés primaires textuelles NULL existantes, puis installe six triggers de protection INSERT/UPDATE. La suite RCS-42 est lancée par :
 
 ```bash
 python -m pytest -q tests/test_rcs42_sql.py
