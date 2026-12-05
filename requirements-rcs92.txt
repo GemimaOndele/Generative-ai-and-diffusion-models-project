@@ -1,0 +1,3 @@
+# RCS-92 service runtime
+# requests est requis par OpenAICompatibleClient pour les appels fournisseur réels.
+requests>=2.31,<3
