@@ -210,3 +210,9 @@ Les sections historiques ci-dessus documentent les versions antérieures et ne r
 - **[RCS-95 : décision de coordination](docs/50_rcs95_tp08_decision_preparation.md#7-dossier-consolidé-de-décision--05122026)** — NO-GO inférence TP08 faute de preuve live et topologie ratifiée ; pas de GO clinique ou de production.
 
 La console publique n'est pas le serveur MVP. Aucune dépense, preuve de charge moteur, reprise d'inférence ou validation scientifique n'est présumée.
+
+## Application locale — paquet Windows
+
+Le fichier `Lancer_RoboCare.cmd` lance le MVP sur Windows avec Python 3.12 installé et télécharge AI4I depuis la source épinglée. Décompresser le ZIP généré par le workflow RCS — acquisition audiovisuelle et paquet MVP, puis double-cliquer sur ce lanceur. Ouvrir http://127.0.0.1:8765 et lire le jeton it_admin dans le fichier temporaire tokens.json indiqué dans la console. L'application n'est ni hébergée à distance ni installateur autonome. Ne pas exposer le serveur.
+
+Le module d'inspection audiovisuelle lit un fichier sélectionné localement sans l'envoyer au serveur : image et audio originaux (si présents), pause, métadonnées et champs d'observation du fabricant et modèle. La source CNC AV-CNC-01 est une candidate industrielle, CC BY 3.0, contrôlée techniquement par `scripts/acquire_rcs_av.py` ; aucun logo ni bruit de machine n'est certifié par la seule présence des deux pistes. Revue intégrale humaine avant toute republication. Aucune inférence ni données patient.
