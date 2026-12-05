@@ -12,8 +12,8 @@ Cette matrice distingue les contraintes effectivement présentes dans le SQL V1,
 | Référence intervention → alerte/équipement/responsable | FK, alerte nullable | Pas de test dédié | La FK ne vérifie pas le statut validé de l'alerte |
 | Domaines CHECK | Plusieurs CHECK | `test_check_constraints` et tests décision | Couverture partielle des domaines |
 | Hash d'import unique | UNIQUE(sha256) | `test_unique_lot_hash` | Test présent |
-| Observation unique par équipement et clé source | UNIQUE(equipement_id, cle_source) | Pas de test dédié | Contrainte présente, test dédié utile |
-| Une analyse par observation/version | UNIQUE(observation_id, model_version) | Pas de test dédié | Contrainte présente, test dédié utile |
+| Observation unique par équipement et clé source | UNIQUE(equipement_id, cle_source) | `test_observation_unique_equipment_source_key` | Test ajouté dans la PR #54 |
+| Une analyse par observation/version | UNIQUE(observation_id, model_version) | `test_analysis_unique_observation_model_version` | Test ajouté dans la PR #54 |
 | Cohérence équipement observation/analyse/alerte | Quatre triggers | `test_alert_equipment_consistency` | Test présent pour insert et mises à jour principales |
 | Décision terminale avec décideur et date | CHECK sur statut/décideur/date | `test_terminal_decision_requires_actor_and_timestamp` | Test présent ; habilitation du rôle non garantie par SQL |
 | Métrique : split obligatoire et unicité (run, nom, split) | NOT NULL + PK composite | `test_metric_split_required_and_unique` | Test présent |
@@ -27,6 +27,5 @@ Cette matrice distingue les contraintes effectivement présentes dans le SQL V1,
 
 ## Points de revue proposés
 
-- Ajouter des tests ciblés pour les deux contraintes UNIQUE déjà présentes mais non couvertes par un test dédié (observation/clé source et analyse/version).
 - Étudier une migration additive pour rendre explicitement NOT NULL les trois clés primaires textuelles de la migration historique : `source_donnees.id`, `equipement.id`, `utilisateur.id`. Ne pas réécrire la migration 001.
 - Garder RG6/RG7/RG8/RG9/RG10 explicitement séparées des garanties SQL tant qu'elles ne sont pas implémentées et testées.
