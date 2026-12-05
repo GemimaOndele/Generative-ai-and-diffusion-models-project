@@ -1,0 +1,28 @@
+# Incrément multimodal local et décision TP09 — 05/12/2026
+
+RCS-38/43/89/90/95, PR #53. Extension isolée, sans modifier SQLite V1, l'API métier, la vitrine Pages ni les contrats scientifiques. Aucun nouveau ticket ni branche.
+
+## Exécution reproductible
+```bash
+python -m unittest discover -s tests -p "test_multimodal_demo.py" -v
+PYTHONPATH=src python -m rcs.multimodal_demo --out /chemin/prive/rcs-synthetic-lake
+```
+PowerShell : `$env:PYTHONPATH="src"` puis la seconde commande sans préfixe. Répertoire privé dédié, neuf ou contrôlé, hors Git. Ce n'est pas une API d'ingestion générale : seuls quatre fixtures originales exactement identiques sont acceptées avant écriture ; pas d'upload, patient, réseau, modèle, vidéo ni connexion à une machine. Bronze = bytes adressés SHA-256 ; Silver = manifeste + features ; Gold = synthèse avec les quatre empreintes. Rejeu idempotent sur ce jeu ; refus d'objet altéré. Les écrasements atomiques locaux ne prouvent pas les garanties transactionnelles ou la durabilité d'un data lake distribué. Pas de lecture dans le frontend actuellement.
+
+## Preuves locales exécutées
+Python 3.13.5, SQLite 3.46.1, Linux x86_64. 6/6 tests : quatre modalités, provenance, rejeu, refus avant écriture, corruption, benchmark. SHA Git du module : 709c58ec81d661820ba10b2a5d833eb1f976bc70. SHA Git du test corrigé : d37d0618c046d0ece9638851b86b546b85e84497. Premier run GitHub 26/28 : deux workflows échouaient sur l'import rcs ; correctif 1fc400edffb859ac384eae6ef102fa9592819135, test local sans PYTHONPATH 6/6. CI du correctif à vérifier séparément.
+Sortie Gold : 4 objets, 1787 octets, SIM-001, 3 points synthétiques moyenne 11, audio 8000 Hz / 0,1 s, image 2×2 pixels, 1 ligne de texte, clinical_status ND, model_inference false.
+
+| Essai | Fichiers écriture ms | Fichiers lecture SHA ms | SQLite BLOB écriture ms | SQLite BLOB lecture SHA ms |
+|---|---:|---:|---:|---:|
+| 1 | 20.120 | 2.213 | 2.226 | 0.388 |
+| 2 | 17.766 | 1.991 | 2.293 | 0.310 |
+| 3 | 15.304 | 2.277 | 2.023 | 0.395 |
+
+120 objets et 53610 octets par essai (quatre petits objets répétés 30 fois), DB 77824 octets ; vérification SHA de toutes les lectures. SQLite en une transaction, fichiers en écritures tamponnées sans fsync ; ordre fixe, pas de concurrence, ni index/requêtes analytiques, ni mesure de restauration, ni garantie de durabilité équivalente. Pas de comparaison PostgreSQL/Parquet/cloud. Résultats locaux descriptifs non représentatifs ; conserver SQLite pour le petit MVP ; cible hybride doc 60 à éprouver sur jeux synthétiques plus grands. Aucun coût, CO2e ou gain clinique mesuré.
+
+## Gates TP08/09
+- #53 : incrément pour revue ; #57 : prototype statique testé, non publié via cette PR ; aucune connexion automatique à un service localhost public.
+- #55 et #56 : deux contrats RCS-92 distincts (src/tp08_service.py et tools/rcs92_inference_service.py), aucun chemin de fichier commun. Elias doit choisir/aligner un contrat canonique et reprendre les garde-fous et tests utiles ; ne pas fermer une PR en supposant qu'elle est dupliquée. Omar relit, Ayoub/Aminata valident frontières et droits. Pas d'activation sans RCS-91.
+- RCS-95 : parcours C, NO-GO inférence ; tests locaux métier/stockage disponibles, sécurité de déploiement, charge LLM, reprise LLM, optimisation avant/après et non-régression scientifique ND. RCS-90 : calculateur et registres préparés, heures et tarifs réels non attestés, aucune dépense nouvelle. RCS-13 : matrice déclarative déjà compilée, scores non déclarés ND ; validation par membres et Aminata restante.
+- Prochaine extension : tests de volume/taille/concurrence/récupération avec garanties comparables, puis adaptateur API en lecture seule et contrôle d'accès. Les décisions architecture et modèles restent à valider indépendamment. Aucun GO clinique ou statut Jira terminé déduit de ces tests.
