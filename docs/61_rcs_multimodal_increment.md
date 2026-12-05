@@ -26,3 +26,21 @@ Sortie Gold : 4 objets, 1787 octets, SIM-001, 3 points synthétiques moyenne 11,
 - #55 et #56 : deux contrats RCS-92 distincts (src/tp08_service.py et tools/rcs92_inference_service.py), aucun chemin de fichier commun. Elias doit choisir/aligner un contrat canonique et reprendre les garde-fous et tests utiles ; ne pas fermer une PR en supposant qu'elle est dupliquée. Omar relit, Ayoub/Aminata valident frontières et droits. Pas d'activation sans RCS-91.
 - RCS-95 : parcours C, NO-GO inférence ; tests locaux métier/stockage disponibles, sécurité de déploiement, charge LLM, reprise LLM, optimisation avant/après et non-régression scientifique ND. RCS-90 : calculateur et registres préparés, heures et tarifs réels non attestés, aucune dépense nouvelle. RCS-13 : matrice déclarative déjà compilée, scores non déclarés ND ; validation par membres et Aminata restante.
 - Prochaine extension : tests de volume/taille/concurrence/récupération avec garanties comparables, puis adaptateur API en lecture seule et contrôle d'accès. Les décisions architecture et modèles restent à valider indépendamment. Aucun GO clinique ou statut Jira terminé déduit de ces tests.
+
+
+## Extension API et interface locale — 05/12/2026
+
+Le panneau multimodal du MVP local lit désormais le résultat réellement produit par le pipeline. La route `GET /api/multimodal` est strictement locale, en lecture seule, sans upload ni appel au modèle. Elle exige le jeton éphémère d'un technicien ou responsable biomédical, de l'organisation DEMO et du service RAD. Pour chacun des quatre objets, le serveur vérifie les bytes Bronze (SHA-256), la fiche Silver et la synthèse Gold contre les fixtures synthétiques approuvées. Absence, altération ou résultat incohérent : 503 et état gris ; pas de réparation automatique ni de prédiction. Le navigateur efface les données au changement de profil et à la déconnexion. Les autres profils ne disposent pas de ce panneau actif.
+
+Reproduction depuis la racine du dépôt, répertoire dédié local hors Git :
+
+```bash
+PYTHONPATH=src python -m rcs.multimodal_demo --out /chemin/prive/rcs-synthetic-lake
+PYTHONPATH=src python -m rcs.demo_api --lake-dir /chemin/prive/rcs-synthetic-lake
+```
+
+Ouvrir http://127.0.0.1:8765 et utiliser le jeton du technicien indiqué dans le fichier temporaire affiché au lancement. Ne partager aucun jeton. L'option `--state-dir` reste compatible et distincte. Sans `--lake-dir`, l'API renvoie 503 pour ce panneau, sans perturber le parcours métier. Sous PowerShell, définir `$env:PYTHONPATH="src"` avant les commandes Python. Ne jamais exposer ce serveur de démonstration ni le répertoire local au public.
+
+Tests ajoutés : 401 sans jeton, autorisations des neuf rôles, refus hors organisation/service, 405 pour écriture, refus d'origine externe, absence/corruption Bronze/Silver/Gold, restauration, lecture HTTP loopback réelle. Recette Chromium enrichie : lecture, affichage de quatre objets, refus de corruption, état gris, récupération, mobile 390 px, effacement à la transition de profil ; parcours métier et rollback précédents conservés. Les résultats d'exécution de ce nouveau SHA doivent être vérifiés dans la CI avant validation indépendante ; aucun PASS visuel présumé.
+
+La PR #57 reste la console publique statique, sans connexion au serveur local. La version authentifiée locale est l'incrément de #53. Pas de vidéo ni de données réelles ; aucun LLM ou DDPM n'est appelé par cette route ; l'intégration scientifique et l'hébergement distant restent hors de ce livrable.
