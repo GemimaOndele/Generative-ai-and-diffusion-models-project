@@ -115,10 +115,17 @@
     "id": "CAND-AUDIO",
     "name": "MIMII — Hitachi",
     "modality": "Audio de machines",
-    "status": "Référencé, non ingéré",
-    "volume": "Enregistrements de pompes, vannes, ventilateurs",
-    "rights": "CC BY-SA 4.0 ; industriel",
-    "url": "https://zenodo.org/records/3384388"
+    "status": "Deux enregistrements acquis et vérifiés",
+    "volume": "2 WAV × 10 s · mono PCM 16 kHz",
+    "rights": "CC BY-SA 4.0 · Hitachi 2019, canal 1 du sous-ensemble WSU ; non médical",
+    "url": "https://zenodo.org/records/3384388",
+    "evidence": {
+      "sample_sha256": [
+        "b11f0108f9f0a8fd7cae63ad030fecc3adcd06b0a1b99e9bb681f640aeabeb79",
+        "2c6d869dce0e9e354c4b8c0c355a2d07dd1ba2c29b7b65cf8c6597e2020ceb93"
+      ],
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+    }
   },
   {
     "id": "CAND-DEFECT",
