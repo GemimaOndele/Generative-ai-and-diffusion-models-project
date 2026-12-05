@@ -196,3 +196,5 @@ Ces livrables sont préparés sur la branche permanente de gouvernance ; validat
 - [Preuves DDPM réellement exécutées et analyse de l'échec](docs/58_rcs70_ci_execution_evidence.md) — RCS-70/72, deux rejeux synthétiques historiques, pas de gel prospectif ni validation biomédicale.
 - [Décision de déploiement TP08](docs/deployment_decision.md) — parcours C constaté, A conditionnel ; [procédure de reprise](docs/incident_runbook.md) — à exécuter sur propre backend autorisé. Aucun GO d'inférence, mesure de charge ou reprise réelle revendiqué.
 - [TP09 — Industrialisation, monitoring, optimisation et readiness](docs/industrialisation.md) — audit des acquis, dimensionnement, SLO candidats, protocole de charge/incident/rollback et comparaison avant/après ; preuves manquantes explicites.
+
+- [Console publique unifiée — PR #57 et recette](docs/README_PAGES.md#extension-interactive-tp09--05122026) : source unique gh-pages, 10 modules/9 rôles, mode fictif sans inférence ni données réelles ; publication après revue.
