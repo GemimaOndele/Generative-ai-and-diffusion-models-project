@@ -1,0 +1,125 @@
+import asyncio,json,os
+from pathlib import Path
+from playwright.async_api import async_playwright
+async def main():
+    out=Path("evidence-pages");out.mkdir(exist_ok=True)
+    async with async_playwright() as p:
+        browser=await p.chromium.launch()
+        page=await browser.new_page(viewport={"width":1440,"height":960})
+        errors=[];external=[]
+        page.on("pageerror",lambda e: errors.append(str(e)))
+        page.on("request",lambda r: external.append(r.url) if not r.url.startswith("http://127.0.0.1:8000/") else None)
+        await page.goto("http://127.0.0.1:8000/monitoring/")
+        await page.get_by_role("link",name="Ouvrir la plateforme interactive RoboCare Sentinel →").click()
+        await page.wait_for_url("**/platform/")
+        # Both historical entry points lead to the same console.
+        await page.goto("http://127.0.0.1:8000/")
+        await page.get_by_role("link",name="Ouvrir la plateforme interactive ↗").click()
+        await page.wait_for_url("**/platform/")
+        await page.get_by_role("heading",name="Vue d’ensemble",exact=True).wait_for()
+        await page.wait_for_function("Boolean(navigator.serviceWorker.controller)",timeout=30000)
+        manifest=await (await page.request.get("http://127.0.0.1:8000/platform/manifest.webmanifest")).json()
+        assert manifest["scope"]=="./" and manifest["start_url"]=="./" and manifest["display"]=="standalone"
+        assert await page.evaluate("navigator.serviceWorker.controller.scriptURL.endsWith('/platform/sw.js')")
+        cache_paths=await page.evaluate("""async () => {
+          const keys=await caches.keys();
+          const own=keys.filter(k=>k.startsWith('rcs-public-console:/platform:')||k.startsWith('rcs-public-console:/platform/:'));
+          if(own.length!==1)throw Error('cache scope');
+          return (await (await caches.open(own[0])).keys()).map(r=>new URL(r.url).pathname).sort();
+        }""")
+        assert len(cache_paths)==10 and all(x.startswith("/platform/") for x in cache_paths),cache_paths
+        async def view(role,module):
+            await page.locator("#role").select_option(role)
+            await page.locator("[data-module='"+module+"']").click()
+        async def shot(name):
+            await page.screenshot(path=str(out/(name+".png")),full_page=True)
+        await shot("01_overview")
+        await view("biomedical_manager","fleet")
+        await page.get_by_text("Gris — données insuffisantes",exact=True).last.wait_for()
+        await page.locator("#viewer-device").select_option("SIM-004")
+        scene=page.get_by_role("img",name="Vue 3D schématique de IRM")
+        await scene.wait_for()
+        before=await scene.locator("polygon").first.get_attribute("points")
+        await page.locator("#scene-angle").fill("90")
+        assert await scene.locator("polygon").first.get_attribute("points")!=before
+        await page.get_by_role("button",name="Réinitialiser la vue").click()
+        assert await page.locator("#scene-angle").input_value()=="28"
+        await shot("02_fleet")
+        await shot("12_3d_irm")
+        await view("biomedical_technician","signals")
+        await page.get_by_role("button",name="Lire le flux fictif").click()
+        await page.get_by_text("Scénario T4",exact=True).wait_for(timeout=10000)
+        await page.get_by_role("button",name="Mettre en pause le flux fictif").click()
+        await page.get_by_role("img",name="Série d’indices synthétiques").wait_for()
+        await shot("03_multimodal")
+        for role,action in [("operator","Signaler l’incident fictif"),("biomedical_technician","Qualifier techniquement"),("biomedical_manager","Valider le dossier"),("biomedical_technician","Enregistrer l’intervention fictive")]:
+            await view(role,"alerts")
+            await page.get_by_role("button",name=action,exact=True).click()
+        await page.get_by_text("Intervention consignée",exact=True).first.wait_for()
+        await shot("04_intervention")
+        for role,action in [("biomedical_manager","Proposer le remplacement"),("finance","Valider le budget fictif"),("procurement","Demander un devis fictif"),("supplier","Soumettre le devis fictif")]:
+            await view(role,"purchase")
+            await page.get_by_role("button",name=action,exact=True).click()
+        await page.get_by_text("Devis reçu (fictif)",exact=True).first.wait_for()
+        assert await page.locator("[data-module=fleet]").count()==0
+        await shot("05_supplier")
+        await view("operator","assistant")
+        await page.get_by_role("button",name="Que signifie l’état gris ?").click()
+        await page.get_by_text("FIC-UI-01 — Données insuffisantes",exact=True).wait_for()
+        await page.locator("#question").fill("secret fictif hors scénario")
+        await page.get_by_role("button",name="Envoyer").click()
+        await page.get_by_text("Abstention · aucune source",exact=True).wait_for()
+        assert "secret fictif hors scénario" not in await page.locator("#chat-history").inner_text()
+        await shot("06_assistant")
+        await view("it_admin","models")
+        await shot("07_models")
+        await view("it_admin","monitor")
+        await shot("08_monitoring")
+        await view("finance","cost")
+        await shot("09_finops")
+        await view("it_admin","admin")
+        await page.locator("#account-search").fill("Finance")
+        await page.get_by_role("button",name="Suspendre Finance / direction").click()
+        assert await page.locator("#role option[value=finance]").is_disabled()
+        await page.get_by_role("button",name="Réactiver Finance / direction").click()
+        assert await page.locator("#role option[value=finance]").is_enabled()
+        await page.locator("#account-search").fill("")
+        assert await page.get_by_role("button",name="Suspendre Administrateur IT").is_disabled()
+        await shot("10_admin")
+        await page.set_viewport_size({"width":1024,"height":768})
+        await view("biomedical_manager","overview")
+        assert await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        await shot("13_tablette")
+        await page.set_viewport_size({"width":390,"height":844})
+        await view("biomedical_manager","overview")
+        assert await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), await page.evaluate("({width:window.innerWidth,scroll:document.documentElement.scrollWidth})")
+        for module in ["fleet","signals","alerts","purchase","assistant","models","monitor","cost"]:
+            await view("biomedical_manager",module)
+            assert await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), module
+        await view("biomedical_manager","overview")
+        await shot("11_mobile")
+        await view("biomedical_manager","fleet")
+        await page.locator("#viewer-device").select_option("SIM-006")
+        await page.get_by_role("img",name="Vue 3D schématique de Pompe à perfusion").wait_for()
+        await shot("14_mobile_3d")
+        # A browser-controlled offline reload, not merely a CSS preview.
+        await page.context.set_offline(True)
+        try:
+            await page.reload(wait_until="load")
+            await page.get_by_role("heading",name="Vue d’ensemble",exact=True).wait_for()
+            await page.get_by_text("Hors ligne — démonstration locale",exact=True).wait_for()
+            await view("biomedical_manager","fleet")
+            await page.locator("#viewer-device").select_option("SIM-004")
+            await page.get_by_role("img",name="Vue 3D schématique de IRM").wait_for()
+            await view("biomedical_manager","purchase")
+            await page.get_by_role("button",name="Proposer le remplacement",exact=True).wait_for()
+            await shot("15_hors_ligne")
+        finally:
+            await page.context.set_offline(False)
+        assert not errors,errors
+        assert not external,external
+        await browser.close()
+    report={"scope":"public_static_synthetic_prototype","result":"PASS","screenshots":15,"workflow_transitions":8,"legacy_entry_points_verified":True,"pwa_manifest":True,"offline_reload":True,"offline_cache_paths":cache_paths,"state_not_persisted":True,"interactive_3d_rotation":True,"simulated_account_suspension":True,"tablet_and_mobile":True,"browser_errors":0,"external_requests":0,"limitations":"No real authentication, model inference, clinical telemetry or purchases"}
+    (out/"report.json").write_text(json.dumps(report,indent=2))
+    print(json.dumps(report))
+asyncio.run(main())
