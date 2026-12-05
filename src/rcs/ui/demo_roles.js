@@ -16,7 +16,7 @@ async function request(path, data, session=token, method=null) {
   return response.json();
 }
 function clearSession(){
-  clearAudio();el("real-audio").disabled=true;
+  clearVideo();clearAudio();el("real-audio").disabled=true;
   generation++;el("workspace").hidden=true;el("role-description").textContent="";el("registered-list").replaceChildren();el("invite-code").value="";el("invite-output").hidden=true;el("invite-status").textContent="";el("invitation").value="";el("new-credential").value="";el("credential-panel").hidden=true;el("registration-status").textContent="";el("account-panel").hidden=true;el("account-list").replaceChildren();el("account-status").textContent="";el("session-metrics").textContent="";el("session-log").textContent="";token="";el("token").value="";el("identity").textContent="Non connecté";
   el("tasks").replaceChildren();el("status").textContent="";el("result").textContent="";el("quality").disabled=true;el("monitor").disabled=true;el("probe").disabled=true;el("metrics").replaceChildren();el("traces").textContent="";el("multimodal").disabled=true;el("lake-status").textContent="Gris — données non consultées";el("lake-metrics").replaceChildren();el("lake-proof").textContent="";el("sources").disabled=true;el("sources-table").replaceChildren();el("ai4i").disabled=true;el("ai4i-metrics").textContent="";el("ai4i-table").replaceChildren();el("ai4i-proof").textContent="";
 }
@@ -196,3 +196,22 @@ el("real-audio").addEventListener("click",async()=>{
   for(const [label,url] of [["Source MIMII",r.source_url],["Sous-ensemble audio",r.derived_source],["Licence",r.license_url]]){const a=document.createElement("a");a.textContent=label;a.href=url;a.target="_blank";a.rel="noopener noreferrer";root.append(a,document.createTextNode(" · "));}
  }catch(e){if(g===generation){clearAudio();root.textContent="Gris — enregistrements indisponibles ou non autorisés.";}}
 });
+
+let videoUrl=null;
+function clearVideo(){
+ const p=el("av-player");p.pause();p.removeAttribute("src");p.load();p.hidden=true;
+ if(videoUrl){URL.revokeObjectURL(videoUrl);videoUrl=null}
+ el("av-file").value="";for(const id of ["av-brand","av-model","av-observation"])el(id).value="";
+ el("av-status").textContent="Aucun média sélectionné.";
+}
+el("av-file").addEventListener("change",()=>{
+ const file=el("av-file").files[0],p=el("av-player");
+ if(videoUrl){p.pause();p.removeAttribute("src");URL.revokeObjectURL(videoUrl);videoUrl=null}p.hidden=true;
+ if(!token||el("data-panel").hidden||!file)return;
+ if(!["video/mp4","video/webm","video/ogg"].includes(file.type)||file.size>50*1024*1024){el("av-status").textContent="Format ou taille non autorisés (50 Mo maximum).";return;}
+ videoUrl=URL.createObjectURL(file);p.src=videoUrl;p.hidden=false;el("av-status").textContent="Lecture locale — contenu non certifié.";
+});
+el("av-player").addEventListener("loadedmetadata",()=>{const p=el("av-player");el("av-status").textContent="Durée : "+p.duration.toFixed(1)+" s · "+p.videoWidth+" × "+p.videoHeight+" px · piste audio originale si présente.";});
+el("av-player").addEventListener("error",()=>{el("av-status").textContent="Vidéo illisible dans ce navigateur.";});
+el("av-clear").addEventListener("click",clearVideo);
+window.addEventListener("pagehide",clearVideo);
