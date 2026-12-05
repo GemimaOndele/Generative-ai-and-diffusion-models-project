@@ -55,3 +55,10 @@ Comparaison pédagogique 150 EUR API / 120 EUR GPU = 30 EUR d'écart arithmétiq
 ## Hébergement multimodal cible
 
 Voir docs/60_rcs43_multimodal_storage_hosting.md : Pages public statique + MVP local privé en premier ; front Vercel éventuellement, API et PostgreSQL/objet privés en cloud seulement après benchmark, droits, sécurité, budget et approbation. Pas de publication de données réelles ni connexion automatique à localhost. Candidats non déployés.
+
+
+## Actualisation des preuves et décision de coordination — 05/12/2026
+
+Le [prototype public](https://gemimaondele.github.io/Generative-ai-and-diffusion-models-project/platform/) est vérifié sur HTTPS ([run 47569701443](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47569701443)). Le [MVP local #53](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/pull/53) possède une recette exécutée sur c9c0355 (28/28 workflows ; [run 47569271760](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47569271760)). Démarrage : `python scripts/run_rcs_mvp.py --download-ai4i`, puis http://127.0.0.1:8765. Le serveur local n'est pas à publier sur Internet.
+
+Le dossier RCS-95, section 7 de docs/50_rcs95_tp08_decision_preparation.md, consolide les preuves actuelles. La préparation de coordination est achevée pour le parcours C ; le GO d'inférence reste refusé faute de preuve et validation collective RCS-91. Les trois scénarios financiers de sensibilité RCS-90 sont des hypothèses non ratifiées, isolées des registres réels. Aucun changement de responsabilité ni ratification implicite.
