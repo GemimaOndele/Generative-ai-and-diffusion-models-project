@@ -2,9 +2,9 @@
    query strings, external URLs, API responses, accounts, or conversation state. */
 const root = new URL("./", self.location.href);
 const prefix = "rcs-public-console:" + root.pathname + ":";
-const cacheName = prefix + "2026-12-05-pwa1";
+const cacheName = prefix + "2026-12-05-pwa2";
 const paths = ["./", "index.html", "platform.css", "app.mjs", "core.mjs",
-  "equipment3d.mjs", "pwa.mjs", "manifest.webmanifest", "icon.svg", "icon-maskable.svg"];
+  "equipment3d.mjs", "catalog.mjs", "pwa.mjs", "manifest.webmanifest", "icon.svg", "icon-maskable.svg"];
 const urls = new Set(paths.map(p => new URL(p, root).href));
 self.addEventListener("install", event => {
   event.waitUntil((async () => {

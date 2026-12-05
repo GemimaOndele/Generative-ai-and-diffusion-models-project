@@ -1,5 +1,6 @@
 import {roles,modules,canView,devices,statusLabels,equipmentAt,distribution,initialState,nextAction,advance,actionLabels,stateLabels,questions,reply,docs} from "./core.mjs";
 import {equipmentScene} from "./equipment3d.mjs";
+import {importEvidence,sourceCatalog,roleDescriptions} from "./catalog.mjs";
 const $=id=>document.getElementById(id);
 const el=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undefined&&txt!==null)n.textContent=txt;if(cls)n.className=cls;return n};
 const add=(root,...children)=>{root.append(...children);return root};
@@ -11,7 +12,36 @@ const pill=(label,key)=>el("span",label,"pill "+(key||""));
 const table=(heads,rows)=>{const t=el("table",null,heads.length<=3?"compact-table":""),h=el("thead"),tr=el("tr");for(const a of heads)add(tr,el("th",a));add(h,tr);add(t,h);const body=el("tbody");for(const row of rows){const r=el("tr");for(const value of row){const d=el("td");if(value instanceof Node)d.append(value);else d.textContent=String(value??"ND");r.append(d)}body.append(r)}return add(el("div",null,"tablewrap"),add(t,body))};
 let role="biomedical_manager",page="overview",step=7,state=initialState(),deviceId=devices[0].id,filter="all",timer=null,chat=[],audio=null,angle=28;
 const accounts=Object.fromEntries(Object.keys(roles).map(id=>[id,true]));
-const syncAccounts=()=>{for(const opt of $("role").options)opt.disabled=!accounts[opt.value]};
+const seeded=Object.keys(roles).map((r,i)=>({id:"SIM-USR-"+String(i+1).padStart(2,"0"),role:r,seed:true}));
+let registered=[],session=null,sessionLog=[],counter=0;
+const directory=()=>[...seeded,...registered];
+const isActive=a=>a.seed?accounts[a.role]:a.active;
+const fmtTime=t=>new Date(t).toLocaleTimeString("fr-FR");
+function recordSession(action,a){sessionLog.unshift({action,id:a.id,role:a.role,time:Date.now()});sessionLog=sessionLog.slice(0,100)}
+function syncAccounts(){
+ for(const opt of $("role").options)opt.disabled=!accounts[opt.value];
+ const picker=$("login-account"),prior=picker.value;picker.replaceChildren();
+ for(const a of directory()){
+  const o=el("option",roles[a.role]+" · "+a.id+(isActive(a)?"":" (suspendu)"));o.value=a.id;o.disabled=!isActive(a);picker.append(o);
+ }
+ if(directory().some(a=>a.id===prior&&isActive(a)))picker.value=prior;
+ else if(accounts.biomedical_manager)picker.value=seeded.find(a=>a.role==="biomedical_manager").id;
+ updateLoginDescription();
+}
+function updateLoginDescription(){const a=directory().find(x=>x.id===$("login-account").value);$("login-description").textContent=a?roleDescriptions[a.role]:"Aucun compte disponible."}
+function clearView(){stop();if(audio){audio.close().catch(()=>{});audio=null}chat=[];page="overview";filter="all";$("view").replaceChildren();$("feedback").textContent=""}
+function signIn(a){
+ if(!a||!isActive(a)){$("access-feedback").textContent="Compte indisponible.";return}
+ if(session)recordSession("Déconnexion",session);
+ clearView();session=a;role=a.role;recordSession("Connexion",a);
+ $("session-account").textContent=a.id;$("session-role").textContent=roles[role];
+ $("role").value=role;$("access-screen").hidden=true;$("workspace").hidden=false;
+ $("signup-form").hidden=true;$("access-feedback").textContent="";render();
+}
+function signOut(){
+ if(session)recordSession("Déconnexion",session);
+ session=null;clearView();$("workspace").hidden=true;$("access-screen").hidden=false;syncAccounts();$("login-button").focus();
+}
 function note(s){$("feedback").textContent=s}
 function stop(){if(timer!==null){clearInterval(timer);timer=null}}
 function nav(){const root=$("nav");root.replaceChildren();for(const [id,title] of Object.entries(modules)){if(!canView(role,id))continue;const b=btn(title,()=>{stop();page=id;render();$("content").focus()});b.dataset.module=id;if(id===page)b.setAttribute("aria-current","page");root.append(b)}}
@@ -32,7 +62,18 @@ function fleetViewer(rows){
  panel.append(add(el("div",null,"paneltitle"),el("h2","Explorateur 3D du parc"),pill("Modèle schématique","gray")),picker,stage,add(el("div",null,"scene-control"),el("span","Rotation"),slider,angleLabel,reset),info,el("p","Géométrie illustrative générée localement. Pas de jumeau numérique calibré ni de modèle fabricant. Les états sont fictifs.","caption"));
  redraw();return panel;
 }
-function overview(root){const rows=equipmentAt(step),d=distribution(rows);root.append(heading("Vue d’ensemble","Un parcours de maintenance biomédicale fictif, de l’observation à la décision humaine."));
+function sourceEvidence(){
+ const i=importEvidence.import;
+ const src=el("a","Source UCI — AI4I 2020");src.href=importEvidence.source.url;src.target="_blank";src.rel="noopener noreferrer";
+ return card("Qualité des données · AI4I S04",grid(metric("Lignes importées",i.nb_lignes.toLocaleString("fr-FR"),"Manifeste du projet"),metric("Acceptées",i.nb_acceptees.toLocaleString("fr-FR"),"Import réellement exécuté"),metric("Rejets",i.nb_rejetees,"Qualité d’ingestion"),metric("Défaillances étiquetées",339,"339 / 10 000 · rapport RCS-40")),el("p","3,39 % de labels de panne : jeu synthétique industriel publié, non clinique. Le manifeste ne décrit pas l’activité d’un hôpital.","caption"),src,el("p","SHA-256 : "+i.sha256,"log"));
+}
+function catalogView(){
+ const rows=sourceCatalog.map(([id,name,mod,status,volume,rights,url])=>{const link=el("span",name);if(url){const a=el("a",name);a.href=url;a.target="_blank";a.rel="noopener noreferrer";return [id,a,mod,status,volume,rights]}return [id,link,mod,status,volume,rights]});
+ return card("Catalogue des sources et droits",el("p","Les références recensées ne sont pas toutes ingérées. La mise en production exige les données, les droits et les validations propres à chaque famille.","caption"),table(["ID","Source","Modalité","État","Volume / preuve","Droits et limites"],rows));
+}
+function overview(root){const rows=equipmentAt(step),d=distribution(rows);root.append(heading("Vue d’ensemble",roles[role]+" — "+roleDescriptions[role]));
+ if(role==="it_admin"){root.append(grid(metric("Comptes",directory().length,"Annuaire de démo"),metric("Actifs",directory().filter(isActive).length,"Comptes disponibles"),metric("Sessions ouvertes",session?1:0,"Dans cet onglet"),metric("Événements",sessionLog.length,"Journal de session")),btn("Gérer les utilisateurs",()=>{page="admin";render()}))}
+ if(canView(role,"models"))root.append(sourceEvidence());
  if(canView(role,"fleet")){root.append(grid(metric("Équipements fictifs",rows.length,"Inventaire pédagogique"),metric("État critique simulé",d.red,"À qualifier par un humain"),metric("À surveiller",d.orange,"Scénarios abstraits"),metric("Non évaluables",d.gray,"ND n’est jamais normal")),add(el("div",null,"overview-panels"),fleetViewer(rows),card("État du parc",table(["État","Nombre"],Object.entries(d).map(([k,v])=>[pill(statusLabels[k],k),v])),btn("Consulter le parc",()=>{page="fleet";render()},"secondary"))))}
  root.append(grid(...Object.entries(modules).filter(([id])=>id!=="overview"&&canView(role,id)).map(([id,title])=>card(title,el("p","Module de démonstration selon le profil.","caption"),btn("Ouvrir",()=>{page=id;render()},"secondary")))));
 }
@@ -57,25 +98,47 @@ function workflow(root,kind){const purchase=kind==="purchase",mod=purchase?"purc
  if(purchase&&role!=="supplier")root.append(grid(metric("Budget réel","ND","Aucune facture ni engagement"),metric("Devis réel","ND","Pas de prix inventé"),metric("Décision","Humaine","Aucune commande automatique")));
 }
 function assistant(root){root.append(heading("Assistant documentaire","Interface conversationnelle de démonstration. Recherche sur quatre fiches fictives, réponses déterministes — aucun LLM appelé."));const area=el("div",null,"card chat"),history=el("div");history.id="chat-history";for(const turn of chat){history.append(add(el("div",null,"chatline user"),el("strong","Vous — scénario"),el("p",turn.q)),add(el("div",null,"chatline"),el("strong","RoboCare — réponse fictive sourcée"),el("p",turn.r.text),el("p",turn.r.sources.length?turn.r.sources.join(" ; "):"Abstention · aucune source","caption")))}area.append(history);const send=q=>{const r=reply(q,role);chat.push({q:questions.includes(q)?q:"Question hors scénario (non conservée)",r});if(chat.length>10)chat.shift();render()};const buttons=el("div",null,"toolbar");for(const q of questions)buttons.append(btn(q,()=>send(q),"secondary"));area.append(buttons);const input=el("input");input.id="question";input.maxLength=200;input.placeholder="Question de démonstration (aucune donnée réelle)";input.setAttribute("aria-label","Question de démonstration");const sendBtn=btn("Envoyer",()=>{send(input.value)});input.addEventListener("keydown",e=>{if(e.key==="Enter")send(input.value)});area.append(input,add(el("div",null,"toolbar"),sendBtn,btn("Effacer la conversation",()=>{chat=[];render()},"secondary")),el("p","Les entrées hors des quatre questions sont refusées sans les conserver. Aucun transfert, aucun historique serveur, aucune recommandation clinique.","caption"));root.append(area,card("Corpus accessible",table(["Référence","Titre"],docs.map(d=>[d.id,d.title]))))}
-function models(root){root.append(heading("Modèles IA et parc de données","Séparer les preuves historiques, les données fictives et les modèles non encore intégrés."),grid(metric("J1 · Diffusion","DDPM","Rejeux historiques synthétiques"),metric("J2 · Multi-LLM","ND","Inférence dans Pages indisponible"),metric("Data leakage","À valider","Gel train/validation/test avant expérimentation")),card("J1 — résultats techniques historiques",table(["Approche","F1","Périmètre"],[["MAD","0,5743","Signaux artificiels"],["DDPM · 20 mises à jour","0,1867","Échec historique"],["DDPM · 250 mises à jour","0,9771","Démonstrateur historique"]]),el("p","Même jeu artificiel connu, pas d’évaluation prospective ni de preuve biomédicale.","caption")),card("J2 — architectures à comparer",table(["Architecture","État dans Pages","Preuves attendues"],[["Mono-A","Non exécuté","Qualité, latence, coût"],["Mono-B","Non exécuté","Même workload"],["Routing / cascade","Non exécuté","Non-régression, refus, énergie"],["RAG","Corpus UI fictif distinct","Citations, fidélité, Recall@K"]])) ,card("Modèles par famille critique — stratégie candidate",table(["Famille","Données nécessaires","J1 / J2 proposés","État"],[["Respirateur","Séries horodatées, journaux fabricant autorisés","Détection de dérive + assistant documentaire","ND réel"],["Incubateur","Séries et événements datés, documentation autorisée","Contrôle qualité + détection candidate + RAG","ND réel"],["Pompe à perfusion","Événements techniques, historique de maintenance","Baseline et diffusion à comparer ; RAG sourcé","ND réel"]]),el("p","Aucun LLM ne prédit seul une panne, ni ne définit les seuils de sécurité. Les modèles et critères doivent être évalués séparément par famille, fabricant et contexte ; pas de prévision sans données temporelles autorisées.","caption")),card("Registre des sources",table(["Source","Modalité","Statut / droits"],[["Fixtures UI","Texte, son, graphique, série","Originales et fictives"],["AI4I S04","Tabulaire","Industriel non médical — CC BY 4.0 (UCI)"],["DDPM historique","Signaux artificiels","Preuves J1, pas clinique"],["Corpus J2","Texte fictif","Gel scientifique attendu"],["OpenICE / MAUDE / autres","Candidats","Accès, droit et représentativité à vérifier"]])));}
+function models(root){root.append(heading("Modèles IA et parc de données","Sources, preuves d’ingestion et résultats scientifiques versionnés."),sourceEvidence(),catalogView(),grid(metric("J1 · Diffusion","DDPM","Rejeux historiques synthétiques"),metric("J2 · Multi-LLM","ND","Inférence dans Pages indisponible"),metric("Data leakage","À valider","Gel train/validation/test avant expérimentation")),card("J1 — résultats techniques historiques",table(["Approche","F1","Périmètre"],[["MAD","0,5743","Signaux artificiels"],["DDPM · 20 mises à jour","0,1867","Échec historique"],["DDPM · 250 mises à jour","0,9771","Démonstrateur historique"]]),el("p","Même jeu artificiel connu, pas d’évaluation prospective ni de preuve biomédicale.","caption")),card("J2 — architectures à comparer",table(["Architecture","État dans Pages","Preuves attendues"],[["Mono-A","Non exécuté","Qualité, latence, coût"],["Mono-B","Non exécuté","Même workload"],["Routing / cascade","Non exécuté","Non-régression, refus, énergie"],["RAG","Corpus UI fictif distinct","Citations, fidélité, Recall@K"]])) ,card("Modèles par famille critique — stratégie candidate",table(["Famille","Données nécessaires","J1 / J2 proposés","État"],[["Respirateur","Séries horodatées, journaux fabricant autorisés","Détection de dérive + assistant documentaire","ND réel"],["Incubateur","Séries et événements datés, documentation autorisée","Contrôle qualité + détection candidate + RAG","ND réel"],["Pompe à perfusion","Événements techniques, historique de maintenance","Baseline et diffusion à comparer ; RAG sourcé","ND réel"]]),el("p","Aucun LLM ne prédit seul une panne, ni ne définit les seuils de sécurité. Les modèles et critères doivent être évalués séparément par famille, fabricant et contexte ; pas de prévision sans données temporelles autorisées.","caption")),card("Registre des sources",table(["Source","Modalité","Statut / droits"],[["Fixtures UI","Texte, son, graphique, série","Originales et fictives"],["AI4I S04","Tabulaire","Industriel non médical — CC BY 4.0 (UCI)"],["DDPM historique","Signaux artificiels","Preuves J1, pas clinique"],["Corpus J2","Texte fictif","Gel scientifique attendu"],["OpenICE / MAUDE / autres","Candidats","Accès, droit et représentativité à vérifier"]])));}
 function monitor(root){root.append(heading("Monitoring et LLMOps","Les résultats CI historiques sont distincts des compteurs fictifs de cette page."),grid(metric("Événements de session",state.events.length,"Parcours fictif courant"),metric("API métier p95","1,181 / 5,185 ms","CI historique, concurrence 1 / 5"),metric("Inférence LLM","ND","Aucun moteur sur GitHub Pages"),metric("Disponibilité clinique","ND","Non mesurée")),card("Preuves techniques existantes",table(["Contrôle","Résultat","Portée"],[["Charge API","40/40 succès, 0 erreur","CI locale, 20 par palier"],["Panne stockage","OPEN → RESOLVED","SQLite de démo"],["Rollback","PASS","Deux versions du MVP local"],["Charge LLM","ND","Moteur non connecté"],["Optimisation J2","ND","Avant/après à exécuter"]]),el("p","Sources : runs 47546782095 et 47550905648 du dépôt. Les valeurs sont des mesures historiques, pas des mesures de ce site.","caption")),card("Objectifs TP09 (proposés)",table(["SLI","SLO candidat","Résultat"],[["P95 alerting","≤ 1 s après ingestion","ND"],["P95 LLM","≤ 8 s","ND"],["Qualité métier","≥ 95 %","ND"],["Refus obligatoires","100 % des cas testés","ND"]]),el("p","NO-GO inférence sur ce site statique. Pas de SLA contractuel.","muted")))}
 function cost(root){root.append(heading("FinOps, Green AI et valeur métier","Calcul de dimensionnement pédagogique, sans budget réel ni économie garantie."),grid(metric("Dépenses observées","ND","Justificatifs à collecter"),metric("Coût par succès","ND","Coût complet et succès validés requis"),metric("Énergie / CO₂e","ND","Frontière et mesure requises"),metric("ROI","ND","Gains réels non établis")),card("Hypothèses TP09",table(["Indicateur","Hypothèse pédagogique"],[["Utilisateurs actifs / jour",1000],["Requêtes / utilisateur",10],["Requêtes / mois (30 j)","300 000"],["Débit moyen heure de pointe (20 %)","0,556 req/s"],["API vs GPU","150 € vs 120 € — exemple, pas facture"],["Disponibilité, MTBF, MTTR","ND — historiques datés requis"]]),el("p","Le coût et l’énergie ne sont jamais déduits de la latence. La télémétrie du parc ne doit pas déclencher systématiquement une requête LLM.","caption")))}
 function accountDirectory(){
  const container=el("div",null,"account-list");
- const search=el("input");search.type="search";search.placeholder="Filtrer par rôle";search.setAttribute("aria-label","Rechercher un profil fictif");search.id="account-search";
+ const search=el("input");search.type="search";search.placeholder="Filtrer par identifiant ou rôle";search.setAttribute("aria-label","Rechercher un profil fictif");search.id="account-search";
  const refresh=()=>{
   const q=search.value.trim().toLocaleLowerCase("fr");
-  const rows=Object.entries(roles).filter(([id,title])=>title.toLocaleLowerCase("fr").includes(q)).map(([id,title])=>{
-   const action=btn(accounts[id]?"Suspendre":"Réactiver",()=>{accounts[id]=!accounts[id];syncAccounts();refresh();note("Compte fictif mis à jour. Aucun compte réel modifié.");},"secondary");action.disabled=id==="it_admin";action.setAttribute("aria-label",(accounts[id]?"Suspendre ":"Réactiver ")+title);
-   return ["SIM-USR-"+String(Object.keys(roles).indexOf(id)+1).padStart(2,"0"),title,pill(accounts[id]?"Actif (simulé)":"Suspendu (simulé)",accounts[id]?"green":"gray"),action];
+  const rows=directory().filter(a=>(a.id+" "+roles[a.role]).toLocaleLowerCase("fr").includes(q)).map(a=>{
+   const active=isActive(a);
+   const action=btn(active?"Suspendre":"Réactiver",()=>{if(a.seed)accounts[a.role]=!active;else a.active=!active;recordSession(active?"Compte suspendu":"Compte réactivé",a);syncAccounts();refresh();note("Compte de démonstration mis à jour.");},"secondary");
+   action.disabled=a.role==="it_admin";action.setAttribute("aria-label",(active?"Suspendre ":"Réactiver ")+roles[a.role]+(a.seed?"":" "+a.id));
+   return [a.id,roles[a.role],a.seed?"Préconfiguré":"Inscription démo",pill(active?"Actif":"Suspendu",active?"green":"gray"),action];
   });
-  container.replaceChildren(table(["Identifiant","Profil","État","Action"],rows));
+  container.replaceChildren(table(["Identifiant","Profil","Origine","État","Action"],rows));
  };
  search.addEventListener("input",refresh);refresh();
- return card("Gestion des utilisateurs fictifs",el("p","Annuaire de neuf comptes de démonstration. La suspension désactive la sélection de la vue correspondante dans cette session uniquement ; elle ne constitue pas un contrôle d'accès serveur.","caption"),search,container);
+ return card("Gestion des utilisateurs",el("p","Comptes de démonstration en mémoire, sans courriel ni mot de passe. Les suspensions bloquent l’ouverture de session dans cette interface ; elles ne sont pas une sécurité serveur.","caption"),search,container);
 }
-function admin(root){root.append(heading("Administration — configuration fictive","Les rôles sont des vues publiques de démonstration, pas une sécurité de production."),accountDirectory(),card("Profils de démonstration",table(["Profil","Modules visibles"],Object.entries(roles).map(([r,n])=>[n,Object.keys(modules).filter(m=>canView(r,m)).map(m=>modules[m]).join(" · ")]))),card("Sécurité et readiness",table(["Exigence","Statut"],[["Secrets, données patient","Interdits"],["Réseau et stockage public","Aucun appel réseau applicatif, état en mémoire"],["Authentification institutionnelle","Non implémentée sur Pages"],["Contrôle d'accès serveur","Voir MVP local #53 ; non garanti par le navigateur"],["Déploiement hospitalier","NO-GO"]]),el("p","Un administrateur IT ne valide pas les actes de maintenance ou les dépenses.","caption")))}
-function render(){if(!canView(role,page))page="overview";nav();$("section-name").textContent=modules[page];$("clock").textContent="Scénario T"+step;const root=$("view");root.replaceChildren();({overview,fleet,signals,alerts:r=>workflow(r,"incident"),purchase:r=>workflow(r,"purchase"),assistant,models,monitor,cost,admin}[page])(root)}
-const select=$("role");for(const [id,title] of Object.entries(roles)){const o=el("option",title);o.value=id;select.append(o)}select.value=role;select.addEventListener("change",()=>{stop();role=select.value;chat=[];page="overview";filter="all";note("");render()});
-$("reset").addEventListener("click",()=>{stop();state=initialState();chat=[];step=7;filter="all";deviceId=devices[0].id;angle=28;for(const id of Object.keys(accounts))accounts[id]=true;syncAccounts();render();note("Démonstration réinitialisée. Aucun état sauvegardé.")});
-window.addEventListener("pagehide",stop);render();
+function admin(root){
+ const sessions=()=>table(["Heure locale","Compte","Profil","Événement"],sessionLog.map(s=>[fmtTime(s.time),s.id,roles[s.role],s.action]));
+ root.append(heading("Administration","Comptes, droits et sessions du portail de démonstration."),grid(metric("Comptes enregistrés",directory().length,"Annuaire local"),metric("Comptes actifs",directory().filter(isActive).length,"Non suspendus"),metric("Sessions ouvertes",session?1:0,"Cet onglet uniquement"),metric("Connexions",sessionLog.filter(s=>s.action==="Connexion").length,"Depuis le chargement")),accountDirectory(),card("Journal des sessions",sessions(),el("p","Journal local, réinitialisé au rechargement. Aucun suivi des visiteurs réels.","caption")),card("Rôles et autorisations",table(["Profil","Responsabilité","Modules visibles"],Object.entries(roles).map(([r,n])=>[n,roleDescriptions[r],Object.keys(modules).filter(m=>canView(r,m)).map(m=>modules[m]).join(" · ")]))),card("Sécurité et readiness",table(["Exigence","Statut"],[["Données patient / secrets","Interdits"],["Authentification institutionnelle","Non implémentée sur Pages"],["Contrôle d'accès serveur","MVP local #53"],["Déploiement hospitalier","NO-GO"]]),el("p","Un administrateur IT ne valide pas les actes de maintenance ou les dépenses.","caption")));
+}
+function render(){if(!session)return;if(!canView(role,page))page="overview";nav();$("section-name").textContent=modules[page];$("clock").textContent="Scénario T"+step;const root=$("view");root.replaceChildren();({overview,fleet,signals,alerts:r=>workflow(r,"incident"),purchase:r=>workflow(r,"purchase"),assistant,models,monitor,cost,admin}[page])(root)}
+const select=$("role");
+for(const [id,title] of Object.entries(roles)){
+ const o=el("option",title);o.value=id;select.append(o);
+ if(id!=="it_admin"){const r=el("option",title);r.value=id;$("signup-role").append(r)}
+}
+select.addEventListener("change",()=>{const a=seeded.find(x=>x.role===select.value);if(a&&isActive(a))signIn(a)});
+$("login-account").addEventListener("change",updateLoginDescription);
+$("login-button").addEventListener("click",()=>signIn(directory().find(x=>x.id===$("login-account").value)));
+$("signup-toggle").addEventListener("click",()=>{$("signup-form").hidden=!$("signup-form").hidden});
+function describeSignup(){$("signup-description").textContent=roleDescriptions[$("signup-role").value]||""}
+$("signup-role").addEventListener("change",describeSignup);
+$("signup-button").addEventListener("click",()=>{
+ const r=$("signup-role").value;
+ if(!Object.hasOwn(roles,r)||r==="it_admin"||registered.length>=50){$("access-feedback").textContent="Création indisponible.";return}
+ const a={id:"SIM-NEW-"+String(++counter).padStart(3,"0"),role:r,seed:false,active:true};
+ registered.push(a);recordSession("Compte créé",a);syncAccounts();signIn(a);
+});
+$("logout").addEventListener("click",signOut);
+$("reset").addEventListener("click",()=>{clearView();state=initialState();step=7;deviceId=devices[0].id;angle=28;for(const id of Object.keys(accounts))accounts[id]=true;registered=[];counter=0;sessionLog=[];session=null;signOut();$("access-feedback").textContent="Démonstration réinitialisée."});
+window.addEventListener("pagehide",stop);describeSignup();syncAccounts();
