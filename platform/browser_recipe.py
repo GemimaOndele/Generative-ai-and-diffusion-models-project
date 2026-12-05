@@ -22,8 +22,9 @@ async def main():
         await shot("02_fleet")
         await view("biomedical_technician","signals")
         await page.get_by_role("button",name="Lire le flux fictif").click()
-        await page.wait_for_timeout(1250)
+        await page.get_by_text("Scénario T4",exact=True).wait_for(timeout=10000)
         await page.get_by_role("button",name="Mettre en pause le flux fictif").click()
+        await page.get_by_role("img",name="Série d’indices synthétiques").wait_for()
         await shot("03_multimodal")
         for role,action in [("operator","Signaler l’incident fictif"),("biomedical_technician","Qualifier techniquement"),("biomedical_manager","Valider le dossier"),("biomedical_technician","Enregistrer l’intervention fictive")]:
             await view(role,"alerts")
