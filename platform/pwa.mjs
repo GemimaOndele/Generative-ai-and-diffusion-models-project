@@ -24,7 +24,7 @@ window.addEventListener("offline",update);
 if("serviceWorker" in navigator && window.isSecureContext){
  navigator.serviceWorker.addEventListener("controllerchange",update);
  navigator.serviceWorker.register("./sw.js",{scope:"./"}).then(update).catch(()=>{
-   status.textContent="Mode web — hors ligne indisponible";
+   if(navigator.serviceWorker.controller)update();else status.textContent="Mode web — hors ligne indisponible";
  });
 }else{status.textContent="Mode web — contexte sécurisé requis";}
 update();
