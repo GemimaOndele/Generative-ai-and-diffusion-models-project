@@ -6,9 +6,14 @@ async def main():
     async with async_playwright() as p:
         browser=await p.chromium.launch()
         page=await browser.new_page(viewport={"width":1440,"height":960})
-        errors=[];external=[]
+        errors=[];external=[];local_blobs=[]
         page.on("pageerror",lambda e: errors.append(str(e)))
-        page.on("request",lambda r: external.append(r.url) if not r.url.startswith("http://127.0.0.1:8000/") else None)
+        def audit_request(r):
+            if r.url.startswith("blob:http://127.0.0.1:8000/"):
+                local_blobs.append(r.url)
+            elif not r.url.startswith("http://127.0.0.1:8000/"):
+                external.append(r.url)
+        page.on("request",audit_request)
         await page.goto("http://127.0.0.1:8000/monitoring/")
         await page.get_by_role("link",name="Ouvrir la plateforme interactive RoboCare Sentinel →").click()
         await page.wait_for_url("**/platform/")
@@ -145,7 +150,7 @@ async def main():
         assert not errors,errors
         assert not external,external
         await browser.close()
-    report={"scope":"public_static_synthetic_prototype","result":"PASS","screenshots":17,"mimii_playback_metadata":True,"session_lifecycle":True,"dataset_catalog":True,"verified_log_aggregate":True,"workflow_transitions":8,"legacy_entry_points_verified":True,"pwa_manifest":True,"offline_reload":True,"offline_cache_paths":cache_paths,"state_not_persisted":True,"interactive_3d_rotation":True,"simulated_account_suspension":True,"tablet_and_mobile":True,"browser_errors":0,"external_requests":0,"limitations":"No real authentication, model inference, clinical telemetry or purchases"}
+    report={"scope":"public_static_synthetic_prototype","result":"PASS","screenshots":17,"mimii_playback_metadata":True,"session_lifecycle":True,"dataset_catalog":True,"verified_log_aggregate":True,"workflow_transitions":8,"legacy_entry_points_verified":True,"pwa_manifest":True,"offline_reload":True,"offline_cache_paths":cache_paths,"state_not_persisted":True,"interactive_3d_rotation":True,"simulated_account_suspension":True,"tablet_and_mobile":True,"browser_errors":0,"external_requests":0,"local_blob_requests":len(local_blobs),"limitations":"No real authentication, model inference, clinical telemetry or purchases"}
     (out/"report.json").write_text(json.dumps(report,indent=2))
     print(json.dumps(report))
 asyncio.run(main())
