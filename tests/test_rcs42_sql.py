@@ -28,7 +28,7 @@ def test_migrations_versioned_and_applied_once(tmp_path):
     db = tmp_path / "m.sqlite"
     connect(db).close()
     c = connect(db)
-    assert [r[0] for r in c.execute("SELECT version FROM schema_migrations")] == ["001_init_schema.sql"]
+    assert [r[0] for r in c.execute("SELECT version FROM schema_migrations")] == ["001_init_schema.sql", "002_text_primary_keys_not_null.sql"]
     tables = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     c.close()
     assert {"source_donnees", "lot_import", "equipement", "observation", "analyse_modele", "alerte",
