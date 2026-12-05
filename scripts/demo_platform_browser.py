@@ -1,0 +1,103 @@
+"""Real Chromium browser recipe and visual evidence on synthetic loopback only."""
+import json
+from pathlib import Path
+import tempfile
+import threading
+import sys
+from wsgiref.simple_server import make_server
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"src"))
+from playwright.sync_api import sync_playwright, expect
+from rcs.access_policy import Role
+from rcs.demo_api import make_app, make_credentials, QuietHandler
+from rcs.demo_persistence import SQLiteDemoWorkflow
+
+def run():
+    output=Path("artifacts/rcs-platform-visual")
+    output.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory() as root:
+        store=SQLiteDemoWorkflow(root)
+        tokens, identities=make_credentials()
+        with make_server("127.0.0.1",8765,make_app(identities,store),handler_class=QuietHandler) as server:
+            thread=threading.Thread(target=server.serve_forever,daemon=True)
+            thread.start()
+            try:
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch(headless=True)
+                    page=browser.new_page(viewport={"width":1440,"height":1000},device_scale_factor=1)
+                    page.goto("http://127.0.0.1:8765/")
+                    errors=[]
+                    page.on("pageerror",lambda e: errors.append(type(e).__name__))
+                    def login(role, label):
+                        page.locator("#token").fill(tokens[role.value])
+                        page.locator("#login").click()
+                        expect(page.locator("#identity")).to_have_text(label)
+                        expect(page.locator("#token")).to_have_value("")
+                        expect(page.locator("#tasks")).not_to_be_empty()
+                    def shot(name):
+                        expect(page.locator("#token")).to_have_value("")
+                        page.screenshot(path=str(output/(name+".png")),full_page=True,animations="disabled")
+                    def advance(action,state):
+                        page.get_by_role("button",name=action,exact=True).click()
+                        expect(page.locator("#status")).to_contain_text("Action tracée : "+state)
+                    login(Role.OPERATOR,"Manipulateur")
+                    expect(page.get_by_role("button",name="Signaler",exact=True)).to_be_visible()
+                    expect(page.locator("#monitor")).to_be_disabled()
+                    shot("01_operateur")
+                    advance("Signaler","reported")
+                    login(Role.TECHNICIAN,"Technicien biomédical")
+                    expect(page.get_by_role("button",name="Qualifier",exact=True)).to_be_visible()
+                    page.locator("#quality").click()
+                    expect(page.locator("#result")).to_contain_text('"accepted": 1')
+                    shot("02_technicien_qualite")
+                    advance("Qualifier","qualified")
+                    login(Role.MANAGER,"Responsable biomédical")
+                    advance("Valider techniquement","technically_validated")
+                    login(Role.TECHNICIAN,"Technicien biomédical")
+                    advance("Enregistrer l'intervention","recorded")
+                    expect(page.locator("#tasks")).to_contain_text("recorded")
+                    shot("03_intervention")
+                    login(Role.MANAGER,"Responsable biomédical")
+                    advance("Approuver la proposition technique","technical_approved")
+                    login(Role.FINANCE,"Finance")
+                    expect(page.get_by_role("button",name="Valider le budget",exact=True)).to_be_visible()
+                    shot("04_finance")
+                    advance("Valider le budget","financial_approved")
+                    login(Role.PROCUREMENT,"Achats")
+                    advance("Demander un devis","requested")
+                    login(Role.SUPPLIER,"Fournisseur")
+                    advance("Soumettre le devis","submitted")
+                    login(Role.ADMIN,"Administrateur IT")
+                    page.locator("#monitor").click()
+                    expect(page.locator("#metrics")).to_contain_text("P95 API")
+                    shot("05_monitoring")
+                    moved=store.path.with_suffix(".offline")
+                    store.path.rename(moved)
+                    try:
+                        for _ in range(3):
+                            with page.expect_response(lambda r:r.url.endswith("/readyz") and r.status==503):
+                                page.locator("#probe").click()
+                        expect(page.locator("#metrics")).to_contain_text("ACTIVE")
+                        shot("06_alerte")
+                    finally:
+                        moved.rename(store.path)
+                    with page.expect_response(lambda r:r.url.endswith("/readyz") and r.status==200):
+                        page.locator("#probe").click()
+                    expect(page.locator("#metrics")).to_contain_text("Aucune")
+                    expect(page.locator("#traces")).to_contain_text("RESOLVED")
+                    shot("07_reprise")
+                    page.locator("#logout").click()
+                    expect(page.locator("#traces")).to_be_empty()
+                    expect(page.locator("#monitor")).to_be_disabled()
+                    assert not errors, "browser errors"
+                    assert store.event_count()==8
+                    browser.close()
+                report={"scope":"synthetic_local_browser_recipe","result":"PASS","screenshots":sorted(p.name for p in output.glob("*.png")),"workflow_events":8,"browser":"Chromium","limitations":"Automated browser recipe, not independent human UX validation; no LLM, no medical system."}
+                (output/"report.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
+                print(json.dumps(report))
+            finally:
+                server.shutdown()
+                thread.join(timeout=5)
+
+if __name__=="__main__":
+    run()
