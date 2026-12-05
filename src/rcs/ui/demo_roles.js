@@ -1,6 +1,8 @@
 "use strict";
 let token = "";
 let generation = 0;
+let audioUrls=[];
+function clearAudio(){for(const url of audioUrls)URL.revokeObjectURL(url);audioUrls=[];el("audio-list").replaceChildren();}
 const el = id => document.getElementById(id);
 const roleNames = {clinical_staff:"Médecin",operator:"Manipulateur",midwife:"Sage-femme",biomedical_technician:"Technicien biomédical",biomedical_manager:"Responsable biomédical",finance:"Finance",procurement:"Achats",supplier:"Fournisseur",it_admin:"Administrateur IT"};
 const roleDescriptions={clinical_staff:'Consulte les équipements et signale les incidents.',operator:'Signale les anomalies observées.',midwife:'Signale les incidents de son périmètre.',biomedical_technician:'Qualifie les incidents et consigne les interventions.',biomedical_manager:'Supervise le parc et valide techniquement les dossiers.',finance:'Valide les propositions financières.',procurement:'Gère les demandes de devis.',supplier:'Répond aux devis attribués.',it_admin:'Administre les comptes, sessions et paramètres, sans validation métier.'};
@@ -14,6 +16,7 @@ async function request(path, data, session=token, method=null) {
   return response.json();
 }
 function clearSession(){
+  clearAudio();el("real-audio").disabled=true;
   generation++;el("workspace").hidden=true;el("role-description").textContent="";el("registered-list").replaceChildren();el("invite-code").value="";el("invite-output").hidden=true;el("invite-status").textContent="";el("invitation").value="";el("new-credential").value="";el("credential-panel").hidden=true;el("registration-status").textContent="";el("account-panel").hidden=true;el("account-list").replaceChildren();el("account-status").textContent="";el("session-metrics").textContent="";el("session-log").textContent="";token="";el("token").value="";el("identity").textContent="Non connecté";
   el("tasks").replaceChildren();el("status").textContent="";el("result").textContent="";el("quality").disabled=true;el("monitor").disabled=true;el("probe").disabled=true;el("metrics").replaceChildren();el("traces").textContent="";el("multimodal").disabled=true;el("lake-status").textContent="Gris — données non consultées";el("lake-metrics").replaceChildren();el("lake-proof").textContent="";el("sources").disabled=true;el("sources-table").replaceChildren();el("ai4i").disabled=true;el("ai4i-metrics").textContent="";el("ai4i-table").replaceChildren();el("ai4i-proof").textContent="";
 }
@@ -56,7 +59,7 @@ el("login").addEventListener("click",async()=>{
     el("monitor").disabled=!["it_admin","biomedical_manager"].includes(me.role);
     el("probe").disabled=el("monitor").disabled;
     el("multimodal").disabled=el("quality").disabled;
-    el("sources").disabled=el("ai4i").disabled=![ "biomedical_technician","biomedical_manager","it_admin"].includes(me.role);
+    el("real-audio").disabled=el("sources").disabled=el("ai4i").disabled=![ "biomedical_technician","biomedical_manager","it_admin"].includes(me.role);
     el("account-panel").hidden=me.role!=="it_admin";
     el("nav-admin").hidden=el("account-panel").hidden;
     el("data-panel").hidden=el("sources").disabled;
@@ -174,3 +177,22 @@ el("register").addEventListener("click",async()=>{
 });
 el("use-credential").addEventListener("click",()=>{el("token").value=el("new-credential").value;el("new-credential").value="";el("credential-panel").hidden=true;el("token").focus();});
 el("clear-credential").addEventListener("click",()=>{el("new-credential").value="";el("credential-panel").hidden=true;});
+
+el("real-audio").addEventListener("click",async()=>{
+ const g=generation;clearAudio();const root=el("audio-list");root.textContent="Vérification des fichiers…";
+ try{
+  const r=await request("/api/audio");if(g!==generation)return;
+  root.replaceChildren();
+  for(const s of r.samples){
+   const item=document.createElement("article"),h=document.createElement("h3"),p=document.createElement("p"),player=document.createElement("audio"),details=document.createElement("details"),summary=document.createElement("summary"),proof=document.createElement("pre");
+   h.textContent=s.condition==="normal"?"Normal — label source":"Anormal — label source";
+   p.textContent=s.duration_seconds+" s · "+s.sample_rate+" Hz · RMS "+s.rms.toFixed(6);
+   const bytes=Uint8Array.from(atob(s.base64),c=>c.charCodeAt(0));
+   const url=URL.createObjectURL(new Blob([bytes],{type:"audio/wav"}));audioUrls.push(url);
+   player.controls=true;player.preload="metadata";player.src=url;
+   summary.textContent="Provenance";proof.textContent=JSON.stringify({sha256:s.sha256,source:s.original,scope:r.scope},null,2);details.append(summary,proof);item.append(h,p,player,details);root.append(item);
+  }
+  const p=document.createElement("p");p.textContent=r.authors+" · "+r.license+" · "+r.changes+" · Deux extraits ne valident pas un détecteur.";root.append(p);
+  for(const [label,url] of [["Source MIMII",r.source_url],["Sous-ensemble audio",r.derived_source],["Licence",r.license_url]]){const a=document.createElement("a");a.textContent=label;a.href=url;a.target="_blank";a.rel="noopener noreferrer";root.append(a,document.createTextNode(" · "));}
+ }catch(e){if(g===generation){clearAudio();root.textContent="Gris — enregistrements indisponibles ou non autorisés.";}}
+});
