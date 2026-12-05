@@ -1,0 +1,287 @@
+import io
+import json
+from pathlib import Path
+import sys
+import unittest
+from wsgiref.util import setup_testing_defaults
+from wsgiref.validate import validator
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"src"))
+from rcs.demo_api import make_app, make_credentials, digest
+from rcs.access_policy import Principal, Role
+
+class APITests(unittest.TestCase):
+    def setUp(self):
+        self.tokens, identities = make_credentials()
+        identities[digest("wrong-service")]=Principal("DEMO-OUTSIDE","DEMO",frozenset({"OTHER"}),Role.TECHNICIAN)
+        identities[digest("revoked")]=Principal("DEMO-REVOKED","DEMO",frozenset({"RAD"}),Role.TECHNICIAN,False)
+        self.app=validator(make_app(identities))
+    def call(self,path,role=None,body=None,token=None,**overrides):
+        env={}
+        setup_testing_defaults(env)
+        env.update(PATH_INFO=path,HTTP_HOST="127.0.0.1:8765",REMOTE_ADDR="127.0.0.1")
+        if role is not None: token=self.tokens[role.value]
+        if token is not None: env["HTTP_AUTHORIZATION"]="Bearer "+token
+        if body is not None:
+            b=json.dumps(body).encode()
+            env.update(REQUEST_METHOD="POST",CONTENT_TYPE="application/json",CONTENT_LENGTH=str(len(b)))
+            env["wsgi.input"]=io.BytesIO(b)
+        env.update(overrides)
+        status=[]
+        response=self.app(env,lambda code,headers,exc_info=None:status.append((code,dict(headers))))
+        try: payload=b"".join(response)
+        finally: response.close()
+        code,headers=status[0]
+        self.assertEqual(headers["Cache-Control"],"no-store")
+        self.assertNotIn("Access-Control-Allow-Origin",headers)
+        return int(code.split()[0]),json.loads(payload) if headers["Content-Type"].startswith("application/json") else payload
+
+    def advance(self,role,action,resource="DEMO-INCIDENT"):
+        return self.call("/api/advance",role,{"resource_id":resource,"action":action})
+    def test_auth_and_no_role_spoofing(self):
+        self.assertEqual(self.call("/api/me")[0],401)
+        self.assertEqual(self.call("/api/me",token="revoked")[0],401)
+        self.assertEqual(self.call("/api/me",Role.CLINICAL)[1]["role"],"clinical_staff")
+        self.assertEqual(self.call("/api/advance",Role.CLINICAL,{"resource_id":"DEMO-INCIDENT","action":"validate","role":"biomedical_manager"})[0],400)
+        self.assertEqual(self.advance(Role.CLINICAL,"validate")[0],403)
+    def test_session_issue_revoke_and_admin_audit(self):
+        self.assertEqual(self.call("/api/session",REQUEST_METHOD="POST")[0],401)
+        code, result = self.call("/api/session",Role.FINANCE,REQUEST_METHOD="POST")
+        self.assertEqual(code,200)
+        token = result["session_token"]
+        self.assertEqual(result["expires_in"],1800)
+        self.assertEqual(self.call("/api/me",token=token)[1]["role"],Role.FINANCE.value)
+        self.assertEqual(self.call("/api/sessions",token=token)[0],403)
+        self.assertEqual(self.call("/api/session",token=token,REQUEST_METHOD="POST")[0],403)
+        code, audit = self.call("/api/sessions",Role.ADMIN)
+        self.assertEqual(code,200)
+        self.assertEqual(audit["active_sessions"],1)
+        self.assertNotIn(token,json.dumps(audit))
+        self.assertEqual(self.call("/api/session",token=token,REQUEST_METHOD="DELETE")[0],200)
+        self.assertEqual(self.call("/api/me",token=token)[0],401)
+        token = self.call("/api/session",Role.FINANCE,REQUEST_METHOD="POST")[1]["session_token"]
+        self.call("/api/accounts",Role.ADMIN,{"role":Role.FINANCE.value,"active":False})
+        self.call("/api/accounts",Role.ADMIN,{"role":Role.FINANCE.value,"active":True})
+        self.assertEqual(self.call("/api/me",token=token)[0],401)
+        self.assertEqual(self.call("/api/sessions",Role.ADMIN)[1]["active_sessions"],0)
+    def test_invitation_registration_and_individual_revocation(self):
+        for role in Role:
+            if role!=Role.ADMIN:
+                self.assertEqual(self.call("/api/invitations",role,{"role":Role.OPERATOR.value})[0],403)
+        for role in (Role.ADMIN,Role.SUPPLIER):
+            self.assertEqual(self.call("/api/invitations",Role.ADMIN,{"role":role.value})[0],403)
+        self.assertEqual(self.call("/api/register",body={"invitation":"wrong"})[0],403)
+        self.assertEqual(self.call("/api/invitations",Role.ADMIN,{"role":"invalid"})[0],400)
+        code, invitation=self.call("/api/invitations",Role.ADMIN,{"role":Role.OPERATOR.value})
+        self.assertEqual(code,201)
+        self.assertEqual(invitation["expires_in"],600)
+        self.assertEqual(self.call("/api/register",body={"invitation":invitation["invitation"],"role":Role.ADMIN.value})[0],400)
+        code, registered=self.call("/api/register",body={"invitation":invitation["invitation"]})
+        self.assertEqual(code,201)
+        self.assertEqual(registered["role"],Role.OPERATOR.value)
+        self.assertEqual(self.call("/api/register",body={"invitation":invitation["invitation"]})[0],403)
+        account,credential=registered["account"],registered["bootstrap_token"]
+        self.assertTrue(account.startswith("DEMO-NEW-"))
+        self.assertEqual(self.call("/api/me",token=credential)[1]["role"],Role.OPERATOR.value)
+        self.assertEqual(self.call("/api/registered-accounts",token=credential)[0],403)
+        self.assertEqual(self.call("/api/advance",token=credential,body={"resource_id":"DEMO-INCIDENT","action":"validate"})[0],403)
+        code, opened=self.call("/api/session",token=credential,REQUEST_METHOD="POST")
+        self.assertEqual(code,200)
+        session=opened["session_token"]
+        code, directory=self.call("/api/registered-accounts",Role.ADMIN)
+        self.assertEqual(code,200)
+        self.assertEqual(directory["accounts"],[{"account":account,"role":Role.OPERATOR.value,"active":True}])
+        self.assertNotIn(credential,json.dumps(directory))
+        self.assertNotIn(session,json.dumps(self.call("/api/sessions",Role.ADMIN)[1]))
+        self.assertEqual(self.call("/api/registered-accounts",Role.ADMIN,{"account":account,"active":False})[0],200)
+        self.assertEqual(self.call("/api/me",token=session)[0],401)
+        self.assertEqual(self.call("/api/me",token=credential)[0],401)
+        self.assertEqual(self.call("/api/me",Role.OPERATOR)[0],200)
+        self.assertEqual(self.call("/api/registered-accounts",Role.ADMIN,{"account":account,"active":True})[0],200)
+        self.assertEqual(self.call("/api/me",token=session)[0],401)
+        self.assertEqual(self.call("/api/me",token=credential)[0],200)
+    def test_invitation_expiry_and_origin(self):
+        from unittest.mock import patch
+        with patch("rcs.demo_api.time.monotonic",return_value=1000):
+            code, invitation=self.call("/api/invitations",Role.ADMIN,{"role":Role.CLINICAL.value})
+        self.assertEqual(code,201)
+        with patch("rcs.demo_api.time.monotonic",return_value=1601):
+            self.assertEqual(self.call("/api/register",body={"invitation":invitation["invitation"]})[0],403)
+        self.assertEqual(self.call("/api/register",body={"invitation":"x"},HTTP_ORIGIN="https://external.example")[0],403)
+    def test_admin_directory_and_revocation(self):
+        self.assertEqual(self.call("/api/accounts")[0],401)
+        for role in Role:
+            if role != Role.ADMIN:
+                self.assertEqual(self.call("/api/accounts",role)[0],403)
+                self.assertEqual(self.call("/api/accounts",role,{"role":Role.FINANCE.value,"active":False})[0],403)
+        code, result = self.call("/api/accounts",Role.ADMIN)
+        self.assertEqual(code,200)
+        self.assertEqual(len(result["accounts"]),9)
+        self.assertTrue(all(set(a)=={"role","active","protected"} for a in result["accounts"]))
+        self.assertEqual(self.call("/api/accounts",Role.ADMIN,{"role":Role.ADMIN.value,"active":False})[0],403)
+        self.assertEqual(self.call("/api/accounts",Role.ADMIN,{"role":Role.FINANCE.value,"active":"false"})[0],400)
+        self.assertEqual(self.call("/api/accounts",Role.ADMIN,{"role":"invalid","active":False})[0],403)
+        self.assertEqual(self.call("/api/accounts",Role.ADMIN,{"role":Role.FINANCE.value,"active":False})[0],200)
+        self.assertEqual(self.call("/api/me",Role.FINANCE)[0],401)
+        self.assertEqual(self.call("/api/tasks",Role.FINANCE)[0],401)
+        self.assertEqual(self.call("/api/accounts",Role.ADMIN,{"role":Role.FINANCE.value,"active":True})[0],200)
+        self.assertEqual(self.call("/api/me",Role.FINANCE)[0],200)
+        self.assertEqual(self.call("/api/accounts",Role.ADMIN,{"role":Role.FINANCE.value,"active":False},HTTP_ORIGIN="https://external.example")[0],403)
+    def test_workflow_http_contract(self):
+        for role,action in [(Role.CLINICAL,"report"),(Role.TECHNICIAN,"qualify"),(Role.MANAGER,"validate"),(Role.TECHNICIAN,"record")]:
+            code,r=self.advance(role,action)
+            self.assertEqual(code,200)
+            self.assertTrue(r["event"]["trace_id"])
+        self.assertEqual(r["event"]["after"],"recorded")
+        self.assertEqual(self.advance(Role.TECHNICIAN,"record")[0],403)
+    def test_financial_separation(self):
+        r="DEMO-REPLACEMENT"
+        self.assertEqual(self.advance(Role.FINANCE,"financial_approve",r)[0],403)
+        for role,action in [(Role.MANAGER,"propose"),(Role.FINANCE,"financial_approve"),(Role.PROCUREMENT,"request_quote"),(Role.SUPPLIER,"submit")]:
+            self.assertEqual(self.advance(role,action,r)[0],200)
+    def test_verified_audio_access(self):
+        self.assertEqual(self.call("/api/audio")[0],401)
+        self.assertEqual(self.call("/api/audio",Role.SUPPLIER)[0],403)
+        self.assertEqual(self.call("/api/audio",Role.TECHNICIAN,{"x":True})[0],405)
+        code, result=self.call("/api/audio",Role.TECHNICIAN)
+        self.assertEqual(code,200)
+        self.assertEqual(result["license"],"CC BY-SA 4.0")
+        self.assertEqual({s["condition"] for s in result["samples"]},{"normal","anomaly"})
+        from rcs.mimii_snapshot import read_mimii_samples
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            p=Path(td)/"audio.json"
+            result["samples"][0]["base64"]="AAAA"
+            p.write_text(json.dumps(result))
+            with self.assertRaises(ValueError):
+                read_mimii_samples(p)
+    def test_source_catalog_permissions(self):
+        self.assertEqual(self.call("/api/sources")[0],401)
+        self.assertEqual(self.call("/api/sources",Role.SUPPLIER)[0],403)
+        code, result = self.call("/api/sources",Role.ADMIN)
+        self.assertEqual(code,200)
+        ids = {s["id"] for s in result["sources"]}
+        self.assertTrue({"S04","CAND-IMG","CAND-VIDEO","CAND-LOG","CAND-SEQ","CAND-AUDIO"}.issubset(ids))
+        self.assertEqual(self.call("/api/sources",Role.ADMIN,{"anything":True})[0],405)
+    def test_ai4i_access_and_unapproved_source(self):
+        import tempfile
+        self.assertEqual(self.call("/api/ai4i")[0],401)
+        self.assertEqual(self.call("/api/ai4i",Role.CLINICAL)[0],403)
+        self.assertEqual(self.call("/api/ai4i",Role.TECHNICIAN)[0],503)
+        self.assertEqual(self.call("/api/ai4i",Role.TECHNICIAN,{"data":"invalid"})[0],405)
+        with tempfile.TemporaryDirectory() as td:
+            p=Path(td)/"fake.csv"
+            p.write_text("invalid data")
+            self.tokens,identities=make_credentials()
+            self.app=validator(make_app(identities,ai4i_csv=p))
+            self.assertEqual(self.call("/api/ai4i",Role.ADMIN)[0],503)
+        self.assertEqual(self.call("/api/ai4i",Role.SUPPLIER)[0],403)
+    def test_scope_and_minimal_quality(self):
+        self.assertEqual(self.call("/api/tasks",token="wrong-service")[1]["tasks"],[])
+        self.assertEqual(self.call("/api/quality",token="wrong-service")[0],403)
+        self.assertEqual(self.call("/api/quality",Role.CLINICAL)[0],403)
+        r=self.call("/api/quality",Role.TECHNICIAN)[1]
+        self.assertEqual(r["counts"],{"accepted":1,"duplicate":1,"rejected":1})
+        self.assertFalse(r["ingested"])
+    def test_multimodal_read_only_and_roles(self):
+        import tempfile
+        from rcs.multimodal_demo import run
+        with tempfile.TemporaryDirectory() as td:
+            expected = run(td)
+            self.app = validator(make_app({digest(self.tokens[r.value]): Principal("DEMO-"+r.value,"DEMO",frozenset({"RAD"}),r) for r in Role}, lake_dir=td))
+            self.assertEqual(self.call("/api/multimodal")[0],401)
+            for role in Role:
+                code, payload = self.call("/api/multimodal",role)
+                if role in {Role.TECHNICIAN, Role.MANAGER}:
+                    self.assertEqual(code,200)
+                    self.assertEqual(payload,expected)
+                    self.assertEqual(payload["clinical_status"],"ND")
+                    self.assertFalse(payload["model_inference"])
+                else:
+                    self.assertEqual(code,403)
+            self.assertEqual(self.call("/api/multimodal",Role.TECHNICIAN,{"anything":"invalid"})[0],405)
+            self.assertEqual(self.call("/api/multimodal",Role.MANAGER,HTTP_ORIGIN="https://external.example")[0],403)
+
+    def test_multimodal_unavailable_and_corruption(self):
+        import tempfile
+        from rcs.multimodal_demo import run
+        self.assertEqual(self.call("/api/multimodal",Role.TECHNICIAN)[0],503)
+        tokens, identities = make_credentials()
+        self.tokens = tokens
+        identities[digest("wrong-service")] = Principal("DEMO-X","DEMO",frozenset({"OTHER"}),Role.MANAGER)
+        identities[digest("wrong-org")] = Principal("DEMO-X","OTHER",frozenset({"RAD"}),Role.TECHNICIAN)
+        with tempfile.TemporaryDirectory() as td:
+            self.app = validator(make_app(identities,lake_dir=td))
+            self.assertEqual(self.call("/api/multimodal",Role.MANAGER)[0],503)
+            run(td)
+            self.assertEqual(self.call("/api/multimodal",token="wrong-service")[0],403)
+            self.assertEqual(self.call("/api/multimodal",token="wrong-org")[0],403)
+            root = Path(td)
+            for path in [next((root/"bronze").iterdir()),next((root/"silver").iterdir()),root/"gold"/"summary.json"]:
+                original = path.read_bytes()
+                path.write_bytes(b"tampered")
+                code,payload = self.call("/api/multimodal",Role.MANAGER)
+                self.assertEqual(code,503)
+                self.assertEqual(payload,{"error":"snapshot_unavailable","status":"unknown"})
+                self.assertEqual(path.read_bytes(),b"tampered")
+                path.write_bytes(original)
+            self.assertEqual(self.call("/api/multimodal",Role.MANAGER)[0],200)
+
+    def test_host_origin_and_assets(self):
+        self.assertEqual(self.call("/",HTTP_HOST="external.example")[0],403)
+        self.assertEqual(self.call("/",REMOTE_ADDR="192.0.2.1")[0],403)
+        self.assertEqual(self.call("/api/tasks",Role.ADMIN,HTTP_ORIGIN="https://external.example")[0],403)
+        self.assertEqual(self.call("/api/me",Role.ADMIN,QUERY_STRING="token=anything")[0],400)
+        for path in ("/","/demo.js","/demo.css"):
+            self.assertEqual(self.call(path)[0],200)
+    def test_no_machine_control_or_purchase(self):
+        for role in Role:
+            self.assertEqual(self.advance(role,"operate_machine")[0],403)
+            self.assertEqual(self.advance(role,"automatic_purchase","DEMO-REPLACEMENT")[0],403)
+class LoopbackSmokeTests(unittest.TestCase):
+    def test_real_http_round_trip(self):
+        import http.client
+        import threading
+        from wsgiref.simple_server import make_server
+        from rcs.demo_api import QuietHandler
+        tokens, identities = make_credentials()
+        import tempfile
+        from rcs.multimodal_demo import run
+        lake = tempfile.TemporaryDirectory()
+        self.addCleanup(lake.cleanup)
+        expected = run(lake.name)
+        with make_server("127.0.0.1", 0, make_app(identities,lake_dir=lake.name), handler_class=QuietHandler) as server:
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+            try:
+                def call(method, path, role=None, payload=None):
+                    headers = {"Host":"127.0.0.1:8765"}
+                    if role is not None:
+                        headers["Authorization"] = "Bearer " + tokens[role.value]
+                    if payload is not None:
+                        headers["Content-Type"] = "application/json"
+                        payload = json.dumps(payload)
+                    connection.request(method, path, body=payload, headers=headers)
+                    response = connection.getresponse()
+                    return response.status, response.read()
+                self.assertEqual(call("GET", "/")[0], 200)
+                self.assertEqual(call("GET", "/api/tasks")[0], 401)
+                self.assertEqual(call("GET", "/api/me", Role.OPERATOR)[0], 200)
+                code,body = call("GET","/api/multimodal",Role.TECHNICIAN)
+                self.assertEqual(code,200)
+                self.assertEqual(json.loads(body),expected)
+                self.assertEqual(call("GET","/api/multimodal",Role.OPERATOR)[0],403)
+                for role, action in [(Role.OPERATOR,"report"),(Role.TECHNICIAN,"qualify"),(Role.MANAGER,"validate"),(Role.TECHNICIAN,"record")]:
+                    code, body = call("POST","/api/advance",role,{"resource_id":"DEMO-INCIDENT","action":action})
+                    self.assertEqual(code,200)
+                    self.assertTrue(json.loads(body)["event"]["trace_id"])
+                self.assertEqual(json.loads(body)["event"]["after"],"recorded")
+                self.assertEqual(call("POST","/api/advance",Role.TECHNICIAN,{"resource_id":"DEMO-INCIDENT","action":"record"})[0],403)
+            finally:
+                connection.close()
+                server.shutdown()
+                thread.join(timeout=5)
+
+if __name__=="__main__":
+    unittest.main()

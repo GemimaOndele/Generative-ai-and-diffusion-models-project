@@ -1,0 +1,115 @@
+import http.client
+import json
+from pathlib import Path
+import sqlite3
+import sys
+import tempfile
+import threading
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from wsgiref.simple_server import make_server
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"src"))
+from rcs.access_policy import Role
+from rcs.demo_api import make_app, make_credentials, QuietHandler
+from rcs.demo_persistence import SQLiteDemoWorkflow
+from rcs.demo_telemetry import DemoTelemetry
+
+
+class PersistentPlatformTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.store=SQLiteDemoWorkflow(self.temp.name)
+        self.tokens,self.identities=make_credentials()
+
+    def principal(self,role):
+        from rcs.demo_api import digest
+        return self.identities[digest(self.tokens[role.value])]
+
+    def test_persistence_restart_and_audit(self):
+        for role,action in [(Role.OPERATOR,"report"),(Role.TECHNICIAN,"qualify"),(Role.MANAGER,"validate"),(Role.TECHNICIAN,"record")]:
+            self.store.advance(self.principal(role),"DEMO-INCIDENT",action)
+        reopened=SQLiteDemoWorkflow(self.temp.name)
+        self.assertEqual(reopened.event_count(),4)
+        self.assertEqual(reopened.task_view(self.principal(Role.TECHNICIAN))[0]["state"],"recorded")
+        with self.assertRaises(PermissionError):
+            reopened.advance(self.principal(Role.TECHNICIAN),"DEMO-INCIDENT","record")
+        with sqlite3.connect(reopened.path) as db:
+            self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(),[])
+            with self.assertRaises(sqlite3.IntegrityError):
+                db.execute("DELETE FROM demo_event")
+            with self.assertRaises(sqlite3.IntegrityError):
+                db.execute("UPDATE demo_event SET role='admin'")
+        self.assertEqual(reopened.event_count(),4)
+
+    def test_parallel_transition_commits_once(self):
+        def run():
+            try:
+                self.store.advance(self.principal(Role.OPERATOR),"DEMO-INCIDENT","report")
+                return True
+            except PermissionError:
+                return False
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            self.assertEqual(sorted(pool.map(lambda _:run(), range(2))),[False,True])
+        self.assertEqual(self.store.event_count(),1)
+
+    def test_refuse_unrelated_database(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/self.store.path.name
+            with sqlite3.connect(p) as db:
+                db.execute("CREATE TABLE unrelated (id INTEGER)")
+            with self.assertRaises(ValueError):
+                SQLiteDemoWorkflow(d)
+            with sqlite3.connect(p) as db:
+                self.assertEqual(db.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall(),[("unrelated",)])
+
+    def test_real_http_alert_recovery_trace_and_access(self):
+        telemetry=DemoTelemetry()
+        with make_server("127.0.0.1",0,make_app(self.identities,self.store,telemetry),handler_class=QuietHandler) as server:
+            thread=threading.Thread(target=server.serve_forever,daemon=True)
+            thread.start()
+            connection=http.client.HTTPConnection("127.0.0.1",server.server_port,timeout=5)
+            moved=self.store.path.with_suffix(".offline")
+            try:
+                def call(path,role=None,body=None):
+                    headers={"Host":"127.0.0.1:8765"}
+                    if role is not None: headers["Authorization"]="Bearer "+self.tokens[role.value]
+                    if body is not None:
+                        headers["Content-Type"]="application/json"
+                        body=json.dumps(body)
+                    connection.request("POST" if body else "GET",path,body=body,headers=headers)
+                    response=connection.getresponse()
+                    return response.status,json.loads(response.read()),response.getheader("X-Request-ID")
+                self.assertEqual(call("/healthz")[0],200)
+                self.assertEqual(call("/readyz")[0],200)
+                code,event,rid=call("/api/advance",Role.OPERATOR,{"resource_id":"DEMO-INCIDENT","action":"report"})
+                self.assertEqual(code,200)
+                self.assertEqual(call("/api/monitoring",Role.OPERATOR)[0],403)
+                before=call("/api/monitoring",Role.ADMIN)[1]
+                trace=next(r for r in before["recent_requests"] if r["request_id"]==rid)
+                self.assertEqual(trace["event_trace_id"],event["event"]["trace_id"])
+                self.store.path.rename(moved)
+                for _ in range(3): self.assertEqual(call("/readyz")[0],503)
+                self.assertEqual(call("/api/tasks",Role.TECHNICIAN)[0],503)
+                self.assertFalse(self.store.path.exists())
+                during=call("/api/monitoring",Role.ADMIN)[1]
+                self.assertTrue(during["readiness_alert_active"])
+                self.assertEqual(during["alerts"][-1]["state"],"OPEN")
+                moved.rename(self.store.path)
+                self.assertEqual(call("/readyz")[0],200)
+                after=call("/api/monitoring",Role.ADMIN)[1]
+                self.assertFalse(after["readiness_alert_active"])
+                self.assertEqual([x["state"] for x in after["alerts"]],["OPEN","RESOLVED"])
+                self.assertEqual(self.store.event_count(),1)
+                self.assertTrue(after["p95_ms"]>=0)
+                for token in self.tokens.values():
+                    self.assertNotIn(token,json.dumps(after))
+            finally:
+                if moved.exists(): moved.rename(self.store.path)
+                connection.close()
+                server.shutdown()
+                thread.join(timeout=5)
+
+if __name__=="__main__":
+    unittest.main()

@@ -1,0 +1,398 @@
+"""Loopback-only synthetic MVP API; no hospital data or device control.
+
+Ephemeral demo credentials, not institutional IAM. Run as module; tokens are
+written to a private temporary directory outside the repository. Never deploy
+this HTTP demo server to a public network.
+"""
+from dataclasses import asdict
+import argparse
+import sqlite3
+import time
+from uuid import uuid4
+import hashlib
+import json
+from pathlib import Path
+import secrets
+import tempfile
+from wsgiref.simple_server import make_server, WSGIRequestHandler
+
+from .access_policy import Principal, Resource, Role, allowed
+from .demo_workflow import DemoWorkflow
+from .demo_persistence import SQLiteDemoWorkflow
+from .demo_telemetry import DemoTelemetry
+from .data_preflight import inspect_batch
+from .ingestion import SOURCE_AI4I
+from . import multimodal_demo
+from .ai4i_snapshot import read_ai4i_snapshot
+from .mimii_snapshot import read_mimii_samples
+from datetime import datetime, timezone
+
+MAX_BODY = 2048
+UI = Path(__file__).with_name("ui") / "demo_roles.html"
+FIXTURE = {"UDI":"1","Type":"L","Air temperature [K]":"298",
+           "Process temperature [K]":"308","Rotational speed [rpm]":"1400",
+           "Torque [Nm]":"40","Tool wear [min]":"10","Machine failure":"0"}
+
+def digest(token):
+    return hashlib.sha256(token.encode("ascii")).hexdigest()
+
+def make_credentials():
+    """Generate fresh demo-only credentials; no client-supplied role claims."""
+    tokens, identities = {}, {}
+    for role in Role:
+        token = secrets.token_urlsafe(32)
+        tokens[role.value] = token
+        identity = "DEMO-SUPPLIER" if role == Role.SUPPLIER else "DEMO-" + role.value
+        identities[digest(token)] = Principal(identity, "DEMO", frozenset({"RAD"}), role)
+    return tokens, identities
+
+def read_multimodal_snapshot(root):
+    """Read-only verification against the four approved synthetic fixtures."""
+    root = Path(root)
+    records = []
+    for kind, payload in multimodal_demo.fixtures().items():
+        sha = multimodal_demo.digest(payload)
+        if multimodal_demo.digest((root / "bronze" / sha).read_bytes()) != sha:
+            raise ValueError("bronze integrity failure")
+        expected = {"schema_version": 1, "source": "rcs-original-synthetic-v1",
+                    "scope": "academic-only", "equipment": "SIM-001", "modality": kind,
+                    "sha256": sha, "bytes": len(payload),
+                    "features": multimodal_demo.features(kind, payload)}
+        record = json.loads((root / "silver" / (sha + ".json")).read_text(encoding="utf-8"))
+        if record != expected:
+            raise ValueError("silver integrity failure")
+        records.append(expected)
+    expected = {"schema_version": 1, "scope": "synthetic-only", "equipment": "SIM-001",
+                "modalities": {r["modality"]: r["features"] for r in records},
+                "objects": len(records), "total_bytes": sum(r["bytes"] for r in records),
+                "source_sha256": sorted(r["sha256"] for r in records),
+                "clinical_status": "ND", "model_inference": False}
+    if json.loads((root / "gold" / "summary.json").read_text(encoding="utf-8")) != expected:
+        raise ValueError("gold integrity failure")
+    return expected
+
+
+def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=None):
+    workflow = workflow if workflow is not None else DemoWorkflow()
+    identities = dict(identities)
+    # This directory is deliberately limited to server-issued synthetic accounts.
+    # No token, digest, or untrusted identity is returned by the admin endpoints.
+    directory = {p.role.value: key for key, p in identities.items()
+                 if p.organisation == "DEMO" and p.services == frozenset({"RAD"})
+                 and p.identity == ("DEMO-SUPPLIER" if p.role == Role.SUPPLIER else "DEMO-" + p.role.value)
+                 and p.active is True}
+    invited = {}
+    invitations = {}
+    suspended = set()
+    sessions = {}
+    session_ttl = 1800
+    session_events = []
+    def record_session(action, principal):
+        session_events.append({"action":action,"account":principal.identity,"role":principal.role.value,"timestamp_utc":datetime.now(timezone.utc).isoformat()})
+        del session_events[:-100]
+    admin_resource = Resource("DEMO", "RAD", "DEMO-DIRECTORY", "identity", "active")
+    telemetry = telemetry if telemetry is not None else DemoTelemetry()
+    def app(env, start_response):
+        started = time.perf_counter()
+        request_id = str(uuid4())
+        def reply(code, body, content_type="application/json; charset=utf-8"):
+            if (env.get("HTTP_HOST") in {"127.0.0.1:8765","localhost:8765"}
+                    and env.get("REMOTE_ADDR") in {"127.0.0.1","::1"}
+                    and env.get("HTTP_ORIGIN") in (None,"http://127.0.0.1:8765","http://localhost:8765")):
+                event_trace = body.get("event", {}).get("trace_id") if isinstance(body, dict) else None
+                telemetry.record(request_id, env.get("PATH_INFO",""), int(code.split()[0]),
+                                 (time.perf_counter()-started)*1000, event_trace)
+            payload = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
+            start_response(code, [("Content-Type", content_type), ("Content-Length", str(len(payload))),
+                ("X-Request-ID",request_id), ("Cache-Control","no-store"), ("X-Content-Type-Options","nosniff"),
+                ("Referrer-Policy","no-referrer"), ("X-Frame-Options","DENY"),
+                ("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src blob:; form-action 'none'; frame-ancestors 'none'")])
+            return [payload]
+        host = env.get("HTTP_HOST","")
+        if host not in {"127.0.0.1:8765","localhost:8765"}:
+            return reply("403 Forbidden", {"error":"host_denied"})
+        if env.get("REMOTE_ADDR") not in {"127.0.0.1","::1"}:
+            return reply("403 Forbidden", {"error":"loopback_only"})
+        if env.get("HTTP_ORIGIN") not in (None,"http://127.0.0.1:8765","http://localhost:8765"):
+            return reply("403 Forbidden", {"error":"origin_denied"})
+        path, method = env.get("PATH_INFO",""), env.get("REQUEST_METHOD","")
+        if env.get("QUERY_STRING"):
+            return reply("400 Bad Request", {"error":"query_not_allowed"})
+        if method == "GET" and path in {"/","/demo.js","/demo.css"}:
+            filename, ctype = {"/":(UI,"text/html"),"/demo.js":(UI.with_name("demo_roles.js"),"application/javascript"),"/demo.css":(UI.with_name("demo_roles.css"),"text/css")}[path]
+            return reply("200 OK",filename.read_bytes(),ctype+"; charset=utf-8")
+        if method == "GET" and path == "/healthz":
+            return reply("200 OK", {"status":"alive","scope":"synthetic_local_api"})
+        if method == "GET" and path == "/readyz":
+            try:
+                workflow.event_count()
+            except (sqlite3.Error, OSError):
+                return reply("503 Service Unavailable", {"status":"not_ready"})
+            return reply("200 OK", {"status":"ready","scope":"workflow_only_not_llm"})
+        def json_body():
+            if env.get("CONTENT_TYPE","").split(";")[0] != "application/json":
+                raise ValueError("json_required")
+            n=int(env.get("CONTENT_LENGTH",""))
+            if not 0 < n <= MAX_BODY:
+                raise ValueError("invalid_body")
+            data=json.loads(env["wsgi.input"].read(n))
+            if not isinstance(data,dict):
+                raise ValueError("invalid_body")
+            return data
+        # A one-time local invitation is the only registration credential.
+        # It is created by a trusted administrator and never logged or persisted.
+        if path == "/api/register":
+            if method != "POST":
+                return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+            try:
+                data=json_body()
+                if set(data)!={"invitation"} or not isinstance(data["invitation"],str) or not 1<=len(data["invitation"])<=100:
+                    raise ValueError()
+                key=digest(data["invitation"])
+            except (ValueError,TypeError,UnicodeError):
+                return reply("400 Bad Request", {"error":"invalid_request"})
+            invite=invitations.get(key)
+            if invite is None or invite[1]<=time.monotonic():
+                invitations.pop(key,None)
+                return reply("403 Forbidden", {"error":"invalid_invitation"})
+            if len(invited)>=50:
+                return reply("503 Service Unavailable", {"error":"account_limit"})
+            invitations.pop(key)
+            role=invite[0]
+            account="DEMO-NEW-"+uuid4().hex[:12]
+            credential=secrets.token_urlsafe(32)
+            identity_key=digest(credential)
+            principal=Principal(account,"DEMO",frozenset({"RAD"}),role)
+            identities[identity_key]=principal
+            invited[account]=identity_key
+            record_session("registration",principal)
+            return reply("201 Created", {"account":account,"role":role.value,"bootstrap_token":credential})
+        auth = env.get("HTTP_AUTHORIZATION","")
+        if not auth.startswith("Bearer ") or len(auth) > 160:
+            return reply("401 Unauthorized", {"error":"authentication_required"})
+        try:
+            auth_key = digest(auth[7:])
+        except (UnicodeError, ValueError):
+            return reply("401 Unauthorized", {"error":"authentication_required"})
+        now = time.monotonic()
+        for key, entry in list(sessions.items()):
+            if entry[1] <= now:
+                sessions.pop(key, None)
+        entry = sessions.get(auth_key)
+        identity_key = entry[0] if entry else auth_key
+        principal = identities.get(identity_key)
+        if principal is None or principal.active is not True or identity_key in suspended:
+            return reply("401 Unauthorized", {"error":"authentication_required"})
+        if path == "/api/invitations":
+            if not allowed(principal,"manage",admin_resource):
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            if method != "POST":
+                return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+            try:
+                data=json_body()
+                if set(data)!={"role"} or not isinstance(data["role"],str):
+                    raise ValueError()
+                role=Role(data["role"])
+            except (ValueError,TypeError,UnicodeError):
+                return reply("400 Bad Request", {"error":"invalid_request"})
+            # Supplier and admin accounts require separate assignment processes.
+            if role in {Role.ADMIN,Role.SUPPLIER}:
+                return reply("403 Forbidden", {"error":"role_not_invitable"})
+            for key, invite in list(invitations.items()):
+                if invite[1]<=now:
+                    invitations.pop(key,None)
+            if len(invitations)>=50:
+                return reply("503 Service Unavailable", {"error":"invitation_limit"})
+            invitation=secrets.token_urlsafe(32)
+            invitations[digest(invitation)]=(role,now+600)
+            return reply("201 Created", {"invitation":invitation,"role":role.value,"expires_in":600})
+        if path == "/api/registered-accounts":
+            if not allowed(principal,"manage",admin_resource):
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            if method=="GET":
+                return reply("200 OK", {"accounts":[{"account":account,"role":identities[key].role.value,"active":key not in suspended} for account,key in sorted(invited.items())]})
+            if method!="POST":
+                return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+            try:
+                data=json_body()
+                if set(data)!={"account","active"} or not isinstance(data["account"],str) or type(data["active"]) is not bool:
+                    raise ValueError()
+            except (ValueError,TypeError,UnicodeError):
+                return reply("400 Bad Request", {"error":"invalid_request"})
+            key=invited.get(data["account"])
+            if key is None:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            if data["active"]:
+                suspended.discard(key)
+            else:
+                suspended.add(key)
+                for session_key,pair in list(sessions.items()):
+                    if pair[0]==key:
+                        sessions.pop(session_key,None)
+            record_session("reactivate" if data["active"] else "suspend",identities[key])
+            return reply("200 OK", {"account":data["account"],"active":data["active"]})
+        if path == "/api/session":
+            if method == "POST":
+                if entry is not None:
+                    return reply("403 Forbidden", {"error":"bootstrap_required"})
+                if len(sessions) >= 100:
+                    return reply("503 Service Unavailable", {"error":"session_limit"})
+                value = secrets.token_urlsafe(32)
+                sessions[digest(value)] = (identity_key, now + session_ttl)
+                record_session("login", principal)
+                return reply("200 OK", {"session_token":value,"expires_in":session_ttl,"role":principal.role.value})
+            if method == "DELETE":
+                if entry is None:
+                    return reply("403 Forbidden", {"error":"session_required"})
+                sessions.pop(auth_key, None)
+                record_session("logout", principal)
+                return reply("200 OK", {"status":"revoked"})
+            return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+        if path == "/api/sessions":
+            if not allowed(principal, "manage", admin_resource):
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            if method != "GET":
+                return reply("405 Method Not Allowed", {"error":"read_only"})
+            return reply("200 OK", {"active_sessions":len(sessions),"by_role":{r.value:sum(1 for k,t in sessions.values() if identities[k].role==r) for r in Role},"events":list(session_events)})
+        if method == "GET" and path == "/api/me":
+            return reply("200 OK", {"role":principal.role.value,"scope":"synthetic_demo_only"})
+        if path == "/api/accounts":
+            if not allowed(principal, "manage", admin_resource):
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            if method == "GET":
+                return reply("200 OK", {"scope":"synthetic_session_directory", "accounts":[
+                    {"role":role, "active":key not in suspended, "protected":role==Role.ADMIN.value}
+                    for role,key in sorted(directory.items())]})
+            if method != "POST":
+                return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+            if env.get("CONTENT_TYPE","").split(";")[0] != "application/json":
+                return reply("415 Unsupported Media Type", {"error":"json_required"})
+            try:
+                n=int(env.get("CONTENT_LENGTH",""))
+                if not 0 < n <= MAX_BODY:
+                    raise ValueError()
+                data=json.loads(env["wsgi.input"].read(n))
+                if not isinstance(data,dict) or set(data)!={"role","active"} or not isinstance(data["role"],str) or type(data["active"]) is not bool:
+                    raise ValueError()
+            except (ValueError,TypeError,UnicodeError):
+                return reply("400 Bad Request", {"error":"invalid_request"})
+            role=data["role"]
+            if role==Role.ADMIN.value or role not in directory:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            key=directory[role]
+            if data["active"]:
+                suspended.discard(key)
+            else:
+                suspended.add(key)
+                for session_key, pair in list(sessions.items()):
+                    if pair[0] == key:
+                        sessions.pop(session_key, None)
+                record_session("suspend", identities[key])
+            return reply("200 OK", {"role":role,"active":data["active"],"scope":"synthetic_session_directory"})
+        if method == "GET" and path == "/api/tasks":
+            try:
+                return reply("200 OK", {"tasks":workflow.task_view(principal)})
+            except (sqlite3.Error, OSError):
+                return reply("503 Service Unavailable", {"error":"workflow_unavailable"})
+        if method == "GET" and path == "/api/monitoring":
+            if principal.role not in {Role.ADMIN, Role.MANAGER} or principal.organisation != "DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            return reply("200 OK", telemetry.snapshot())
+        if path == "/api/sources":
+            if principal.role not in {Role.TECHNICIAN, Role.MANAGER, Role.ADMIN} or principal.organisation != "DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            if method != "GET":
+                return reply("405 Method Not Allowed", {"error":"read_only"})
+            try:
+                catalog = json.loads(Path(__file__).with_name("source_catalog.json").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                return reply("503 Service Unavailable", {"error":"catalog_unavailable"})
+            return reply("200 OK", {"scope":"research_source_registry","sources":catalog})
+        if path == "/api/audio":
+            if principal.role not in {Role.TECHNICIAN, Role.MANAGER, Role.ADMIN} or principal.organisation != "DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            if method != "GET":
+                return reply("405 Method Not Allowed", {"error":"read_only"})
+            try:
+                result=read_mimii_samples()
+            except (OSError,ValueError,TypeError,KeyError,EOFError):
+                return reply("503 Service Unavailable", {"error":"approved_source_unavailable"})
+            return reply("200 OK",result)
+        if path == "/api/ai4i":
+            if principal.role not in {Role.TECHNICIAN, Role.MANAGER, Role.ADMIN} or principal.organisation != "DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            if method != "GET":
+                return reply("405 Method Not Allowed", {"error":"read_only"})
+            if ai4i_csv is None:
+                return reply("503 Service Unavailable", {"error":"approved_source_unavailable"})
+            try:
+                result = read_ai4i_snapshot(ai4i_csv)
+            except (OSError, ValueError, UnicodeError, KeyError):
+                return reply("503 Service Unavailable", {"error":"approved_source_unavailable"})
+            return reply("200 OK", result)
+        if path == "/api/multimodal":
+            if principal.role not in {Role.TECHNICIAN, Role.MANAGER} or principal.organisation != "DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            if method != "GET":
+                return reply("405 Method Not Allowed", {"error":"read_only"})
+            if lake_dir is None:
+                return reply("503 Service Unavailable", {"error":"snapshot_unavailable","status":"unknown"})
+            try:
+                result = read_multimodal_snapshot(lake_dir)
+            except (OSError, ValueError, UnicodeError):
+                return reply("503 Service Unavailable", {"error":"snapshot_unavailable","status":"unknown"})
+            return reply("200 OK", result)
+        if method == "GET" and path == "/api/quality":
+            if principal.role not in {Role.TECHNICIAN, Role.MANAGER} or principal.organisation != "DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            return reply("200 OK", inspect_batch([FIXTURE,dict(FIXTURE),{**FIXTURE,"Torque [Nm]":"invalid"}],SOURCE_AI4I))
+        if method == "POST" and path == "/api/advance":
+            if env.get("CONTENT_TYPE","").split(";")[0] != "application/json":
+                return reply("415 Unsupported Media Type", {"error":"json_required"})
+            try:
+                n=int(env.get("CONTENT_LENGTH",""))
+                if not 0 < n <= MAX_BODY:
+                    raise ValueError()
+                data=json.loads(env["wsgi.input"].read(n))
+                if not isinstance(data,dict) or set(data)!={"resource_id","action"} or any(not isinstance(v,str) or not 1<=len(v)<=80 for v in data.values()):
+                    raise ValueError()
+            except (ValueError,TypeError,UnicodeError):
+                return reply("400 Bad Request", {"error":"invalid_request"})
+            try:
+                event=workflow.advance(principal,data["resource_id"],data["action"])
+            except PermissionError:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            except (sqlite3.Error, OSError):
+                return reply("503 Service Unavailable", {"error":"workflow_unavailable"})
+            return reply("200 OK", {"event":asdict(event)})
+        return reply("404 Not Found", {"error":"not_found"})
+    return app
+
+class QuietHandler(WSGIRequestHandler):
+    def log_message(self, format, *args):
+        pass
+
+def main():
+    parser = argparse.ArgumentParser(description="Local synthetic demo only")
+    parser.add_argument("--state-dir", help="Dedicated local directory for synthetic SQLite state (omit for memory)")
+    parser.add_argument("--lake-dir", help="Existing dedicated synthetic Bronze/Silver/Gold directory; read-only API")
+    parser.add_argument("--ai4i-csv", help="Local AI4I CSV with exact approved UCI SHA-256; read-only")
+    args = parser.parse_args()
+    workflow = SQLiteDemoWorkflow(args.state_dir) if args.state_dir else DemoWorkflow()
+    tokens, identities = make_credentials()
+    directory = Path(tempfile.mkdtemp(prefix="rcs-demo-"))
+    credentials = directory / "tokens.json"
+    with credentials.open("x", encoding="utf-8") as f:
+        credentials.chmod(0o600)
+        json.dump(tokens,f,indent=2)
+    print("DEMO SYNTHETIQUE — http://127.0.0.1:8765")
+    print("Jetons éphémères locaux (ne pas partager ni versionner) :",credentials)
+    try:
+        with make_server("127.0.0.1",8765,make_app(identities, workflow, lake_dir=args.lake_dir, ai4i_csv=args.ai4i_csv),handler_class=QuietHandler) as server:
+            server.serve_forever()
+    finally:
+        credentials.unlink(missing_ok=True)
+        directory.rmdir()
+
+if __name__=="__main__":
+    main()

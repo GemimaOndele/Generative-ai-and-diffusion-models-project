@@ -1,0 +1,217 @@
+"use strict";
+let token = "";
+let generation = 0;
+let audioUrls=[];
+function clearAudio(){for(const url of audioUrls)URL.revokeObjectURL(url);audioUrls=[];el("audio-list").replaceChildren();}
+const el = id => document.getElementById(id);
+const roleNames = {clinical_staff:"Médecin",operator:"Manipulateur",midwife:"Sage-femme",biomedical_technician:"Technicien biomédical",biomedical_manager:"Responsable biomédical",finance:"Finance",procurement:"Achats",supplier:"Fournisseur",it_admin:"Administrateur IT"};
+const roleDescriptions={clinical_staff:'Consulte les équipements et signale les incidents.',operator:'Signale les anomalies observées.',midwife:'Signale les incidents de son périmètre.',biomedical_technician:'Qualifie les incidents et consigne les interventions.',biomedical_manager:'Supervise le parc et valide techniquement les dossiers.',finance:'Valide les propositions financières.',procurement:'Gère les demandes de devis.',supplier:'Répond aux devis attribués.',it_admin:'Administre les comptes, sessions et paramètres, sans validation métier.'};
+const actions = {report:"Signaler",qualify:"Qualifier",validate:"Valider techniquement",record:"Enregistrer l'intervention",propose:"Approuver la proposition technique",financial_approve:"Valider le budget",request_quote:"Demander un devis",submit:"Soumettre le devis"};
+async function request(path, data, session=token, method=null) {
+  const options={headers:{Authorization:"Bearer "+session},cache:"no-store"};
+  if(method)options.method=method;
+  if(data){options.method="POST";options.headers["Content-Type"]="application/json";options.body=JSON.stringify(data);}
+  const response=await fetch(path,options);
+  if(!response.ok) throw new Error(response.status===401?"Session refusée":response.status===403?"Action non autorisée":"Requête impossible");
+  return response.json();
+}
+function clearSession(){
+  clearVideo();clearAudio();el("real-audio").disabled=true;
+  generation++;el("workspace").hidden=true;el("role-description").textContent="";el("registered-list").replaceChildren();el("invite-code").value="";el("invite-output").hidden=true;el("invite-status").textContent="";el("invitation").value="";el("new-credential").value="";el("credential-panel").hidden=true;el("registration-status").textContent="";el("account-panel").hidden=true;el("account-list").replaceChildren();el("account-status").textContent="";el("session-metrics").textContent="";el("session-log").textContent="";token="";el("token").value="";el("identity").textContent="Non connecté";
+  el("tasks").replaceChildren();el("status").textContent="";el("result").textContent="";el("quality").disabled=true;el("monitor").disabled=true;el("probe").disabled=true;el("metrics").replaceChildren();el("traces").textContent="";el("multimodal").disabled=true;el("lake-status").textContent="Gris — données non consultées";el("lake-metrics").replaceChildren();el("lake-proof").textContent="";el("sources").disabled=true;el("sources-table").replaceChildren();el("ai4i").disabled=true;el("ai4i-metrics").textContent="";el("ai4i-table").replaceChildren();el("ai4i-proof").textContent="";
+}
+async function refresh(g){
+  const payload=await request("/api/tasks");
+  if(g!==generation)return;
+  const root=el("tasks");root.replaceChildren();
+  if(!payload.tasks.length) root.textContent="Aucun dossier accessible pour ce rôle à cette étape.";
+  for(const task of payload.tasks){
+    const card=document.createElement("article");
+    const title=document.createElement("h3");title.textContent=task.resource_id;card.append(title);
+    const state=document.createElement("p");state.textContent=task.kind+" · "+task.state;card.append(state);
+    for(const action of task.actions){
+      const b=document.createElement("button");b.textContent=actions[action]||action;
+      b.addEventListener("click",async()=>{
+        if(g!==generation)return;
+        b.disabled=true;
+        try{
+          const r=await request("/api/advance",{resource_id:task.resource_id,action});
+          if(g!==generation)return;
+          el("status").textContent="Action tracée : "+r.event.after+" / "+r.event.trace_id;
+          await refresh(g);
+        }catch(e){if(g===generation){el("status").textContent=e.message;b.disabled=false;}}
+      });card.append(b);
+    }root.append(card);
+  }
+}
+el("login").addEventListener("click",async()=>{
+  const candidate=el("token").value.trim(),old=token;clearSession();if(old)request("/api/session",null,old,"DELETE").catch(()=>{});const g=generation;
+  try{
+    const opened=await request("/api/session",null,candidate,"POST");
+    if(g!==generation){await request("/api/session",null,opened.session_token,"DELETE").catch(()=>{});return;}
+    token=opened.session_token;
+    const me=await request("/api/me");
+    if(g!==generation)return;
+    el("identity").textContent=roleNames[me.role]||me.role;
+    el("role-description").textContent=roleDescriptions[me.role]||"";
+    el("workspace").hidden=false;
+    el("quality").disabled=!["biomedical_technician","biomedical_manager"].includes(me.role);
+    el("monitor").disabled=!["it_admin","biomedical_manager"].includes(me.role);
+    el("probe").disabled=el("monitor").disabled;
+    el("multimodal").disabled=el("quality").disabled;
+    el("real-audio").disabled=el("sources").disabled=el("ai4i").disabled=![ "biomedical_technician","biomedical_manager","it_admin"].includes(me.role);
+    el("account-panel").hidden=me.role!=="it_admin";
+    el("nav-admin").hidden=el("account-panel").hidden;
+    el("data-panel").hidden=el("sources").disabled;
+    el("nav-data").hidden=el("data-panel").hidden;
+    el("quality-panel").hidden=el("quality").disabled;
+    el("lake-panel").hidden=el("multimodal").disabled;
+    el("monitor-panel").hidden=el("monitor").disabled;
+    el("nav-monitor").hidden=el("monitor-panel").hidden;
+    if(me.role==="it_admin")await showAccounts(g);
+    await refresh(g);
+  }catch(e){if(g===generation){const failed=token;clearSession();if(failed)request("/api/session",null,failed,"DELETE").catch(()=>{});el("status").textContent=e.message;}}
+});
+el("logout").addEventListener("click",()=>{const old=token;clearSession();if(old)request("/api/session",null,old,"DELETE").catch(()=>{});});
+el("quality").addEventListener("click",async()=>{
+  const g=generation;
+  try{const r=await request("/api/quality");if(g===generation)el("result").textContent=JSON.stringify(r,null,2);}
+  catch(e){if(g===generation)el("result").textContent=e.message;}
+});
+
+async function showMetrics(g){
+  try{
+    const r=await request("/api/monitoring");
+    if(g!==generation)return;
+    const root=el("metrics");root.replaceChildren();
+    for(const [label,value] of [["Requêtes observées",r.n],["P50 API (ms)",r.p50_ms],["P95 API (ms)",r.p95_ms],["Erreurs serveur",r.server_errors],["Alerte readiness",r.readiness_alert_active?"ACTIVE":"Aucune"]]){
+      const p=document.createElement("p");p.textContent=label+" : "+(value===null?"ND":value);root.append(p);
+    }
+    el("traces").textContent=JSON.stringify({alerts:r.alerts,recent_requests:r.recent_requests},null,2);
+  }catch(e){if(g===generation)el("metrics").textContent=e.message;}
+}
+el("monitor").addEventListener("click",()=>showMetrics(generation));
+el("probe").addEventListener("click",async()=>{
+  const g=generation;
+  try{await request("/readyz");}catch(e){/* failure is recorded server-side */}
+  if(g===generation)await showMetrics(g);
+});
+
+el("multimodal").addEventListener("click",async()=>{
+  const g=generation;
+  el("lake-metrics").replaceChildren();el("lake-proof").textContent="";
+  el("lake-status").textContent="Lecture en cours";
+  try{
+    const r=await request("/api/multimodal");
+    if(g!==generation)return;
+    const rows=[["Objets vérifiés",r.objects],["Série : points",r.modalities.series.samples],["Série : moyenne synthétique",r.modalities.series.mean],["Audio : fréquence (Hz)",r.modalities.audio.sample_rate_hz],["Audio : durée (s)",r.modalities.audio.duration_s],["Capture : dimensions",r.modalities.image.width_px+" × "+r.modalities.image.height_px],["Texte : lignes",r.modalities.text.lines]];
+    for(const [label,value] of rows){
+      const p=document.createElement("p");p.textContent=label+" : "+value;el("lake-metrics").append(p);
+    }
+    el("lake-proof").textContent=JSON.stringify({scope:r.scope,source_sha256:r.source_sha256,clinical_status:r.clinical_status,model_inference:r.model_inference},null,2);
+    el("lake-status").textContent="Intégrité vérifiée — état machine gris (non évalué)";
+  }catch(e){if(g===generation)el("lake-status").textContent="Gris — données indisponibles ou accès refusé";}
+});
+
+async function showAccounts(g){
+  try{
+    const [r,s,registered]=await Promise.all([request("/api/accounts"),request("/api/sessions"),request("/api/registered-accounts")]);if(g!==generation)return;
+    el("session-metrics").textContent="Sessions actives : "+s.active_sessions+" · événements : "+s.events.length;
+    el("session-log").textContent=JSON.stringify(s.events,null,2);
+    const root=el("account-list");root.replaceChildren();
+    for(const a of r.accounts){
+      const row=document.createElement("article");
+      const title=document.createElement("strong");title.textContent=roleNames[a.role]||a.role;
+      const status=document.createElement("span");status.textContent=a.active?"Actif":"Suspendu";
+      const b=document.createElement("button");b.textContent=a.active?"Suspendre":"Réactiver";b.disabled=a.protected;
+      b.setAttribute("aria-label",b.textContent+" "+title.textContent);
+      b.addEventListener("click",async()=>{
+        if(g!==generation)return;b.disabled=true;
+        try{await request("/api/accounts",{role:a.role,active:!a.active});if(g!==generation)return;el("account-status").textContent="Modification appliquée côté serveur.";await showAccounts(g);}
+        catch(e){if(g===generation){el("account-status").textContent=e.message;b.disabled=false;}}
+      });
+      row.append(title,status,b);root.append(row);
+    }
+    const invitedRoot=el("registered-list");invitedRoot.replaceChildren();
+    if(!registered.accounts.length)invitedRoot.textContent="Aucun compte invité.";
+    for(const a of registered.accounts){
+      const row=document.createElement("article"),title=document.createElement("strong"),status=document.createElement("span"),b=document.createElement("button");
+      title.textContent=a.account+" · "+roleNames[a.role];status.textContent=a.active?"Actif":"Suspendu";b.textContent=a.active?"Suspendre":"Réactiver";
+      b.setAttribute("aria-label",b.textContent+" "+a.account);
+      b.addEventListener("click",async()=>{if(g!==generation)return;b.disabled=true;try{await request("/api/registered-accounts",{account:a.account,active:!a.active});if(g===generation)await showAccounts(g);}catch(e){if(g===generation){el("account-status").textContent=e.message;b.disabled=false;}}});
+      row.append(title,status,b);invitedRoot.append(row);
+    }
+  }catch(e){if(g===generation){el("account-list").replaceChildren();el("account-status").textContent=e.message;}}
+}
+el("account-refresh").addEventListener("click",()=>showAccounts(generation));
+
+el("ai4i").addEventListener("click",async()=>{
+ const g=generation;el("ai4i-table").replaceChildren();el("ai4i-proof").textContent="";el("ai4i-metrics").textContent="Lecture vérifiée…";
+ try{
+  const r=await request("/api/ai4i");if(g!==generation)return;
+  el("ai4i-metrics").textContent=r.rows.toLocaleString("fr-FR")+" observations · "+r.failure_labels+" labels de panne · proxy industriel non médical";
+  const table=document.createElement("table"),head=document.createElement("tr"),keys=Object.keys(r.statistics);
+  for(const name of ["Observation","Type",...keys]){const cell=document.createElement("th");cell.textContent=name;head.append(cell)}table.append(head);
+  for(const row of r.samples){const tr=document.createElement("tr");for(const value of [row.record_id,row.type,...keys.map(k=>row.measurements[k])]){const td=document.createElement("td");td.textContent=value;tr.append(td)}table.append(tr)}
+  el("ai4i-table").append(table);
+  el("ai4i-proof").textContent=JSON.stringify({source:r.source,source_url:r.source_url,attribution:r.attribution,license:r.license,sha256:r.sha256,temporal:r.temporal,statistics:r.statistics},null,2);
+ }catch(e){if(g===generation)el("ai4i-metrics").textContent="Gris — source approuvée indisponible ou accès refusé."}
+});
+
+el("sources").addEventListener("click",async()=>{
+ const g=generation,root=el("sources-table");root.replaceChildren();
+ try{const r=await request("/api/sources");if(g!==generation)return;
+  for(const s of r.sources){const row=document.createElement("article");const h=document.createElement("h3");h.textContent=s.name+" · "+s.modality;const p=document.createElement("p");p.textContent=s.status+" — "+s.volume+" — "+s.rights;row.append(h,p);if(s.url){const a=document.createElement("a");a.href=s.url;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Consulter la source";row.append(a)}root.append(row)}
+ }catch(e){if(g===generation)root.textContent="Catalogue indisponible ou accès refusé."}
+});
+
+for(const [role,label] of Object.entries(roleNames)){if(["it_admin","supplier"].includes(role))continue;const o=document.createElement("option");o.value=role;o.textContent=label;el("invite-role").append(o);}
+el("create-invite").addEventListener("click",async()=>{
+ const g=generation;el("invite-code").value="";el("invite-output").hidden=true;el("invite-status").textContent="";
+ try{const r=await request("/api/invitations",{role:el("invite-role").value});if(g!==generation)return;el("invite-code").value=r.invitation;el("invite-output").hidden=false;el("invite-status").textContent="Invitation créée pour "+roleNames[r.role]+".";}catch(e){if(g===generation)el("invite-status").textContent=e.message;}
+});
+el("clear-invite").addEventListener("click",()=>{el("invite-code").value="";el("invite-output").hidden=true;});
+el("register").addEventListener("click",async()=>{
+ const g=generation,invitation=el("invitation").value.trim();el("invitation").value="";el("new-credential").value="";el("credential-panel").hidden=true;el("registration-status").textContent="Création en cours…";el("register").disabled=true;
+ try{const r=await request("/api/register",{invitation},"");if(g!==generation)return;el("new-credential").value=r.bootstrap_token;el("credential-panel").hidden=false;el("registration-status").textContent="Compte "+r.account+" créé · "+roleNames[r.role]+". Conservez le jeton localement.";}catch(e){if(g===generation)el("registration-status").textContent=e.message;}finally{el("register").disabled=false;}
+});
+el("use-credential").addEventListener("click",()=>{el("token").value=el("new-credential").value;el("new-credential").value="";el("credential-panel").hidden=true;el("token").focus();});
+el("clear-credential").addEventListener("click",()=>{el("new-credential").value="";el("credential-panel").hidden=true;});
+
+el("real-audio").addEventListener("click",async()=>{
+ const g=generation;clearAudio();const root=el("audio-list");root.textContent="Vérification des fichiers…";
+ try{
+  const r=await request("/api/audio");if(g!==generation)return;
+  root.replaceChildren();
+  for(const s of r.samples){
+   const item=document.createElement("article"),h=document.createElement("h3"),p=document.createElement("p"),player=document.createElement("audio"),details=document.createElement("details"),summary=document.createElement("summary"),proof=document.createElement("pre");
+   h.textContent=s.condition==="normal"?"Normal — label source":"Anormal — label source";
+   p.textContent=s.duration_seconds+" s · "+s.sample_rate+" Hz · RMS "+s.rms.toFixed(6);
+   const bytes=Uint8Array.from(atob(s.base64),c=>c.charCodeAt(0));
+   const url=URL.createObjectURL(new Blob([bytes],{type:"audio/wav"}));audioUrls.push(url);
+   player.controls=true;player.preload="metadata";player.src=url;
+   summary.textContent="Provenance";proof.textContent=JSON.stringify({sha256:s.sha256,source:s.original,scope:r.scope},null,2);details.append(summary,proof);item.append(h,p,player,details);root.append(item);
+  }
+  const p=document.createElement("p");p.textContent=r.authors+" · "+r.license+" · "+r.changes+" · Deux extraits ne valident pas un détecteur.";root.append(p);
+  for(const [label,url] of [["Source MIMII",r.source_url],["Sous-ensemble audio",r.derived_source],["Licence",r.license_url]]){const a=document.createElement("a");a.textContent=label;a.href=url;a.target="_blank";a.rel="noopener noreferrer";root.append(a,document.createTextNode(" · "));}
+ }catch(e){if(g===generation){clearAudio();root.textContent="Gris — enregistrements indisponibles ou non autorisés.";}}
+});
+
+let videoUrl=null;
+function clearVideo(){
+ const p=el("av-player");p.pause();p.removeAttribute("src");p.load();p.hidden=true;
+ if(videoUrl){URL.revokeObjectURL(videoUrl);videoUrl=null}
+ el("av-file").value="";for(const id of ["av-brand","av-model","av-observation"])el(id).value="";
+ el("av-status").textContent="Aucun média sélectionné.";
+}
+el("av-file").addEventListener("change",()=>{
+ const file=el("av-file").files[0],p=el("av-player");
+ if(videoUrl){p.pause();p.removeAttribute("src");URL.revokeObjectURL(videoUrl);videoUrl=null}p.hidden=true;
+ if(!token||el("data-panel").hidden||!file)return;
+ if(!["video/mp4","video/webm","video/ogg"].includes(file.type)||file.size>50*1024*1024){el("av-status").textContent="Format ou taille non autorisés (50 Mo maximum).";return;}
+ videoUrl=URL.createObjectURL(file);p.src=videoUrl;p.hidden=false;el("av-status").textContent="Lecture locale — contenu non certifié.";
+});
+el("av-player").addEventListener("loadedmetadata",()=>{const p=el("av-player");el("av-status").textContent="Durée : "+p.duration.toFixed(1)+" s · "+p.videoWidth+" × "+p.videoHeight+" px · piste audio originale si présente.";});
+el("av-player").addEventListener("error",()=>{el("av-status").textContent="Vidéo illisible dans ce navigateur.";});
+el("av-clear").addEventListener("click",clearVideo);
+window.addEventListener("pagehide",clearVideo);

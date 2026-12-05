@@ -1,0 +1,130 @@
+"""Persistent local synthetic workflow, isolated from the canonical AI4I DB.
+
+Only the two fixed demonstration resources are created; no hospital data.
+SQLite writes are transactional and access policy is rechecked on every action.
+"""
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+import sqlite3
+from uuid import uuid4
+
+from .access_policy import Principal, Resource, allowed
+from .demo_workflow import EDGES, Event
+
+
+SCHEMA_VERSION = "rcs-synthetic-workflow-v1"
+SCHEMA = """
+CREATE TABLE demo_meta (version TEXT PRIMARY KEY NOT NULL);
+CREATE TABLE demo_resource (
+    resource_id TEXT PRIMARY KEY NOT NULL,
+    organisation TEXT NOT NULL CHECK(organisation='DEMO'),
+    service TEXT NOT NULL CHECK(service='RAD'),
+    kind TEXT NOT NULL,
+    state TEXT NOT NULL,
+    supplier_identity TEXT
+);
+CREATE TABLE demo_event (
+    trace_id TEXT PRIMARY KEY NOT NULL,
+    resource_id TEXT NOT NULL REFERENCES demo_resource(resource_id),
+    role TEXT NOT NULL, action TEXT NOT NULL, before TEXT NOT NULL,
+    after TEXT NOT NULL, timestamp_utc TEXT NOT NULL
+);
+CREATE TRIGGER demo_event_no_update BEFORE UPDATE ON demo_event
+BEGIN SELECT RAISE(ABORT,'demo audit is append-only'); END;
+CREATE TRIGGER demo_event_no_delete BEFORE DELETE ON demo_event
+BEGIN SELECT RAISE(ABORT,'demo audit is append-only'); END;
+"""
+FIXTURES = (
+    ("DEMO-INCIDENT", "DEMO", "RAD", "incident", "new", None),
+    ("DEMO-REPLACEMENT", "DEMO", "RAD", "replacement", "technical_review", "DEMO-SUPPLIER"),
+)
+
+
+class SQLiteDemoWorkflow:
+    def __init__(self, directory):
+        root = Path(directory).expanduser()
+        root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if root.is_symlink() or not root.is_dir():
+            raise ValueError("dedicated local demo directory required")
+        self.path = root / "rcs_synthetic_workflow_v1.sqlite"
+        if self.path.is_symlink():
+            raise ValueError("symlink database refused")
+        # Never initialize over another existing database.
+        new = not self.path.exists()
+        with self._connection(create=new) as db:
+            if new:
+                db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA)
+                db.execute("INSERT INTO demo_meta VALUES (?)", (SCHEMA_VERSION,))
+                db.executemany("INSERT INTO demo_resource VALUES (?,?,?,?,?,?)", FIXTURES)
+                db.commit()
+            else:
+                try:
+                    versions = db.execute("SELECT version FROM demo_meta").fetchall()
+                    if [r[0] for r in versions] != [SCHEMA_VERSION]:
+                        raise ValueError("unexpected demo schema")
+                    ids = {r[0] for r in db.execute("SELECT resource_id FROM demo_resource")}
+                    if ids != {r[0] for r in FIXTURES}:
+                        raise ValueError("unexpected demo resources")
+                except sqlite3.Error as exc:
+                    raise ValueError("not a compatible synthetic workflow database") from exc
+        self.path.chmod(0o600)
+
+    @contextmanager
+    def _connection(self, create=False):
+        # Read/write mode refuses to silently create an empty DB after a fault.
+        mode = 'rwc' if create else 'rw'
+        db = sqlite3.connect(self.path.resolve().as_uri() + '?mode=' + mode, uri=True, timeout=5)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys=ON")
+        try:
+            yield db
+        except BaseException:
+            db.rollback()
+            raise
+        finally:
+            db.close()
+
+    @staticmethod
+    def _resource(row):
+        return Resource(row["organisation"], row["service"], row["resource_id"],
+                        row["kind"], row["state"], row["supplier_identity"])
+
+    def advance(self, principal: Principal, resource_id: str, action: str):
+        with self._connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT * FROM demo_resource WHERE resource_id=?", (resource_id,)).fetchone()
+            if row is None:
+                raise PermissionError("operation denied")
+            resource = self._resource(row)
+            edge = EDGES.get((resource.kind, action, resource.state))
+            if edge is None or not allowed(principal, action, resource):
+                raise PermissionError("operation denied")
+            kind, state = edge
+            event = Event(str(uuid4()), resource_id, principal.role.value, action,
+                          resource.state, state, datetime.now(timezone.utc).isoformat())
+            db.execute("UPDATE demo_resource SET kind=?,state=? WHERE resource_id=?",
+                       (kind, state, resource_id))
+            db.execute("INSERT INTO demo_event VALUES (?,?,?,?,?,?,?)",
+                       (event.trace_id, event.resource_id, event.role, event.action,
+                        event.before, event.after, event.timestamp_utc))
+            db.commit()
+            return event
+
+    def task_view(self, principal: Principal):
+        with self._connection() as db:
+            resources = [self._resource(row) for row in
+                         db.execute("SELECT * FROM demo_resource ORDER BY resource_id")]
+        result = []
+        for resource in resources:
+            actions = sorted(action for kind, action, state in EDGES
+                             if kind == resource.kind and state == resource.state
+                             and allowed(principal, action, resource))
+            if actions or allowed(principal, "view", resource):
+                result.append({"resource_id": resource.resource_id, "kind": resource.kind,
+                               "state": resource.state, "actions": actions})
+        return result
+
+    def event_count(self):
+        with self._connection() as db:
+            return db.execute("SELECT COUNT(*) FROM demo_event").fetchone()[0]

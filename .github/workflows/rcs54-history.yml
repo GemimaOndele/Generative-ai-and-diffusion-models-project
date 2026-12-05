@@ -1,0 +1,24 @@
+name: RCS-54 — intervention history
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_rcs54_intervention_history.py -v
+      - run: python -m py_compile src/rcs/ui/interventions_app.py
+      - run: python -m unittest discover -s tests -p test_rcs_multiuser_policy.py -v
+      - run: python -m unittest discover -s tests -p test_rcs_demo_workflow.py -v
+      - run: python -m unittest discover -s tests -p test_rcs_data_preflight.py -v
+      - run: python -m unittest discover -s tests -p test_rcs_demo_api.py -v
+      - run: node --check src/rcs/ui/demo_roles.js
+      - run: python -m unittest discover -s tests -p test_rcs_demo_persistence.py -v
+      - run: python scripts/demo_platform_load.py
