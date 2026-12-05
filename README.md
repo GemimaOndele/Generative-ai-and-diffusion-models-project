@@ -190,3 +190,4 @@ Les documents collaboratifs **fiche d'équipe V5, bibliothèque V3.6 et cahier d
 Ces livrables sont préparés sur la branche permanente de gouvernance ; validation indépendante, données/gel et preuves de TP08 restent nécessaires.
 
 - [Architecture multi-utilisateurs, valeur et contrôle des données](docs/54_rcs_multiuser_architecture_value.md) — cible MVP ; politique de référence `src/rcs/access_policy.py` et tests `tests/test_rcs_multiuser_policy.py`. Authentification et intégration serveur non démontrées. Soutenance annoncée le 18/12/2026, 15h15–19h30.
+- [Recette MVP et critères de passage](docs/56_rcs_mvp_integration_and_release_gates.md) — contrôle qualité, workflow multi-utilisateurs isolé, historique, cas prospectifs J1/J2 non gelés. Exécuter les suites documentées avant revue.
