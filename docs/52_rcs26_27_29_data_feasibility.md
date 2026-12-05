@@ -53,3 +53,19 @@ Données non représentatives ou non autorisées, fuite de test, hallucination, 
 Source primaire : [UCI Machine Learning Repository, AI4I 2020 Predictive Maintenance Dataset](https://archive.ics.uci.edu/dataset/601/ai4i), DOI [10.24432/C5HS5C](https://doi.org/10.24432/C5HS5C), attribution Matzka (2020), licence CC BY 4.0 déclarée par UCI. Catalogue consulté le 05/12/2026 : 10 000 lignes synthétiques de maintenance industrielle, variables de température, vitesse, couple et usure, étiquette de défaillance et modes de défaillance. Pas de mesure biomédicale, de timestamp d'événement exploitable ni de vérité terrain hospitalière. UDI est un identifiant. Ne pas traiter les indicateurs de mode de panne comme variables d'entrée prédictives si cela crée une fuite de cible. Conserver attribution, licence, modifications et empreinte du fichier réellement utilisé ; le catalogue public ne prouve pas l'empreinte locale ou le split indépendant. Aucun autre dataset n'est acquis par cette vérification.
 
 Décision de coordination proposée à la revue RCS-27 : conserver S04 pour la preuve tabulaire V1 et les fixtures mathématiques originales pour la preuve J1 synthétique séparée ; corpus documentaire fictif distinct pour J2. Pas de nouveau téléchargement, de transfert de données ni de budget engagé. Les scénarios A/B restent bloqués sans accord ; repli E fictif. Cette décision n'autorise ni résultat biomédical ni évaluation prospective avant gel.
+
+
+## Acquisition d'images et vidéos d'équipements — preuve du 05/12/2026
+
+Deux médias de documentation biomédicale publics ont été acquis dans un répertoire temporaire privé du runner GitHub, sans patient ni flux hospitalier revendiqué, au SHA 40198424e3eb631641ded596a549f967c30da4cd ; [recette 47570515158 réussie](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47570515158). Les tailles et SHA-1 publiés par Commons sont vérifiés avant stockage ; le script calcule aussi SHA-256. Les fichiers bruts ne sont pas conservés dans le dépôt ; le manifeste et la preuve permettent une acquisition reproductible.
+
+| ID | Source / attribution | Volume | Décision |
+|---|---|---:|---|
+| CT-IMG-01 | [Ct-internals.jpg](https://commons.wikimedia.org/wiki/File:Ct-internals.jpg), ChumpusRex, import Commons par Bjecas | 105 351 octets, 681 × 674 px | Aperçu inspecté, appareil et annotations ; pas de personne visible ; documentation seulement |
+| CT-VID-01 | [CT-Rotation.ogv](https://commons.wikimedia.org/wiki/File:CT-Rotation.ogv), Hellerhoff avec R. Markwitz | 2 756 043 octets, 480 × 360 px, 90,44 s | Acquisition vérifiée ; revue visuelle et audio intégrale préalable à republication |
+
+Licence CC BY-SA 3.0 des deux fichiers, avec attribution et indication des adaptations le cas échéant : https://creativecommons.org/licenses/by-sa/3.0/. Aucun lien avec les machines fictives du parc, aucun label de panne ni droit implicite sur des données de santé. L'échantillon ne constitue ni dataset d'apprentissage validé ni preuve de détection. Aucune intégration brute dans Pages ou l'API : revue de contenu, de provenance et contrat d'ingestion avec Omar/Ayoub requis.
+
+Reproduction : `python scripts/acquire_rcs26_equipment_media.py --out <répertoire-privé-hors-Git> --report <rapport-local.json>`. Références `planning/rcs26_equipment_media_candidates.json` et `planning/rcs26_equipment_media_evidence.json`. Le script n'accepte que les deux sources épinglées, sans redirection ni écrasement de fichier différent. La preuve concerne l'acquisition, pas une conservation pérenne des octets dans Git.
+
+Décision RCS-27 : GO limité pour acquisition documentaire/revue ; NO-GO pour apprentissage sur ces deux médias, prédiction biomédicale ou déploiement clinique. La note C2 peut utiliser les trois scénarios hypothétiques de sensibilité RCS-90 en tant qu'exemples non ratifiés, distincts des comptes réels.
