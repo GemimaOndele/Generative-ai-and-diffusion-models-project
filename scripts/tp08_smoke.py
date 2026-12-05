@@ -9,20 +9,25 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.tp08_service import local_base_url, local_opener, SMOKE_CASE, SMOKE_PROMPT
+
 
 def call(base: str, path: str, payload: dict | None = None, timeout: float = 65.0) -> tuple[int, dict, int]:
     data = None if payload is None else json.dumps(payload).encode("utf-8")
     request = urllib.request.Request(
-        base.rstrip("/") + path, data=data,
+        local_base_url(base) + path, data=data,
         headers={"Content-Type": "application/json"},
         method="GET" if payload is None else "POST",
     )
     started = time.perf_counter()
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with local_opener().open(request, timeout=timeout) as response:
             status, body = response.status, response.read(100_000)
     except urllib.error.HTTPError as exc:
         status, body = exc.code, exc.read(100_000)
+    except (OSError, urllib.error.URLError, TimeoutError):
+        status, body = 0, b'{"error":"local_service_unavailable"}'
     elapsed_ms = round((time.perf_counter() - started) * 1000)
     try:
         parsed = json.loads(body.decode("utf-8"))
@@ -37,7 +42,9 @@ def main() -> int:
     parser.add_argument("--allow-live", action="store_true", help="autorise un prompt synthétique vers le modèle local configuré")
     parser.add_argument("--out", default="evidence/smoke.json")
     args = parser.parse_args()
-    if not args.base_url.startswith(("http://127.0.0.1", "http://localhost", "http://[::1]")):
+    try:
+        args.base_url = local_base_url(args.base_url)
+    except ValueError:
         print("Refus : le smoke test doit rester en loopback.", file=sys.stderr)
         return 2
 
@@ -58,9 +65,9 @@ def main() -> int:
     elif args.allow_live:
         # Fixed, non-sensitive synthetic test string; not included in evidence.
         status, result, elapsed = call(args.base_url, "/v1/generate", {
-            "case_id": "TP08-SMOKE-SYNTHETIC",
+            "case_id": SMOKE_CASE,
             "category": "usual",
-            "prompt": "Réponds uniquement : test d'inférence locale réussi.",
+            "prompt": SMOKE_PROMPT,
         })
         answer = result.get("answer")
         success = (
