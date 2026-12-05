@@ -80,12 +80,14 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                  if p.organisation == "DEMO" and p.services == frozenset({"RAD"})
                  and p.identity == ("DEMO-SUPPLIER" if p.role == Role.SUPPLIER else "DEMO-" + p.role.value)
                  and p.active is True}
+    invited = {}
+    invitations = {}
     suspended = set()
     sessions = {}
     session_ttl = 1800
     session_events = []
     def record_session(action, principal):
-        session_events.append({"action":action,"role":principal.role.value,"timestamp_utc":datetime.now(timezone.utc).isoformat()})
+        session_events.append({"action":action,"account":principal.identity,"role":principal.role.value,"timestamp_utc":datetime.now(timezone.utc).isoformat()})
         del session_events[:-100]
     admin_resource = Resource("DEMO", "RAD", "DEMO-DIRECTORY", "identity", "active")
     telemetry = telemetry if telemetry is not None else DemoTelemetry()
@@ -126,6 +128,44 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             except (sqlite3.Error, OSError):
                 return reply("503 Service Unavailable", {"status":"not_ready"})
             return reply("200 OK", {"status":"ready","scope":"workflow_only_not_llm"})
+        def json_body():
+            if env.get("CONTENT_TYPE","").split(";")[0] != "application/json":
+                raise ValueError("json_required")
+            n=int(env.get("CONTENT_LENGTH",""))
+            if not 0 < n <= MAX_BODY:
+                raise ValueError("invalid_body")
+            data=json.loads(env["wsgi.input"].read(n))
+            if not isinstance(data,dict):
+                raise ValueError("invalid_body")
+            return data
+        # A one-time local invitation is the only registration credential.
+        # It is created by a trusted administrator and never logged or persisted.
+        if path == "/api/register":
+            if method != "POST":
+                return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+            try:
+                data=json_body()
+                if set(data)!={"invitation"} or not isinstance(data["invitation"],str) or not 1<=len(data["invitation"])<=100:
+                    raise ValueError()
+                key=digest(data["invitation"])
+            except (ValueError,TypeError,UnicodeError):
+                return reply("400 Bad Request", {"error":"invalid_request"})
+            invite=invitations.get(key)
+            if invite is None or invite[1]<=time.monotonic():
+                invitations.pop(key,None)
+                return reply("403 Forbidden", {"error":"invalid_invitation"})
+            if len(invited)>=50:
+                return reply("503 Service Unavailable", {"error":"account_limit"})
+            invitations.pop(key)
+            role=invite[0]
+            account="DEMO-NEW-"+uuid4().hex[:12]
+            credential=secrets.token_urlsafe(32)
+            identity_key=digest(credential)
+            principal=Principal(account,"DEMO",frozenset({"RAD"}),role)
+            identities[identity_key]=principal
+            invited[account]=identity_key
+            record_session("registration",principal)
+            return reply("201 Created", {"account":account,"role":role.value,"bootstrap_token":credential})
         auth = env.get("HTTP_AUTHORIZATION","")
         if not auth.startswith("Bearer ") or len(auth) > 160:
             return reply("401 Unauthorized", {"error":"authentication_required"})
@@ -142,6 +182,54 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
         principal = identities.get(identity_key)
         if principal is None or principal.active is not True or identity_key in suspended:
             return reply("401 Unauthorized", {"error":"authentication_required"})
+        if path == "/api/invitations":
+            if not allowed(principal,"manage",admin_resource):
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            if method != "POST":
+                return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+            try:
+                data=json_body()
+                if set(data)!={"role"} or not isinstance(data["role"],str):
+                    raise ValueError()
+                role=Role(data["role"])
+            except (ValueError,TypeError,UnicodeError):
+                return reply("400 Bad Request", {"error":"invalid_request"})
+            # Supplier and admin accounts require separate assignment processes.
+            if role in {Role.ADMIN,Role.SUPPLIER}:
+                return reply("403 Forbidden", {"error":"role_not_invitable"})
+            for key, invite in list(invitations.items()):
+                if invite[1]<=now:
+                    invitations.pop(key,None)
+            if len(invitations)>=50:
+                return reply("503 Service Unavailable", {"error":"invitation_limit"})
+            invitation=secrets.token_urlsafe(32)
+            invitations[digest(invitation)]=(role,now+600)
+            return reply("201 Created", {"invitation":invitation,"role":role.value,"expires_in":600})
+        if path == "/api/registered-accounts":
+            if not allowed(principal,"manage",admin_resource):
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            if method=="GET":
+                return reply("200 OK", {"accounts":[{"account":account,"role":identities[key].role.value,"active":key not in suspended} for account,key in sorted(invited.items())]})
+            if method!="POST":
+                return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+            try:
+                data=json_body()
+                if set(data)!={"account","active"} or not isinstance(data["account"],str) or type(data["active"]) is not bool:
+                    raise ValueError()
+            except (ValueError,TypeError,UnicodeError):
+                return reply("400 Bad Request", {"error":"invalid_request"})
+            key=invited.get(data["account"])
+            if key is None:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            if data["active"]:
+                suspended.discard(key)
+            else:
+                suspended.add(key)
+                for session_key,pair in list(sessions.items()):
+                    if pair[0]==key:
+                        sessions.pop(session_key,None)
+            record_session("reactivate" if data["active"] else "suspend",identities[key])
+            return reply("200 OK", {"account":data["account"],"active":data["active"]})
         if path == "/api/session":
             if method == "POST":
                 if entry is not None:
