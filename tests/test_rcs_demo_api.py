@@ -95,6 +95,14 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.advance(Role.FINANCE,"financial_approve",r)[0],403)
         for role,action in [(Role.MANAGER,"propose"),(Role.FINANCE,"financial_approve"),(Role.PROCUREMENT,"request_quote"),(Role.SUPPLIER,"submit")]:
             self.assertEqual(self.advance(role,action,r)[0],200)
+    def test_source_catalog_permissions(self):
+        self.assertEqual(self.call("/api/sources")[0],401)
+        self.assertEqual(self.call("/api/sources",Role.SUPPLIER)[0],403)
+        code, result = self.call("/api/sources",Role.ADMIN)
+        self.assertEqual(code,200)
+        ids = {s["id"] for s in result["sources"]}
+        self.assertTrue({"S04","CAND-IMG","CAND-VIDEO","CAND-LOG","CAND-SEQ","CAND-AUDIO"}.issubset(ids))
+        self.assertEqual(self.call("/api/sources",Role.ADMIN,{"anything":True})[0],405)
     def test_ai4i_access_and_unapproved_source(self):
         import tempfile
         self.assertEqual(self.call("/api/ai4i")[0],401)
