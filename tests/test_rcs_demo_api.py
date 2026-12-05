@@ -95,6 +95,19 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.advance(Role.FINANCE,"financial_approve",r)[0],403)
         for role,action in [(Role.MANAGER,"propose"),(Role.FINANCE,"financial_approve"),(Role.PROCUREMENT,"request_quote"),(Role.SUPPLIER,"submit")]:
             self.assertEqual(self.advance(role,action,r)[0],200)
+    def test_ai4i_access_and_unapproved_source(self):
+        import tempfile
+        self.assertEqual(self.call("/api/ai4i")[0],401)
+        self.assertEqual(self.call("/api/ai4i",Role.CLINICAL)[0],403)
+        self.assertEqual(self.call("/api/ai4i",Role.TECHNICIAN)[0],503)
+        self.assertEqual(self.call("/api/ai4i",Role.TECHNICIAN,{"data":"invalid"})[0],405)
+        with tempfile.TemporaryDirectory() as td:
+            p=Path(td)/"fake.csv"
+            p.write_text("invalid data")
+            self.tokens,identities=make_credentials()
+            self.app=validator(make_app(identities,ai4i_csv=p))
+            self.assertEqual(self.call("/api/ai4i",Role.ADMIN)[0],503)
+        self.assertEqual(self.call("/api/ai4i",Role.SUPPLIER)[0],403)
     def test_scope_and_minimal_quality(self):
         self.assertEqual(self.call("/api/tasks",token="wrong-service")[1]["tasks"],[])
         self.assertEqual(self.call("/api/quality",token="wrong-service")[0],403)
