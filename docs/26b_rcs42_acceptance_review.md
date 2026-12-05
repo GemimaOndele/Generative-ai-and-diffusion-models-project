@@ -8,8 +8,8 @@ Cette matrice distingue les contraintes effectivement présentes dans le SQL V1,
 | Référence lot → source | FK `lot_import.source_id` | `test_foreign_keys_enforced` | Test renforcé pour isoler la FK |
 | Référence observation → équipement/lot | Deux FK NOT NULL | Test FK générique | Couverture ciblée à compléter si besoin |
 | Référence analyse → observation | FK NOT NULL | Test FK générique | Pas de cas dédié |
-| Référence alerte → analyse/équipement/décideur | FK ; analyse_id UNIQUE | `test_alert_equipment_consistency` | Cohérence équipement également contrôlée par triggers |
-| Référence intervention → alerte/équipement/responsable | FK, alerte nullable | Pas de test dédié | La FK ne vérifie pas le statut validé de l'alerte |
+| Référence alerte → analyse/équipement/décideur | FK ; analyse_id UNIQUE | `test_alert_foreign_keys_and_analysis_uniqueness`, `test_alert_equipment_consistency` | FK, unicité analyse/alerte et cohérence équipement |
+| Référence intervention → alerte/équipement/responsable | FK, alerte nullable | `test_intervention_foreign_keys_reject_unknown_references`, `test_intervention_alert_reference_is_optional` | FK vérifiées ; la FK ne vérifie pas le statut validé de l'alerte |
 | Domaines CHECK | Plusieurs CHECK | `test_check_constraints` et tests décision | Couverture partielle des domaines |
 | Hash d'import unique | UNIQUE(sha256) | `test_unique_lot_hash` | Test présent |
 | Observation unique par équipement et clé source | UNIQUE(equipement_id, cle_source) | `test_observation_unique_equipment_source_key` | Test ajouté dans la PR #54 |
@@ -17,7 +17,7 @@ Cette matrice distingue les contraintes effectivement présentes dans le SQL V1,
 | Une analyse par observation/version | UNIQUE(observation_id, model_version) | `test_analysis_unique_observation_model_version` | Test ajouté dans la PR #54 |
 | Cohérence équipement observation/analyse/alerte | Quatre triggers | `test_alert_equipment_consistency` | Test présent pour insert et mises à jour principales |
 | Décision terminale avec décideur et date | CHECK sur statut/décideur/date | `test_terminal_decision_requires_actor_and_timestamp` | Test présent ; habilitation du rôle non garantie par SQL |
-| Métrique : split obligatoire et unicité (run, nom, split) | NOT NULL + PK composite | `test_metric_split_required_and_unique` | Test présent |
+| Métrique : split obligatoire et unicité (run, nom, split) | NOT NULL + PK composite | `test_metric_split_required_and_unique`, `test_experiment_metric_foreign_key_rejects_unknown_run` | Split, unicité et FK du run testés |
 | RG6 : score ≥ seuil | Aucune contrainte SQL | Aucun | Règle métier/applicative |
 | RG7 : décideur habilité | FK seulement | Aucun | À vérifier dans la couche applicative |
 | RG8 : intervention sur alerte validée | FK seulement | Aucun | À vérifier dans la couche applicative |
