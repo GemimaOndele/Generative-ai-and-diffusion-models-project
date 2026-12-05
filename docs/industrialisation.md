@@ -1,0 +1,70 @@
+# RoboCare Sentinel — TP09 : industrialisation, monitoring et optimisation
+
+**Référentiel du 05/12/2026 — préparation, non validation de readiness.** Source pédagogique : TP09 actualisé, ECE MSc2 Multi-LLM & Eco-Responsible AI, 5 décembre 2026, p.1–5 ; support Du POC à la production, 30/11, 24 slides ; cours Industrialisation et LLMOps du 05/12, 90 slides ; corrigé Kahoot, p.1–5. Le TP09 conserve les jalons J1/J2 et le dépôt unique. Les supports pédagogiques ne sont pas redistribués dans Git.
+
+## 1. Audit et preuves (TP09 p.2)
+| Acquis | Référence | État au 05/12 |
+|---|---|---|
+| C1/C2 cadrage/ROI | docs/52_rcs26_27_29_data_feasibility.md ; docs/45_rcs65_business_case_roi.md | Disponible pour revue ; hypothèses métier à valider |
+| C3/J1 | docs/03_preuve_technique.md ; docs/58_rcs70_ci_execution_evidence.md ; runs 45890937918 et 47522571841 | Rejeux DDPM synthétiques réels, RCS-70 terminé ; campagne prospective et intégration J1 à compléter |
+| C4/J2 | docs/55_rcs74_81_prospective_workload.md ; planning/rcs81_prospective_candidate.json ; PR #50–52 | Workload candidat, historique exploratoire ; gel et comparaison réelle à compléter |
+| C5 FinOps/Green | docs/53_rcs_readiness_and_individual_evidence.md ; RCS-82/83/90 | Estimations historiques rapportées ; coûts complets et provenance à compléter |
+| C6 traces et panne | docs/42_rcs78_projection_securisee.md ; RCS-89 | Contrats et projection ; trace réelle de bout en bout, alerte et reprise à compléter |
+| TP08 | docs/deployment_decision.md ; docs/incident_runbook.md ; #55 | Health/readiness en mode désactivé testés, NO-GO inférence ; charge et reprise du moteur bloquées |
+| MVP local | docs/57_rcs_demo_api_and_operational_decisions.md ; PR #53 ; run 47522571829 | API et parcours fictifs testés, persistance du nouveau workflow et relance par autre membre à compléter |
+| SQL V1 | PR #19 intégrée ; PR #18/#54 ouvertes | SQLite canonique ; MLD réel et migration additive à relire |
+
+Trois priorités proposées : (1) Ayoub/Elias : relance, versionnement et instrumentation d'une requête réelle ; (2) Omar/Ayoub : baseline de charge, incident, alerte, reprise et rollback ; (3) Elias/Omar/Aminata : optimisation comparée et non-régression sur le workload gelé ; Gémima consolide critères, tableaux et preuves RCS-38/78/81/90/95. Les affectations Jira restent inchangées.
+
+## 2. Dimensionnement (p.2)
+Scénario pédagogique obligatoire : 1 000 utilisateurs actifs/jour × 10 requêtes = 10 000/jour, 300 000/mois (30 j), 2 000 pendant une heure de pointe, soit 0,556 req/s en moyenne sur cette heure (pas un maximum instantané). Débit moyen journalier ≈ 0,116 req/s. Ce n'est pas le trafic constaté du parc. Ne pas confondre flux de télémétrie et demandes LLM.
+Scénario métier candidat : 100 équipements × 1 mesure/min × 1 440 min = 144 000 mesures/jour, 4 320 000/mois et 1,67 mesure/s en moyenne ; exemple hypothétique distinct des requêtes utilisateurs, à ajuster aux fréquences réelles et criticités. Aucune hypothèse de trafic médical n'est une mesure.
+API distante : budget mensuel estimé = 300 000 × (tokens entrée moyens × tarif entrée + tokens sortie moyens × tarif sortie)/1 000 000, en EUR si tarifs EUR/million de tokens, plus retrieval/outils/infra, en comptant les appels multiples par tâche. Tarifs datés, quotas, tokens et nombre réel d'appels ND ; budget chiffré ND, aucun achat.
+Self-hosting : mémoire poids ≈ N × octets/paramètre ; exemple 7B INT4 ≈ 3,5 Go, FP16 ≈ 14 Go, poids seuls. Ajouter KV cache, runtime et marge ; KV cache ≈ 2 × couches × têtes KV × dimension tête × contexte × octets × séquences. Mesurer capacité CPU/RAM, concurrence et temps de file. Goulots candidats : génération CPU et mémoire/KV cache ; stockage/retrieval et file/ingestion sont également à instrumenter. Aucune capacité réelle déduite d'un exemple.
+
+## 3. Architecture, lancement, versionnement et rollback (p.2)
+Voir docs/59_rcs43_architecture_as_built_target.md et docs/deployment_decision.md. Séparer chemin critique d'alerting (validation, règles, événements, notification) du chemin IA documentaire (RAG, orchestrateur, moteur). Ne jamais attendre le LLM pour signaler un seuil critique. L'outil académique ne remplace aucun dispositif d'alarme certifié ni une décision médicale.
+Front → API/contrôles serveur → backend métier et stockage SQLite V1 → services J1 et J2 isolés. Collecte : latence/erreurs à l'API, étapes retrieval/modèle, tokens/coût aux appels, ressources/attente au moteur, état qualité et alertes à l'ingestion. PostgreSQL/objet/Parquet cible distincte, non migration attestée. Local CPU prioritaire conditionnel ; pas de GPU/cloud imposé.
+Version stable candidate de référence : main a660eace7e800e94cfabc73095828bc21d7d7236 ; version candidate inspectée avant ce document : PR #53 779852dbe9bd0ae8e7e5b1e2093be4812a7c6add. Vérifier SHAs au moment des essais. Figer dépendances, code, modèles/empreintes, prompt, RAG, routing, seuils et corpus. .env.example sans secrets ; preuve de relance par autre membre et requête métier/persistance attendues. Équivalent Compose autorisé par le TP.
+Stratégie proposée : blue/green local avec deux répertoires de versions et bascule explicite du service de démo sur le port convenu, jamais sur une plateforme tierce. Ce choix facilite le retour rapide et évite un déploiement public ; gérer compatibilité des données, sauvegarde et restauration avant migration. Tester stable → candidate → stable, avec même smoke métier et preuve datée. Rollback non exécuté ; ne pas le confondre avec redémarrage du moteur RCS-94.
+
+## 4. Observabilité et SLO (p.3)
+Tracer request_id/trace_id, UTC, statut, durée totale, retrieval, LLM/outils si présents, modèle/version/fournisseur, version prompt/config, tokens entrée/sortie, coût estimé ou ND, erreur et fallback explicite. Aucun prompt brut, réponse brute, secret ni donnée patient. Dashboard dynamique sur JSONL/SQLite de la stack existante. Distinguer succès HTTP et succès métier, ND et 0, mesure et estimation. P50/P95, P99 seulement si volume approprié, TTFT/TPOT si streaming instrumentable ; req/s, erreurs, timeouts, fallback, coût/succès, répartition modèle, CPU/RAM ou quotas/429/attente, score gelé/RAG retrieval/fidélité. Couverture et fraîcheur des données du parc, taux de rejets et états vert/orange/rouge/gris ; gris n'est pas normal.
+SLO candidats à ratifier AVANT essais :
+| SLI | Objectif académique proposé | Fenêtre/volume | Action |
+|---|---|---|---|
+| Succès métier J2 | ≥ 95 % sur les requêtes évaluables ; aucun refus obligatoire manqué dans les cas de sécurité | 20 requêtes par palier et 10 cas gelés ; résultats séparés | Bloquer promotion si seuil non tenu ; revue humaine |
+| P95 alerting | ≤ 1 s après réception d'une donnée valide (hors réseau capteur) | 20 événements synthétiques par palier ; p95 indicatif | Alerter/diagnostiquer file, stockage et traitement |
+| P95 assistance J2 | ≤ 8 s, à confirmer selon matériel | 20 requêtes/palier ; p95 indicatif | Alerte latence, réduire charge ou refuser explicitement |
+| Disponibilité / erreurs | 0 réponse PASS si backend indisponible ; readiness 503 et refus explicite pendant incident | scénario contrôlé avant/pendant/après | Alerte horodatée à l'échec, résolution au rétablissement |
+SLA non requis ; aucun engagement clinique. Pour SLO de succès 95 %, error budget théorique 5 % sur fenêtre ; pour 99 %, 1 %. Les seuils de coûts dépendent du budget validé. Au moins une alerte automatique réellement déclenchée et résolue doit être démontrée, pas seulement une règle écrite.
+
+## 5. Baseline, charge, incident, optimisation (p.4)
+Figer le jeu TP06 (>=10 cas) et modèles B0 mono-A, B1 mono-B si accessible, V2, versions, matériel, concurrence et seuils avant mesure. Ne pas mélanger le jeu historique et les candidats prospectifs. Réutiliser TP08 si comparable, sinon protocole candidat 20 req/palier, concurrence 1 puis 5 si supportable et autorisée. Mesurer req/s, P50/P95, erreurs, succès, coût, saturation. Ne pas tester une infrastructure tierce sans autorisation.
+Incident : propre moteur seulement ; timeout borné, readiness, refus/fallback évalué, alerte réellement déclenchée, reprise vérifiée. Le test désactivé #55 n'est pas un arrêt/reprise réel.
+Optimisation candidate : choisir le levier après constat du goulot. Priorité conditionnelle : réduction du contexte RAG/top-k si tokens excessifs ; sinon cache exact sur corpus fictif autorisé, clé comprenant modèle/prompt/configuration/corpus/périmètre d'accès, invalidation versionnée, aucun partage inter-utilisateurs. Mesurer froid/chaud et hit rate. Une seule variable principale modifiée ; conserver le même workload, modèle et matériel ; rejouer non-régression. Routing, quantification et batching sont alternatives à justifier, pas obligations cumulatives. Aucun fine-tuning requis par TP09.
+| Indicateur | Avant | Après | Gain / décision |
+|---|---|---|---|
+| Qualité métier et refus | ND | ND | Seuil/non-régression à fixer avant essai |
+| P95, débit, succès | ND | ND | Mesures comparables nécessaires |
+| Tokens et coût/succès | ND | ND | Coût complet connu et succès >0 requis |
+| Énergie/CO2e | ND | ND | Mesure/estimation avec frontière et intensité carbone sourcée |
+Gain relatif pour indicateur à réduire : (avant-après)/avant × 100 si avant>0. Résultat négatif documenté recevable. Ne pas remplacer un résultat manquant par une simulation.
+
+## 6. Production Readiness Checklist (p.5)
+| Critère | Seuil candidat | Résultat et provenance | Fenêtre | Statut/action |
+|---|---|---|---|---|
+| Qualité | seuil §4, aucune régression de sécurité | ND | >=10 cas gelés | Bloqué : gel et évaluation |
+| Latence/charge | §4, deux paliers | ND | 20/palier proposé | À compléter : charge réelle |
+| Fiabilité/reprise | panne détectée et reprise vérifiée | mode désactivé testé, pas de reprise réelle | test #55 | À compléter : incident réel |
+| Coût/Green | coût/succès et budget sourcés | ND ; historique estimé distinct | même workload | À compléter : mesures |
+| Observabilité | dashboard dynamique + trace + alerte/résolution | contrats disponibles, preuve complète ND | requête réelle + incident | À compléter |
+| Livraison/sécurité | relance tierce, CI, versions, secrets, rollback | 27 CI réussies sur 779852d ; rollback ND | run et SHA | À compléter : relance/rollback |
+**Décision provisoire : NO-GO pour l'inférence réelle dans l'environnement non prêt ; aucune autorisation de production hospitalière.** GO éventuel uniquement pour scénario local académique vérifié après satisfaction des critères. Trois actions restantes prioritaires : instrumenter et lancer le service réel autorisé ; mesurer charge/incident/rollback ; optimiser et mesurer à qualité contrôlée. Mini-runbook : readiness 503 → vérifier trace et état moteur → refuser et diagnostiquer → relancer propre dépendance → readiness 200 + nouveau smoke autorisé. Voir docs/incident_runbook.md.
+
+Démonstration TP09 : 5 minutes par groupe (distincte du format de soutenance finale à confirmer) : requête/trace, dashboard qui évolue, alerte/reprise, avant/après et non-régression, décision et limite. Chaque membre explique sa contribution. Le retour oral du professeur privilégie les enjeux de latence, disponibilité et valeur métier ; prévision de panne/RUL reste bonus, non démontrable sans séries temporelles datées et labels adaptés.
+
+## 7. Correspondance Jira — ne pas modifier rétroactivement les critères déjà validés
+RCS-43/91 architecture et lancement ; RCS-87 versionnement (acquis à réutiliser), RCS-46/48 CI/branches (acquis) ; RCS-38/78/86/89 instrumentation, dashboard et alertes ; RCS-66/84/88 sécurité/qualité ; RCS-60/74/81 gel ; RCS-61/64/77/79/82/83/85 benchmark et optimisation ; RCS-92/93/94 inférence, charge, incident ; RCS-90/95 coût et décision ; RCS-68 démonstration ; RCS-49/50/54 persistance et parcours. Suivre les nouvelles preuves de rollback et avant/après dans RCS-95 et les tickets ouverts correspondants ; si leur périmètre est insuffisant, décider explicitement d'une extension TP09 après revue du backlog. Aucun ticket clos n'est rouvert automatiquement.
+
+Références : TP09 p.1–5 ; cours 05/12 slides 6–27 (LLMOps), 28–39 (sécurité), 40–51 (évaluation), 53–68 (adaptation), 69–81 (optimisation), 89 (TP09). Le Kahoot, Q10, Q14–20, rappelle le coût par succès, l'énergie non mesurée, la confidentialité et la non-régression.
