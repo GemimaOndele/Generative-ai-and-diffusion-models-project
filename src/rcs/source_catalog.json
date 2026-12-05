@@ -82,12 +82,25 @@
   },
   {
     "id": "CAND-LOG",
-    "name": "Loghub — HDFS / BGL",
+    "name": "Loghub — HDFS (échantillon 2k)",
     "modality": "Logs techniques",
-    "status": "Référencé, non ingéré",
-    "volume": "Journaux systèmes informatiques",
-    "rights": "Conditions Loghub, anonymisation avant import ; non médical",
-    "url": "https://github.com/logpai/loghub"
+    "status": "Échantillon public analysé ; agrégats vérifiés",
+    "volume": "2 000 lignes · 1 920 INFO · 80 WARN · 0 autre niveau reconnu",
+    "rights": "Recherche académique, citation Zhu et al. (ISSRE 2023) ; non médical ; aucun message brut redistribué",
+    "url": "https://github.com/logpai/loghub/blob/master/HDFS/HDFS_2k.log",
+    "evidence": {
+      "git_blob_sha1": "08f7fd73e8cc48ad3fa6a6a7ae97a726a6e66634",
+      "rows": 2000,
+      "levels": {
+        "INFO": 1920,
+        "WARN": 80
+      },
+      "parsed": 2000,
+      "scope": "system_log_research_non_medical",
+      "raw_published": false,
+      "license_url": "https://github.com/logpai/loghub/blob/master/LICENSE",
+      "method": "Read public HDFS_2k.log and count severity field only; identifiers and message bodies excluded."
+    }
   },
   {
     "id": "CAND-SEQ",
