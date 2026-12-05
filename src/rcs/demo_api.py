@@ -79,6 +79,12 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None):
                  and p.identity == ("DEMO-SUPPLIER" if p.role == Role.SUPPLIER else "DEMO-" + p.role.value)
                  and p.active is True}
     suspended = set()
+    sessions = {}
+    session_ttl = 1800
+    session_events = []
+    def record_session(action, principal):
+        session_events.append({"action":action,"role":principal.role.value,"timestamp_utc":__import__('datetime').datetime.now(__import__('datetime').timezone.utc).isoformat()})
+        del session_events[:-100]
     admin_resource = Resource("DEMO", "RAD", "DEMO-DIRECTORY", "identity", "active")
     telemetry = telemetry if telemetry is not None else DemoTelemetry()
     def app(env, start_response):
@@ -122,11 +128,41 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None):
         if not auth.startswith("Bearer ") or len(auth) > 160:
             return reply("401 Unauthorized", {"error":"authentication_required"})
         try:
-            principal = identities.get(digest(auth[7:]))
+            auth_key = digest(auth[7:])
         except (UnicodeError, ValueError):
-            principal = None
-        if principal is None or principal.active is not True or digest(auth[7:]) in suspended:
             return reply("401 Unauthorized", {"error":"authentication_required"})
+        now = time.monotonic()
+        for key, entry in list(sessions.items()):
+            if entry[1] <= now:
+                sessions.pop(key, None)
+        entry = sessions.get(auth_key)
+        identity_key = entry[0] if entry else auth_key
+        principal = identities.get(identity_key)
+        if principal is None or principal.active is not True or identity_key in suspended:
+            return reply("401 Unauthorized", {"error":"authentication_required"})
+        if path == "/api/session":
+            if method == "POST":
+                if entry is not None:
+                    return reply("403 Forbidden", {"error":"bootstrap_required"})
+                if len(sessions) >= 100:
+                    return reply("503 Service Unavailable", {"error":"session_limit"})
+                value = secrets.token_urlsafe(32)
+                sessions[digest(value)] = (identity_key, now + session_ttl)
+                record_session("login", principal)
+                return reply("200 OK", {"session_token":value,"expires_in":session_ttl,"role":principal.role.value})
+            if method == "DELETE":
+                if entry is None:
+                    return reply("403 Forbidden", {"error":"session_required"})
+                sessions.pop(auth_key, None)
+                record_session("logout", principal)
+                return reply("200 OK", {"status":"revoked"})
+            return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+        if path == "/api/sessions":
+            if not allowed(principal, "manage", admin_resource):
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            if method != "GET":
+                return reply("405 Method Not Allowed", {"error":"read_only"})
+            return reply("200 OK", {"active_sessions":len(sessions),"by_role":{r.value:sum(1 for k,t in sessions.values() if identities[k].role==r) for r in Role},"events":list(session_events)})
         if method == "GET" and path == "/api/me":
             return reply("200 OK", {"role":principal.role.value,"scope":"synthetic_demo_only"})
         if path == "/api/accounts":
@@ -157,6 +193,10 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None):
                 suspended.discard(key)
             else:
                 suspended.add(key)
+                for session_key, pair in list(sessions.items()):
+                    if pair[0] == key:
+                        sessions.pop(session_key, None)
+                record_session("suspend", identities[key])
             return reply("200 OK", {"role":role,"active":data["active"],"scope":"synthetic_session_directory"})
         if method == "GET" and path == "/api/tasks":
             try:
