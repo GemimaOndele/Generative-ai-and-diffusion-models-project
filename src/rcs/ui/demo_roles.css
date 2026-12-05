@@ -1,1 +1,19 @@
 *{box-sizing:border-box}body{margin:0;background:#f3f6f7;color:#182f3a;font:16px/1.5 system-ui,sans-serif}main{max-width:920px;margin:auto;padding:28px}header{border-bottom:3px solid #19766e;margin-bottom:20px}header>p:first-child{font-size:.8rem;letter-spacing:.13em;color:#196d64;font-weight:700}h1{font-size:clamp(1.6rem,4vw,2.4rem);line-height:1.15}h2{font-size:1.15rem}.notice{color:#7b490c}section{background:white;border:1px solid #d5e0e3;padding:18px;margin:12px 0;border-radius:8px}article{border-top:1px solid #d5e0e3;margin-top:12px;padding:8px 0}label{display:block;font-weight:600}input{max-width:100%;width:320px;padding:9px;border:1px solid #728891;border-radius:4px}button{padding:9px 13px;background:#176e64;border:1px solid #176e64;color:white;border-radius:4px;margin:5px;cursor:pointer}button:disabled{opacity:.5;cursor:default}pre{white-space:pre-wrap;overflow-wrap:anywhere}footer{color:#53676e;font-size:.85rem}button:focus-visible,input:focus-visible{outline:3px solid #cb8528;outline-offset:2px}
+
+/* Dashboard readability: metrics first, detailed evidence on demand. */
+main{max-width:1120px;padding:24px 32px}
+header{margin-bottom:16px}
+h1{margin:.45em 0;font-size:clamp(1.6rem,3vw,2.2rem)}
+h2{margin:.15em 0 .8em}
+section{padding:18px 22px;margin:12px 0}
+#identity{font-weight:700;color:#176e64;margin:10px 0 0}
+#tasks article{background:#f7fafb;border:1px solid #d5e0e3;border-left:4px solid #176e64;padding:12px 16px;border-radius:6px}
+#tasks h3{margin:0 0 4px;font-size:1.04rem}
+#tasks article p{margin:6px 0;color:#415a64}
+#metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:12px}
+#metrics p{margin:0;padding:12px 14px;background:#edf5f4;border:1px solid #cfe0df;border-radius:6px;font-weight:650;font-size:.95rem}
+#trace-panel{margin-top:12px;border-top:1px solid #d5e0e3;padding-top:12px}
+summary{cursor:pointer;color:#176e64;font-weight:600}
+#traces,#result{max-height:420px;overflow:auto;background:#f7fafb;padding:10px;border-radius:4px;font-size:.82rem}
+#traces:empty,#result:empty{display:none}
+@media(max-width:600px){main{padding:16px}section{padding:14px}#metrics{grid-template-columns:1fr 1fr}button{margin:4px 2px}}
