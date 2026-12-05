@@ -74,5 +74,41 @@ class APITests(unittest.TestCase):
         for role in Role:
             self.assertEqual(self.advance(role,"operate_machine")[0],403)
             self.assertEqual(self.advance(role,"automatic_purchase","DEMO-REPLACEMENT")[0],403)
+class LoopbackSmokeTests(unittest.TestCase):
+    def test_real_http_round_trip(self):
+        import http.client
+        import threading
+        from wsgiref.simple_server import make_server
+        from rcs.demo_api import QuietHandler
+        tokens, identities = make_credentials()
+        with make_server("127.0.0.1", 0, make_app(identities), handler_class=QuietHandler) as server:
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+            try:
+                def call(method, path, role=None, payload=None):
+                    headers = {"Host":"127.0.0.1:8765"}
+                    if role is not None:
+                        headers["Authorization"] = "Bearer " + tokens[role.value]
+                    if payload is not None:
+                        headers["Content-Type"] = "application/json"
+                        payload = json.dumps(payload)
+                    connection.request(method, path, body=payload, headers=headers)
+                    response = connection.getresponse()
+                    return response.status, response.read()
+                self.assertEqual(call("GET", "/")[0], 200)
+                self.assertEqual(call("GET", "/api/tasks")[0], 401)
+                self.assertEqual(call("GET", "/api/me", Role.OPERATOR)[0], 200)
+                for role, action in [(Role.OPERATOR,"report"),(Role.TECHNICIAN,"qualify"),(Role.MANAGER,"validate"),(Role.TECHNICIAN,"record")]:
+                    code, body = call("POST","/api/advance",role,{"resource_id":"DEMO-INCIDENT","action":action})
+                    self.assertEqual(code,200)
+                    self.assertTrue(json.loads(body)["event"]["trace_id"])
+                self.assertEqual(json.loads(body)["event"]["after"],"recorded")
+                self.assertEqual(call("POST","/api/advance",Role.TECHNICIAN,{"resource_id":"DEMO-INCIDENT","action":"record"})[0],403)
+            finally:
+                connection.close()
+                server.shutdown()
+                thread.join(timeout=5)
+
 if __name__=="__main__":
     unittest.main()
