@@ -7,9 +7,9 @@ import unittest
 try:
     import pytest
 except ModuleNotFoundError as exc:
-    if exc.name != 'pytest':
+    if exc.name != "pytest":
         raise
-    raise unittest.SkipTest('Suite SQL exécutée par le workflow RCS-42 avec pytest') from exc
+    raise unittest.SkipTest("Suite SQL exécutée par le workflow RCS-42 avec pytest") from exc
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from rcs.db import connect  # noqa: E402
@@ -36,8 +36,16 @@ def test_migrations_versioned_and_applied_once(tmp_path):
 
 
 def test_foreign_keys_enforced(conn):
+    # Vérifie d'abord le réglage de connexion : une violation rejetée par un trigger
+    # ne doit pas être présentée comme une preuve du contrôle des clés étrangères.
+    assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+
+    # lot_import n'a pas de trigger métier : le rejet ci-dessous provient de sa FK source_id.
     with pytest.raises(sqlite3.IntegrityError):
-        conn.execute("INSERT INTO alerte(analyse_id, equipement_id, gravite, cree_le) VALUES (999,'X','info','t')")
+        conn.execute(
+            "INSERT INTO lot_import(source_id,fichier,sha256,nb_lignes,nb_acceptees,nb_rejetees,nb_doublons,importe_le) "
+            "VALUES ('SOURCE_INEXISTANTE','f','hash-fk',1,1,0,0,'t')"
+        )
 
 
 def test_check_constraints(conn):
