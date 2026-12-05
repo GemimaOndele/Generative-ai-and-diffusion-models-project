@@ -1,6 +1,6 @@
 import asyncio,json,os
 from pathlib import Path
-from playwright.async_api import async_playwright
+from playwright.async_api import async_playwright,expect
 async def main():
     out=Path("evidence-pages");out.mkdir(exist_ok=True)
     async with async_playwright() as p:
@@ -90,7 +90,7 @@ async def main():
         assert await page.locator("#av-file").get_attribute("accept")=="video/mp4,video/webm,video/ogg"
         if os.environ.get("RCS_AV_FILE"):
             await page.locator("#av-file").set_input_files(os.environ["RCS_AV_FILE"])
-            await page.wait_for_function("document.querySelector('.card video').videoWidth === 1280")
+            await expect(page.locator(".card video")).to_have_js_property("videoWidth",1280,timeout=15000)
             await page.get_by_text("Durée :",exact=False).filter(has_text="1280 × 720").wait_for()
         await page.locator("#av-brand").fill("Marque à vérifier")
         await page.locator("#av-model").fill("ND")
