@@ -31,7 +31,7 @@ def read_ai4i_snapshot(path):
             values[k].append(v)
         if i < 12:
             samples.append({"record_id":i+1, "type":row["Type"], "measurements":parsed})
-    return {"source":"AI4I 2020", "source_url":URL, "license":"CC BY 4.0", "sha256":SHA256,
+    return {"source":"AI4I 2020", "source_url":URL, "attribution":"Stephan Matzka (2020), AI4I 2020 Predictive Maintenance Dataset, UCI, DOI 10.24432/C5HS5C", "license":"CC BY 4.0", "sha256":SHA256,
             "scope":"industrial_synthetic_non_medical", "temporal":False, "rows":len(rows),
             "failure_labels":failures, "statistics":{k:{"min":min(v),"max":max(v),"mean":sum(v)/len(v)} for k,v in values.items()},
             "samples":samples, "actions":[]}
