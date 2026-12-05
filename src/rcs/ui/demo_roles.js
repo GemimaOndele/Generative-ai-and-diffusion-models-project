@@ -132,6 +132,6 @@ el("ai4i").addEventListener("click",async()=>{
   for(const name of ["Observation","Type",...keys]){const cell=document.createElement("th");cell.textContent=name;head.append(cell)}table.append(head);
   for(const row of r.samples){const tr=document.createElement("tr");for(const value of [row.record_id,row.type,...keys.map(k=>row.measurements[k])]){const td=document.createElement("td");td.textContent=value;tr.append(td)}table.append(tr)}
   el("ai4i-table").append(table);
-  el("ai4i-proof").textContent=JSON.stringify({source:r.source,source_url:r.source_url,license:r.license,sha256:r.sha256,temporal:r.temporal,statistics:r.statistics},null,2);
+  el("ai4i-proof").textContent=JSON.stringify({source:r.source,source_url:r.source_url,attribution:r.attribution,license:r.license,sha256:r.sha256,temporal:r.temporal,statistics:r.statistics},null,2);
  }catch(e){if(g===generation)el("ai4i-metrics").textContent="Gris — source approuvée indisponible ou accès refusé."}
 });
