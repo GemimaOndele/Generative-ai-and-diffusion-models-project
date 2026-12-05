@@ -20,6 +20,7 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - name: Acquire public AI4I CSV with pinned SHA-256
         run: python scripts/download_ai4i.py
+      - run: python scripts/run_rcs_mvp.py --prepare-only
       - run: python scripts/demo_platform_browser.py
       - uses: actions/upload-artifact@v4
         with:
