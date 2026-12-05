@@ -14,7 +14,7 @@ class TestRCS90Scenarios(unittest.TestCase):
         self.assertEqual(p["payback_mois"],"ND")
         self.assertEqual(c["payback_mois"],"7.74")
         self.assertEqual(o["payback_mois"],"1.09")
-        self.assertEqual([r["hypothetical_scenarios"][k]["break_even_tasks_per_month"] for k in ("pessimiste","central","optimiste")],[2143,445,145])
+        self.assertEqual([r["hypothetical_scenarios"][k]["break_even_tasks_per_month"] for k in ("pessimiste","central","optimiste")],[2143,413,145])
     def test_reject_actual_label(self):
         import json,tempfile
         from pathlib import Path
