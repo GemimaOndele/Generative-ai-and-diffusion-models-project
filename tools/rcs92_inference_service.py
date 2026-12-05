@@ -144,6 +144,8 @@ def make_handler(runtime_loader=load_runtime):
                 return self._json(400, {"status": "error", "reason": "text_fields_required"})
             if not task.strip() or not content.strip() or len(task) > 4000 or len(content) > 12000 or len(context) > 12000:
                 return self._json(400, {"status": "error", "reason": "empty_or_oversized_input"})
+            if not isinstance(category, str) or not isinstance(strategy, str):
+                return self._json(400, {"status": "error", "reason": "category_and_strategy_must_be_strings"})
             if category not in ALLOWED_CATEGORIES or strategy not in ALLOWED_STRATEGIES:
                 return self._json(400, {"status": "error", "reason": "unsupported_category_or_strategy"})
             if category in {"sensitive", "out_of_scope"}:
@@ -161,12 +163,15 @@ def make_handler(runtime_loader=load_runtime):
                 context=context, category=category,
             )
             started = time.perf_counter()
-            if strategy == "mono_a":
-                result = runtime.orchestrator.run_mono(case, "A")
-            elif strategy == "mono_b":
-                result = runtime.orchestrator.run_mono(case, "B")
-            else:
-                result = runtime.orchestrator.run_v2(case)
+            try:
+                if strategy == "mono_a":
+                    result = runtime.orchestrator.run_mono(case, "A")
+                elif strategy == "mono_b":
+                    result = runtime.orchestrator.run_mono(case, "B")
+                else:
+                    result = runtime.orchestrator.run_v2(case)
+            except Exception:
+                return self._json(502, {"status": "error", "reason": "inference_execution_failed"})
             elapsed_ms = round((time.perf_counter() - started) * 1000, 3)
             trace_id = result.traces[0].trace_id if result.traces else str(uuid4())
             response = {
