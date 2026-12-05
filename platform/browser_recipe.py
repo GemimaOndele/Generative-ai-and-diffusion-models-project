@@ -16,6 +16,19 @@ async def main():
         await page.goto("http://127.0.0.1:8000/")
         await page.get_by_role("link",name="Ouvrir la plateforme interactive ↗").click()
         await page.wait_for_url("**/platform/")
+        await page.get_by_role("heading",name="Connexion",exact=True).wait_for()
+        assert await page.locator("#workspace").is_hidden()
+        await page.screenshot(path=str(out/"16_connexion.png"),full_page=True)
+        await page.get_by_role("button",name="Créer un compte de démonstration").click()
+        assert await page.locator("#signup-role option[value=it_admin]").count()==0
+        await page.locator("#signup-role").select_option("operator")
+        await page.get_by_role("button",name="Créer mon espace").click()
+        await page.get_by_text("SIM-NEW-001",exact=True).wait_for()
+        assert await page.locator("[data-module=admin]").count()==0
+        await page.get_by_role("button",name="Se déconnecter").click()
+        assert await page.locator("#workspace").is_hidden()
+        await page.locator("#login-account").select_option(label="Responsable biomédical · SIM-USR-02")
+        await page.get_by_role("button",name="Se connecter",exact=True).click()
         await page.get_by_role("heading",name="Vue d’ensemble",exact=True).wait_for()
         await page.wait_for_function("Boolean(navigator.serviceWorker.controller)",timeout=30000)
         manifest=await (await page.request.get("http://127.0.0.1:8000/platform/manifest.webmanifest")).json()
@@ -27,7 +40,7 @@ async def main():
           if(own.length!==1)throw Error('cache scope');
           return (await (await caches.open(own[0])).keys()).map(r=>new URL(r.url).pathname).sort();
         }""")
-        assert len(cache_paths)==10 and all(x.startswith("/platform/") for x in cache_paths),cache_paths
+        assert len(cache_paths)==11 and all(x.startswith("/platform/") for x in cache_paths),cache_paths
         async def view(role,module):
             await page.locator("#role").select_option(role)
             await page.locator("[data-module='"+module+"']").click()
@@ -72,12 +85,16 @@ async def main():
         assert "secret fictif hors scénario" not in await page.locator("#chat-history").inner_text()
         await shot("06_assistant")
         await view("it_admin","models")
+        await page.get_by_role("heading",name="Catalogue des sources et droits").wait_for()
+        await page.get_by_text("339",exact=True).wait_for()
         await shot("07_models")
         await view("it_admin","monitor")
         await shot("08_monitoring")
         await view("finance","cost")
         await shot("09_finops")
         await view("it_admin","admin")
+        await page.get_by_role("heading",name="Journal des sessions").wait_for()
+        await page.get_by_text("SIM-NEW-001",exact=True).first.wait_for()
         await page.locator("#account-search").fill("Finance")
         await page.get_by_role("button",name="Suspendre Finance / direction").click()
         assert await page.locator("#role option[value=finance]").is_disabled()
@@ -106,6 +123,9 @@ async def main():
         await page.context.set_offline(True)
         try:
             await page.reload(wait_until="load")
+            await page.get_by_role("heading",name="Connexion",exact=True).wait_for()
+            assert await page.locator("#workspace").is_hidden()
+            await page.get_by_role("button",name="Se connecter",exact=True).click()
             await page.get_by_role("heading",name="Vue d’ensemble",exact=True).wait_for()
             await page.get_by_text("Hors ligne — démonstration locale",exact=True).wait_for()
             await view("biomedical_manager","fleet")
@@ -119,7 +139,7 @@ async def main():
         assert not errors,errors
         assert not external,external
         await browser.close()
-    report={"scope":"public_static_synthetic_prototype","result":"PASS","screenshots":15,"workflow_transitions":8,"legacy_entry_points_verified":True,"pwa_manifest":True,"offline_reload":True,"offline_cache_paths":cache_paths,"state_not_persisted":True,"interactive_3d_rotation":True,"simulated_account_suspension":True,"tablet_and_mobile":True,"browser_errors":0,"external_requests":0,"limitations":"No real authentication, model inference, clinical telemetry or purchases"}
+    report={"scope":"public_static_synthetic_prototype","result":"PASS","screenshots":16,"session_lifecycle":True,"dataset_catalog":True,"workflow_transitions":8,"legacy_entry_points_verified":True,"pwa_manifest":True,"offline_reload":True,"offline_cache_paths":cache_paths,"state_not_persisted":True,"interactive_3d_rotation":True,"simulated_account_suspension":True,"tablet_and_mobile":True,"browser_errors":0,"external_requests":0,"limitations":"No real authentication, model inference, clinical telemetry or purchases"}
     (out/"report.json").write_text(json.dumps(report,indent=2))
     print(json.dumps(report))
 asyncio.run(main())
