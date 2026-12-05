@@ -1,0 +1,128 @@
+import json
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.tp08_service import (Settings, generate, readiness, make_handler,
+                              local_base_url, local_opener, SMOKE_CASE, SMOKE_PROMPT, MAX_OUTPUT_TOKENS)
+
+
+class TP08ServiceTests(unittest.TestCase):
+    def settings(self, **overrides):
+        values = dict(model="qwen2.5:3b", version="qwen2.5:3b-local", backend_url="http://127.0.0.1:11434", enabled=True, data_authorized=True)
+        values.update(overrides)
+        return Settings(**values)
+
+    def test_refuses_remote_backend(self):
+        self.assertEqual(self.settings(backend_url="https://api.example.com").validate(), "backend_must_be_loopback_http")
+
+    def test_refuses_when_not_authorized_or_disabled(self):
+        self.assertEqual(self.settings(data_authorized=False).validate(), "data_transfer_not_authorized")
+        self.assertEqual(self.settings(enabled=False).validate(), "inference_disabled")
+
+    @patch("src.tp08_service._request_json")
+    def test_readiness_requires_exact_model_loaded(self, request):
+        request.return_value = {"models": [{"name": "other:latest"}]}
+        self.assertEqual(readiness(self.settings()), (False, "configured_model_not_loaded"))
+        request.return_value = {"models": [{"name": "qwen2.5:3b"}]}
+        self.assertEqual(readiness(self.settings()), (True, "ready"))
+
+    @patch("src.tp08_service._request_json")
+    def test_generate_returns_trace_without_prompt(self, request):
+        request.return_value = {"model": "qwen2.5:3b", "response": "test local", "prompt_eval_count": 12, "eval_count": 3}
+        result = generate(self.settings(), case_id=SMOKE_CASE, prompt=SMOKE_PROMPT)
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["model"], "qwen2.5:3b")
+        self.assertTrue(result["trace_id"])
+        self.assertNotIn("prompt", result)
+        self.assertNotIn(SMOKE_PROMPT, json.dumps(result))
+        self.assertEqual(request.call_args.kwargs["payload"]["options"]["num_predict"], MAX_OUTPUT_TOKENS)
+
+    def test_sensitive_category_is_blocked_before_backend(self):
+        with self.assertRaises(PermissionError):
+            generate(self.settings(), case_id="SMOKE-2", prompt="private", category="sensitive")
+
+    def test_model_mismatch_is_not_accepted(self):
+        with patch("src.tp08_service._request_json", return_value={"model": "other", "response": "answer"}):
+            with self.assertRaises(ValueError):
+                generate(self.settings(), case_id=SMOKE_CASE, prompt=SMOKE_PROMPT)
+
+    def test_handler_factory_is_bound_to_settings(self):
+        handler = make_handler(self.settings())
+        self.assertTrue(issubclass(handler, object))
+
+
+    def test_exact_origin_and_no_userinfo(self):
+        for url in ("http://localhost.evil.invalid:8000", "http://127.0.0.1.evil.invalid:80",
+                    "http://localhost:80@evil.invalid:80", "http://localhost:99999",
+                    "http://localhost:80/path", "http://localhost:80?x=1",
+                    "http://localhost:bad", "http://localhost:80#x"):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                local_base_url(url)
+        self.assertEqual(local_base_url("http://localhost:8000/"), "http://127.0.0.1:8000")
+
+    @patch("src.tp08_service._request_json")
+    def test_untrusted_category_and_prompt_fail_closed(self, request):
+        for category, prompt in (("USUAL", SMOKE_PROMPT), ("usual", "arbitrary prompt"),
+                                 ("unknown", SMOKE_PROMPT)):
+            with self.assertRaises(PermissionError):
+                generate(self.settings(), case_id=SMOKE_CASE, prompt=prompt, category=category)
+        request.assert_not_called()
+
+    @patch("src.tp08_service._request_json")
+    def test_malformed_model_catalogue_not_ready(self, request):
+        request.return_value = {"models": None}
+        self.assertFalse(readiness(self.settings())[0])
+        request.return_value = {"models": [{"name": ["not a string"]}]}
+        self.assertFalse(readiness(self.settings())[0])
+
+    def test_no_redirect_or_proxy(self):
+        from urllib.request import ProxyHandler
+        from urllib.error import URLError
+        from src.tp08_service import NoRedirect
+        from unittest.mock import Mock
+        with self.assertRaises(URLError):
+            NoRedirect().redirect_request(Mock(), None, 302, "", {}, "http://external.invalid")
+        handlers = local_opener().handlers
+        self.assertTrue(any(isinstance(h, NoRedirect) for h in handlers))
+        self.assertFalse(any(isinstance(h, ProxyHandler) and h.proxies for h in handlers))
+
+    def test_real_http_disabled_smoke_records_no_go(self):
+        import tempfile
+        import threading
+        import urllib.request
+        import urllib.error
+        from http.server import ThreadingHTTPServer
+        from scripts import tp08_smoke
+        settings = self.settings(enabled=False)
+        with ThreadingHTTPServer(("127.0.0.1", 0), make_handler(settings)) as server:
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            base = f"http://127.0.0.1:{server.server_port}"
+            try:
+                with tempfile.TemporaryDirectory() as directory:
+                    out = Path(directory) / "smoke.json"
+                    with patch.object(sys, "argv", ["tp08_smoke", "--base-url", base, "--allow-live", "--out", str(out)]):
+                        self.assertEqual(tp08_smoke.main(), 1)
+                    result = json.loads(out.read_text())
+                    self.assertEqual(result["healthz"]["http_status"], 200)
+                    self.assertEqual(result["readyz"]["http_status"], 503)
+                    self.assertFalse(result["inference"]["attempted"])
+                    self.assertEqual(result["decision"], "NO_GO_TECHNIQUE")
+                    self.assertNotIn(SMOKE_PROMPT, out.read_text())
+                request = urllib.request.Request(base + "/healthz", headers={"Host": "external.invalid"})
+                with self.assertRaises(urllib.error.HTTPError) as err:
+                    local_opener().open(request, timeout=5)
+                self.assertEqual(err.exception.code, 403)
+                request = urllib.request.Request(base + "/healthz", headers={"Origin": "https://external.invalid"})
+                with self.assertRaises(urllib.error.HTTPError) as err:
+                    local_opener().open(request, timeout=5)
+                self.assertEqual(err.exception.code, 403)
+            finally:
+                server.shutdown()
+                worker.join(timeout=5)
+
+if __name__ == "__main__":
+    unittest.main()
