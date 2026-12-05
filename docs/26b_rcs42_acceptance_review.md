@@ -23,10 +23,14 @@ Cette matrice distingue les contraintes effectivement présentes dans le SQL V1,
 | RG8 : intervention sur alerte validée | FK seulement | Aucun | À vérifier dans la couche applicative |
 | RG9 : audit append-only | Aucune protection SQL UPDATE/DELETE | Aucun | Convention non garantie par le DDL |
 | RG10 : au moins une métrique à la clôture | Non implémenté | Aucun | Nécessite un état de clôture et une règle dédiée |
-| MLD effectivement généré depuis JMerise | Non démontré par SQL/CI | Validation humaine | Omar doit joindre l'export et la comparaison |
-| Cardinalités sérialisées et cohérence du MCD | Non démontré par les tests SQL | Validation visuelle | Revue JMerise indépendante attendue |
+| MLD effectivement généré depuis JMerise | Non démontré par SQL/CI | Validation humaine | Export et comparaison déposés dans #18 ; revue indépendante requise |
+| Cardinalités sérialisées et cohérence du MCD | Non démontré par les tests SQL | Validation visuelle | Revue JMerise indépendante attendue ; 22 pattes documentées par Omar |
 
 ## Points de revue proposés
 
 - La migration additive 002 bloque désormais les identifiants NULL à l'insertion et à la mise à jour. Une future reconstruction de tables pourra, si nécessaire, rendre aussi le drapeau physique `NOT NULL` visible dans `PRAGMA table_info`.
 - Garder RG6/RG7/RG8/RG9/RG10 explicitement séparées des garanties SQL tant qu'elles ne sont pas implémentées et testées.
+
+## Actualisation du 05/12 — réception de l'export réel
+
+La PR #18 au SHA `5379246d0139bbdcc77e8ea6f9864663bafa8b2b` apporte [la comparaison section 8](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/blob/5379246d0139bbdcc77e8ea6f9864663bafa8b2b/docs/25b_rcs41_mld_vs_sql.md), le MCD corrigé, le PNG MLD, deux captures complémentaires et le [SQL MySQL généré](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/blob/5379246d0139bbdcc77e8ea6f9864663bafa8b2b/docs/jmerise/RCS41_MLD_RoboCare_jmerise_mysql.sql). Les 27 workflows de ce SHA sont verts, dont MCD (47533675334) et PostgreSQL (47533675416). La lecture du SQL exporté confirme six CREATE TABLE complets et la FK LOT_IMPORT → SOURCE_DONNEES obligatoire. L'édition étudiante tronque le reste ; les 11 tables, 11 FK et la PK composée sont rapportées dans la comparaison et les captures, pas démontrées intégralement par ce SQL partiel. Les nullabilités restantes sont déduites des cardinalités ; les contraintes physiques SQLite/PG complètent le MLD. Ne pas exécuter le SQL MySQL comme migration V1. La preuve attendue d'Omar est désormais fournie pour revue : Elias contrôle les images/cardinalités, Aminata vérifie la matrice finale et les écarts. La migration 002 reste proposée sur #54 ; les 20 tests (dont quatre cas de montée V1) réussissent au SHA 3c9d24f. Aucun verdict humain anticipé.
