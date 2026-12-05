@@ -117,3 +117,29 @@ def test_metric_split_required_and_unique(conn):
     conn.execute("INSERT INTO experiment_metric(run_id,nom,split) VALUES (1,'f1','test')")
     with pytest.raises(sqlite3.IntegrityError):
         conn.execute("INSERT INTO experiment_metric(run_id,nom,split) VALUES (1,'f1','test')")
+
+
+def test_text_primary_keys_reject_null_on_insert_and_update(conn):
+    # La migration 002 corrige le comportement SQLite historique sans réécrire 001.
+    applied = {r[0] for r in conn.execute("SELECT version FROM schema_migrations")}
+    assert "002_text_primary_keys_not_null.sql" in applied
+
+    null_inserts = (
+        "INSERT INTO source_donnees(id,nom,url,licence,categorie,date_verif) VALUES (NULL,'n','u','l','c','d')",
+        "INSERT INTO equipement(id,type) VALUES (NULL,'t')",
+        "INSERT INTO utilisateur(id,pseudonyme,role) VALUES (NULL,'u','technicien')",
+    )
+    for query in null_inserts:
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(query)
+
+    conn.execute("INSERT INTO source_donnees VALUES ('S','n','u','l','c','d')")
+    conn.execute("INSERT INTO equipement(id,type) VALUES ('E','t')")
+    conn.execute("INSERT INTO utilisateur VALUES ('U','u','technicien')")
+    for query in (
+        "UPDATE source_donnees SET id=NULL WHERE id='S'",
+        "UPDATE equipement SET id=NULL WHERE id='E'",
+        "UPDATE utilisateur SET id=NULL WHERE id='U'",
+    ):
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(query)
