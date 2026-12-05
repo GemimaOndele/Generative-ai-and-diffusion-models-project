@@ -60,3 +60,23 @@ PYTHONPATH=src python -m rcs.demo_api --ai4i-csv data/raw/ai4i2020.csv
 ```
 
 /api/ai4i lit uniquement le CSV exact (SHA-256 épinglé), calcule agrégats, labels et 12 observations numériques, sans mutation ni inférence ; /api/sources expose le registre aux techniciens, responsables et administrateurs DEMO/RAD. Fichier absent ou altéré : 503 ; accès non autorisé : 403 ; aucune chronologie fictive issue des identifiants AI4I. Les quatre fixtures multimodales antérieures restent isolées. La vidéo réelle, les logs de machines médicales, les sons et images acquis et le pipeline générique à six modalités restent des extensions à valider. La recette TP09 télécharge le CSV via le script déjà versionné et vérifie son affichage. Vérifier la CI du SHA final avant merge. Pas de nouvelle dépense ni donnée hospitalière.
+
+
+## Incrément portail local et comptes invités
+
+Le MVP reprend la charte du prototype (barre de marque, écran de connexion, navigation selon métier, panneaux de données et d'administration). Il ne partage ni les sessions ni les données utilisateur de Pages.
+
+- L'administrateur crée une invitation locale à usage unique, valable 10 minutes ; le rôle est décidé côté serveur. Les rôles administrateur et fournisseur ne sont pas attribuables par invitation.
+- L'inscription retourne un identifiant synthétique et un jeton d'amorçage aléatoire. Aucun courriel, mot de passe personnel, jeton ou identifiant patient n'est enregistré dans Git ou un journal. Les jetons restent en mémoire, et les champs secrets sont masqués.
+- Un jeton de session expire au bout de 30 minutes. La suspension d'un compte invité révoque ses sessions sans suspendre les autres comptes du même rôle. La réactivation ne ressuscite pas les sessions révoquées. Limites de 50 invitations et comptes invités, et 100 sessions.
+- Cette fonctionnalité locale ne remplace pas un IAM institutionnel : pas d'identité vérifiée, MFA, SSO, annuaire pérenne, TLS ou déploiement distant.
+
+Depuis la racine du dépôt, sur la branche dev/governance-integration :
+
+```bash
+python scripts/run_rcs_mvp.py --download-ai4i
+```
+
+Ouvrir http://127.0.0.1:8765 et récupérer les jetons initiaux dans le fichier privé dont le chemin est affiché dans le terminal. Ne jamais les partager. Le lanceur crée un espace temporaire isolé (SQLite et lake synthétique) et ne préserve pas les états au redémarrage. Sans --download-ai4i, aucun téléchargement n'est effectué ; un fichier AI4I absent reste indisponible. `--prepare-only` vérifie les données et le lake sans ouvrir le serveur. Le serveur demeure exclusivement loopback.
+
+Les tests API et Chromium couvrent le parcours d'invitation, le refus de rôle non autorisé, l'expiration, le rejeu, la suspension individuelle et les contrôles historiques. Vérifier la CI du SHA final. Aucun accès hospitalier, budget cloud ni inférence réelle ne découle de cet incrément.
