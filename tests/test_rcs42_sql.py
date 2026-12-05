@@ -168,6 +168,8 @@ def test_analysis_foreign_key_rejects_unknown_observation(conn):
 
 def test_alert_foreign_keys_and_analysis_uniqueness(conn):
     _alert_fixture(conn)
+    # Désactive temporairement le trigger de cohérence pour isoler la FK analyse_id.
+    conn.execute("DROP TRIGGER alert_equipment_insert")
     with pytest.raises(sqlite3.IntegrityError):
         conn.execute("INSERT INTO alerte(analyse_id,equipement_id,gravite,cree_le) VALUES (999,'E1','info','t')")
     with pytest.raises(sqlite3.IntegrityError):
