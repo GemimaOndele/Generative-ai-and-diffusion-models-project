@@ -16,7 +16,7 @@ import secrets
 import tempfile
 from wsgiref.simple_server import make_server, WSGIRequestHandler
 
-from .access_policy import Principal, Role
+from .access_policy import Principal, Resource, Role, allowed
 from .demo_workflow import DemoWorkflow
 from .demo_persistence import SQLiteDemoWorkflow
 from .demo_telemetry import DemoTelemetry
@@ -72,6 +72,14 @@ def read_multimodal_snapshot(root):
 def make_app(identities, workflow=None, telemetry=None, lake_dir=None):
     workflow = workflow if workflow is not None else DemoWorkflow()
     identities = dict(identities)
+    # This directory is deliberately limited to server-issued synthetic accounts.
+    # No token, digest, or untrusted identity is returned by the admin endpoints.
+    directory = {p.role.value: key for key, p in identities.items()
+                 if p.organisation == "DEMO" and p.services == frozenset({"RAD"})
+                 and p.identity == ("DEMO-SUPPLIER" if p.role == Role.SUPPLIER else "DEMO-" + p.role.value)
+                 and p.active is True}
+    suspended = set()
+    admin_resource = Resource("DEMO", "RAD", "DEMO-DIRECTORY", "identity", "active")
     telemetry = telemetry if telemetry is not None else DemoTelemetry()
     def app(env, start_response):
         started = time.perf_counter()
@@ -117,10 +125,39 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None):
             principal = identities.get(digest(auth[7:]))
         except (UnicodeError, ValueError):
             principal = None
-        if principal is None or principal.active is not True:
+        if principal is None or principal.active is not True or digest(auth[7:]) in suspended:
             return reply("401 Unauthorized", {"error":"authentication_required"})
         if method == "GET" and path == "/api/me":
             return reply("200 OK", {"role":principal.role.value,"scope":"synthetic_demo_only"})
+        if path == "/api/accounts":
+            if not allowed(principal, "manage", admin_resource):
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            if method == "GET":
+                return reply("200 OK", {"scope":"synthetic_session_directory", "accounts":[
+                    {"role":role, "active":key not in suspended, "protected":role==Role.ADMIN.value}
+                    for role,key in sorted(directory.items())]})
+            if method != "POST":
+                return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+            if env.get("CONTENT_TYPE","").split(";")[0] != "application/json":
+                return reply("415 Unsupported Media Type", {"error":"json_required"})
+            try:
+                n=int(env.get("CONTENT_LENGTH",""))
+                if not 0 < n <= MAX_BODY:
+                    raise ValueError()
+                data=json.loads(env["wsgi.input"].read(n))
+                if not isinstance(data,dict) or set(data)!={"role","active"} or not isinstance(data["role"],str) or type(data["active"]) is not bool:
+                    raise ValueError()
+            except (ValueError,TypeError,UnicodeError):
+                return reply("400 Bad Request", {"error":"invalid_request"})
+            role=data["role"]
+            if role==Role.ADMIN.value or role not in directory:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            key=directory[role]
+            if data["active"]:
+                suspended.discard(key)
+            else:
+                suspended.add(key)
+            return reply("200 OK", {"role":role,"active":data["active"],"scope":"synthetic_session_directory"})
         if method == "GET" and path == "/api/tasks":
             try:
                 return reply("200 OK", {"tasks":workflow.task_view(principal)})
