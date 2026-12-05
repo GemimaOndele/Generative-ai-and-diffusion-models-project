@@ -97,6 +97,21 @@ def run():
                     login(Role.SUPPLIER,"Fournisseur")
                     advance("Soumettre le devis","submitted")
                     login(Role.ADMIN,"Administrateur IT")
+                    expect(page.locator("#account-list article")).to_have_count(9)
+                    expect(page.get_by_role("button",name="Suspendre Administrateur IT")).to_be_disabled()
+                    page.get_by_role("button",name="Suspendre Finance",exact=True).click()
+                    expect(page.get_by_role("button",name="Réactiver Finance",exact=True)).to_be_visible()
+                    shot("11_administration")
+                    page.locator("#token").fill(tokens[Role.FINANCE.value])
+                    page.locator("#login").click()
+                    expect(page.locator("#status")).to_have_text("Session refusée")
+                    expect(page.locator("#account-panel")).to_be_hidden()
+                    login(Role.ADMIN,"Administrateur IT")
+                    page.get_by_role("button",name="Réactiver Finance",exact=True).click()
+                    expect(page.get_by_role("button",name="Suspendre Finance",exact=True)).to_be_visible()
+                    login(Role.FINANCE,"Finance")
+                    expect(page.locator("#account-panel")).to_be_hidden()
+                    login(Role.ADMIN,"Administrateur IT")
                     page.locator("#monitor").click()
                     expect(page.locator("#metrics")).to_contain_text("P95 API")
                     shot("05_monitoring")
@@ -121,7 +136,7 @@ def run():
                     assert not errors, "browser errors"
                     assert store.event_count()==8
                     browser.close()
-                report={"scope":"synthetic_local_browser_recipe","result":"PASS","screenshots":sorted(p.name for p in output.glob("*.png")),"workflow_events":8,"multimodal_objects":4,"multimodal_corruption_refused":True,"multimodal_mobile_no_horizontal_overflow":True,"browser":"Chromium","limitations":"Automated browser recipe, not independent human UX validation; no LLM, no medical system."}
+                report={"scope":"synthetic_local_browser_recipe","result":"PASS","screenshots":sorted(p.name for p in output.glob("*.png")),"workflow_events":8,"multimodal_objects":4,"server_account_suspension":True,"multimodal_corruption_refused":True,"multimodal_mobile_no_horizontal_overflow":True,"browser":"Chromium","limitations":"Automated browser recipe, not independent human UX validation; no LLM, no medical system."}
                 (output/"report.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
                 print(json.dumps(report))
             finally:
