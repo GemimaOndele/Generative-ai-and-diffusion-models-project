@@ -14,7 +14,7 @@ async function request(path, data, session=token, method=null) {
 }
 function clearSession(){
   generation++;el("account-panel").hidden=true;el("account-list").replaceChildren();el("account-status").textContent="";el("session-metrics").textContent="";el("session-log").textContent="";token="";el("token").value="";el("identity").textContent="Non connecté";
-  el("tasks").replaceChildren();el("status").textContent="";el("result").textContent="";el("quality").disabled=true;el("monitor").disabled=true;el("probe").disabled=true;el("metrics").replaceChildren();el("traces").textContent="";el("multimodal").disabled=true;el("lake-status").textContent="Gris — données non consultées";el("lake-metrics").replaceChildren();el("lake-proof").textContent="";el("ai4i").disabled=true;el("ai4i-metrics").textContent="";el("ai4i-table").replaceChildren();el("ai4i-proof").textContent="";
+  el("tasks").replaceChildren();el("status").textContent="";el("result").textContent="";el("quality").disabled=true;el("monitor").disabled=true;el("probe").disabled=true;el("metrics").replaceChildren();el("traces").textContent="";el("multimodal").disabled=true;el("lake-status").textContent="Gris — données non consultées";el("lake-metrics").replaceChildren();el("lake-proof").textContent="";el("sources").disabled=true;el("sources-table").replaceChildren();el("ai4i").disabled=true;el("ai4i-metrics").textContent="";el("ai4i-table").replaceChildren();el("ai4i-proof").textContent="";
 }
 async function refresh(g){
   const payload=await request("/api/tasks");
@@ -53,7 +53,7 @@ el("login").addEventListener("click",async()=>{
     el("monitor").disabled=!["it_admin","biomedical_manager"].includes(me.role);
     el("probe").disabled=el("monitor").disabled;
     el("multimodal").disabled=el("quality").disabled;
-    el("ai4i").disabled=![ "biomedical_technician","biomedical_manager","it_admin"].includes(me.role);
+    el("sources").disabled=el("ai4i").disabled=![ "biomedical_technician","biomedical_manager","it_admin"].includes(me.role);
     el("account-panel").hidden=me.role!=="it_admin";
     if(me.role==="it_admin")await showAccounts(g);
     await refresh(g);
@@ -134,4 +134,11 @@ el("ai4i").addEventListener("click",async()=>{
   el("ai4i-table").append(table);
   el("ai4i-proof").textContent=JSON.stringify({source:r.source,source_url:r.source_url,attribution:r.attribution,license:r.license,sha256:r.sha256,temporal:r.temporal,statistics:r.statistics},null,2);
  }catch(e){if(g===generation)el("ai4i-metrics").textContent="Gris — source approuvée indisponible ou accès refusé."}
+});
+
+el("sources").addEventListener("click",async()=>{
+ const g=generation,root=el("sources-table");root.replaceChildren();
+ try{const r=await request("/api/sources");if(g!==generation)return;
+  for(const s of r.sources){const row=document.createElement("article");const h=document.createElement("h3");h.textContent=s.name+" · "+s.modality;const p=document.createElement("p");p.textContent=s.status+" — "+s.volume+" — "+s.rights;row.append(h,p);if(s.url){const a=document.createElement("a");a.href=s.url;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Consulter la source";row.append(a)}root.append(row)}
+ }catch(e){if(g===generation)root.textContent="Catalogue indisponible ou accès refusé."}
 });
