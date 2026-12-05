@@ -1,7 +1,7 @@
 # RCS-90 — Budget complet et temps humain : premier livrable exécutable
 
 **Responsable proposé : Gémima · binôme Omar · relectrice Aminata · relais Elias.**  
-**Statut : calculateur + tests prêts à relire.** Les registres sont VIDES, sans dépenses ni heures fictives. Ceci ne clôt pas RCS-90 et ne prouve pas le ROI.
+**Statut : calculateur + tests prêts à relire.** Les registres comportent désormais des postes de collecte, avec montants et heures non renseignés (ND), sans dépenses ni heures fictives. Ceci ne clôt pas RCS-90 et ne prouve pas le ROI.
 
 ## Périmètre des coûts
 
@@ -34,9 +34,9 @@ python -m tools.rcs90_finops --costs planning/rcs90_costs.csv --worklogs plannin
 
 ## Structure des registres
 
-`planning/rcs90_costs.csv` (vierge) : `entry_id,jira_ticket,category,cost_class,status,amount_eur,currency,included_in_api,source_ref,notes`.
+`planning/rcs90_costs.csv` (10 postes à qualifier) : `entry_id,jira_ticket,category,cost_class,status,amount_eur,currency,included_in_api,source_ref,notes`.
 
-`planning/rcs90_worklogs.csv` (vierge) : `entry_id,jira_ticket,member,activity,status,hours,hypothetical_hourly_rate_eur,rate_source,notes`.
+`planning/rcs90_worklogs.csv` (20 lignes de collecte par rôle/activité) : `entry_id,jira_ticket,member,activity,status,hours,hypothetical_hourly_rate_eur,rate_source,notes`.
 
 La bibliothèque V3.6 et le CDC V1.3 décrivent la gouvernance globale ; la PR #4 contient des registres de référence complémentaires. **Avant fusion**, aligner si nécessaire les champs des deux schémas pour éviter la duplication documentaire.
 
@@ -68,3 +68,8 @@ budget complet, les preuves de factures/temps et la validation collective resten
 
 
 RCS-90 est la référence exécutable coûts/temps ; les gabarits génériques #4 ne sont pas une comptabilité parallèle. Les entrées doivent être reliées aux tickets, avec sources et périmètre identiques aux succès ; les estimations électriques historiques #11/#26 ne sont pas des décaissements. Les coûts complets restent ND si les postes ou les preuves manquent.
+
+
+## Mise à jour du 05/12 — registre exploitable
+
+Les dix catégories de dépenses et vingt lignes de collecte par rôle/activité sont préremplies sans valeur numérique. Les exemples de coûts d'immobilisation/maintenance sont des hypothèses métier à isoler des décaissements projet ; ne pas sommer les options alternatives, les coûts indirects et les factures. Toutes les valeurs restent ND ; affecter les durées réelles aux tickets réellement traités avec la provenance. Les registres n'engagent aucun budget. La coordination a fourni la structure et les règles de collecte ; les déclarations individuelles et justificatifs financiers restent à obtenir, puis revue Aminata/Omar. L'exécution du calculateur sur ces lignes doit retourner des valeurs null, pas zéro.
