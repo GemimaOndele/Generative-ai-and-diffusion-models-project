@@ -1,0 +1,78 @@
+import io
+import json
+from pathlib import Path
+import sys
+import unittest
+from wsgiref.util import setup_testing_defaults
+from wsgiref.validate import validator
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"src"))
+from rcs.demo_api import make_app, make_credentials, digest
+from rcs.access_policy import Principal, Role
+
+class APITests(unittest.TestCase):
+    def setUp(self):
+        self.tokens, identities = make_credentials()
+        identities[digest("wrong-service")]=Principal("DEMO-OUTSIDE","DEMO",frozenset({"OTHER"}),Role.TECHNICIAN)
+        identities[digest("revoked")]=Principal("DEMO-REVOKED","DEMO",frozenset({"RAD"}),Role.TECHNICIAN,False)
+        self.app=validator(make_app(identities))
+    def call(self,path,role=None,body=None,token=None,**overrides):
+        env={}
+        setup_testing_defaults(env)
+        env.update(PATH_INFO=path,HTTP_HOST="127.0.0.1:8765",REMOTE_ADDR="127.0.0.1")
+        if role is not None: token=self.tokens[role.value]
+        if token is not None: env["HTTP_AUTHORIZATION"]="Bearer "+token
+        if body is not None:
+            b=json.dumps(body).encode()
+            env.update(REQUEST_METHOD="POST",CONTENT_TYPE="application/json",CONTENT_LENGTH=str(len(b)))
+            env["wsgi.input"]=io.BytesIO(b)
+        env.update(overrides)
+        status=[]
+        response=self.app(env,lambda code,headers,exc_info=None:status.append((code,dict(headers))))
+        try: payload=b"".join(response)
+        finally: response.close()
+        code,headers=status[0]
+        self.assertEqual(headers["Cache-Control"],"no-store")
+        self.assertNotIn("Access-Control-Allow-Origin",headers)
+        return int(code.split()[0]),json.loads(payload) if headers["Content-Type"].startswith("application/json") else payload
+
+    def advance(self,role,action,resource="DEMO-INCIDENT"):
+        return self.call("/api/advance",role,{"resource_id":resource,"action":action})
+    def test_auth_and_no_role_spoofing(self):
+        self.assertEqual(self.call("/api/me")[0],401)
+        self.assertEqual(self.call("/api/me",token="revoked")[0],401)
+        self.assertEqual(self.call("/api/me",Role.CLINICAL)[1]["role"],"clinical_staff")
+        self.assertEqual(self.call("/api/advance",Role.CLINICAL,{"resource_id":"DEMO-INCIDENT","action":"validate","role":"biomedical_manager"})[0],400)
+        self.assertEqual(self.advance(Role.CLINICAL,"validate")[0],403)
+    def test_workflow_http_contract(self):
+        for role,action in [(Role.CLINICAL,"report"),(Role.TECHNICIAN,"qualify"),(Role.MANAGER,"validate"),(Role.TECHNICIAN,"record")]:
+            code,r=self.advance(role,action)
+            self.assertEqual(code,200)
+            self.assertTrue(r["event"]["trace_id"])
+        self.assertEqual(r["event"]["after"],"recorded")
+        self.assertEqual(self.advance(Role.TECHNICIAN,"record")[0],403)
+    def test_financial_separation(self):
+        r="DEMO-REPLACEMENT"
+        self.assertEqual(self.advance(Role.FINANCE,"financial_approve",r)[0],403)
+        for role,action in [(Role.MANAGER,"propose"),(Role.FINANCE,"financial_approve"),(Role.PROCUREMENT,"request_quote"),(Role.SUPPLIER,"submit")]:
+            self.assertEqual(self.advance(role,action,r)[0],200)
+    def test_scope_and_minimal_quality(self):
+        self.assertEqual(self.call("/api/tasks",token="wrong-service")[1]["tasks"],[])
+        self.assertEqual(self.call("/api/quality",token="wrong-service")[0],403)
+        self.assertEqual(self.call("/api/quality",Role.CLINICAL)[0],403)
+        r=self.call("/api/quality",Role.TECHNICIAN)[1]
+        self.assertEqual(r["counts"],{"accepted":1,"duplicate":1,"rejected":1})
+        self.assertFalse(r["ingested"])
+    def test_host_origin_and_assets(self):
+        self.assertEqual(self.call("/",HTTP_HOST="external.example")[0],403)
+        self.assertEqual(self.call("/",REMOTE_ADDR="192.0.2.1")[0],403)
+        self.assertEqual(self.call("/api/tasks",Role.ADMIN,HTTP_ORIGIN="https://external.example")[0],403)
+        self.assertEqual(self.call("/api/me",Role.ADMIN,QUERY_STRING="token=anything")[0],400)
+        for path in ("/","/demo.js","/demo.css"):
+            self.assertEqual(self.call(path)[0],200)
+    def test_no_machine_control_or_purchase(self):
+        for role in Role:
+            self.assertEqual(self.advance(role,"operate_machine")[0],403)
+            self.assertEqual(self.advance(role,"automatic_purchase","DEMO-REPLACEMENT")[0],403)
+if __name__=="__main__":
+    unittest.main()
