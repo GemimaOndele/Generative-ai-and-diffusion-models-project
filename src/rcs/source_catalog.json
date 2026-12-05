@@ -135,5 +135,39 @@
     "volume": "Images d'inspection industrielle",
     "rights": "Conditions de recherche à vérifier ; non médical",
     "url": "https://www.mvtec.com/research-teaching/datasets/mvtec-ad"
+  },
+  {
+    "id": "CT-IMG-01",
+    "name": "Commons — composants internes d’un scanner CT",
+    "modality": "image",
+    "status": "Acquis et vérifié en environnement de revue ; non publié",
+    "volume": "105 351 octets",
+    "rights": "undefined · ChumpusRex (English Wikipedia); Commons upload by Bjecas · documentation sans label de panne ; revue avant republication",
+    "url": "https://commons.wikimedia.org/wiki/File:Ct-internals.jpg",
+    "evidence": {
+      "sha1": "47a8cbe1c30bdedad57a1802ba73f94eef6cd1e0",
+      "sha256": "96fad0f0ae916af9148f3d80c67b7ffee799da23cfb77b2a60f3fb2569ff5c2f",
+      "run": "https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47570515158",
+      "raw_retained": false,
+      "publication_authorized": false,
+      "content_review": "Image preview inspected: annotated scanner internals, no person visible. No defect label or machine-specific telemetry."
+    }
+  },
+  {
+    "id": "CT-VID-01",
+    "name": "Commons — rotation d’un portique CT",
+    "modality": "video",
+    "status": "Acquis et vérifié en environnement de revue ; non publié",
+    "volume": "2 756 043 octets",
+    "rights": "undefined · Hellerhoff with R. Markwitz · documentation sans label de panne ; revue avant republication",
+    "url": "https://commons.wikimedia.org/wiki/File:CT-Rotation.ogv",
+    "evidence": {
+      "sha1": "c5e1603b8206dac67d48af63f2d01fbdb35f6131",
+      "sha256": "d86a58b77de0966ff3c103687a9b2643b43a6111e2edbdac64e0f51cea46af9c",
+      "run": "https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47570515158",
+      "raw_retained": false,
+      "publication_authorized": false,
+      "content_review": "Source describes gantry rotation with cover open; full image/audio review required before republication. No defect label."
+    }
   }
 ]
