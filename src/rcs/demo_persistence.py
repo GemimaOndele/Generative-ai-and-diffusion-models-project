@@ -52,7 +52,7 @@ class SQLiteDemoWorkflow:
             raise ValueError("symlink database refused")
         # Never initialize over another existing database.
         new = not self.path.exists()
-        with self._connection() as db:
+        with self._connection(create=new) as db:
             if new:
                 db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA)
                 db.execute("INSERT INTO demo_meta VALUES (?)", (SCHEMA_VERSION,))
@@ -71,8 +71,10 @@ class SQLiteDemoWorkflow:
         self.path.chmod(0o600)
 
     @contextmanager
-    def _connection(self):
-        db = sqlite3.connect(self.path, timeout=5)
+    def _connection(self, create=False):
+        # Read/write mode refuses to silently create an empty DB after a fault.
+        mode = 'rwc' if create else 'rw'
+        db = sqlite3.connect(self.path.resolve().as_uri() + '?mode=' + mode, uri=True, timeout=5)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys=ON")
         try:
