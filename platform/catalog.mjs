@@ -125,9 +125,9 @@ export const sourceCatalog=Object.freeze([
     "CAND-AUDIO",
     "MIMII — Hitachi",
     "Audio de machines",
-    "Référencé, non ingéré",
-    "Enregistrements de pompes, vannes, ventilateurs",
-    "CC BY-SA 4.0 ; industriel",
+    "Deux enregistrements acquis et vérifiés",
+    "2 WAV × 10 s · mono PCM 16 kHz",
+    "CC BY-SA 4.0 · Hitachi 2019, canal 1 du sous-ensemble WSU ; non médical",
     "https://zenodo.org/records/3384388"
   ],
   [
