@@ -1,0 +1,65 @@
+import hashlib
+from pathlib import Path
+import sqlite3
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from rcs.ui.intervention_history import history
+
+
+class HistoryTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.db = Path(self.temp.name) / "poc.sqlite"
+        with sqlite3.connect(self.db) as c:
+            c.executescript((ROOT / "sql/001_init_schema.sql").read_text())
+            c.executescript("""
+            INSERT INTO source_donnees VALUES ('S04','AI4I','fixture','fixture','substitut NON médical','2026-12-05');
+            INSERT INTO source_donnees VALUES ('S99','other','fixture','fixture','non autorisé','2026-12-05');
+            INSERT INTO lot_import VALUES (1,'S04','fixture','aaaaaaaa',1,1,0,0,'2026-12-05');
+            INSERT INTO lot_import VALUES (2,'S99','fixture','bbbbbbbb',1,1,0,0,'2026-12-05');
+            INSERT INTO equipement(id,type,est_fictif) VALUES ('AI4I-M1','fixture',1),('AI4I-M2','fixture',0),('AI4I-M3','fixture',1);
+            INSERT INTO observation VALUES (1,'AI4I-M1',1,'1',298,308,1000,40,1,1,'fixture');
+            INSERT INTO observation VALUES (2,'AI4I-M2',1,'2',298,308,1000,40,1,1,'fixture');
+            INSERT INTO observation VALUES (3,'AI4I-M3',2,'3',298,308,1000,40,1,1,'fixture');
+            INSERT INTO utilisateur VALUES ('U1','PRIVATE-FIXTURE','technicien');
+            INSERT INTO analyse_modele VALUES (1,1,'model-fixture',1,0.5,'2026-12-05'),(2,2,'model-fixture',1,0.5,'2026-12-05'),(3,3,'model-fixture',1,0.5,'2026-12-05');
+            INSERT INTO alerte(id,analyse_id,equipement_id,gravite,statut,decide_par,decide_le,cree_le)
+              VALUES (1,1,'AI4I-M1','attention','validee','U1','2026-12-05','2026-12-05'),
+              (2,2,'AI4I-M2','attention','validee','U1','2026-12-05','2026-12-05'),
+              (3,3,'AI4I-M3','attention','validee','U1','2026-12-05','2026-12-05');
+            INSERT INTO intervention(id,alerte_id,equipement_id,responsable_id,statut,compte_rendu,cree_le)
+              VALUES (1,1,'AI4I-M1','U1','ouverte','PRIVATE-FIXTURE','2026-12-05'),
+              (2,2,'AI4I-M2','U1','ouverte',NULL,'2026-12-05'),
+              (3,3,'AI4I-M3','U1','ouverte',NULL,'2026-12-05'),
+              (4,NULL,'AI4I-M1','U1','ouverte',NULL,'2026-12-05');
+            """)
+
+    def test_only_approved_industrial_linked_records_and_no_free_text(self):
+        r = history(self.db)
+        self.assertEqual([x["intervention_id"] for x in r["rows"]], [1])
+        self.assertNotIn("PRIVATE-FIXTURE", str(r))
+        self.assertTrue(r["read_only"])
+        self.assertFalse(r["control_enabled"])
+        self.assertEqual(r["actions"], [])
+
+    def test_filters_and_no_writes(self):
+        before = hashlib.sha256(self.db.read_bytes()).digest()
+        self.assertEqual(len(history(self.db, equipment="AI4I-M1", status="ouverte")["rows"]), 1)
+        self.assertEqual(history(self.db, status="cloturee")["rows"], [])
+        self.assertEqual(before, hashlib.sha256(self.db.read_bytes()).digest())
+
+    def test_bad_arguments(self):
+        for kwargs in ({"limit": 0}, {"limit": True}, {"limit": 501}, {"status": "invalid"}, {"equipment": "MED-1"}):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                history(self.db, **kwargs)
+        with self.assertRaises(FileNotFoundError):
+            history(self.db.parent / "missing.sqlite")
+
+
+if __name__ == "__main__":
+    unittest.main()
