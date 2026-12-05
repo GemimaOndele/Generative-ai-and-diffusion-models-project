@@ -32,3 +32,7 @@ La coordination peut prioriser, ordonner les tâches, maintenir le référentiel
 ## Recette automatisée
 
 `python -m unittest discover -s tests -p test_rcs_demo_api.py -v` et `node --check src/rcs/ui/demo_roles.js`. Les tests API couvrent authentification, refus, isolation, transitions, et requêtes HTTP loopback réelles. La CI valide le code et non une recette visuelle humaine. Les résultats d'exécution sont référencés dans la PR.
+
+## Extension persistante et monitoring TP09 — 05/12
+
+Le mode par défaut reste mémoire. Utiliser `--state-dir` avec un dossier dédié hors Git pour conserver les deux dossiers synthétiques et leur audit lors d'une relance. SQLite dédiée, schéma versionné, transactions BEGIN IMMEDIATE, protection UPDATE/DELETE du journal ; les jetons ne sont pas persistés. Ne pas pointer vers la base V1 ni une base hospitalière. `/healthz` et `/readyz` distinguent processus et stockage workflow ; `/api/monitoring` réservé aux deux rôles de supervision, métriques et traces sans contenu brut, alerte après trois échecs readiness, résolution au rétablissement. Voir [preuves TP09](industrialisation.md#8-incrément-plateforme-et-preuves-exécutées-le-0512). Tests HTTP/persistance/alerte et deux paliers métier réussis, pas de test LLM ni de recette visuelle humaine. Limites initiales de ce document restent valables pour le mode mémoire ; l'audit append-only est un contrôle SQL applicatif, pas une garantie contre un administrateur ayant accès au fichier.
