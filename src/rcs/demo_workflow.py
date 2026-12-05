@@ -63,6 +63,19 @@ class DemoWorkflow:
         with self._lock:
             return tuple(r for r in self._resources.values() if allowed(principal, "view", r))
 
+    def task_view(self, principal: Principal):
+        """Project server-owned state and permitted next actions, without exposing other scopes."""
+        with self._lock:
+            rows = []
+            for resource in self._resources.values():
+                actions = sorted(action for (kind, action, state) in EDGES
+                                 if kind == resource.kind and state == resource.state
+                                 and allowed(principal, action, resource))
+                if actions or allowed(principal, "view", resource):
+                    rows.append({"resource_id": resource.resource_id, "kind": resource.kind,
+                                 "state": resource.state, "actions": actions})
+            return rows
+
     def event_count(self):
         """Aggregate for local test/diagnostic only; not a public endpoint."""
         with self._lock:
