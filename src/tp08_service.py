@@ -15,10 +15,41 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.error import URLError
 from urllib.parse import urlparse
-from urllib.request import Request, urlopen
+from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
 
 MAX_BODY_BYTES = 16_384
 MAX_PROMPT_CHARS = 8_000
+MAX_OUTPUT_TOKENS = 64
+SMOKE_CASE = "TP08-SMOKE-SYNTHETIC"
+SMOKE_PROMPT = "Réponds uniquement : test d'inférence locale réussi."
+
+
+def local_base_url(value: str) -> str:
+    """Parse an exact loopback origin, never a hostname prefix or userinfo."""
+    if not isinstance(value, str) or any(c.isspace() or ord(c) < 32 for c in value) or "\\" in value:
+        raise ValueError("invalid_loopback_origin")
+    try:
+        p = urlparse(value)
+        port = p.port
+        if (p.scheme != "http" or p.hostname not in {"127.0.0.1", "localhost", "::1"}
+                or p.username is not None or p.password is not None
+                or p.path not in {"", "/"} or p.params or p.query or p.fragment
+                or not port or not 1 <= port <= 65535):
+            raise ValueError("invalid_loopback_origin")
+        host = "[::1]" if p.hostname == "::1" else "127.0.0.1"
+        return f"http://{host}:{port}"
+    except (ValueError, TypeError):
+        raise ValueError("invalid_loopback_origin") from None
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise URLError("redirect_not_allowed")
+
+
+def local_opener():
+    # Ignore all proxy environment variables; never redirect to another origin.
+    return build_opener(ProxyHandler({}), NoRedirect())
 
 
 @dataclass(frozen=True)
@@ -40,13 +71,10 @@ class Settings:
         )
 
     def validate(self) -> str | None:
-        parsed = urlparse(self.backend_url)
-        if (parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}
-                or parsed.username or parsed.password or parsed.path not in {"", "/"}
-                or parsed.query or parsed.fragment):
+        try:
+            local_base_url(self.backend_url)
+        except ValueError:
             return "backend_must_be_loopback_http"
-        if not parsed.port or not (1 <= parsed.port <= 65535):
-            return "backend_port_required"
         if not self.model or not self.version:
             return "model_and_version_required"
         if not self.enabled:
@@ -59,7 +87,7 @@ class Settings:
 def _request_json(url: str, *, method: str = "GET", payload: dict[str, Any] | None = None, timeout: float = 5.0) -> dict[str, Any]:
     data = None if payload is None else json.dumps(payload).encode("utf-8")
     request = Request(url, data=data, method=method, headers={"Content-Type": "application/json"})
-    with urlopen(request, timeout=timeout) as response:  # nosec: URL is loopback-validated by Settings
+    with local_opener().open(request, timeout=timeout) as response:
         raw = response.read(1_000_001)
     if len(raw) > 1_000_000:
         raise ValueError("backend_response_too_large")
@@ -74,11 +102,14 @@ def readiness(settings: Settings) -> tuple[bool, str]:
     if reason:
         return False, reason
     try:
-        payload = _request_json(f"{settings.backend_url}/api/tags")
+        payload = _request_json(f"{local_base_url(settings.backend_url)}/api/tags")
     except (OSError, URLError, TimeoutError, ValueError, json.JSONDecodeError):
         return False, "backend_unavailable_or_invalid"
     models = payload.get("models", [])
-    available = {item.get("name") or item.get("model") for item in models if isinstance(item, dict)}
+    if not isinstance(models, list):
+        return False, "backend_unavailable_or_invalid"
+    available = {name for item in models if isinstance(item, dict)
+                 for name in [item.get("name") or item.get("model")] if isinstance(name, str)}
     if settings.model not in available:
         return False, "configured_model_not_loaded"
     return True, "ready"
@@ -91,17 +122,22 @@ def generate(settings: Settings, *, case_id: str, prompt: str, category: str = "
         raise PermissionError(reason)
     if not isinstance(category, str):
         raise ValueError("invalid_category")
-    if category.lower() in {"sensitive", "out_of_scope", "patient_data"}:
+    if category != "usual":
         raise PermissionError("category_requires_human_review")
     if not isinstance(case_id, str) or not case_id or len(case_id) > 80:
         raise ValueError("invalid_case_id")
     if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > MAX_PROMPT_CHARS:
         raise ValueError("invalid_prompt")
+    # This first increment permits only the explicitly known synthetic workload.
+    # A caller cannot declare arbitrary private content "usual" to bypass policy.
+    if case_id != SMOKE_CASE or prompt != SMOKE_PROMPT:
+        raise PermissionError("only_approved_synthetic_fixture")
     started = time.perf_counter()
     result = _request_json(
-        f"{settings.backend_url}/api/generate",
+        f"{local_base_url(settings.backend_url)}/api/generate",
         method="POST",
-        payload={"model": settings.model, "prompt": prompt, "stream": False},
+        payload={"model": settings.model, "prompt": prompt, "stream": False,
+                 "options": {"num_predict": MAX_OUTPUT_TOKENS}},
         timeout=60.0,
     )
     latency_ms = round((time.perf_counter() - started) * 1000)
@@ -141,7 +177,21 @@ def make_handler(settings: Settings):
             self.end_headers()
             self.wfile.write(body)
 
+        def _local_client(self) -> bool:
+            try:
+                host = local_base_url("http://" + self.headers.get("Host", ""))
+                expected_port = self.server.server_port
+                origin = self.headers.get("Origin")
+                return (urlparse(host).port == expected_port
+                        and self.client_address[0] in {"127.0.0.1", "::1"}
+                        and (origin is None or local_base_url(origin) == host))
+            except ValueError:
+                return False
+
         def do_GET(self) -> None:
+            if not self._local_client():
+                self._send(403, {"error": "local_client_required"})
+                return
             if self.path == "/healthz":
                 self._send(200, {"status": "ok", "service": "robocare-tp08"})
                 return
@@ -152,11 +202,17 @@ def make_handler(settings: Settings):
             self._send(404, {"error": "not_found"})
 
         def do_POST(self) -> None:
+            if not self._local_client():
+                self._send(403, {"error": "local_client_required"})
+                return
+            if self.headers.get("Content-Type", "").split(";")[0].strip().lower() != "application/json":
+                self._send(415, {"error": "json_required"})
+                return
             if self.path != "/v1/generate":
                 self._send(404, {"error": "not_found"})
                 return
             length = self.headers.get("Content-Length", "")
-            if not length.isdigit() or int(length) > MAX_BODY_BYTES:
+            if not length.isdigit() or not 0 < int(length) <= MAX_BODY_BYTES:
                 self._send(413, {"error": "request_too_large_or_invalid"})
                 return
             try:
