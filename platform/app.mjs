@@ -13,7 +13,9 @@ const pill=(label,key)=>el("span",label,"pill "+(key||""));
 const table=(heads,rows)=>{const t=el("table",null,heads.length<=3?"compact-table":""),h=el("thead"),tr=el("tr");for(const a of heads)add(tr,el("th",a));add(h,tr);add(t,h);const body=el("tbody");for(const row of rows){const r=el("tr");for(const value of row){const d=el("td");if(value instanceof Node)d.append(value);else d.textContent=String(value??"ND");r.append(d)}body.append(r)}return add(el("div",null,"tablewrap"),add(t,body))};
 let role="biomedical_manager",page="overview",step=7,state=initialState(),deviceId=devices[0].id,filter="all",timer=null,chat=[],audio=null,angle=28;
 const accounts=Object.fromEntries(Object.keys(roles).map(id=>[id,true]));
-const seeded=Object.keys(roles).map((r,i)=>({id:"SIM-USR-"+String(i+1).padStart(2,"0"),role:r,seed:true}));
+const DEMO_PASSWORD="RoboCareDemo2026!";
+const usernames={it_admin:"admin",biomedical_manager:"responsable",biomedical_technician:"technicien",clinical_staff:"medecin",operator:"manipulateur",midwife:"sage-femme",finance:"finance",procurement:"achats",supplier:"fournisseur"};
+const seeded=Object.keys(roles).map((r,i)=>({id:"SIM-USR-"+String(i+1).padStart(2,"0"),username:usernames[r],role:r,seed:true}));
 let registered=[],session=null,sessionLog=[],counter=0;
 const directory=()=>[...seeded,...registered];
 const isActive=a=>a.seed?accounts[a.role]:a.active;
@@ -23,7 +25,7 @@ function syncAccounts(){
  for(const opt of $("role").options)opt.disabled=!accounts[opt.value];
  const picker=$("login-account"),prior=picker.value;picker.replaceChildren();
  for(const a of directory()){
-  const o=el("option",roles[a.role]+" · "+a.id+(isActive(a)?"":" (suspendu)"));o.value=a.id;o.disabled=!isActive(a);picker.append(o);
+  const o=el("option",roles[a.role]+" · "+a.username+(isActive(a)?"":" (suspendu)"));o.value=a.id;o.disabled=!isActive(a);picker.append(o);
  }
  if(directory().some(a=>a.id===prior&&isActive(a)))picker.value=prior;
  else if(accounts.biomedical_manager)picker.value=seeded.find(a=>a.role==="biomedical_manager").id;
@@ -35,13 +37,13 @@ function signIn(a){
  if(!a||!isActive(a)){$("access-feedback").textContent="Compte indisponible.";return}
  if(session)recordSession("Déconnexion",session);
  clearView();session=a;role=a.role;recordSession("Connexion",a);
- $("session-account").textContent=a.id;$("session-role").textContent=roles[role];
+ $("session-account").textContent=a.username+" · "+a.id;$("session-role").textContent=roles[role];
  $("role").value=role;$("access-screen").hidden=true;$("workspace").hidden=false;
  $("signup-form").hidden=true;$("access-feedback").textContent="";render();
 }
 function signOut(){
  if(session)recordSession("Déconnexion",session);
- session=null;clearView();$("workspace").hidden=true;$("access-screen").hidden=false;syncAccounts();$("login-button").focus();
+ session=null;clearView();$("login-name").value="";$("login-password").value="";$("workspace").hidden=true;$("access-screen").hidden=false;syncAccounts();$("login-button").focus();
 }
 function note(s){$("feedback").textContent=s}
 function stop(){if(timer!==null){clearInterval(timer);timer=null}}
@@ -119,16 +121,16 @@ function accountDirectory(){
  const search=el("input");search.type="search";search.placeholder="Filtrer par identifiant ou rôle";search.setAttribute("aria-label","Rechercher un profil fictif");search.id="account-search";
  const refresh=()=>{
   const q=search.value.trim().toLocaleLowerCase("fr");
-  const rows=directory().filter(a=>(a.id+" "+roles[a.role]).toLocaleLowerCase("fr").includes(q)).map(a=>{
+  const rows=directory().filter(a=>(a.id+" "+a.username+" "+roles[a.role]).toLocaleLowerCase("fr").includes(q)).map(a=>{
    const active=isActive(a);
    const action=btn(active?"Suspendre":"Réactiver",()=>{if(a.seed)accounts[a.role]=!active;else a.active=!active;recordSession(active?"Compte suspendu":"Compte réactivé",a);syncAccounts();refresh();note("Compte de démonstration mis à jour.");},"secondary");
    action.disabled=a.role==="it_admin";action.setAttribute("aria-label",(active?"Suspendre ":"Réactiver ")+roles[a.role]+(a.seed?"":" "+a.id));
-   return [a.id,roles[a.role],a.seed?"Préconfiguré":"Inscription démo",pill(active?"Actif":"Suspendu",active?"green":"gray"),action];
+   return [a.id+" · "+a.username,roles[a.role],a.seed?"Préconfiguré":"Inscription démo",pill(active?"Actif":"Suspendu",active?"green":"gray"),action];
   });
   container.replaceChildren(table(["Identifiant","Profil","Origine","État","Action"],rows));
  };
  search.addEventListener("input",refresh);refresh();
- return card("Gestion des utilisateurs",el("p","Comptes de démonstration en mémoire, sans courriel ni mot de passe. Les suspensions bloquent l’ouverture de session dans cette interface ; elles ne sont pas une sécurité serveur.","caption"),search,container);
+ return card("Gestion des utilisateurs",el("p","Comptes de démonstration en mémoire ; identifiants fictifs et mot de passe public uniquement. Les suspensions bloquent l’ouverture de session dans cette interface ; elles ne sont pas une sécurité serveur.","caption"),search,container);
 }
 function admin(root){
  const sessions=()=>table(["Heure locale","Compte","Profil","Événement"],sessionLog.map(s=>[fmtTime(s.time),s.id,roles[s.role],s.action]));
@@ -140,18 +142,30 @@ for(const [id,title] of Object.entries(roles)){
  const o=el("option",title);o.value=id;select.append(o);
  if(id!=="it_admin"){const r=el("option",title);r.value=id;$("signup-role").append(r)}
 }
-select.addEventListener("change",()=>{const a=seeded.find(x=>x.role===select.value);if(a&&isActive(a))signIn(a)});
 $("login-account").addEventListener("change",updateLoginDescription);
-$("login-button").addEventListener("click",()=>signIn(directory().find(x=>x.id===$("login-account").value)));
+$("fill-demo").addEventListener("click",()=>{const a=directory().find(x=>x.id===$("login-account").value);if(a&&isActive(a)){$("login-name").value=a.username;$("login-password").value=DEMO_PASSWORD;$("login-name").focus()}});
+$("login-form").addEventListener("submit",e=>{
+ e.preventDefault();const name=$("login-name").value.trim().toLowerCase(),pass=$("login-password").value;
+ $("login-password").value="";
+ const a=directory().find(x=>x.username===name);
+ if(!a||!isActive(a)||pass!==DEMO_PASSWORD){$("access-feedback").textContent="Identifiant ou mot de passe incorrect, ou compte suspendu.";return}
+ signIn(a);
+});
 $("signup-toggle").addEventListener("click",()=>{$("signup-form").hidden=!$("signup-form").hidden});
 function describeSignup(){$("signup-description").textContent=roleDescriptions[$("signup-role").value]||""}
 $("signup-role").addEventListener("change",describeSignup);
-$("signup-button").addEventListener("click",()=>{
- const r=$("signup-role").value;
- if(!Object.hasOwn(roles,r)||r==="it_admin"||registered.length>=50){$("access-feedback").textContent="Création indisponible.";return}
- const a={id:"SIM-NEW-"+String(++counter).padStart(3,"0"),role:r,seed:false,active:true};
- registered.push(a);recordSession("Compte créé",a);syncAccounts();signIn(a);
+$("signup-form").addEventListener("submit",e=>{
+ e.preventDefault();const r=$("signup-role").value,name=$("signup-name").value.trim().toLowerCase(),pass=$("signup-password").value;
+ $("signup-password").value="";
+ if(!/^[a-z0-9][a-z0-9_-]{2,39}$/.test(name)||directory().some(a=>a.username===name)){$("access-feedback").textContent="Choisissez un identifiant fictif unique (3 à 40 lettres, chiffres, tirets).";return}
+ if(pass!==DEMO_PASSWORD||!Object.hasOwn(roles,r)||r==="it_admin"||registered.length>=50){$("access-feedback").textContent="Utilisez le mot de passe public et un métier autorisé.";return}
+ const a={id:"SIM-NEW-"+String(++counter).padStart(3,"0"),username:name,role:r,seed:false,active:true};
+ registered.push(a);recordSession("Compte créé",a);syncAccounts();$("signup-name").value="";signIn(a);
 });
 $("logout").addEventListener("click",signOut);
 $("reset").addEventListener("click",()=>{clearView();state=initialState();step=7;deviceId=devices[0].id;angle=28;for(const id of Object.keys(accounts))accounts[id]=true;registered=[];counter=0;sessionLog=[];session=null;signOut();$("access-feedback").textContent="Démonstration réinitialisée."});
-window.addEventListener("pagehide",()=>{stop();disposeMimii()});describeSignup();syncAccounts();
+window.addEventListener("pagehide",()=>{stop();disposeMimii()});
+for(const [id,family,angle] of [["background-ct","Scanner",28],["background-monitor","Moniteur multiparamétrique",-25],["background-pump","Pompe à perfusion",35]]){
+ $(id).append(equipmentScene({family},angle));
+}
+describeSignup();syncAccounts();$("startup-status").hidden=true;$("login-button").disabled=false;$("signup-toggle").disabled=false;document.documentElement.dataset.portalReady="v5";
