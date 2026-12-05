@@ -30,3 +30,20 @@ Hash du dataset généré : `06387406be63b8243352a0270794f4d1e132b9cd678690fd9d0
 ## Décision de revue
 
 Le rejeu GitHub démontre l'exécution effective du démonstrateur DDPM et la disponibilité d'un rapport. Il complète le manifeste structurel RCS-70, qui demeure conservé sans modifier ses garde-fous. RCS-70 peut être examiné pour clôture sur le périmètre de preuve technique synthétique après revue indépendante ; le gel C3, les résultats confirmatoires et l'application biomédicale restent exclus de cette conclusion. Gémima a contribué au code initial : ne pas compter sa seule revue comme validation indépendante. Demander à un membre n'ayant pas réalisé cette preuve de vérifier le run, les limites et le rapprochement du JSON. Pas de GO scientifique ou clinique.
+
+## Rejeu déjà couvert par la revue indépendante de la PR #45
+
+PR #45, SHA `d913204647240c9cc5083811229af8f93346eb79`, approuvée par Aminata et Ayoub sur ce SHA. Aminata limite explicitement son approbation au contrôle logiciel et au rejeu CI de 20 mises à jour. [Run 45890937918](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/45890937918), job 140153138429 : exécution et contrôle de l'artefact réussis. Le JSON réellement imprimé par la commande DDPM (et non la fixture du test de manifeste) est conservé dans `governance/rcs70/ci_replay_45890937918.json`.
+
+| Indicateur | 20 mises à jour | 250 mises à jour |
+|---|---:|---:|
+| Seed | 42 | 42 |
+| Hash des signaux générés | identique aux deux runs | identique aux deux runs |
+| MSE fin | 0,636329 | 0,184611 |
+| Temps entraînement rapporté (s) | 0,005 | 0,036 |
+| F1 baseline MAD | 0,5743 | 0,5743 |
+| F1 débruiteur appris | 0,1867 | 0,9771 |
+| Faux négatifs | 57/64 | 0/64 |
+| Échantillons finis | 3 | 3 |
+
+Le premier résultat constitue un échec technique instructif : le faible nombre de mises à jour peut expliquer un apprentissage insuffisant, mais la causalité n'est pas isolée. Les deux rejeux portent sur le même jeu artificiel connu ; ce n'est pas une nouvelle campagne prospective. L'analyse C3 de l'échec peut réutiliser ces constats historiques en les qualifiant comme tels ; ne pas choisir un seuil sur les cas de test. L'approbation de #45 couvre le rejeu de 20 mises à jour, pas le rapport supplémentaire du 05/12. Le gel de 8–10 cas en amont et le protocole de comparaison du C3 (RCS-69/71) ne sont pas déclarés réalisés. Maintien du statut RCS-70 en revue jusqu'à décision explicite sur ce périmètre et preuve requise.
