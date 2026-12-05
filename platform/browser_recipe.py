@@ -11,6 +11,17 @@ async def main():
         page.on("request",lambda r: external.append(r.url) if not r.url.startswith("http://127.0.0.1:8000/") else None)
         await page.goto("http://127.0.0.1:8000/platform/")
         await page.get_by_role("heading",name="Vue d’ensemble",exact=True).wait_for()
+        await page.wait_for_function("Boolean(navigator.serviceWorker.controller)",timeout=30000)
+        manifest=await (await page.request.get("http://127.0.0.1:8000/platform/manifest.webmanifest")).json()
+        assert manifest["scope"]=="./" and manifest["start_url"]=="./" and manifest["display"]=="standalone"
+        assert await page.evaluate("navigator.serviceWorker.controller.scriptURL.endsWith('/platform/sw.js')")
+        cache_paths=await page.evaluate("""async () => {
+          const keys=await caches.keys();
+          const own=keys.filter(k=>k.startsWith('rcs-public-console:/platform:')||k.startsWith('rcs-public-console:/platform/:'));
+          if(own.length!==1)throw Error('cache scope');
+          return (await (await caches.open(own[0])).keys()).map(r=>new URL(r.url).pathname).sort();
+        }""")
+        assert len(cache_paths)==10 and all(x.startswith("/platform/") for x in cache_paths),cache_paths
         async def view(role,module):
             await page.locator("#role").select_option(role)
             await page.locator("[data-module='"+module+"']").click()
@@ -85,10 +96,24 @@ async def main():
         await page.locator("#viewer-device").select_option("SIM-006")
         await page.get_by_role("img",name="Vue 3D schématique de Pompe à perfusion").wait_for()
         await shot("14_mobile_3d")
+        # A browser-controlled offline reload, not merely a CSS preview.
+        await page.context.set_offline(True)
+        try:
+            await page.reload(wait_until="load")
+            await page.get_by_role("heading",name="Vue d’ensemble",exact=True).wait_for()
+            await page.get_by_text("Hors ligne — démonstration locale",exact=True).wait_for()
+            await view("biomedical_manager","fleet")
+            await page.locator("#viewer-device").select_option("SIM-004")
+            await page.get_by_role("img",name="Vue 3D schématique de IRM").wait_for()
+            await view("biomedical_manager","purchase")
+            await page.get_by_role("button",name="Proposer le remplacement",exact=True).wait_for()
+            await shot("15_hors_ligne")
+        finally:
+            await page.context.set_offline(False)
         assert not errors,errors
         assert not external,external
         await browser.close()
-    report={"scope":"public_static_synthetic_prototype","result":"PASS","screenshots":14,"workflow_transitions":8,"interactive_3d_rotation":True,"simulated_account_suspension":True,"tablet_and_mobile":True,"browser_errors":0,"external_requests":0,"limitations":"No real authentication, model inference, clinical telemetry or purchases"}
+    report={"scope":"public_static_synthetic_prototype","result":"PASS","screenshots":15,"workflow_transitions":8,"pwa_manifest":True,"offline_reload":True,"offline_cache_paths":cache_paths,"state_not_persisted":True,"interactive_3d_rotation":True,"simulated_account_suspension":True,"tablet_and_mobile":True,"browser_errors":0,"external_requests":0,"limitations":"No real authentication, model inference, clinical telemetry or purchases"}
     (out/"report.json").write_text(json.dumps(report,indent=2))
     print(json.dumps(report))
 asyncio.run(main())
