@@ -209,6 +209,16 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if principal.role not in {Role.ADMIN, Role.MANAGER} or principal.organisation != "DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden", {"error":"operation_denied"})
             return reply("200 OK", telemetry.snapshot())
+        if path == "/api/sources":
+            if principal.role not in {Role.TECHNICIAN, Role.MANAGER, Role.ADMIN} or principal.organisation != "DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            if method != "GET":
+                return reply("405 Method Not Allowed", {"error":"read_only"})
+            try:
+                catalog = json.loads(Path(__file__).with_name("source_catalog.json").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                return reply("503 Service Unavailable", {"error":"catalog_unavailable"})
+            return reply("200 OK", {"scope":"research_source_registry","sources":catalog})
         if path == "/api/ai4i":
             if principal.role not in {Role.TECHNICIAN, Role.MANAGER, Role.ADMIN} or principal.organisation != "DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden", {"error":"operation_denied"})
