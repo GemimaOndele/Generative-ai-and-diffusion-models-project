@@ -5,6 +5,10 @@ written to a private temporary directory outside the repository. Never deploy
 this HTTP demo server to a public network.
 """
 from dataclasses import asdict
+import argparse
+import sqlite3
+import time
+from uuid import uuid4
 import hashlib
 import json
 from pathlib import Path
@@ -14,6 +18,8 @@ from wsgiref.simple_server import make_server, WSGIRequestHandler
 
 from .access_policy import Principal, Role
 from .demo_workflow import DemoWorkflow
+from .demo_persistence import SQLiteDemoWorkflow
+from .demo_telemetry import DemoTelemetry
 from .data_preflight import inspect_batch
 from .ingestion import SOURCE_AI4I
 
@@ -36,14 +42,23 @@ def make_credentials():
         identities[digest(token)] = Principal(identity, "DEMO", frozenset({"RAD"}), role)
     return tokens, identities
 
-def make_app(identities, workflow=None):
+def make_app(identities, workflow=None, telemetry=None):
     workflow = workflow if workflow is not None else DemoWorkflow()
     identities = dict(identities)
+    telemetry = telemetry if telemetry is not None else DemoTelemetry()
     def app(env, start_response):
+        started = time.perf_counter()
+        request_id = str(uuid4())
         def reply(code, body, content_type="application/json; charset=utf-8"):
+            if (env.get("HTTP_HOST") in {"127.0.0.1:8765","localhost:8765"}
+                    and env.get("REMOTE_ADDR") in {"127.0.0.1","::1"}
+                    and env.get("HTTP_ORIGIN") in (None,"http://127.0.0.1:8765","http://localhost:8765")):
+                event_trace = body.get("event", {}).get("trace_id") if isinstance(body, dict) else None
+                telemetry.record(request_id, env.get("PATH_INFO",""), int(code.split()[0]),
+                                 (time.perf_counter()-started)*1000, event_trace)
             payload = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
             start_response(code, [("Content-Type", content_type), ("Content-Length", str(len(payload))),
-                ("Cache-Control","no-store"), ("X-Content-Type-Options","nosniff"),
+                ("X-Request-ID",request_id), ("Cache-Control","no-store"), ("X-Content-Type-Options","nosniff"),
                 ("Referrer-Policy","no-referrer"), ("X-Frame-Options","DENY"),
                 ("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'")])
             return [payload]
@@ -60,6 +75,14 @@ def make_app(identities, workflow=None):
         if method == "GET" and path in {"/","/demo.js","/demo.css"}:
             filename, ctype = {"/":(UI,"text/html"),"/demo.js":(UI.with_name("demo_roles.js"),"application/javascript"),"/demo.css":(UI.with_name("demo_roles.css"),"text/css")}[path]
             return reply("200 OK",filename.read_bytes(),ctype+"; charset=utf-8")
+        if method == "GET" and path == "/healthz":
+            return reply("200 OK", {"status":"alive","scope":"synthetic_local_api"})
+        if method == "GET" and path == "/readyz":
+            try:
+                workflow.event_count()
+            except (sqlite3.Error, OSError):
+                return reply("503 Service Unavailable", {"status":"not_ready"})
+            return reply("200 OK", {"status":"ready","scope":"workflow_only_not_llm"})
         auth = env.get("HTTP_AUTHORIZATION","")
         if not auth.startswith("Bearer ") or len(auth) > 160:
             return reply("401 Unauthorized", {"error":"authentication_required"})
@@ -72,7 +95,14 @@ def make_app(identities, workflow=None):
         if method == "GET" and path == "/api/me":
             return reply("200 OK", {"role":principal.role.value,"scope":"synthetic_demo_only"})
         if method == "GET" and path == "/api/tasks":
-            return reply("200 OK", {"tasks":workflow.task_view(principal)})
+            try:
+                return reply("200 OK", {"tasks":workflow.task_view(principal)})
+            except (sqlite3.Error, OSError):
+                return reply("503 Service Unavailable", {"error":"workflow_unavailable"})
+        if method == "GET" and path == "/api/monitoring":
+            if principal.role not in {Role.ADMIN, Role.MANAGER} or principal.organisation != "DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            return reply("200 OK", telemetry.snapshot())
         if method == "GET" and path == "/api/quality":
             if principal.role not in {Role.TECHNICIAN, Role.MANAGER} or principal.organisation != "DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden", {"error":"operation_denied"})
@@ -93,6 +123,8 @@ def make_app(identities, workflow=None):
                 event=workflow.advance(principal,data["resource_id"],data["action"])
             except PermissionError:
                 return reply("403 Forbidden", {"error":"operation_denied"})
+            except (sqlite3.Error, OSError):
+                return reply("503 Service Unavailable", {"error":"workflow_unavailable"})
             return reply("200 OK", {"event":asdict(event)})
         return reply("404 Not Found", {"error":"not_found"})
     return app
@@ -102,6 +134,10 @@ class QuietHandler(WSGIRequestHandler):
         pass
 
 def main():
+    parser = argparse.ArgumentParser(description="Local synthetic demo only")
+    parser.add_argument("--state-dir", help="Dedicated local directory for synthetic SQLite state (omit for memory)")
+    args = parser.parse_args()
+    workflow = SQLiteDemoWorkflow(args.state_dir) if args.state_dir else DemoWorkflow()
     tokens, identities = make_credentials()
     directory = Path(tempfile.mkdtemp(prefix="rcs-demo-"))
     credentials = directory / "tokens.json"
@@ -111,7 +147,7 @@ def main():
     print("DEMO SYNTHETIQUE — http://127.0.0.1:8765")
     print("Jetons éphémères locaux (ne pas partager ni versionner) :",credentials)
     try:
-        with make_server("127.0.0.1",8765,make_app(identities),handler_class=QuietHandler) as server:
+        with make_server("127.0.0.1",8765,make_app(identities, workflow),handler_class=QuietHandler) as server:
             server.serve_forever()
     finally:
         credentials.unlink(missing_ok=True)
