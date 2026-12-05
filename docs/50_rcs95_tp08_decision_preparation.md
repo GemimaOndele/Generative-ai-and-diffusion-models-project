@@ -64,3 +64,22 @@ Pour chaque preuve : SHA du commit d'exécution, date UTC, environnement, modèl
 ## 6. Reproduction et contrôle documentaire
 
 Vérifier sur la branche de rôle avec `git diff --check` et `git diff main...HEAD -- docs/50_rcs95_tp08_decision_preparation.md`, puis la CI de la PR. Ces commandes sont des contrôles à exécuter ; aucune exécution du service n'est revendiquée. Références : `docs/43_revue_pedagogique_tp08_architectures.md`, `docs/15_rcs90_budget_execution.md`, `docs/41_rcs89_monitoring_traces_seuils.md`, `governance/rcs79/decision.json`, Jira RCS-91–95. Le sujet TP08 original ECE du 23/11/2026, p.1–6, a été retrouvé et consulté dans l'archive OneDrive du 05/12. Voir aussi docs/54_rcs_multiuser_architecture_value.md : soutenance le 18/12, contrôle des données, rôles, risques et choix d'architecture.
+
+## 7. Dossier consolidé de décision — 05/12/2026
+
+État actuel : **NO-GO technique pour l'inférence TP08 ; démonstration académique web/local disponible, distincte d'un GO production.** Décision de coordination fondée sur les preuves présentes, à ratifier collectivement.
+
+| Axe | Preuve observée | Conclusion pour TP08 |
+|---|---|---|
+| Prototype public | PR #60 fusionnée (77d29b5efa69d9a1edca7aefdda45b8afaf99864), [HTTPS PASS](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47569701443) | Démonstration publique disponible ; simulation d'identité |
+| MVP fonctionnel | PR #53, SHA c9c035569daed9f77bf5c9b246b05d316f80167c, CI 28/28, [recette Chromium](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47569271760) : 8 transitions, 15 captures, comptes invités et révocation, AI4I, deux WAV MIMII | Parcours métier local démontré ; pas d'inférence |
+| Frontières de sécurité | API loopback, rôle côté serveur, sessions 30 min, invitation 10 min, intégrité des données, refus hors périmètre testés | Tests logiciels PASS ; IAM institutionnel, TLS et topologie cible non validés |
+| Capacité | Benchmark local de stockage documenté dans docs/61, pas de test de charge moteur autorisé | ND RCS-93 |
+| Fiabilité | Retour arrière du MVP testé dans la recette, refus de corruption | Reprise moteur et nouvelle inférence ND RCS-94 |
+| Économie | Registres RCS-90, scénario de sensibilité séparé ; temps, factures complètes et succès métier ND | Coût complet/succès ND |
+| Inférence | PR #55 et #56 en brouillon, contrats distincts et non fusionnés | NO-GO RCS-92 |
+| Ratification | RCS-91 exige décision collective préalable ; revue indépendante PR #53 absente | Non ratifié |
+
+La décision reste C en l'absence de preuve live et topologie approuvée. Préférence A à instruire, aucune activation, dépense ou exposition de service autorisée. Les mesures de la recette métier ne sont pas substituables à une mesure de charge LLM ou de qualité scientifique. Le prototype public et le MVP n'exposent aucun flux hospitalier.
+
+**Actions de coordination restantes :** Ayoub remet la topologie validée (91) et le runbook exécuté (94), Elias consolide #55/#56 puis fournit la preuve d'inférence autorisée (92), Omar fournit les paliers de charge et le coût par succès (93/82), Aminata vérifie sécurité et UX ; Gémima consolide ces pièces, puis soumet la décision à ratification. Pas de reconstitution de résultats manquants.
