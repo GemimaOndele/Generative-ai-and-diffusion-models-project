@@ -21,3 +21,4 @@ jobs:
       - run: python -m unittest discover -s tests -p test_rcs_demo_api.py -v
       - run: node --check src/rcs/ui/demo_roles.js
       - run: python -m unittest discover -s tests -p test_rcs_demo_persistence.py -v
+      - run: python scripts/demo_platform_load.py
