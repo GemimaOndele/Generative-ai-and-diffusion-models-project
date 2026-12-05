@@ -7,7 +7,7 @@ Pilote : Omar · binôme : Ayoub · revue des critères : Aminata. Dépendance d
 - **SQL V1 SQLite** : `sql/001_init_schema.sql`, migration fusionnée dans `main` via la PR [#19](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/pull/19) le 24/11/2026. Elle est appliquée par `src/rcs/db.py` et enregistrée dans `schema_migrations`.
 - **MLD décrit ici** : transcription documentaire du modèle relationnel, utile pour la revue. Ce n'est pas la preuve d'un MLD exporté par JMerise.
 - **Génération JMerise** : reste à produire et à joindre par Omar. Il faudra comparer le résultat réellement généré au SQL canonique de la PR #19.
-- **Tests** : sept fonctions dans `tests/test_rcs42_sql.py`, exécutées par `.github/workflows/rcs42-sql.yml`. Le résultat CI historique vérifié est le run [#137](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/45982537840), terminé avec succès le 27/11/2026. Le présent correctif renforce le test des clés étrangères ; son propre résultat devra être vérifié après exécution CI.
+- **Tests** : neuf fonctions dans `tests/test_rcs42_sql.py`, exécutées par `.github/workflows/rcs42-sql.yml`. Le résultat CI historique vérifié est le run [#137](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/45982537840), terminé avec succès le 27/11/2026. Le présent correctif renforce le test des clés étrangères et ajoute deux cas ciblés sur les contraintes UNIQUE ; son résultat CI devra être vérifié avant fusion.
 
 La fusion du SQL ne signifie donc pas que le ticket RCS-42 est entièrement accepté : la preuve de génération JMerise et la comparaison MLD/SQL restent attendues.
 
@@ -62,7 +62,7 @@ Les migrations sont chargées dans l'ordre depuis `sql/NNN_*.sql`. `connect()` a
 python -m pytest -q tests/test_rcs42_sql.py
 ```
 
-Le test des clés étrangères doit vérifier explicitement le réglage `PRAGMA foreign_keys` puis provoquer une violation de FK sur `lot_import.source_id`, table qui n'a pas de trigger métier susceptible de rejeter l'insertion à sa place.
+Le test des clés étrangères vérifie explicitement le réglage `PRAGMA foreign_keys` puis provoque une violation de FK sur `lot_import.source_id`, table qui n'a pas de trigger métier susceptible de rejeter l'insertion à sa place. Deux tests dédiés couvrent également les contraintes UNIQUE d'observation/clé source et d'analyse/version de modèle.
 
 ## 6. Éléments attendus pour l'acceptation
 
