@@ -1,0 +1,43 @@
+name: RCS-26 — verified ultrasound phantom import (one-shot)
+on:
+  pull_request:
+    types: [synchronize]
+    paths:
+      - '.github/workflows/rcs-us-phantom-import-once.yml'
+permissions: {}
+jobs:
+  import:
+    if: github.repository == 'GemimaOndele/Generative-ai-and-diffusion-models-project' && github.event.pull_request.number == 53 && github.event.pull_request.head.repo.full_name == 'GemimaOndele/Generative-ai-and-diffusion-models-project' && github.head_ref == 'dev/governance-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: rcs-documentary-video-candidates
+          run-id: 47630034447
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/rcs-video-input
+      - name: Import exactly the inspected phantom clip
+        env:
+          VIDEO_INPUT: ${{ runner.temp }}/rcs-video-input
+        run: |
+          python - <<'PY'
+          import hashlib, os
+          from pathlib import Path
+          raw = (Path(os.environ["VIDEO_INPUT"])/"US-PHANTOM-01.webm").read_bytes()
+          assert len(raw)==90306 and hashlib.sha256(raw).hexdigest()=="00a0b23a7b71cfc8bdcd87b6ce5c956ca8e713be80c35c62fe39c6646ad98d34"
+          target=Path("src/rcs/ui/media/US-PHANTOM-01.webm")
+          assert target.parent.is_dir() and not target.exists()
+          target.write_bytes(raw)
+          PY
+      - run: |
+          git add -- src/rcs/ui/media/US-PHANTOM-01.webm
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "data(RCS-26): add inspected ultrasound phantom documentary clip"
+          git push origin HEAD:refs/heads/dev/governance-integration
