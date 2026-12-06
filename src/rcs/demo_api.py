@@ -152,8 +152,8 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             except (OSError,ValueError):
                 return reply("503 Service Unavailable",{"error":"approved_media_unavailable"})
             return reply("200 OK",payload,"video/webm")
-        if method == "GET" and path in {"/","/demo.js","/demo.css","/media_helpers.js"}:
-            filename, ctype = {"/":(UI,"text/html"),"/demo.js":(UI.with_name("demo_roles.js"),"application/javascript"),"/demo.css":(UI.with_name("demo_roles.css"),"text/css"),"/media_helpers.js":(UI.with_name("media_helpers.js"),"application/javascript")}[path]
+        if method == "GET" and path in {"/","/demo.js","/demo.css","/media_helpers.js","/equipment_ui.js"}:
+            filename, ctype = {"/":(UI,"text/html"),"/demo.js":(UI.with_name("demo_roles.js"),"application/javascript"),"/demo.css":(UI.with_name("demo_roles.css"),"text/css"),"/media_helpers.js":(UI.with_name("media_helpers.js"),"application/javascript"),"/equipment_ui.js":(UI.with_name("equipment_ui.js"),"application/javascript")}[path]
             content=filename.read_bytes()
             if private_preview and path=="/":
                 content=content.replace(b"MVP LOCAL",b"MVP PREPRODUCTION").replace(b"SERVEUR LOCAL",b"TEST PRIVE")
