@@ -21,15 +21,19 @@ jobs:
       - name: Acquire public AI4I CSV with pinned SHA-256
         run: python scripts/download_ai4i.py
       - run: python scripts/run_rcs_mvp.py --prepare-only
-      - name: Acquire and decode original audiovisual research candidate
+      - name: Acquire and decode optional audiovisual research candidate
+        id: av-candidate
         run: |
           sudo apt-get update -qq && sudo apt-get install -y ffmpeg
           command -v ffprobe
           command -v ffmpeg
-          python scripts/acquire_rcs_av.py --out "$RUNNER_TEMP/rcs-av" --report artifacts/rcs-av-provenance.json
+          python scripts/acquire_rcs_av.py --allow-source-unavailable --out "$RUNNER_TEMP/rcs-av" --report artifacts/rcs-av-provenance.json
+          if [ -f "$RUNNER_TEMP/rcs-av/AV-CNC-01.webm" ]; then
+            echo "file=$RUNNER_TEMP/rcs-av/AV-CNC-01.webm" >> "$GITHUB_OUTPUT"
+          fi
       - run: python scripts/demo_platform_browser.py
         env:
-          RCS_AV_FILE: ${{ runner.temp }}/rcs-av/AV-CNC-01.webm
+          RCS_AV_FILE: ${{ steps.av-candidate.outputs.file }}
       - name: Verify mobile photo handoff across roles
         run: PYTHONPATH=src python scripts/professional_navigation_recipe.py
       - uses: actions/upload-artifact@v4
@@ -40,7 +44,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: rcs-platform-visual
-          path: artifacts/rcs-platform-visual/
+          path: |
+            artifacts/rcs-platform-visual/
+            artifacts/rcs-av-provenance.json
           retention-days: 30
       - run: python scripts/demo_platform_rollback.py
       - uses: actions/upload-artifact@v4
