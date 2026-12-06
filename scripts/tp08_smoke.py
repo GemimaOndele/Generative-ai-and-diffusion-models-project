@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import platform
 import sys
 import time
 import urllib.error
@@ -36,6 +37,25 @@ def call(base: str, path: str, payload: dict | None = None, timeout: float = 65.
     return status, parsed, elapsed_ms
 
 
+def host_metadata() -> dict:
+    """Return non-identifying hardware/runtime facts for reproducibility."""
+    ram_total_mb = None
+    try:
+        page_size = os.sysconf("SC_PAGE_SIZE")
+        page_count = os.sysconf("SC_PHYS_PAGES")
+        if isinstance(page_size, int) and isinstance(page_count, int) and page_size > 0 and page_count > 0:
+            ram_total_mb = round(page_size * page_count / (1024 * 1024))
+    except (AttributeError, OSError, ValueError):
+        pass
+    return {
+        "os": platform.system(),
+        "architecture": platform.machine(),
+        "cpu_logical_count": os.cpu_count(),
+        "ram_total_mb": ram_total_mb,
+        "python_version": platform.python_version(),
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-url", default=os.getenv("TP08_SERVICE_URL", "http://127.0.0.1:8000"))
@@ -53,6 +73,7 @@ def main() -> int:
     evidence = {
         "schema_version": "1.0",
         "service_url": args.base_url,
+        "hardware": host_metadata(),
         "healthz": {"http_status": health_status, "status": health.get("status")},
         "readyz": {"http_status": ready_status, "ready": ready.get("ready"), "reason": ready.get("reason")},
         "inference": {"attempted": False, "status": "ND"},
