@@ -91,12 +91,52 @@ function svgPlot(values,kind="sequence"){const ns="http://www.w3.org/2000/svg",s
  let prev=null;values.forEach((v,i)=>{if(v===null){prev=null;return}const x=30+i*540/Math.max(1,values.length-1),y=180-1.6*v;if(prev)draw("line",{x1:prev[0],y1:prev[1],x2:x,y2:y,stroke:"#086f70","stroke-width":3});if(kind==="sequence")draw("circle",{cx:x,cy:y,r:5,fill:"#086f70"});prev=[x,y]});return s}
 function disposeMimii(){for(const url of mimiiUrls)URL.revokeObjectURL(url);mimiiUrls=[];}
 let mimiiUrls=[];
+function audibleWav(bytes,amplified){
+ const copy=bytes.slice();
+ if(!amplified)return copy;
+ const v=new DataView(copy.buffer,copy.byteOffset,copy.byteLength);
+ if(copy.length!==320044||v.getUint32(0)!==0x52494646||v.getUint32(36)!==0x64617461||v.getUint32(40,true)!==320000)throw Error("WAV non conforme");
+ // Same fixed gain for both recordings, bounded by full scale. Original bytes and scientific statistics untouched.
+ for(let i=44;i<copy.length;i+=2){v.setInt16(i,Math.max(-32768,Math.min(32767,12*v.getInt16(i,true))),true)}
+ return copy;
+}
+function audiblePlayer(player,bytes,urls){
+ const label=document.createElement("label"),select=document.createElement("select");
+ label.textContent="Niveau d’écoute : ";select.setAttribute("aria-label","Niveau d’écoute");
+ for(const [value,title] of [["boost","Amplifié ×12 (+21,6 dB)"],["original","Original (niveau source)"]]){const opt=document.createElement("option");opt.value=value;opt.textContent=title;select.append(opt)}
+ let url;
+ function setSource(){player.pause();if(url){URL.revokeObjectURL(url);const i=urls.indexOf(url);if(i>=0)urls.splice(i,1)}url=URL.createObjectURL(new Blob([audibleWav(bytes,select.value==="boost")],{type:"audio/wav"}));urls.push(url);player.src=url;player.volume=0.35;}
+ select.addEventListener("change",setSource);setSource();label.append(select);return label;
+}
+const biomedicalVideos=[
+ {id:"MRI-AV-01",title:"IRM — sons dans la salle d’examen",brand:"GE Signa Excite HDxt (référence associée ; modèle de chaque séquence à confirmer)",source:"MRIPETCTSOURCE / Medical Imaging Source",url:"https://www.youtube.com/watch?v=tHdIv0sUJRI",embed:"https://www.youtube-nocookie.com/embed/tHdIv0sUJRI",description:"Enregistrement en salle d’IRM et analyse fréquentielle. Vidéo documentaire ; pas une mesure de notre parc.",kind:"embed"},
+ {id:"PUMP-AV-01",title:"Pompe à perfusion — alarme Infusomat Space",brand:"B. Braun · Infusomat Space",source:"B. Braun Colombia",url:"https://www.youtube.com/watch?v=tXhrgg35F_4",embed:"https://www.youtube-nocookie.com/embed/tXhrgg35F_4",description:"Présentation d’une alarme par le fabricant. Bande-son originale, commentaire éventuel ; pas un dataset de panne.",kind:"embed"},
+ {id:"CT-VID-01",title:"Scanner CT — rotation du portique",brand:"Fabricant et modèle : ND",source:"Hellerhoff avec R. Markwitz · CC BY-SA 3.0",url:"https://commons.wikimedia.org/wiki/File:CT-Rotation.ogv",embed:"https://upload.wikimedia.org/wikipedia/commons/c/c0/CT-Rotation.ogv",description:"Vidéo documentaire de rotation. Source sans piste audio ; ne pas assimiler à un enregistrement audiovisuel de bruit.",kind:"native"}
+];
+function buildVideoLibrary(root){
+ root.replaceChildren();
+ for(const entry of biomedicalVideos){
+  const card=document.createElement("article"),h=document.createElement("h3"),meta=document.createElement("p"),description=document.createElement("p"),button=document.createElement("button"),stage=document.createElement("div"),ref=document.createElement("a");
+  card.className="biomedical-video-card";h.textContent=entry.title;meta.textContent=entry.brand+" · "+entry.source;description.textContent=entry.description;button.type="button";button.textContent="Lire dans RoboCare";button.dataset.videoId=entry.id;stage.className="biomedical-video-stage";ref.href=entry.url;ref.target="_blank";ref.rel="noopener noreferrer";ref.textContent="Source / attribution";
+  button.addEventListener("click",()=>{
+   if(stage.childElementCount){stage.replaceChildren();button.textContent="Lire dans RoboCare";return;}
+   // Explicit user action only; no external media loaded during ordinary navigation.
+   if(entry.kind==="embed"){const frame=document.createElement("iframe");frame.title=entry.title;frame.src=entry.embed+"?rel=0";frame.allow="encrypted-media; picture-in-picture; fullscreen";frame.allowFullscreen=true;frame.referrerPolicy="strict-origin-when-cross-origin";stage.append(frame);}
+   else{const player=document.createElement("video");player.controls=true;player.preload="metadata";player.playsInline=true;player.src=entry.embed;stage.append(player);}
+   button.textContent="Fermer le lecteur";
+  });
+  card.append(h,meta,description,button,stage,ref);
+  if(entry.kind==="native"){const license=document.createElement("a");license.href="https://creativecommons.org/licenses/by-sa/3.0/";license.target="_blank";license.rel="noopener noreferrer";license.textContent="Licence CC BY-SA 3.0";card.append(document.createTextNode(" · "),license);}
+  root.append(card);
+ }
+}
 function mimiiCard(){
- const list=el("div",null,"real-audio-list");const button=btn("Charger les enregistrements MIMII",()=>{disposeMimii();list.replaceChildren();for(const s of mimiiSamples.samples){const a=el("audio");a.controls=true;a.preload="metadata";const bytes=Uint8Array.from(atob(s.base64),c=>c.charCodeAt(0));const url=URL.createObjectURL(new Blob([bytes],{type:"audio/wav"}));mimiiUrls.push(url);a.src=url;const details=el("details");details.append(el("summary","Provenance"),el("p","SHA-256 : "+s.sha256,"log"));list.append(add(el("section",null,"recording"),el("strong",s.condition==="normal"?"Normal — label source":"Anormal — label source"),el("p",s.duration_seconds+" s · "+s.sample_rate+" Hz · RMS "+s.rms.toFixed(6),"caption"),a,details));}},"secondary");
+ const list=el("div",null,"real-audio-list");const button=btn("Charger les enregistrements MIMII",()=>{disposeMimii();list.replaceChildren();for(const s of mimiiSamples.samples){const a=el("audio");a.controls=true;a.preload="metadata";const bytes=Uint8Array.from(atob(s.base64),c=>c.charCodeAt(0));const gain=audiblePlayer(a,bytes,mimiiUrls);const details=el("details");details.append(el("summary","Provenance"),el("p","SHA-256 : "+s.sha256,"log"));list.append(add(el("section",null,"recording"),el("strong",s.condition==="normal"?"Normal — label source":"Anormal — label source"),el("p",s.duration_seconds+" s · "+s.sample_rate+" Hz · RMS "+s.rms.toFixed(6),"caption"),gain,a,details));}},"secondary");
  const refs=el("div",null,"toolbar");for(const [label,url] of [["MIMII — source",mimiiSamples.source_url],["Sous-ensemble WSU",mimiiSamples.derived_source],["Licence CC BY-SA 4.0",mimiiSamples.license_url]]){const a=el("a",label);a.href=url;a.target="_blank";a.rel="noopener noreferrer";refs.append(a);}
- return card("Enregistrements acoustiques MIMII",el("p","Deux WAV réels issus d’un ventilateur industriel, 10 secondes chacun. Aucun lien avec les équipements médicaux fictifs du parc. Pas de prédiction ni de diagnostic.","caption"),button,list,refs,el("p",mimiiSamples.authors+" · "+mimiiSamples.changes,"caption"));
+ return card("Enregistrements acoustiques MIMII",el("p","Deux WAV réels issus d’un ventilateur industriel, 10 secondes chacun. Écoute amplifiée ×12 par défaut à volume modéré ; original disponible. Les mesures restent celles des fichiers originaux. Aucun lien avec les équipements médicaux fictifs du parc. Pas de prédiction ni de diagnostic.","caption"),button,list,refs,el("p",mimiiSamples.authors+" · "+mimiiSamples.changes,"caption"));
 }
 function videoReviewCard(){
+ const library=el("div",null,"biomedical-library");library.id="biomedical-library";buildVideoLibrary(library);
  const picker=el("input");picker.type="file";picker.accept="video/mp4,video/webm,video/ogg";picker.id="av-file";picker.setAttribute("aria-label","Choisir une vidéo autorisée");
  const player=el("video");player.controls=true;player.preload="metadata";player.playsInline=true;player.hidden=true;
  const status=el("p","Aucun média sélectionné.","caption");status.setAttribute("role","status");
@@ -106,7 +146,7 @@ function videoReviewCard(){
  player.addEventListener("error",()=>{status.textContent="Vidéo illisible dans ce navigateur.";});
  const clear=btn("Retirer la vidéo",()=>{player.pause();player.removeAttribute("src");player.load();disposeVideo();picker.value="";player.hidden=true;fields.querySelectorAll("input").forEach(i=>i.value="");status.textContent="Aucun média sélectionné."},"secondary");
  const a=el("a","IRM GE Signa Excite HDxt — vidéo et analyse sonore (référence externe)");a.href="https://www.medicalimagingsource.com/mri-sounds-inside-scan-room-with-audio-analyzer";a.target="_blank";a.rel="noopener noreferrer";
- return card("Inspection audiovisuelle — vidéo et son synchronisés",el("p","Sélectionnez un enregistrement autorisé, sans patient ni personne identifiable. La vidéo reste dans le navigateur : aucun transfert, aucune analyse automatique. Le son est celui du fichier, jamais un son ajouté.","caption"),a,picker,player,status,fields,clear,el("p","Référence biomédicale externe ; droits de redistribution et contenu intégral à vérifier. Le fichier CNC est uniquement un test technique du lecteur. Les informations saisies sont des observations de démonstration.","caption"));
+ return card("Inspection audiovisuelle — vidéo et son synchronisés",el("p","Sélectionnez un enregistrement autorisé, sans patient ni personne identifiable. La vidéo reste dans le navigateur : aucun transfert, aucune analyse automatique. Le son est celui du fichier, jamais un son ajouté.","caption"),el("h3","Vidéos biomédicales intégrées"),el("p","Lecture dans la plateforme. Une action volontaire charge le média depuis son hébergeur ; Internet nécessaire. Sources et licences séparées des lecteurs.","caption"),library,el("h3","Importer un média local"),picker,player,status,fields,clear,el("p","Référence biomédicale externe ; droits de redistribution et contenu intégral à vérifier. Le fichier CNC est uniquement un test technique du lecteur. Les informations saisies sont des observations de démonstration.","caption"));
 }
 let videoUrl=null;
 function disposeVideo(){if(videoUrl){URL.revokeObjectURL(videoUrl);videoUrl=null;}}
@@ -183,4 +223,4 @@ window.addEventListener("pagehide",()=>{stop();disposeMimii();disposeVideo()});
 for(const [id,family,angle] of [["background-ct","Scanner",28],["background-monitor","Moniteur multiparamétrique",-25],["background-pump","Pompe à perfusion",35]]){
  $(id).append(equipmentScene({family},angle));
 }
-describeSignup();syncAccounts();$("startup-status").hidden=true;$("login-button").disabled=false;$("signup-toggle").disabled=false;document.documentElement.dataset.portalReady="v6";
+describeSignup();syncAccounts();$("startup-status").hidden=true;$("login-button").disabled=false;$("signup-toggle").disabled=false;document.documentElement.dataset.portalReady="v7";

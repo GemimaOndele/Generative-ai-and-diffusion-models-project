@@ -17,3 +17,20 @@ audioTest("MIMII licensed recordings match source SHA-256 and WAV size",()=>{
  audioAssert.deepEqual(mimiiSamples.samples.map(s=>s.condition).sort(),["anomaly","normal"]);
  for(const s of mimiiSamples.samples){const b=Buffer.from(s.base64,"base64");audioAssert.equal(b.length,320044);audioAssert.equal(b.subarray(0,4).toString(),"RIFF");audioAssert.equal(mimiiHash("sha256").update(b).digest("hex"),s.sha256);}
 });
+
+import {readFileSync as readMediaSource} from "node:fs";
+import {runInNewContext as runMediaTest} from "node:vm";
+audioTest("listening gain preserves original bytes and uses the same factor without clipping",()=>{
+ const source=readMediaSource(new URL("./app.mjs",import.meta.url),"utf8");
+ const code=source.slice(source.indexOf("function audibleWav("),source.indexOf("function audiblePlayer("));
+ const fn=runMediaTest(code+";audibleWav");
+ for(const sample of mimiiSamples.samples){
+  const original=Uint8Array.from(Buffer.from(sample.base64,"base64")),before=Buffer.from(original);
+  const amplified=fn(original,true),restored=fn(original,false);
+  audioAssert.deepEqual(Buffer.from(original),before);audioAssert.deepEqual(Buffer.from(restored),before);
+  audioAssert.deepEqual(Buffer.from(amplified.slice(0,44)),before.subarray(0,44));
+  const a=new DataView(original.buffer),b=new DataView(amplified.buffer);let peak=0;
+  for(let i=44;i<original.length;i+=2){audioAssert.equal(b.getInt16(i,true),a.getInt16(i,true)*12);peak=Math.max(peak,Math.abs(b.getInt16(i,true)));}
+  audioAssert.ok(peak<16384);
+ }
+});
