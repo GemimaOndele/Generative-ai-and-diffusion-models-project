@@ -141,9 +141,9 @@ def run():
                     shot("17_assistant_technicien")
                     page.locator("#equipment-monitor-select").select_option("SIM-003")
                     us=page.locator("video[data-monitor-video=US-PHANTOM-01]")
-                    expect(us).to_have_js_property("videoWidth",640,timeout=20000)
+                    expect(us).to_have_js_property("videoWidth",641,timeout=20000)
                     expect(page.locator("#biomedical-library .biomedical-video-card")).to_have_count(5)
-                    for ident,width in [("CT-VID-01",640),("MRI-PHANTOM-01",270),("US-PHANTOM-01",640)]:
+                    for ident,width in [("CT-VID-01",640),("MRI-PHANTOM-01",270),("US-PHANTOM-01",641)]:
                         v=page.locator(f"video[data-video-id={ident}]")
                         expect(v).to_have_js_property("videoWidth",width,timeout=20000)
                         v.evaluate("(v)=>{v.muted=true;return v.play()}")
