@@ -38,11 +38,24 @@ class RenderPreview(unittest.TestCase):
 
     def test_gate_blocks_every_private_route(self):
         self.assertEqual(self.call('/healthz')[0], 200)
-        self.assertIn(b'Cle de test', self.call()[1])
+        self.assertIn('Clé de test'.encode(), self.call()[1])
         for path in ('/demo.js', '/api/me', '/api/accounts', '/media/CT-VID-01.webm', '/readyz'):
             self.assertEqual(self.call(path, token=self.tokens['it_admin'], HTTP_X_RCS_EDGE_TOKEN='forged')[0], 401)
         self.assertEqual(self.call('/preview/access', {'key': 'wrong'})[0], 403)
         self.assertEqual(self.call('/preview/access', {'key': self.key}, HTTP_ORIGIN='https://other.invalid')[0], 403)
+
+    def test_safe_tracking_and_browser_origin(self):
+        code, raw, headers = self.call()
+        self.assertEqual(headers['Referrer-Policy'], 'same-origin')
+        self.assertIn("style-src 'sha256-", headers['Content-Security-Policy'])
+        self.assertNotIn("unsafe-inline", headers['Content-Security-Policy'])
+        code, _, headers = self.call(QUERY_STRING='utm_source=chatgpt.com')
+        self.assertEqual((code, headers['Location']), (303, '/'))
+        self.assertEqual(self.call(QUERY_STRING='next=https://other.invalid')[0], 403)
+        self.assertEqual(self.call('/demo.js', QUERY_STRING='utm_source=x')[0], 403)
+        self.assertEqual(self.call('/preview/access', {'key': self.key}, QUERY_STRING='utm_source=x')[0], 403)
+        self.assertEqual(self.call('/preview/access', {'key': self.key}, HTTP_ORIGIN='null')[0], 403)
+        self.assertIn('Clé non reconnue'.encode(), self.call('/preview/access', {'key':'incorrect'})[1])
 
     def test_cookie_and_role_separation(self):
         cookie = self.gate()

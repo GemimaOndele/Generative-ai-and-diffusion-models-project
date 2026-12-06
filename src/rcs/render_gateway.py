@@ -2,6 +2,7 @@
 No patient data, live inference, public demo credentials or machine commands.
 """
 import hmac
+import base64
 import hashlib
 import re
 import secrets
@@ -12,7 +13,15 @@ from urllib.parse import parse_qs
 from .preview_gateway import make_preview_gateway
 
 COOKIE = 'rcs_preview_gate'
-PAGE = b'''<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RoboCare Sentinel | Test prive</title><h1>RoboCare Sentinel - preproduction privee</h1><p>Acces reserve aux testeurs autorises. Donnees fictives exclusivement.</p><form action="/preview/access" method="post"><label>Cle de test <input type="password" name="key" required maxlength="100" autocomplete="current-password"></label><button>Ouvrir la plateforme</button></form></html>'''
+STYLE = "*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 18% 20%,#26596a,#142b3c 52%,#0b1725);font:16px system-ui,sans-serif;color:#d9ecee;display:grid;grid-template-rows:auto 1fr auto}header,footer{padding:20px clamp(20px,5vw,70px)}header{display:flex;align-items:center;gap:12px;background:#102333;border-bottom:1px solid #335866}.mark{display:grid;place-items:center;width:44px;height:44px;background:#146a70;border:1px solid #62afaf;border-radius:12px;color:white;font-size:26px;font-weight:800}.brand{font-size:22px;font-weight:750}.brand span{color:#8de1d6}.tag{margin-left:auto;font-size:12px;color:#b1d5d5;letter-spacing:.1em}main{isolation:isolate;position:relative;display:grid;place-items:center;padding:32px 16px;overflow:hidden}.card{width:min(100%,460px);background:#fff;color:#152e3c;border-radius:20px;padding:clamp(24px,5vw,42px);box-shadow:0 24px 70px #081622aa;z-index:1}.eyebrow{color:#126c70;text-transform:uppercase;letter-spacing:.1em;font-size:12px;font-weight:750}h1{font-size:29px;line-height:1.15;margin:12px 0}p{line-height:1.55;color:#526673}label{display:block;font-weight:650;margin:22px 0 8px}input{width:100%;border:1px solid #b5c8cf;background:#f3f8f8;padding:14px;border-radius:9px;font:inherit}input:focus{outline:2px solid #087c80}button{width:100%;margin-top:14px;padding:14px;border:0;border-radius:9px;background:#08696c;color:#fff;font:inherit;font-weight:750;cursor:pointer}button:focus-visible{outline:3px solid #7bbfc0;outline-offset:3px}.notice{background:#fff0df;border:1px solid #d5ab73;color:#794314;padding:12px;border-radius:8px}.hint{font-size:13px;border-top:1px solid #dce5e8;padding-top:16px;margin-top:24px}.scene{position:absolute;inset:0;width:100%;height:100%;z-index:0;opacity:.38;pointer-events:none}.machine{animation:float 7s ease-in-out infinite;transform-box:fill-box;transform-origin:center}.monitor{animation-delay:-2s}.pump{animation-delay:-4s}.pulse{stroke-dasharray:240;animation:trace 3s linear infinite}@keyframes float{50%{transform:translateY(-13px)}}@keyframes trace{from{stroke-dashoffset:240}to{stroke-dashoffset:0}}footer{font-size:12px;color:#a6c4cf;text-align:center}@media(max-width:600px){.tag{display:none}.scene{opacity:.18}}@media(prefers-reduced-motion:reduce){.machine,.pulse{animation:none}}"
+STYLE_HASH = base64.b64encode(hashlib.sha256(STYLE.encode('utf-8')).digest()).decode('ascii')
+PAGE_TEMPLATE = "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>RoboCare Sentinel | Préproduction privée</title><style>__STYLE__</style></head><body><header><span class=\"mark\">R</span><div class=\"brand\">RoboCare <span>Sentinel</span></div><span class=\"tag\">RECHERCHE · PRÉPRODUCTION</span></header><main><svg class=\"scene\" aria-hidden=\"true\" viewBox=\"0 0 1200 650\" preserveAspectRatio=\"xMidYMid slice\" fill=\"none\" stroke=\"#90d5db\" stroke-width=\"4\"><g class=\"machine\"><rect x=\"65\" y=\"115\" width=\"270\" height=\"330\" rx=\"100\" fill=\"#387a88\"/><ellipse cx=\"200\" cy=\"265\" rx=\"85\" ry=\"115\" fill=\"#102535\"/><path d=\"M197 325 L375 490 L282 520 L145 373 Z\" fill=\"#649fab\"/><path d=\"M110 445v45h190v-45\"/></g><g class=\"machine monitor\"><rect x=\"880\" y=\"100\" width=\"230\" height=\"145\" rx=\"15\" fill=\"#2b6978\"/><rect x=\"900\" y=\"121\" width=\"190\" height=\"103\" rx=\"6\" fill=\"#142d3e\"/><path class=\"pulse\" d=\"M910 178h30l12-24 13 46 15-65 12 43h80\" stroke=\"#a9f3cb\"/><path d=\"M995 245v105m-65 0h130\"/></g><g class=\"machine pump\"><path d=\"M1000 390v195m-65 0h130\"/><rect x=\"955\" y=\"407\" width=\"90\" height=\"105\" rx=\"9\" fill=\"#357988\"/><rect x=\"968\" y=\"420\" width=\"64\" height=\"28\" fill=\"#122d3c\"/><path d=\"M1005 512v35q0 20 25 20\"/></g></svg><section class=\"card\"><span class=\"eyebrow\">Accès sécurisé · Étape 1 sur 2</span><h1>Bienvenue sur RoboCare Sentinel</h1><p>Environnement de démonstration réservé aux testeurs autorisés. Données fictives et documentaires, sans usage clinique.</p>__NOTICE__<form action=\"/preview/access\" method=\"post\"><label for=\"key\">Clé de test</label><input id=\"key\" type=\"password\" name=\"key\" required maxlength=\"100\" autocomplete=\"current-password\"><button>Ouvrir la plateforme</button></form><p class=\"hint\">Après validation, connectez-vous avec votre compte métier. Ne partagez jamais votre clé ni votre mot de passe.</p></section></main><footer>RoboCare Sentinel · Intelligence biomédicale · Projet académique</footer></body></html>"
+def gate_page(notice=''):
+    return PAGE_TEMPLATE.replace('__STYLE__', STYLE).replace('__NOTICE__', notice).encode('utf-8')
+PAGE = gate_page()
+INVALID_KEY = gate_page('<p class="notice" role="alert">Clé non reconnue. Vérifiez la valeur configurée dans Render et réessayez.</p>')
+RATE_LIMIT = gate_page('<p class="notice" role="alert">Trop de tentatives. Réessayez dans une minute.</p>')
+
 
 
 def make_render_gateway(app, host, access_key):
@@ -28,9 +37,9 @@ def make_render_gateway(app, host, access_key):
     def reply(start, code, payload, ctype='text/plain; charset=utf-8', extra=()):
         start(code, [('Content-Type', ctype), ('Content-Length', str(len(payload))),
                      ('Cache-Control', 'no-store'), ('X-Content-Type-Options', 'nosniff'),
-                     ('X-Frame-Options', 'DENY'), ('Referrer-Policy', 'no-referrer'),
+                     ('X-Frame-Options', 'DENY'), ('Referrer-Policy', 'same-origin'),
                      ('Strict-Transport-Security', 'max-age=31536000'),
-                     ('Content-Security-Policy', "default-src 'none'; form-action 'self'; frame-ancestors 'none'"), *extra])
+                     ('Content-Security-Policy', "default-src 'none'; style-src 'sha256-"+STYLE_HASH+"'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"), *extra])
         return [payload]
     def sign(value):
         return hmac.new(signing, value.encode('ascii'), hashlib.sha256).hexdigest()
@@ -54,7 +63,17 @@ def make_render_gateway(app, host, access_key):
         method = env.get('REQUEST_METHOD', '')
         if path == '/healthz' and method == 'GET':
             return reply(start, '200 OK', b'alive')
-        if env.get('HTTP_HOST') != host or env.get('HTTP_X_FORWARDED_PROTO') != 'https' or env.get('HTTP_ORIGIN') not in (None, origin) or env.get('QUERY_STRING'):
+        if env.get('HTTP_HOST') != host or env.get('HTTP_X_FORWARDED_PROTO') != 'https' or env.get('HTTP_ORIGIN') not in (None, origin):
+            return reply(start, '403 Forbidden', b'Access denied')
+        query = env.get('QUERY_STRING', '')
+        if query:
+            if method == 'GET' and path == '/' and len(query) <= 1024:
+                try:
+                    pairs = parse_qs(query, strict_parsing=True, max_num_fields=8, keep_blank_values=True)
+                    if pairs and set(pairs) <= {'utm_source','utm_medium','utm_campaign','utm_content','utm_term','utm_id'}:
+                        return reply(start, '303 See Other', b'', extra=(('Location', '/'),))
+                except ValueError:
+                    pass
             return reply(start, '403 Forbidden', b'Access denied')
         if path == '/preview/access' and method == 'POST':
             if env.get('HTTP_ORIGIN') != origin or env.get('CONTENT_TYPE', '').split(';')[0] != 'application/x-www-form-urlencoded':
@@ -63,7 +82,7 @@ def make_render_gateway(app, host, access_key):
             while failures and now - failures[0] >= 60:
                 failures.popleft()
             if len(failures) >= 20:
-                return reply(start, '429 Too Many Requests', b'Try again later')
+                return reply(start, '429 Too Many Requests', RATE_LIMIT, 'text/html; charset=utf-8', extra=(('Retry-After','60'),))
             try:
                 length = int(env.get('CONTENT_LENGTH', ''))
                 if not 0 < length <= 256:
@@ -74,7 +93,7 @@ def make_render_gateway(app, host, access_key):
                     raise ValueError()
             except (ValueError, KeyError, UnicodeError):
                 failures.append(now)
-                return reply(start, '403 Forbidden', b'Access denied')
+                return reply(start, '403 Forbidden', INVALID_KEY, 'text/html; charset=utf-8')
             body = str(int(time.time()) + 3600) + '.' + secrets.token_urlsafe(32)
             value = body + '.' + sign(body)
             return reply(start, '303 See Other', b'', extra=(('Location', '/'), ('Set-Cookie', f'{COOKIE}={value}; Path=/; Max-Age=3600; Secure; HttpOnly; SameSite=Strict')))

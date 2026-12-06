@@ -1,0 +1,53 @@
+"""Real Chromium form submission through local TLS; no production secrets."""
+import secrets, ssl, subprocess, tempfile, threading, sys
+from pathlib import Path
+from wsgiref.simple_server import make_server, WSGIRequestHandler
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"src"))
+from rcs.render_gateway import make_render_gateway
+from rcs.demo_api import make_app, make_credentials, DEMO_USERNAMES
+from playwright.sync_api import sync_playwright, expect
+HOST="rcs-test.onrender.com"
+key=secrets.token_urlsafe(32)
+passwords={n:secrets.token_urlsafe(32) for n in DEMO_USERNAMES.values()}
+_,identities=make_credentials()
+gateway=make_render_gateway(make_app(identities,private_preview_passwords=passwords),HOST,key)
+observed=[]
+class Ingress(WSGIRequestHandler):
+    def log_message(self,*args):pass
+    def get_environ(self):
+        env=super().get_environ()
+        local="127.0.0.1:"+str(self.server.server_port)
+        if env.get("HTTP_HOST")==local:env["HTTP_HOST"]=HOST
+        if env.get("HTTP_ORIGIN")=="https://"+local:env["HTTP_ORIGIN"]="https://"+HOST
+        env["HTTP_X_FORWARDED_PROTO"]="https"
+        if env.get("PATH_INFO")=="/preview/access":observed.append(env.get("HTTP_ORIGIN"))
+        return env
+with tempfile.TemporaryDirectory() as tmp:
+    cert=Path(tmp)/"cert.pem"; priv=Path(tmp)/"key.pem"
+    subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN=127.0.0.1","-keyout",str(priv),"-out",str(cert)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+    ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);ctx.load_cert_chain(cert,priv)
+    with make_server("127.0.0.1",0,gateway,handler_class=Ingress) as server:
+        server.socket=ctx.wrap_socket(server.socket,server_side=True)
+        t=threading.Thread(target=server.serve_forever,daemon=True);t.start()
+        url="https://127.0.0.1:"+str(server.server_port)
+        try:
+            with sync_playwright() as pw:
+                browser=pw.chromium.launch()
+                page=browser.new_page(ignore_https_errors=True)
+                page.goto(url+"/?utm_source=chatgpt.com")
+                expect(page.locator("h1")).to_have_text("Bienvenue sur RoboCare Sentinel")
+                assert page.url==url+"/"
+                assert page.locator(".card").evaluate("el=>getComputedStyle(el).borderRadius")=="20px"
+                page.locator("#key").fill("incorrect")
+                page.get_by_role("button",name="Ouvrir la plateforme").click()
+                expect(page.get_by_role("alert")).to_contain_text("Clé non reconnue")
+                page.locator("#key").fill(key)
+                page.get_by_role("button",name="Ouvrir la plateforme").click()
+                expect(page.locator("#password-form")).to_be_visible(timeout=15000)
+                assert observed==["https://"+HOST,"https://"+HOST],observed
+                cookie=next(c for c in page.context.cookies() if c["name"]=="rcs_preview_gate")
+                assert cookie["secure"] and cookie["httpOnly"] and cookie["sameSite"]=="Strict"
+                assert page.request.get(url+"/api/accounts").status==401
+                browser.close()
+            print("PASS: native Chromium form, tracking redirect, invalid key, style CSP, private login, cookie and anonymous API denial")
+        finally:server.shutdown();t.join(timeout=3)
