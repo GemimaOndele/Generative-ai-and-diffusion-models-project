@@ -239,6 +239,13 @@ def make_handler(settings: Settings):
                 body = json.loads(self.rfile.read(int(length)).decode("utf-8"))
                 if not isinstance(body, dict):
                     raise ValueError("invalid_body")
+                allowed_fields = {"case_id", "prompt", "category"}
+                if set(body) - allowed_fields:
+                    self._send(400, {"error": "unexpected_fields"})
+                    return
+                if not {"case_id", "prompt"} <= set(body):
+                    self._send(400, {"error": "missing_required_fields"})
+                    return
                 result = generate(
                     settings,
                     case_id=body.get("case_id", ""),
