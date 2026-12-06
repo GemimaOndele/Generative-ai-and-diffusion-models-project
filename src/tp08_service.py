@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 import uuid
 from dataclasses import dataclass
@@ -59,6 +60,7 @@ class Settings:
     backend_url: str
     enabled: bool
     data_authorized: bool
+    expected_digest: str = ""
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -68,6 +70,7 @@ class Settings:
             backend_url=os.getenv("TP08_BACKEND_URL", "http://127.0.0.1:11434").rstrip("/"),
             enabled=os.getenv("TP08_ENABLE_INFERENCE", "0") == "1",
             data_authorized=os.getenv("TP08_DATA_AUTHORIZED", "0") == "1",
+            expected_digest=os.getenv("TP08_MODEL_DIGEST", "").strip(),
         )
 
     def validate(self) -> str | None:
@@ -81,6 +84,8 @@ class Settings:
             return "inference_disabled"
         if not self.data_authorized:
             return "data_transfer_not_authorized"
+        if not re.fullmatch(r"(?:sha256:)?[0-9a-f]{64}", self.expected_digest):
+            return "expected_model_digest_required"
         return None
 
 
@@ -108,10 +113,16 @@ def readiness(settings: Settings) -> tuple[bool, str]:
     models = payload.get("models", [])
     if not isinstance(models, list):
         return False, "backend_unavailable_or_invalid"
-    available = {name for item in models if isinstance(item, dict)
-                 for name in [item.get("name") or item.get("model")] if isinstance(name, str)}
-    if settings.model not in available:
+    matches = [item for item in models if isinstance(item, dict) and (item.get("name") or item.get("model")) == settings.model]
+    if not matches:
         return False, "configured_model_not_loaded"
+    if len(matches) != 1:
+        return False, "ambiguous_model_catalogue"
+    digest = matches[0].get("digest")
+    if not isinstance(digest, str) or not re.fullmatch(r"(?:sha256:)?[0-9a-f]{64}", digest):
+        return False, "model_digest_missing_or_invalid"
+    if digest.removeprefix("sha256:") != settings.expected_digest.removeprefix("sha256:"):
+        return False, "model_digest_mismatch"
     return True, "ready"
 
 
@@ -132,6 +143,9 @@ def generate(settings: Settings, *, case_id: str, prompt: str, category: str = "
     # A caller cannot declare arbitrary private content "usual" to bypass policy.
     if case_id != SMOKE_CASE or prompt != SMOKE_PROMPT:
         raise PermissionError("only_approved_synthetic_fixture")
+    ready, reason = readiness(settings)
+    if not ready:
+        raise PermissionError(reason)
     started = time.perf_counter()
     result = _request_json(
         f"{local_base_url(settings.backend_url)}/api/generate",
@@ -145,12 +159,18 @@ def generate(settings: Settings, *, case_id: str, prompt: str, category: str = "
     actual_model = result.get("model")
     if not isinstance(answer, str) or not answer.strip() or actual_model != settings.model:
         raise ValueError("inference_result_missing_or_model_mismatch")
+    if result.get("done") is not True or type(result.get("eval_count")) is not int or not 1 <= result["eval_count"] <= MAX_OUTPUT_TOKENS:
+        raise ValueError("inference_incomplete_or_token_count_invalid")
+    ready, reason = readiness(settings)
+    if not ready:
+        raise PermissionError(reason)
     return {
         "status": "ok",
         "case_id": case_id,
         "answer": answer,
         "model": actual_model,
         "version": settings.version,
+        "model_digest": "sha256:" + settings.expected_digest.removeprefix("sha256:"),
         "provider": "ollama-local",
         "latency_ms": latency_ms,
         "trace_id": trace_id,

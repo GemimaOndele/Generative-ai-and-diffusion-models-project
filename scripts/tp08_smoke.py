@@ -74,6 +74,9 @@ def main() -> int:
             status == 200 and result.get("status") == "ok"
             and isinstance(answer, str) and bool(answer.strip())
             and bool(result.get("model")) and bool(result.get("version"))
+            and isinstance(result.get("model_digest"), str)
+            and result["model_digest"].startswith("sha256:")
+            and len(result["model_digest"]) == 71
             and bool(result.get("trace_id")) and result.get("call_count") == 1
         )
         evidence["inference"] = {
@@ -82,6 +85,7 @@ def main() -> int:
             "http_status": status,
             "model": result.get("model"),
             "version": result.get("version"),
+            "model_digest": result.get("model_digest"),
             "provider": result.get("provider"),
             "latency_ms": result.get("latency_ms", elapsed),
             "trace_id": result.get("trace_id"),

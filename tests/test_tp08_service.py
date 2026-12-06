@@ -11,7 +11,7 @@ from src.tp08_service import (Settings, generate, readiness, make_handler,
 
 class TP08ServiceTests(unittest.TestCase):
     def settings(self, **overrides):
-        values = dict(model="qwen2.5:3b", version="qwen2.5:3b-local", backend_url="http://127.0.0.1:11434", enabled=True, data_authorized=True)
+        values = dict(model="qwen2.5:3b", version="qwen2.5:3b-local", backend_url="http://127.0.0.1:11434", enabled=True, data_authorized=True, expected_digest="a"*64)
         values.update(overrides)
         return Settings(**values)
 
@@ -27,27 +27,62 @@ class TP08ServiceTests(unittest.TestCase):
         request.return_value = {"models": [{"name": "other:latest"}]}
         self.assertEqual(readiness(self.settings()), (False, "configured_model_not_loaded"))
         request.return_value = {"models": [{"name": "qwen2.5:3b"}]}
+        self.assertEqual(readiness(self.settings()), (False, "model_digest_missing_or_invalid"))
+        request.return_value = {"models": [{"name": "qwen2.5:3b", "digest": "b"*64}]}
+        self.assertEqual(readiness(self.settings()), (False, "model_digest_mismatch"))
+        request.return_value = {"models": [{"name": "qwen2.5:3b", "digest": "sha256:"+"a"*64}]}
         self.assertEqual(readiness(self.settings()), (True, "ready"))
 
     @patch("src.tp08_service._request_json")
     def test_generate_returns_trace_without_prompt(self, request):
-        request.return_value = {"model": "qwen2.5:3b", "response": "test local", "prompt_eval_count": 12, "eval_count": 3}
+        catalogue = {"models": [{"name": "qwen2.5:3b", "digest": "a"*64}]}
+        request.side_effect = [catalogue, {"model": "qwen2.5:3b", "response": "test local", "prompt_eval_count": 12, "eval_count": 3, "done": True}, catalogue]
         result = generate(self.settings(), case_id=SMOKE_CASE, prompt=SMOKE_PROMPT)
         self.assertEqual(result["status"], "ok")
         self.assertEqual(result["model"], "qwen2.5:3b")
         self.assertTrue(result["trace_id"])
         self.assertNotIn("prompt", result)
         self.assertNotIn(SMOKE_PROMPT, json.dumps(result))
-        self.assertEqual(request.call_args.kwargs["payload"]["options"]["num_predict"], MAX_OUTPUT_TOKENS)
+        self.assertEqual(request.call_args_list[1].kwargs["payload"]["options"]["num_predict"], MAX_OUTPUT_TOKENS)
+        self.assertEqual(result["model_digest"], "sha256:"+"a"*64)
+        self.assertEqual(request.call_count, 3)
 
     def test_sensitive_category_is_blocked_before_backend(self):
         with self.assertRaises(PermissionError):
             generate(self.settings(), case_id="SMOKE-2", prompt="private", category="sensitive")
 
     def test_model_mismatch_is_not_accepted(self):
-        with patch("src.tp08_service._request_json", return_value={"model": "other", "response": "answer"}):
+        catalogue = {"models": [{"name": "qwen2.5:3b", "digest": "a"*64}]}
+        with patch("src.tp08_service._request_json", side_effect=[catalogue, {"model": "other", "response": "answer"}]):
             with self.assertRaises(ValueError):
                 generate(self.settings(), case_id=SMOKE_CASE, prompt=SMOKE_PROMPT)
+
+    def test_expected_digest_required(self):
+        for digest in ("", "latest", "a"*63, "g"*64):
+            with self.subTest(digest=digest):
+                self.assertEqual(self.settings(expected_digest=digest).validate(), "expected_model_digest_required")
+
+    @patch("src.tp08_service._request_json")
+    def test_mismatch_refuses_before_generation(self, request):
+        request.return_value = {"models": [{"name": "qwen2.5:3b", "digest": "b"*64}]}
+        with self.assertRaises(PermissionError):
+            generate(self.settings(), case_id=SMOKE_CASE, prompt=SMOKE_PROMPT)
+        self.assertEqual(request.call_count, 1)
+
+    @patch("src.tp08_service._request_json")
+    def test_incomplete_or_overbudget_response_refused(self, request):
+        catalogue = {"models": [{"name": "qwen2.5:3b", "digest": "a"*64}]}
+        for done, count in ((False, 1), (True, 0), (True, 65), (True, True), (True, None)):
+            with self.subTest(done=done,count=count):
+                request.side_effect = [catalogue, {"model": "qwen2.5:3b", "response": "answer", "done": done, "eval_count": count}]
+                with self.assertRaises(ValueError):
+                    generate(self.settings(), case_id=SMOKE_CASE, prompt=SMOKE_PROMPT)
+
+    @patch("src.tp08_service._request_json")
+    def test_digest_change_after_generation_refused(self, request):
+        request.side_effect = [{"models": [{"name": "qwen2.5:3b", "digest": "a"*64}]}, {"model": "qwen2.5:3b", "response": "answer", "done": True, "eval_count": 1}, {"models": [{"name": "qwen2.5:3b", "digest": "b"*64}]}]
+        with self.assertRaises(PermissionError):
+            generate(self.settings(), case_id=SMOKE_CASE, prompt=SMOKE_PROMPT)
 
     def test_handler_factory_is_bound_to_settings(self):
         handler = make_handler(self.settings())

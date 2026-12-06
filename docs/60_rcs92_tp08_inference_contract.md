@@ -17,6 +17,7 @@
 ```bash
 export TP08_MODEL='nom:tag-exact'
 export TP08_MODEL_VERSION='checkpoint-ou-version-verifiee'
+export TP08_MODEL_DIGEST='<empreinte SHA-256 du manifeste Ollama, ratifiée>'
 export TP08_BACKEND_URL='http://127.0.0.1:11434'
 export TP08_ENABLE_INFERENCE='1'
 export TP08_DATA_AUTHORIZED='1'  # seulement après validation RCS-91 / droits
@@ -53,3 +54,7 @@ Sans `--allow-live`, le smoke ne fait aucune génération. Si le service est abs
 ## Revue et renforcement du 05/12/2026
 
 Le [run 47529764416](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47529764416) au SHA `409baf9dc6043c4f3cd547457816fd6d2d082021` a validé le contrat logiciel, la compilation et un vrai test HTTP de l'API désactivée : health 200, readiness 503, inférence non tentée, NO-GO technique. Des tests vérifient également les origines trompeuses, les redirections/proxys désactivés, les catégories et contenus non autorisés, les catalogues mal formés, et le rejet de Host/Origin étrangers. Cela n'est pas une inférence réelle ni une validation de sécurité de production. RCS-91 et la preuve sur modèle autorisé restent requis.
+
+## Contrôle d'identité du modèle — complément de coordination 06/12
+
+L'activation exige désormais `TP08_MODEL_DIGEST` (64 caractères hexadécimaux, préfixe `sha256:` facultatif). La readiness vérifie un unique modèle nommé exactement comme prévu et le digest de manifeste déclaré par `/api/tags`. La génération vérifie ce catalogue avant et après l'appel, exige `done: true` et un nombre de tokens générés entier entre 1 et 64, et ne renvoie le digest que si ces contrôles passent. Le smoke conserve le digest, pas le texte de la réponse. Il s'agit d'une vérification de cohérence déclarative du backend local, non d'une attestation cryptographique de la mémoire GPU/CPU ni d'une preuve de chargement des poids ; un backend compromis ou une course de changement/restauration du tag demeure possible. La version libre reste documentaire. Les essais HTTP du SHA c2a93e5 restent des preuves historiques de cet ancien contrat, et ne valident pas ce nouveau contrôle. RCS-91, la ratification du modèle et la recette Ollama autorisée restent exigées ; aucun appel payant activé, brouillon conservé.
