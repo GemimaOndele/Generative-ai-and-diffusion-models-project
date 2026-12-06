@@ -8,7 +8,7 @@ on:
       - 'docs/60_rcs92_tp08_inference_contract.md'
       - '.github/workflows/rcs92-tp08.yml'
   push:
-    branches: [main]
+    branches: [dev/genai-diffusion-llm]
     paths:
       - 'src/tp08_service.py'
       - 'scripts/tp08_smoke.py'
