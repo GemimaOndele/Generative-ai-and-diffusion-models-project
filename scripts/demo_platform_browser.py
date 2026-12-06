@@ -110,6 +110,14 @@ def run():
                     page.locator("#av-model").fill("ND")
                     page.locator("#av-clear").click()
                     expect(page.locator("#av-brand")).to_have_value("")
+                    expect(page.locator("#equipment-monitor-select option")).to_have_count(8)
+                    expect(page.locator("#equipment-monitor-time")).to_contain_text("aller-retour HTTP mesuré")
+                    page.locator("#equipment-monitor-select").select_option("SIM-005")
+                    for _ in range(7):
+                        page.get_by_role("button",name="Point suivant",exact=True).click()
+                        page.wait_for_timeout(200)
+                    expect(page.locator("#equipment-monitor-status")).to_contain_text("Gris",timeout=10000)
+                    expect(page.locator("#equipment-monitor-time")).to_contain_text("latence capteur réelle : ND")
                     expect(page.locator("#biomedical-library .biomedical-video-card")).to_have_count(4)
                     for ident,width in [("CT-VID-01",640),("MRI-PHANTOM-01",270)]:
                         v=page.locator(f"video[data-video-id={ident}]")
@@ -223,7 +231,7 @@ def run():
                     assert not errors, "browser errors"
                     assert store.event_count()==8
                     browser.close()
-                report={"scope":"synthetic_local_browser_recipe","result":"PASS","screenshots":sorted(p.name for p in output.glob("*.png")),"workflow_events":8,"server_sessions":True,"password_login":True,"mimii_audio_verified":True,"audio_gain_toggle":True,"biomedical_video_cards":4,"bundled_video_playback":True,"av_review_form":True,"av_candidate_loaded":bool(os.environ.get("RCS_AV_FILE")),"invitation_registration":True,"role_navigation":True,"ai4i_csv_verified":csv_path.is_file(),"multimodal_objects":4,"server_account_suspension":True,"multimodal_corruption_refused":True,"multimodal_mobile_no_horizontal_overflow":True,"browser":"Chromium","limitations":"Automated browser recipe, not independent human UX validation; no LLM, no medical system."}
+                report={"scope":"synthetic_local_browser_recipe","result":"PASS","screenshots":sorted(p.name for p in output.glob("*.png")),"workflow_events":8,"server_sessions":True,"password_login":True,"mimii_audio_verified":True,"audio_gain_toggle":True,"biomedical_video_cards":4,"bundled_video_playback":True,"equipment_replay_role_scope":True,"av_review_form":True,"av_candidate_loaded":bool(os.environ.get("RCS_AV_FILE")),"invitation_registration":True,"role_navigation":True,"ai4i_csv_verified":csv_path.is_file(),"multimodal_objects":4,"server_account_suspension":True,"multimodal_corruption_refused":True,"multimodal_mobile_no_horizontal_overflow":True,"browser":"Chromium","limitations":"Automated browser recipe, not independent human UX validation; no LLM, no medical system."}
                 (output/"report.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
                 print(json.dumps(report))
             finally:
