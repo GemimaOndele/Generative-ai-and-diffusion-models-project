@@ -117,7 +117,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
     def app(env, start_response):
         started = time.perf_counter()
         request_id = str(uuid4())
-        def reply(code, body, content_type="application/json; charset=utf-8"):
+        def reply(code, body, content_type="application/json; charset=utf-8", extra_headers=()):
             if (env.get("HTTP_HOST") in {"127.0.0.1:8765","localhost:8765"}
                     and env.get("REMOTE_ADDR") in {"127.0.0.1","::1"}
                     and env.get("HTTP_ORIGIN") in (None,"http://127.0.0.1:8765","http://localhost:8765")):
@@ -128,7 +128,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             start_response(code, [("Content-Type", content_type), ("Content-Length", str(len(payload))),
                 ("X-Request-ID",request_id), ("Cache-Control","no-store"), ("X-Content-Type-Options","nosniff"),
                 ("Referrer-Policy","no-referrer"), ("X-Frame-Options","DENY"),
-                ("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; media-src 'self' blob: https://upload.wikimedia.org; frame-src https://www.youtube-nocookie.com; form-action 'none'; frame-ancestors 'none'")])
+                ("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; media-src 'self' blob: https://upload.wikimedia.org; frame-src https://www.youtube-nocookie.com; form-action 'none'; frame-ancestors 'none'")] + list(extra_headers))
             return [payload]
         host = env.get("HTTP_HOST","")
         if host not in {"127.0.0.1:8765","localhost:8765"}:
@@ -161,7 +161,22 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                     raise ValueError("integrity")
             except (OSError,ValueError):
                 return reply("503 Service Unavailable",{"error":"approved_media_unavailable"})
-            return reply("200 OK",payload,"video/webm")
+            # Single bounded byte range for browser seeking. Verify the complete file first.
+            headers = [("Accept-Ranges", "bytes")]
+            range_header = env.get("HTTP_RANGE")
+            if range_header:
+                match = re.fullmatch(r"bytes=(\d{0,12})-(\d{0,12})", range_header)
+                if match and (match[1] or match[2]):
+                    if match[1]:
+                        lo = int(match[1]); hi = min(int(match[2]), size-1) if match[2] else size-1
+                    else:
+                        lo = max(0, size-int(match[2])); hi = size-1
+                    if 0 <= lo <= hi < size:
+                        return reply("206 Partial Content", payload[lo:hi+1], "video/webm",
+                                     headers+[("Content-Range", f"bytes {lo}-{hi}/{size}")])
+                return reply("416 Range Not Satisfiable", b"", "video/webm",
+                             headers+[("Content-Range", f"bytes */{size}")])
+            return reply("200 OK",payload,"video/webm",headers)
         if method == "GET" and path in {"/","/demo.js","/demo.css","/media_helpers.js","/equipment_ui.js"}:
             filename, ctype = {"/":(UI,"text/html"),"/demo.js":(UI.with_name("demo_roles.js"),"application/javascript"),"/demo.css":(UI.with_name("demo_roles.css"),"text/css"),"/media_helpers.js":(UI.with_name("media_helpers.js"),"application/javascript"),"/equipment_ui.js":(UI.with_name("equipment_ui.js"),"application/javascript")}[path]
             content=filename.read_bytes()

@@ -194,6 +194,19 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.advance(Role.FINANCE,"financial_approve",r)[0],403)
         for role,action in [(Role.MANAGER,"propose"),(Role.FINANCE,"financial_approve"),(Role.PROCUREMENT,"request_quote"),(Role.SUPPLIER,"submit")]:
             self.assertEqual(self.advance(role,action,r)[0],200)
+    def test_bundled_video_ranges(self):
+        path="/media/MRI-PHANTOM-01.webm"
+        code, raw=self.call(path)
+        self.assertEqual(code,200)
+        self.assertEqual(len(raw),263624)
+        for header, expected in [("bytes=0-63",raw[:64]),("bytes=100-",raw[100:]),("bytes=-32",raw[-32:]),("bytes=263620-999999",raw[-4:])]:
+            with self.subTest(header=header):
+                self.assertEqual(self.call(path,HTTP_RANGE=header),(206,expected))
+        for header in ("bytes=999999-","bytes=20-10","bytes=-0","bytes=0-3,5-9","invalid"):
+            with self.subTest(header=header):
+                self.assertEqual(self.call(path,HTTP_RANGE=header),(416,b""))
+        self.assertEqual(self.call(path,HTTP_HOST="evil.example",HTTP_RANGE="bytes=0-31")[0],403)
+
     def test_verified_audio_access(self):
         self.assertEqual(self.call("/api/audio")[0],401)
         self.assertEqual(self.call("/api/audio",Role.SUPPLIER)[0],403)

@@ -28,7 +28,7 @@ def run():
             thread.start()
             try:
                 with sync_playwright() as pw:
-                    browser=pw.chromium.launch(headless=True)
+                    browser=pw.chromium.launch(headless=True, executable_path=os.environ.get("RCS_CHROMIUM_PATH") or None)
                     page=browser.new_page(viewport={"width":1440,"height":1000},device_scale_factor=1)
                     page.goto("http://127.0.0.1:8765/")
                     errors=[]
@@ -125,6 +125,9 @@ def run():
                         v.evaluate("(v)=>{v.muted=true;return v.play()}")
                         expect(v).to_have_js_property("paused",False)
                         v.evaluate("(v)=>v.pause()")
+                        v.evaluate("(v)=>{v.currentTime=v.duration/2}")
+                        expect(v).to_have_js_property("seeking",False,timeout=15000)
+                        assert v.evaluate("v=>Math.abs(v.currentTime-v.duration/2)<0.2")
                     expect(page.locator("#biomedical-library iframe")).to_have_count(0)
                     page.locator("#real-audio").click()
                     expect(page.locator("#audio-list audio")).to_have_count(2)
@@ -133,6 +136,7 @@ def run():
                     gains=page.get_by_label("Niveau d’écoute",exact=True)
                     expect(gains).to_have_count(2)
                     expect(gains.first).to_have_value("boost")
+                    expect(page.locator("#audio-list audio").first).to_have_js_property("volume",0.6)
                     gains.first.select_option("original")
                     expect(page.locator("#audio-list audio").first).to_have_js_property("duration",10,timeout=15000)
                     gains.first.select_option("boost")

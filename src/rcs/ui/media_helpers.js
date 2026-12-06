@@ -4,15 +4,15 @@ function audibleWav(bytes,amplified){
  const v=new DataView(copy.buffer,copy.byteOffset,copy.byteLength);
  if(copy.length!==320044||v.getUint32(0)!==0x52494646||v.getUint32(36)!==0x64617461||v.getUint32(40,true)!==320000)throw Error("WAV non conforme");
  // Same fixed gain for both recordings, bounded by full scale. Original bytes and scientific statistics untouched.
- for(let i=44;i<copy.length;i+=2){v.setInt16(i,Math.max(-32768,Math.min(32767,12*v.getInt16(i,true))),true)}
+ for(let i=44;i<copy.length;i+=2){v.setInt16(i,Math.max(-32768,Math.min(32767,20*v.getInt16(i,true))),true)}
  return copy;
 }
 function audiblePlayer(player,bytes,urls){
  const label=document.createElement("label"),select=document.createElement("select");
  label.textContent="Niveau d’écoute : ";select.setAttribute("aria-label","Niveau d’écoute");
- for(const [value,title] of [["boost","Amplifié ×12 (+21,6 dB)"],["original","Original (niveau source)"]]){const opt=document.createElement("option");opt.value=value;opt.textContent=title;select.append(opt)}
+ for(const [value,title] of [["boost","Amplifié ×20 (+26,0 dB)"],["original","Original (niveau source)"]]){const opt=document.createElement("option");opt.value=value;opt.textContent=title;select.append(opt)}
  let url;
- function setSource(){player.pause();if(url){URL.revokeObjectURL(url);const i=urls.indexOf(url);if(i>=0)urls.splice(i,1)}url=URL.createObjectURL(new Blob([audibleWav(bytes,select.value==="boost")],{type:"audio/wav"}));urls.push(url);player.src=url;player.volume=0.35;}
+ function setSource(){player.pause();if(url){URL.revokeObjectURL(url);const i=urls.indexOf(url);if(i>=0)urls.splice(i,1)}url=URL.createObjectURL(new Blob([audibleWav(bytes,select.value==="boost")],{type:"audio/wav"}));urls.push(url);player.src=url;player.volume=0.60;}
  select.addEventListener("change",setSource);setSource();label.append(select);return label;
 }
 const biomedicalVideos=[
