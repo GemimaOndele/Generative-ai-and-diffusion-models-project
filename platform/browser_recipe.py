@@ -106,7 +106,10 @@ async def main():
         await page.get_by_role("button",name="Retirer la vidéo").click()
         assert await page.locator("#av-brand").input_value()==""
         await page.get_by_role("button",name="Charger les enregistrements MIMII").click()
-        await page.wait_for_function("document.querySelectorAll('.real-audio-list audio').length === 2 && Array.from(document.querySelectorAll('.real-audio-list audio')).every(a=>a.readyState>=1 && Math.abs(a.duration-10)<0.01)")
+        players=page.locator(".real-audio-list audio")
+        await expect(players).to_have_count(2)
+        for player in await players.all():
+            await expect(player).to_have_js_property("duration",10,timeout=15000)
         assert await page.get_by_label("Niveau d’écoute",exact=True).count()==2
         gain=page.get_by_label("Niveau d’écoute",exact=True).first
         assert await gain.input_value()=="boost"
