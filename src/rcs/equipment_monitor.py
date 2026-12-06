@@ -1,0 +1,61 @@
+"""Read-only, bounded replay of synthetic equipment monitoring. No live sensors."""
+from datetime import datetime,timezone,timedelta
+from collections import Counter
+import math
+import time
+from .access_policy import Role
+
+DEVICES=(
+ ("SIM-001","Respirateur","Réanimation",(24,30,34,41,52,61,73,82)),
+ ("SIM-002","Incubateur","Néonatologie",(20,23,25,24,28,30,34,31)),
+ ("SIM-003","Échographe","Maternité",(14,21,22,25,31,37,43,48)),
+ ("SIM-004","IRM","Radiologie",(20,23,25,31,41,48,53,60)),
+ ("SIM-005","Scanner","Radiologie",(20,21,24,23,None,None,None,None)),
+ ("SIM-006","Pompe à perfusion","Réanimation",(19,22,31,35,43,58,75,88)),
+ ("SIM-007","Moniteur multiparamétrique","Réanimation",(22,25,28,26,29,30,31,32)),
+ ("SIM-008","Équipement de laboratoire","Laboratoire",(23,26,29,33,40,44,55,59)),
+)
+ROLE_FOCUS={
+ Role.ADMIN:"Supervision globale et administration (lecture transverse)",
+ Role.MANAGER:"Pilotage du parc et validation technique",
+ Role.TECHNICIAN:"Surveillance, anomalies et interventions",
+ Role.CLINICAL:"Équipements de radiologie et signalement",
+ Role.OPERATOR:"Équipements de radiologie et signalement",
+ Role.MIDWIFE:"Équipements de maternité et néonatologie",
+ Role.FINANCE:"Budgets et décisions financières",
+ Role.PROCUREMENT:"Remplacements et demandes de devis",
+ Role.SUPPLIER:"Devis attribués uniquement",
+}
+TECHNICAL={Role.ADMIN,Role.MANAGER,Role.TECHNICIAN}
+MEDIA={
+ "SIM-004":[{"id":"MRI-PHANTOM-01","type":"video_audio","nature":"documentaire réel, fantôme hors scanner","path":"/media/MRI-PHANTOM-01.webm","source":"https://commons.wikimedia.org/wiki/File:Motion_Phantom_in_Head_Coil_of_MR_Scanner.ogv","license":"CC BY-SA 3.0","brand":None}],
+ "SIM-005":[{"id":"CT-VID-01","type":"video","nature":"documentaire réel, vidéo sans audio","path":"/media/CT-VID-01.webm","source":"https://commons.wikimedia.org/wiki/File:CT-Rotation.ogv","license":"CC BY-SA 3.0","brand":None}],
+}
+def visible(principal):
+    if not principal.active or principal.organisation!="DEMO" or "RAD" not in principal.services:
+        return ()
+    if principal.role in TECHNICAL:
+        return DEVICES
+    if principal.role in (Role.CLINICAL,Role.OPERATOR):
+        return tuple(d for d in DEVICES if d[2]=="Radiologie")
+    if principal.role==Role.MIDWIFE:
+        return tuple(d for d in DEVICES if d[2] in ("Maternité","Néonatologie"))
+    return ()
+def status(v):
+    return "gray" if v is None else "red" if v>=75 else "orange" if v>=40 else "green"
+def replay(principal,step,now=None):
+    if type(step) is not int or not 0<=step<8:
+        raise ValueError("invalid step")
+    start=time.perf_counter()
+    now=now or datetime.now(timezone.utc)
+    rows=[]
+    for j,(ident,family,service,sequence) in enumerate(visible(principal)):
+        events=[]
+        for i,v in enumerate(sequence[:step+1]):
+            received=now-timedelta(seconds=(step-i)*2)
+            lag=80+j*17+i*11
+            sent=received-timedelta(milliseconds=lag)
+            events.append({"sequence":i,"event_utc":sent.isoformat(),"received_utc":received.isoformat() if v is not None else None,"simulated_latency_ms":lag if v is not None else None,"value":v,"status":status(v),"log":"fixture reçue" if v is not None else "fixture absente"})
+        last=events[-1]
+        rows.append({"id":ident,"family":family,"service":service,"status":last["status"],"value":last["value"],"events":events,"documentary_media":MEDIA.get(ident,[]) if principal.role in TECHNICAL else [],"real_sensor_status":"ND","real_sensor_latency_ms":None,"real_sensor_age_seconds":None})
+    return {"scope":"synthetic_replay_not_live","role":principal.role.value,"focus":ROLE_FOCUS[principal.role],"step":step,"snapshot_utc":now.isoformat(),"devices":rows,"counts":dict(Counter(r["status"] for r in rows)),"server_processing_ms":round((time.perf_counter()-start)*1000,3),"real_sensor_latency_ms":None,"real_sensor_freshness":"ND","limitations":"Horodatages de rejeu et délais simulés. Pas de capteur réel, de diagnostic ni de commande."}
