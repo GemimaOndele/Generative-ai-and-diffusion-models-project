@@ -54,7 +54,23 @@ ROLE_ACTIONS = {
     Role.SUPPLIER: {("quote", "view"), ("quote", "submit")},
     Role.ADMIN: {("identity", "manage"), ("configuration", "manage")},
 }
+ROLE_ACTIONS[Role.OPERATOR].add(('incoming', 'triage'))
+ROLE_ACTIONS[Role.TECHNICIAN].add(('intervention', 'recommend_replacement'))
+ROLE_ACTIONS[Role.PROCUREMENT].add(('quote', 'order'))
+ROLE_ACTIONS[Role.SUPPLIER].add(('purchase', 'ship'))
+ROLE_ACTIONS[Role.PROCUREMENT].add(('purchase', 'receive'))
+for role in (Role.CLINICAL, Role.MIDWIFE, Role.OPERATOR):
+    ROLE_ACTIONS[role].update({("incoming", "view"), ("incoming", "create")})
+for role in (Role.PROCUREMENT, Role.SUPPLIER):
+    ROLE_ACTIONS[role].add(("purchase", "view"))
+
 STATE_RULES = {
+    ('incoming', 'triage'): {'awaiting_triage'},
+    ('intervention', 'recommend_replacement'): {'technically_validated'},
+    ('quote', 'order'): {'submitted'},
+    ('purchase', 'ship'): {'ordered'},
+    ('purchase', 'receive'): {'shipped'},
+
     ("incident", "qualify"): {"reported"},
     ("incident", "validate"): {"qualified"},
     ("intervention", "record"): {"technically_validated"},

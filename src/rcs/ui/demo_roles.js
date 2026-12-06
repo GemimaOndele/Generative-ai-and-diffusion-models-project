@@ -7,7 +7,7 @@ function clearAudio(){for(const url of audioUrls)URL.revokeObjectURL(url);audioU
 const el = id => document.getElementById(id);
 const roleNames = {clinical_staff:"Médecin",operator:"Manipulateur",midwife:"Sage-femme",biomedical_technician:"Technicien biomédical",biomedical_manager:"Responsable biomédical",finance:"Finance",procurement:"Achats",supplier:"Fournisseur",it_admin:"Administrateur IT"};
 const roleDescriptions={clinical_staff:'Consulte les équipements et signale les incidents.',operator:'Signale les anomalies observées.',midwife:'Signale les incidents de son périmètre.',biomedical_technician:'Qualifie les incidents et consigne les interventions.',biomedical_manager:'Supervise le parc et valide techniquement les dossiers.',finance:'Valide les propositions financières.',procurement:'Gère les demandes de devis.',supplier:'Répond aux devis attribués.',it_admin:'Administre les comptes, sessions et paramètres, sans validation métier.'};
-const actions = {report:"Signaler",qualify:"Qualifier",validate:"Valider techniquement",record:"Enregistrer l'intervention",propose:"Approuver la proposition technique",financial_approve:"Valider le budget",request_quote:"Demander un devis",submit:"Soumettre le devis"};
+const actions = {triage:"Transmettre au technicien",recommend_replacement:"Recommander le remplacement",order:"Commander (simulation)",ship:"Expédier (simulation)",receive:"Confirmer la réception",report:"Signaler",qualify:"Qualifier",validate:"Valider techniquement",record:"Enregistrer l'intervention",propose:"Approuver la proposition technique",financial_approve:"Valider le budget",request_quote:"Demander un devis",submit:"Soumettre le devis"};
 async function request(path, data, session=token, method=null) {
   const options={headers:{Authorization:"Bearer "+session},cache:"no-store"};
   if(method)options.method=method;
@@ -41,6 +41,22 @@ function clearSession(){
   generation++;el("workspace").hidden=true;el("role-description").textContent="";el("registered-list").replaceChildren();el("account-requests").replaceChildren();el("invite-code").value="";el("invite-output").hidden=true;el("invite-status").textContent="";el("invitation").value="";el("new-credential").value="";el("credential-panel").hidden=true;el("registration-status").textContent="";el("account-panel").hidden=true;el("account-list").replaceChildren();el("account-status").textContent="";el("session-metrics").textContent="";el("session-log").textContent="";token="";el("token").value="";el("identity").textContent="Non connecté";
   el("tasks").replaceChildren();el("status").textContent="";el("result").textContent="";el("quality").disabled=true;el("monitor").disabled=true;el("probe").disabled=true;el("metrics").replaceChildren();el("traces").textContent="";el("multimodal").disabled=true;el("lake-status").textContent="Gris — données non consultées";el("lake-metrics").replaceChildren();el("lake-proof").textContent="";el("sources").disabled=true;el("sources-table").replaceChildren();el("ai4i").disabled=true;el("ai4i-metrics").textContent="";el("ai4i-table").replaceChildren();el("ai4i-proof").textContent="";
 }
+el("new-ticket").addEventListener("click", async () => {
+  const g = generation;
+  const button = el("new-ticket");
+  button.disabled = true;
+  try {
+    await request("/api/tickets", {});
+    if (g === generation) {
+      el("status").textContent = "Ticket créé, en attente du tri manipulateur.";
+      await refresh(g);
+    }
+  } catch (error) {
+    if (g === generation) el("status").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
 async function refresh(g){
   const payload=await request("/api/tasks");
   if(g!==generation)return;
@@ -75,6 +91,7 @@ async function openSession(candidate,username,password){
     if(g!==generation)return;
     el("identity").textContent=roleNames[me.role]||me.role;el("profile-avatar").textContent=(username||roleNames[me.role]||"RC").slice(0,2).toUpperCase();el("profile-avatar").hidden=false;
     el("role-description").textContent=roleDescriptions[me.role]||"";
+    el("new-ticket").hidden=!["clinical_staff","operator","midwife"].includes(me.role);
     el("workspace").hidden=false;document.body.classList.add("signed-in");el("login-fields").hidden=true;el("logout").hidden=false;el("session-title").textContent="Votre session";
     el("quality").disabled=!["biomedical_technician","biomedical_manager"].includes(me.role);
     el("monitor").disabled=!["it_admin","biomedical_manager"].includes(me.role);

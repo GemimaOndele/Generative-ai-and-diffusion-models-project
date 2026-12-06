@@ -10,7 +10,7 @@ import sqlite3
 from uuid import uuid4
 
 from .access_policy import Principal, Resource, allowed
-from .demo_workflow import EDGES, Event
+from .demo_workflow import EDGES, Event, new_ticket
 
 
 SCHEMA_VERSION = "rcs-synthetic-workflow-v1"
@@ -64,7 +64,7 @@ class SQLiteDemoWorkflow:
                     if [r[0] for r in versions] != [SCHEMA_VERSION]:
                         raise ValueError("unexpected demo schema")
                     ids = {r[0] for r in db.execute("SELECT resource_id FROM demo_resource")}
-                    if ids != {r[0] for r in FIXTURES}:
+                    if ids - {r[0] for r in FIXTURES} != {item for item in ids if item.startswith('TICKET-')} or not {r[0] for r in FIXTURES} <= ids:
                         raise ValueError("unexpected demo resources")
                 except sqlite3.Error as exc:
                     raise ValueError("not a compatible synthetic workflow database") from exc
@@ -89,6 +89,21 @@ class SQLiteDemoWorkflow:
     def _resource(row):
         return Resource(row["organisation"], row["service"], row["resource_id"],
                         row["kind"], row["state"], row["supplier_identity"])
+
+    def create_ticket(self, principal):
+        resource, event = new_ticket(principal)
+        with self._connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("SELECT COUNT(*) FROM demo_resource").fetchone()[0] >= 102:
+                raise OverflowError("ticket limit")
+            db.execute("INSERT INTO demo_resource VALUES (?,?,?,?,?,?)",
+                       (resource.resource_id, resource.organisation, resource.service,
+                        resource.kind, resource.state, resource.supplier_identity))
+            db.execute("INSERT INTO demo_event VALUES (?,?,?,?,?,?,?)",
+                       (event.trace_id, event.resource_id, event.role, event.action,
+                        event.before, event.after, event.timestamp_utc))
+            db.commit()
+        return event
 
     def advance(self, principal: Principal, resource_id: str, action: str):
         with self._connection() as db:

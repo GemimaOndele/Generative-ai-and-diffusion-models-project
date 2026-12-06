@@ -12,6 +12,12 @@ from .access_policy import Principal, Resource, Role, allowed
 
 # Each edge is a human-approved business transition; no model may call it.
 EDGES = {
+    ('incoming', 'triage', 'awaiting_triage'): ('incident', 'reported'),
+    ('intervention', 'recommend_replacement', 'technically_validated'): ('replacement', 'technical_review'),
+    ('quote', 'order', 'submitted'): ('purchase', 'ordered'),
+    ('purchase', 'ship', 'ordered'): ('purchase', 'shipped'),
+    ('purchase', 'receive', 'shipped'): ('purchase', 'received'),
+
     ("incident", "report", "new"): ("incident", "reported"),
     ("incident", "qualify", "reported"): ("incident", "qualified"),
     ("incident", "validate", "qualified"): ("intervention", "technically_validated"),
@@ -32,6 +38,16 @@ class Event:
     after: str
     timestamp_utc: str
 
+def new_ticket(principal):
+    resource = Resource("DEMO", "RAD", "TICKET-" + uuid4().hex, "incoming",
+                        "awaiting_triage", "DEMO-SUPPLIER")
+    if not allowed(principal, "create", resource):
+        raise PermissionError("operation denied")
+    event = Event(str(uuid4()), resource.resource_id, principal.role.value,
+                  "create", "new", resource.state, datetime.now(timezone.utc).isoformat())
+    return resource, event
+
+
 class DemoWorkflow:
     """Isolated in-memory synthetic data. Not persistent and not a clinical workflow."""
     def __init__(self):
@@ -41,6 +57,15 @@ class DemoWorkflow:
             "DEMO-REPLACEMENT": Resource("DEMO", "RAD", "DEMO-REPLACEMENT", "replacement", "technical_review", "DEMO-SUPPLIER"),
         }
         self._events = []
+
+    def create_ticket(self, principal):
+        with self._lock:
+            resource, event = new_ticket(principal)
+            if len(self._resources) >= 102:
+                raise OverflowError("ticket limit")
+            self._resources[resource.resource_id] = resource
+            self._events.append(event)
+            return event
 
     def advance(self, principal: Principal, resource_id: str, action: str):
         with self._lock:

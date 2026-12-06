@@ -496,6 +496,20 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                         sessions.pop(session_key, None)
                 record_session("suspend", identities[key])
             return reply("200 OK", {"role":role,"active":data["active"],"scope":"synthetic_session_directory"})
+        if method == "POST" and path == "/api/tickets":
+            try:
+                if json_body() != {}:
+                    raise ValueError()
+                event = workflow.create_ticket(principal)
+            except (ValueError, TypeError, UnicodeError):
+                return reply("400 Bad Request", {"error":"invalid_request"})
+            except PermissionError:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            except OverflowError:
+                return reply("409 Conflict", {"error":"ticket_limit"})
+            except (sqlite3.Error, OSError):
+                return reply("503 Service Unavailable", {"error":"workflow_unavailable"})
+            return reply("201 Created", {"event":asdict(event)})
         if method == "GET" and path == "/api/tasks":
             try:
                 return reply("200 OK", {"tasks":workflow.task_view(principal)})

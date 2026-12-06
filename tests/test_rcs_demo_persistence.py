@@ -44,6 +44,28 @@ class PersistentPlatformTests(unittest.TestCase):
                 db.execute("UPDATE demo_event SET role='admin'")
         self.assertEqual(reopened.event_count(),4)
 
+    def test_new_tickets_require_triage_and_complete_purchase(self):
+        ticket = self.store.create_ticket(self.principal(Role.CLINICAL)).resource_id
+        other = self.store.create_ticket(self.principal(Role.MIDWIFE)).resource_id
+        store = SQLiteDemoWorkflow(self.temp.name)
+        with self.assertRaises(PermissionError):
+            store.advance(self.principal(Role.TECHNICIAN), ticket, "qualify")
+        stages = [
+            (Role.OPERATOR, "triage"), (Role.TECHNICIAN, "qualify"),
+            (Role.MANAGER, "validate"), (Role.TECHNICIAN, "recommend_replacement"),
+            (Role.MANAGER, "propose"), (Role.FINANCE, "financial_approve"),
+            (Role.PROCUREMENT, "request_quote"), (Role.SUPPLIER, "submit"),
+            (Role.PROCUREMENT, "order"), (Role.SUPPLIER, "ship"),
+            (Role.PROCUREMENT, "receive"),
+        ]
+        for role, action in stages:
+            event = store.advance(self.principal(role), ticket, action)
+        self.assertEqual(event.after, "received")
+        pending = store.task_view(self.principal(Role.OPERATOR))
+        self.assertEqual(next(row for row in pending if row["resource_id"] == other)["state"],
+                         "awaiting_triage")
+        self.assertEqual(store.event_count(), 13)
+
     def test_parallel_transition_commits_once(self):
         def run():
             try:
