@@ -21,7 +21,7 @@ jobs:
           set -eu
           base="https://gemimaondele.github.io/Generative-ai-and-diffusion-models-project"
           for attempt in $(seq 1 36); do
-            if curl -fsS --max-time 10 "$base/" -o /tmp/rcs-index.html && curl -fsS --max-time 10 "$base/platform/?utm_source=chatgpt.com&v=5" -o /tmp/rcs-platform.html && grep -q 'portal-v5.js' /tmp/rcs-platform.html && curl -fsS --max-time 10 "$base/platform/portal-v5.css" -o /tmp/rcs-style.css && curl -fsS --max-time 15 "$base/platform/portal-v5.js" -o /tmp/rcs-app.js && grep -q 'float-equipment' /tmp/rcs-style.css && grep -q 'RoboCareDemo2026!' /tmp/rcs-app.js; then
+            if curl -fsS --max-time 10 "$base/" -o /tmp/rcs-index.html && curl -fsS --max-time 10 "$base/platform/?utm_source=chatgpt.com&v=6" -o /tmp/rcs-platform.html && grep -q 'portal-v6.js' /tmp/rcs-platform.html && curl -fsS --max-time 10 "$base/platform/portal-v6.css" -o /tmp/rcs-style.css && curl -fsS --max-time 15 "$base/platform/portal-v6.js" -o /tmp/rcs-app.js && grep -q 'float-equipment' /tmp/rcs-style.css && grep -q 'RoboCareDemo2026!' /tmp/rcs-app.js; then
               echo "PASS: public release assets fetched over HTTPS."
               exit 0
             fi
@@ -36,10 +36,13 @@ jobs:
           with sync_playwright() as p:
               browser=p.chromium.launch()
               page=browser.new_page(viewport={"width":1440,"height":960})
+              for route in ("","monitoring/"):
+                  page.goto("https://gemimaondele.github.io/Generative-ai-and-diffusion-models-project/"+route)
+                  page.wait_for_url("**/platform/")
               errors=[]
               page.on("pageerror",lambda e: errors.append(str(e)))
-              page.goto("https://gemimaondele.github.io/Generative-ai-and-diffusion-models-project/platform/?utm_source=chatgpt.com&v=5")
-              expect(page.locator("html")).to_have_attribute("data-portal-ready","v5",timeout=30000)
+              page.goto("https://gemimaondele.github.io/Generative-ai-and-diffusion-models-project/platform/?utm_source=chatgpt.com&v=6")
+              expect(page.locator("html")).to_have_attribute("data-portal-ready","v6",timeout=30000)
               expect(page.locator("#access-screen")).to_have_css("display","grid")
               expect(page.locator("#background-ct svg")).to_have_count(1)
               page.locator("#login-name").fill("admin")

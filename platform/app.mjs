@@ -32,7 +32,7 @@ function syncAccounts(){
  updateLoginDescription();
 }
 function updateLoginDescription(){const a=directory().find(x=>x.id===$("login-account").value);$("login-description").textContent=a?roleDescriptions[a.role]:"Aucun compte disponible."}
-function clearView(){disposeMimii();stop();if(audio){audio.close().catch(()=>{});audio=null}chat=[];page="overview";filter="all";$("view").replaceChildren();$("feedback").textContent=""}
+function clearView(){disposeVideo();disposeMimii();stop();if(audio){audio.close().catch(()=>{});audio=null}chat=[];page="overview";filter="all";$("view").replaceChildren();$("feedback").textContent=""}
 function signIn(a){
  if(!a||!isActive(a)){$("access-feedback").textContent="Compte indisponible.";return}
  if(session)recordSession("Déconnexion",session);
@@ -96,11 +96,26 @@ function mimiiCard(){
  const refs=el("div",null,"toolbar");for(const [label,url] of [["MIMII — source",mimiiSamples.source_url],["Sous-ensemble WSU",mimiiSamples.derived_source],["Licence CC BY-SA 4.0",mimiiSamples.license_url]]){const a=el("a",label);a.href=url;a.target="_blank";a.rel="noopener noreferrer";refs.append(a);}
  return card("Enregistrements acoustiques MIMII",el("p","Deux WAV réels issus d’un ventilateur industriel, 10 secondes chacun. Aucun lien avec les équipements médicaux fictifs du parc. Pas de prédiction ni de diagnostic.","caption"),button,list,refs,el("p",mimiiSamples.authors+" · "+mimiiSamples.changes,"caption"));
 }
+function videoReviewCard(){
+ const picker=el("input");picker.type="file";picker.accept="video/mp4,video/webm,video/ogg";picker.id="av-file";picker.setAttribute("aria-label","Choisir une vidéo autorisée");
+ const player=el("video");player.controls=true;player.preload="metadata";player.playsInline=true;player.hidden=true;
+ const status=el("p","Aucun média sélectionné.","caption");status.setAttribute("role","status");
+ const fields=el("div",null,"video-fields");for(const [id,label] of [["av-brand","Fabricant / logo visible"],["av-model","Modèle / référence"],["av-observation","Observation du fonctionnement"]]){const l=el("label",label),i=el("input");i.id=id;i.type="text";i.maxLength=100;i.placeholder="ND — à observer";l.append(i);fields.append(l)}
+ picker.addEventListener("change",()=>{disposeVideo();player.hidden=true;const f=picker.files[0];if(!f)return;if(!["video/mp4","video/webm","video/ogg"].includes(f.type)||f.size>50*1024*1024){status.textContent="Format ou taille non autorisés (50 Mo maximum).";return}videoUrl=URL.createObjectURL(f);player.src=videoUrl;player.hidden=false;status.textContent="Lecture locale du média sélectionné — contenu non certifié."});
+ player.addEventListener("loadedmetadata",()=>{status.textContent="Durée : "+player.duration.toFixed(1)+" s · "+player.videoWidth+" × "+player.videoHeight+" px · piste audio originale si présente. Fabricant et état à vérifier."});
+ player.addEventListener("error",()=>{status.textContent="Vidéo illisible dans ce navigateur.";});
+ const clear=btn("Retirer la vidéo",()=>{player.pause();player.removeAttribute("src");player.load();disposeVideo();picker.value="";player.hidden=true;fields.querySelectorAll("input").forEach(i=>i.value="");status.textContent="Aucun média sélectionné."},"secondary");
+ const a=el("a","IRM GE Signa Excite HDxt — vidéo et analyse sonore (référence externe)");a.href="https://www.medicalimagingsource.com/mri-sounds-inside-scan-room-with-audio-analyzer";a.target="_blank";a.rel="noopener noreferrer";
+ return card("Inspection audiovisuelle — vidéo et son synchronisés",el("p","Sélectionnez un enregistrement autorisé, sans patient ni personne identifiable. La vidéo reste dans le navigateur : aucun transfert, aucune analyse automatique. Le son est celui du fichier, jamais un son ajouté.","caption"),a,picker,player,status,fields,clear,el("p","Référence biomédicale externe ; droits de redistribution et contenu intégral à vérifier. Le fichier CNC est uniquement un test technique du lecteur. Les informations saisies sont des observations de démonstration.","caption"));
+}
+let videoUrl=null;
+function disposeVideo(){if(videoUrl){URL.revokeObjectURL(videoUrl);videoUrl=null;}}
+
 function signals(root){const d=equipmentAt(step).find(x=>x.id===deviceId);root.append(heading("Contrôle intelligent des données","Parc fictif, mesures synthétiques et enregistrements industriels MIMII séparés. Aucune acquisition de capteur hospitalier."));const s=el("select");s.setAttribute("aria-label","Équipement à visualiser");for(const x of devices){const o=el("option",x.id+" · "+x.family);o.value=x.id;s.append(o)}s.value=deviceId;s.addEventListener("change",()=>{deviceId=s.value;render()});const flow=btn(timer?"Mettre en pause le flux fictif":"Lire le flux fictif",()=>{if(timer)stop();else timer=setInterval(()=>{step=(step+1)%8;render()},1100);render()},"secondary");root.append(add(el("div",null,"toolbar"),s,flow),card(d.family+" — indices T0 à T"+step,svgPlot(d.sequence.slice(0,step+1)),pill(statusLabels[d.status],d.status),el("p","Valeurs abstraites, pas de timestamps de télémétrie réelle. Provenance : fixture originale core.mjs, usage pédagogique.","caption")));
  const wave=Array.from({length:100},(_,i)=>50+23*Math.sin(i*.65)+9*Math.sin(i*1.9));
  const sound=btn("Écouter le signal synthétique",async()=>{try{if(audio)await audio.close();audio=new AudioContext();await audio.resume();const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=220;g.gain.value=.025;o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.7);o.onended=()=>{audio?.close().catch(()=>{});audio=null};note("Son de test généré localement, pas un enregistrement de machine.")}catch{note("Lecture audio non disponible sur ce navigateur.")}},"secondary");
  const picture=svgPlot([19,24,42,38,53,47,62,54]);picture.setAttribute("aria-label","Capture graphique synthétique d’un écran de test");
- root.append(mimiiCard());
+ root.append(videoReviewCard(),mimiiCard());
  root.append(grid(card("Audio simulé",svgPlot(wave,"audio"),sound,el("p","Onde illustrative et son de test local ; aucun microphone.","caption")),card("Capture visuelle simulée",picture,el("p","Capture schématique générée à partir d’indices fictifs, aucune image clinique.","caption")),card("Journal technique fictif",el("pre","["+d.id+"] mesure="+(d.value??"ND")+"\nqualité="+(d.status==="gray"?"insuffisante":"fixture valide")+"\nsource=synthetic-fixture-v1\naction=revue humaine","log")),card("Qualité et provenance",table(["Contrôle","Résultat de la fixture"],[["Complétude",d.value===null?"Rejet/ND":"Présente"],["Unité","Indice abstrait 0–100"],["Licence","Fixture originale"],["Données patient","Aucune"],["Prévision","ND"]]))));
 }
 function workflow(root,kind){const purchase=kind==="purchase",mod=purchase?"purchase":"alerts";root.append(heading(purchase?"Achats, devis et budget":"Alertes et interventions",purchase?"Parcours de remplacement fictif : décision technique, finance, achats et fournisseur. Aucun achat ni paiement.":"Parcours humain fictif. La plateforme n’actionne aucun équipement."));if(!purchase){const red=equipmentAt(step).filter(d=>d.status==="red");root.append(card("Alertes critiques simulées",red.length?table(["Équipement","Famille","État"],red.map(d=>[d.id,d.family,pill("Critique simulé","red")])):el("p","Aucun scénario rouge à cette étape."),el("p","Les scénarios gris exigent un contrôle de disponibilité des données.","muted")))}
@@ -136,7 +151,7 @@ function admin(root){
  const sessions=()=>table(["Heure locale","Compte","Profil","Événement"],sessionLog.map(s=>[fmtTime(s.time),s.id,roles[s.role],s.action]));
  root.append(heading("Administration","Comptes, droits et sessions du portail de démonstration."),grid(metric("Comptes enregistrés",directory().length,"Annuaire local"),metric("Comptes actifs",directory().filter(isActive).length,"Non suspendus"),metric("Sessions ouvertes",session?1:0,"Cet onglet uniquement"),metric("Connexions",sessionLog.filter(s=>s.action==="Connexion").length,"Depuis le chargement")),accountDirectory(),card("Journal des sessions",sessions(),el("p","Journal local, réinitialisé au rechargement. Aucun suivi des visiteurs réels.","caption")),card("Rôles et autorisations",table(["Profil","Responsabilité","Modules visibles"],Object.entries(roles).map(([r,n])=>[n,roleDescriptions[r],Object.keys(modules).filter(m=>canView(r,m)).map(m=>modules[m]).join(" · ")]))),card("Sécurité et readiness",table(["Exigence","Statut"],[["Données patient / secrets","Interdits"],["Authentification institutionnelle","Non implémentée sur Pages"],["Contrôle d'accès serveur","MVP local #53"],["Déploiement hospitalier","NO-GO"]]),el("p","Un administrateur IT ne valide pas les actes de maintenance ou les dépenses.","caption")));
 }
-function render(){disposeMimii();if(!session)return;if(!canView(role,page))page="overview";nav();$("section-name").textContent=modules[page];$("clock").textContent="Scénario T"+step;const root=$("view");root.replaceChildren();({overview,fleet,signals,alerts:r=>workflow(r,"incident"),purchase:r=>workflow(r,"purchase"),assistant,models,monitor,cost,admin}[page])(root)}
+function render(){disposeVideo();disposeMimii();if(!session)return;if(!canView(role,page))page="overview";nav();$("section-name").textContent=modules[page];$("clock").textContent="Scénario T"+step;const root=$("view");root.replaceChildren();({overview,fleet,signals,alerts:r=>workflow(r,"incident"),purchase:r=>workflow(r,"purchase"),assistant,models,monitor,cost,admin}[page])(root)}
 const select=$("role");
 for(const [id,title] of Object.entries(roles)){
  const o=el("option",title);o.value=id;select.append(o);
@@ -164,8 +179,8 @@ $("signup-form").addEventListener("submit",e=>{
 });
 $("logout").addEventListener("click",signOut);
 $("reset").addEventListener("click",()=>{clearView();state=initialState();step=7;deviceId=devices[0].id;angle=28;for(const id of Object.keys(accounts))accounts[id]=true;registered=[];counter=0;sessionLog=[];session=null;signOut();$("access-feedback").textContent="Démonstration réinitialisée."});
-window.addEventListener("pagehide",()=>{stop();disposeMimii()});
+window.addEventListener("pagehide",()=>{stop();disposeMimii();disposeVideo()});
 for(const [id,family,angle] of [["background-ct","Scanner",28],["background-monitor","Moniteur multiparamétrique",-25],["background-pump","Pompe à perfusion",35]]){
  $(id).append(equipmentScene({family},angle));
 }
-describeSignup();syncAccounts();$("startup-status").hidden=true;$("login-button").disabled=false;$("signup-toggle").disabled=false;document.documentElement.dataset.portalReady="v5";
+describeSignup();syncAccounts();$("startup-status").hidden=true;$("login-button").disabled=false;$("signup-toggle").disabled=false;document.documentElement.dataset.portalReady="v6";
