@@ -110,10 +110,18 @@ def run():
                     page.locator("#av-model").fill("ND")
                     page.locator("#av-clear").click()
                     expect(page.locator("#av-brand")).to_have_value("")
+                    expect(page.locator("#biomedical-library .biomedical-video-card")).to_have_count(3)
+                    expect(page.locator("#biomedical-library iframe")).to_have_count(0)
                     page.locator("#real-audio").click()
                     expect(page.locator("#audio-list audio")).to_have_count(2)
                     for player in page.locator("#audio-list audio").all():
                         expect(player).to_have_js_property("duration",10,timeout=15000)
+                    gains=page.get_by_label("Niveau d’écoute",exact=True)
+                    expect(gains).to_have_count(2)
+                    expect(gains.first).to_have_value("boost")
+                    gains.first.select_option("original")
+                    expect(page.locator("#audio-list audio").first).to_have_js_property("duration",10,timeout=15000)
+                    gains.first.select_option("boost")
                     shot("15_mimii_audio")
                     if csv_path.is_file():
                         page.locator("#ai4i").click()
@@ -209,7 +217,7 @@ def run():
                     assert not errors, "browser errors"
                     assert store.event_count()==8
                     browser.close()
-                report={"scope":"synthetic_local_browser_recipe","result":"PASS","screenshots":sorted(p.name for p in output.glob("*.png")),"workflow_events":8,"server_sessions":True,"password_login":True,"mimii_audio_verified":True,"av_review_form":True,"av_candidate_loaded":bool(os.environ.get("RCS_AV_FILE")),"invitation_registration":True,"role_navigation":True,"ai4i_csv_verified":csv_path.is_file(),"multimodal_objects":4,"server_account_suspension":True,"multimodal_corruption_refused":True,"multimodal_mobile_no_horizontal_overflow":True,"browser":"Chromium","limitations":"Automated browser recipe, not independent human UX validation; no LLM, no medical system."}
+                report={"scope":"synthetic_local_browser_recipe","result":"PASS","screenshots":sorted(p.name for p in output.glob("*.png")),"workflow_events":8,"server_sessions":True,"password_login":True,"mimii_audio_verified":True,"audio_gain_toggle":True,"biomedical_video_cards":3,"av_review_form":True,"av_candidate_loaded":bool(os.environ.get("RCS_AV_FILE")),"invitation_registration":True,"role_navigation":True,"ai4i_csv_verified":csv_path.is_file(),"multimodal_objects":4,"server_account_suspension":True,"multimodal_corruption_refused":True,"multimodal_mobile_no_horizontal_overflow":True,"browser":"Chromium","limitations":"Automated browser recipe, not independent human UX validation; no LLM, no medical system."}
                 (output/"report.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
                 print(json.dumps(report))
             finally:
