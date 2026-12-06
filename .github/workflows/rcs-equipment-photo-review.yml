@@ -1,0 +1,25 @@
+name: RCS — revue photographies du parc
+on:
+  pull_request:
+    paths:
+      - 'scripts/acquire_equipment_photos.py'
+      - '.github/workflows/rcs-equipment-photo-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  acquire:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install Pillow==11.3.0
+      - run: python scripts/acquire_equipment_photos.py --out "$RUNNER_TEMP/rcs-photo-review"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rcs-equipment-photo-review
+          path: ${{ runner.temp }}/rcs-photo-review/
+          retention-days: 7
