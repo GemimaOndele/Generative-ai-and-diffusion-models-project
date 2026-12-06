@@ -71,3 +71,19 @@ body:not(.signed-in){position:relative;isolation:isolate}body:not(.signed-in) ma
 .maintenance-chat{position:fixed;right:24px;bottom:80px;width:min(420px,calc(100vw - 32px));max-height:75vh;overflow:auto;z-index:21;box-shadow:0 12px 48px #10233440;background:#fff;margin:0}
 .maintenance-chat.chat-collapsed{display:none}
 @media(max-width:600px){.maintenance-chat{right:16px;bottom:76px}.assistant-launcher{right:16px;bottom:16px}}
+
+/* Conversation panel on the authenticated workspace. */
+.maintenance-chat{padding:16px;max-height:min(680px,calc(100dvh - 100px));box-sizing:border-box}
+.assistant-header{padding:0 74px 12px 0;border-bottom:1px solid #d5e0e3}
+.assistant-header h3{margin:0 0 4px;font-size:1.05rem}
+.assistant-mode{font-size:.78rem;color:#436174}
+.maintenance-chat>button:first-of-type{position:absolute;top:10px;right:10px}
+.maintenance-chat-log{display:flex;flex-direction:column;gap:8px;max-height:36vh;padding:12px 2px}
+.maintenance-chat-log p{align-self:flex-start;margin:0;max-width:90%;overflow-wrap:anywhere}
+.maintenance-chat-log .assistant-question{align-self:flex-end;background:#dceaf5}
+.maintenance-chat-log small{color:#466171}
+.assistant-prompts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.assistant-prompts button,.assistant-reset{margin:0;background:#eef5f6;color:#184456;font-size:.8rem}
+.assistant-composer{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.assistant-composer button{margin:0}
+.assistant-reset{margin-top:8px}

@@ -39,10 +39,34 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
  const time=E("p","Temps et latence : ND");time.id="equipment-monitor-time";const play=B("Démarrer le rejeu",()=>{if(timer){clearInterval(timer);timer=null;play.textContent="Démarrer le rejeu";return}play.textContent="Mettre le rejeu en pause";timer=setInterval(()=>{if(!root.isConnected){dispose();return}if(!busy){seq=(seq+1)%8;load()}},2000);load()});
  const refresh=B("Actualiser le flux",()=>load()),next=B("Point suivant",()=>{if(!busy){seq=(seq+1)%8;load()}});
  let lastMedia=null,current=null,chatEpoch=0;
- const chat=E("section",null,"maintenance-chat"),history=E("div",null,"maintenance-chat-log");chat.id="maintenance-assistant";chat.classList.add("chat-collapsed");const chatToggle=B("Assistant · règles",()=>{chat.classList.toggle("chat-collapsed");chatToggle.setAttribute("aria-expanded",String(!chat.classList.contains("chat-collapsed")))});chatToggle.className="assistant-launcher";chatToggle.setAttribute("aria-expanded","false");chatToggle.setAttribute("aria-controls","maintenance-assistant");chat.prepend(B("Fermer",()=>{chat.classList.add("chat-collapsed");chatToggle.setAttribute("aria-expanded","false")}));history.setAttribute("aria-live","polite");
+ const chat=E("section",null,"maintenance-chat"),history=E("div",null,"maintenance-chat-log");chat.id="maintenance-assistant";chat.classList.add("chat-collapsed");const chatToggle=B("Assistant · règles",()=>{chat.classList.toggle("chat-collapsed");chatToggle.setAttribute("aria-expanded",String(!chat.classList.contains("chat-collapsed")))});chatToggle.className="assistant-launcher";chatToggle.setAttribute("aria-expanded","false");chatToggle.setAttribute("aria-controls","maintenance-assistant");chat.prepend(B("Fermer",()=>{chat.classList.add("chat-collapsed");chatToggle.setAttribute("aria-expanded","false")}));history.setAttribute("role","log");history.setAttribute("aria-label","Conversation de maintenance");history.setAttribute("aria-live","polite");
  const input=E("input");input.maxLength=180;input.placeholder="Question de démonstration, sans donnée personnelle";input.setAttribute("aria-label","Question de maintenance");
  const ask=async question=>{if(!current||closed||!question.trim())return;const d=current,stamp=chatEpoch,point=d.events[d.events.length-1].sequence;input.value="";const q=assistantQuestions.includes(question)?question:"Question hors scénario (non conservée)";history.append(E("p","Vous · "+d.id+" · T"+point+" : "+q,"assistant-question"));try{const result=opts.ask?await opts.ask(d.id,point,assistantQuestions.includes(question)?question:"hors scénario"):previewAnswer(d,question);if(closed||stamp!==chatEpoch)return;history.append(E("p","RoboCare · "+result.text),E("small",(result.sources||[]).join(" · ")));while(history.childElementCount>30)history.firstChild.remove();history.scrollTop=history.scrollHeight}catch(e){if(!closed&&stamp===chatEpoch)history.append(E("p","Assistant indisponible. Aucune action déclenchée."))}};
- const tools=E("div",null,"toolbar");for(const q of assistantQuestions)tools.append(B(q,()=>ask(q)));chat.append(E("h3","Assistant maintenance"),E("p","Assistant documentaire par règles, sans LLM. Projection pédagogique, aucune décision ni commande réelle. Les questions hors scénario sont refusées.","muted"),history,tools,input,B("Envoyer",()=>ask(input.value)),B("Effacer la conversation",()=>{chatEpoch++;history.replaceChildren();input.value=""}));input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();ask(input.value)}});
+ const tools = E("div", null, "assistant-prompts");
+ for (const question of assistantQuestions) tools.append(B(question, () => ask(question)));
+ const welcome = () => E("p", "Choisissez une question sur l’équipement sélectionné.", "assistant-welcome");
+ history.append(welcome());
+ const heading = E("h3", "Assistant de maintenance");
+ heading.id = "assistant-title";
+ chat.setAttribute("aria-labelledby", heading.id);
+ const header = A(E("div", null, "assistant-header"), heading,
+   E("span", "Mode règles · LLM indisponible", "assistant-mode"));
+ const send = B("Envoyer", () => ask(input.value));
+ const composer = A(E("div", null, "assistant-composer"), input, send);
+ const reset = B("Effacer la conversation", () => {
+   chatEpoch++;
+   history.replaceChildren(welcome());
+   input.value = "";
+ });
+ reset.className = "assistant-reset";
+ chat.prepend(header);
+ chat.append(history, tools, composer, reset);
+ input.addEventListener("keydown", event => {
+   if (event.key === "Enter") {
+     event.preventDefault();
+     ask(input.value);
+   }
+ });
 
  function dispose(){chat.remove();chatToggle.remove();closed=true;epoch++;if(timer)clearInterval(timer);timer=null;mediaRoot.replaceChildren()}
  function show(r,rtt){
