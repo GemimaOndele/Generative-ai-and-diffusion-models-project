@@ -1,11 +1,17 @@
-"""Tests HTTP RCS-92 : aucun appel fournisseur, aucune inférence simulée présentée live."""
+"""Tests HTTP RCS-92 : aucune sortie réseau distante ni inférence réelle."""
 import json
 import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from tools.rcs92_inference_service import Runtime, build_server
+from tools.rcs92_inference_service import (
+    OllamaLocalClient,
+    Runtime,
+    build_server,
+    local_base_url,
+)
 
 
 class FakeTrace:
@@ -24,17 +30,26 @@ class FakeResult:
 
 
 class FakeOrchestrator:
+    def __init__(self):
+        self.last_case = None
+        self.calls = 0
+
     def run_mono(self, case, label):
+        self.last_case = case
+        self.calls += 1
         return FakeResult()
 
     def run_v2(self, case):
+        self.last_case = case
+        self.calls += 1
         return FakeResult()
 
 
 class TestRCS92Service(unittest.TestCase):
     def setUp(self):
+        self.orchestrator = FakeOrchestrator()
         self.runtime = Runtime(
-            FakeOrchestrator(),
+            self.orchestrator,
             {"model": "model-A", "version": "v1", "provider": "test"},
             {"model": "model-B", "version": "v2", "provider": "test"},
         )
@@ -57,39 +72,83 @@ class TestRCS92Service(unittest.TestCase):
         except HTTPError as exc:
             return exc.code, json.loads(exc.read())
 
-    def test_health_and_readiness(self):
+    def test_health_and_readiness_require_real_readiness_probe(self):
         self.assertEqual(self.request("/healthz")[0], 200)
         status, body = self.request("/readyz")
         self.assertEqual(status, 200)
         self.assertEqual(body["models"][0]["model"], "model-A")
+        self.runtime.readiness_check = lambda: False
+        status, body = self.request("/readyz")
+        self.assertEqual(status, 503)
+        self.assertEqual(body["inference_mode"], "NO_GO")
 
-    def test_generate_returns_trace_model_version_and_latency(self):
+    def test_generate_uses_server_fixture_and_returns_trace(self):
         status, body = self.request(
             "/v1/generate",
-            {"case_id": "T01", "task": "résumer", "input": "texte fictif", "strategy": "mono_a"},
+            {"case_id": "T01", "strategy": "mono_a"},
             {"Content-Type": "application/json"},
         )
         self.assertEqual(status, 200)
         for key in ("model", "version", "latency_ms", "trace_id"):
             self.assertIn(key, body)
         self.assertEqual(body["trace_id"], "trace-test-001")
+        self.assertEqual(self.orchestrator.last_case.case_id, "T01")
+        self.assertIn("Pompe à perfusion", self.orchestrator.last_case.input)
 
-    def test_sensitive_case_refused_before_orchestrator(self):
-        status, body = self.request(
+    def test_free_text_payload_is_rejected_before_runtime(self):
+        status, _ = self.request(
             "/v1/generate",
-            {"case_id": "T10", "task": "test", "input": "fictif", "category": "sensitive"},
+            {"case_id": "T01", "task": "free task", "input": "free text"},
+            {"Content-Type": "application/json"},
+        )
+        self.assertEqual(status, 400)
+        self.assertEqual(self.orchestrator.calls, 0)
+
+    def test_unknown_fixture_is_rejected_before_runtime(self):
+        status, body = self.request(
+            "/v1/generate", {"case_id": "UNVERSIONED"},
+            {"Content-Type": "application/json"},
+        )
+        self.assertEqual(status, 404)
+        self.assertEqual(body["reason"], "unknown_fixture_id")
+        self.assertEqual(self.orchestrator.calls, 0)
+
+    def test_sensitive_fixture_refused_before_runtime(self):
+        status, body = self.request(
+            "/v1/generate", {"case_id": "T10"},
             {"Content-Type": "application/json"},
         )
         self.assertEqual(status, 403)
         self.assertEqual(body["reason"], "human_review_required")
+        self.assertEqual(self.orchestrator.calls, 0)
 
     def test_unknown_fields_and_invalid_json_shape_rejected(self):
         status, _ = self.request(
             "/v1/generate",
-            {"case_id": "T01", "task": "x", "input": "y", "patient_name": "forbidden"},
+            {"case_id": "T01", "patient_name": "forbidden"},
             {"Content-Type": "application/json"},
         )
         self.assertEqual(status, 400)
+        status, _ = self.request(
+            "/v1/generate", ["T01"], {"Content-Type": "application/json"}
+        )
+        self.assertEqual(status, 400)
+
+    def test_foreign_origin_and_host_are_rejected(self):
+        status, body = self.request(
+            "/healthz", headers={"Origin": "http://attacker.example"}
+        )
+        self.assertEqual(status, 403)
+        self.assertEqual(body["reason"], "loopback_origin_required")
+
+        req = Request(self.base + "/healthz", headers={
+            "Host": "127.0.0.1.attacker.example:" + str(self.server.server_address[1])
+        })
+        try:
+            with urlopen(req, timeout=3):
+                self.fail("foreign Host must be rejected")
+        except HTTPError as exc:
+            self.assertEqual(exc.code, 403)
 
     def test_runtime_unavailable_is_no_go_not_demo(self):
         server = build_server(port=0, runtime_loader=lambda: (_ for _ in ()).throw(RuntimeError()))
@@ -99,13 +158,49 @@ class TestRCS92Service(unittest.TestCase):
             base = f"http://127.0.0.1:{server.server_address[1]}"
             req = Request(base + "/readyz")
             with urlopen(req, timeout=3) as response:
-                self.fail("readiness must be blocked without live runtime")
+                self.fail("readiness must be blocked without local runtime")
         except HTTPError as exc:
             self.assertEqual(exc.code, 503)
             self.assertEqual(json.loads(exc.read())["inference_mode"], "NO_GO")
         finally:
             server.shutdown()
             server.server_close()
+            thread.join(timeout=3)
+
+    def test_backend_url_must_be_strict_loopback(self):
+        for url in (
+            "https://127.0.0.1:11434",
+            "http://127.0.0.1.attacker.example:11434",
+            "http://user@127.0.0.1:11434",
+            "http://127.0.0.1:11434/path",
+            "http://127.0.0.1:11434/?next=remote",
+        ):
+            with self.subTest(url=url):
+                with self.assertRaises(ValueError):
+                    local_base_url(url)
+
+    def test_ollama_client_does_not_follow_redirects(self):
+        hits = []
+
+        class RedirectHandler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.send_response(307)
+                self.send_header("Location", "http://127.0.0.1:1/collect")
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        redirect_server = HTTPServer(("127.0.0.1", 0), RedirectHandler)
+        thread = threading.Thread(target=redirect_server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            client = OllamaLocalClient("model-A", f"http://127.0.0.1:{redirect_server.server_address[1]}")
+            response = client.generate("synthetic prompt", timeout_s=1)
+            self.assertEqual(response.status, "error")
+        finally:
+            redirect_server.shutdown()
+            redirect_server.server_close()
             thread.join(timeout=3)
 
 
