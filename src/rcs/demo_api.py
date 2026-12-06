@@ -80,7 +80,7 @@ def read_multimodal_snapshot(root):
     return expected
 
 
-def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=None, demo_password_login=False):
+def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=None, demo_password_login=False, private_preview_passwords=None):
     workflow = workflow if workflow is not None else DemoWorkflow()
     identities = dict(identities)
     # This directory is deliberately limited to server-issued synthetic accounts.
@@ -89,7 +89,18 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                  if p.organisation == "DEMO" and p.services == frozenset({"RAD"})
                  and p.identity == ("DEMO-SUPPLIER" if p.role == Role.SUPPLIER else "DEMO-" + p.role.value)
                  and p.active is True}
-    passwords = {DEMO_USERNAMES[role]:(key,*password_record(DEMO_PASSWORD)) for role,key in directory.items()} if demo_password_login else {}
+    # Separate private staging profile: no public credentials or technical tokens.
+    private_preview = private_preview_passwords is not None
+    if private_preview:
+        if demo_password_login or set(private_preview_passwords)!=set(DEMO_USERNAMES.values()):
+            raise ValueError("Nine explicit preview passwords required; no public demo mode")
+        vals=list(private_preview_passwords.values())
+        if any(not isinstance(p,str) or not re.fullmatch(r"[A-Za-z0-9_-]{32,100}",p) or p==DEMO_PASSWORD for p in vals) or len(set(vals))!=len(vals):
+            raise ValueError("Unique high-entropy preview credentials required")
+        passwords={DEMO_USERNAMES[role]:(key,*password_record(private_preview_passwords[DEMO_USERNAMES[role]])) for role,key in directory.items()}
+    else:
+        passwords = {DEMO_USERNAMES[role]:(key,*password_record(DEMO_PASSWORD)) for role,key in directory.items()} if demo_password_login else {}
+    named_login = demo_password_login or private_preview
     failed_logins = []
     invited = {}
     invitations = {}
@@ -130,7 +141,14 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             return reply("400 Bad Request", {"error":"query_not_allowed"})
         if method == "GET" and path in {"/","/demo.js","/demo.css","/media_helpers.js"}:
             filename, ctype = {"/":(UI,"text/html"),"/demo.js":(UI.with_name("demo_roles.js"),"application/javascript"),"/demo.css":(UI.with_name("demo_roles.css"),"text/css"),"/media_helpers.js":(UI.with_name("media_helpers.js"),"application/javascript")}[path]
-            return reply("200 OK",filename.read_bytes(),ctype+"; charset=utf-8")
+            content=filename.read_bytes()
+            if private_preview and path=="/":
+                content=content.replace(b"MVP LOCAL",b"MVP PREPRODUCTION").replace(b"SERVEUR LOCAL",b"TEST PRIVE")
+                content=content.replace(b'<p class="demo-hint">Compte local de d\xc3\xa9monstration : <strong>admin</strong> \xc2\xb7 <code>RoboCareDemo2026!</code></p>',b'<p class="demo-hint">Identifiants de test prives fournis par le responsable. Ne saisir aucune donnee personnelle.</p>')
+                content=content.replace(b'<details id="legacy-login">',b'<details id="legacy-login" hidden>')
+                if b"RoboCareDemo2026!" in content:
+                    return reply("503 Service Unavailable", {"error":"preview_ui_misconfigured"})
+            return reply("200 OK",content,ctype+"; charset=utf-8")
         if method == "GET" and path == "/healthz":
             return reply("200 OK", {"status":"alive","scope":"synthetic_local_api"})
         if method == "GET" and path == "/readyz":
@@ -154,7 +172,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
         if path == "/api/login":
             if method != "POST":
                 return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
-            if not demo_password_login:
+            if not named_login:
                 return reply("403 Forbidden", {"error":"password_login_disabled"})
             try:
                 data=json_body()
@@ -193,11 +211,13 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 if set(data) not in ({"invitation"},{"invitation","username","password"}) or not isinstance(data["invitation"],str) or not 1<=len(data["invitation"])<=100:
                     raise ValueError()
                 username=None
+                if private_preview and set(data)!={"invitation","username","password"}:
+                    raise ValueError()
                 if "username" in data:
-                    if not demo_password_login or not isinstance(data["username"],str) or not isinstance(data["password"],str):
+                    if not named_login or not isinstance(data["username"],str) or not isinstance(data["password"],str):
                         raise ValueError()
                     username=data["username"].strip().lower()
-                    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{2,39}",username) or username in passwords or not 12<=len(data["password"])<=128:
+                    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{2,39}",username) or username in passwords or not 12<=len(data["password"])<=128 or (private_preview and data["password"]==DEMO_PASSWORD):
                         raise ValueError()
                 key=digest(data["invitation"])
             except (ValueError,TypeError,UnicodeError):
@@ -233,6 +253,8 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if entry[1] <= now:
                 sessions.pop(key, None)
         entry = sessions.get(auth_key)
+        if private_preview and entry is None:
+            return reply("401 Unauthorized", {"error":"authentication_required"})
         identity_key = entry[0] if entry else auth_key
         principal = identities.get(identity_key)
         if principal is None or principal.active is not True or identity_key in suspended:
