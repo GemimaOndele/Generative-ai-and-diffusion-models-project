@@ -40,7 +40,7 @@ def main():
         print(f"Local synthetic lake ready: {result['objects']} objects",flush=True)
         if args.prepare_only:
             return
-        sys.argv=[sys.argv[0],"--state-dir",str(Path(root)/"state"),"--lake-dir",str(lake)]
+        sys.argv=[sys.argv[0],"--state-dir",str(Path(root)/"state"),"--lake-dir",str(lake),"--demo-password-login"]
         if verified:
             sys.argv.extend(["--ai4i-csv",str(csv_path)])
         print("Open http://127.0.0.1:8765 ; Ctrl+C stops the server. Local demonstration state is temporary.",flush=True)
