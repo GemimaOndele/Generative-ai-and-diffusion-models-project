@@ -49,6 +49,16 @@ def new_ticket(principal):
     return resource, event
 
 
+def may_view_ticket_photo(principal, resource, author):
+    if not principal.active or principal.organisation != resource.organisation or resource.service not in principal.services:
+        return False
+    if principal.identity == author:
+        return True
+    if principal.role == Role.OPERATOR:
+        return resource.kind in {"incoming", "incident"}
+    return principal.role in {Role.TECHNICIAN, Role.MANAGER} and resource.kind in {"incident", "intervention"}
+
+
 class DemoWorkflow:
     """Isolated in-memory synthetic data. Not persistent and not a clinical workflow."""
     def __init__(self):
@@ -58,15 +68,25 @@ class DemoWorkflow:
             "DEMO-REPLACEMENT": Resource("DEMO", "RAD", "DEMO-REPLACEMENT", "replacement", "technical_review", "DEMO-SUPPLIER"),
         }
         self._events = []
+        self._photos = {}
 
-    def create_ticket(self, principal):
+    def create_ticket(self, principal, photo=None):
         with self._lock:
             resource, event = new_ticket(principal)
             if len(self._resources) >= 102:
                 raise OverflowError("ticket limit")
             self._resources[resource.resource_id] = resource
             self._events.append(event)
+            if photo is not None:
+                self._photos[resource.resource_id] = (principal.identity, photo)
             return event
+
+    def ticket_photo(self, principal, resource_id):
+        with self._lock:
+            entry = self._photos.get(resource_id)
+            if entry is None or not may_view_ticket_photo(principal, self._resources[resource_id], entry[0]):
+                raise PermissionError("operation denied")
+            return entry[1]
 
     def advance(self, principal: Principal, resource_id: str, action: str):
         with self._lock:
@@ -99,7 +119,9 @@ class DemoWorkflow:
                                  and allowed(principal, action, resource))
                 if actions or allowed(principal, "view", resource):
                     rows.append({"resource_id": resource.resource_id, "kind": resource.kind,
-                                 "state": resource.state, "actions": actions})
+                                 "state": resource.state, "actions": actions,
+                                 **({"has_photo": True} if resource.resource_id in self._photos and
+                                    may_view_ticket_photo(principal, resource, self._photos[resource.resource_id][0]) else {})})
             return rows
 
     def event_count(self):

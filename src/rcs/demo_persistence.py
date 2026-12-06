@@ -10,7 +10,7 @@ import sqlite3
 from uuid import uuid4
 
 from .access_policy import Principal, Resource, allowed
-from .demo_workflow import EDGES, Event, new_ticket
+from .demo_workflow import EDGES, Event, new_ticket, may_view_ticket_photo
 
 
 SCHEMA_VERSION = "rcs-synthetic-workflow-v1"
@@ -68,6 +68,11 @@ class SQLiteDemoWorkflow:
                         raise ValueError("unexpected demo resources")
                 except sqlite3.Error as exc:
                     raise ValueError("not a compatible synthetic workflow database") from exc
+            db.execute("""CREATE TABLE IF NOT EXISTS demo_ticket_photo (
+                resource_id TEXT PRIMARY KEY REFERENCES demo_resource(resource_id),
+                author TEXT NOT NULL, png BLOB NOT NULL
+            )""")
+            db.commit()
         self.path.chmod(0o600)
 
     @contextmanager
@@ -90,7 +95,7 @@ class SQLiteDemoWorkflow:
         return Resource(row["organisation"], row["service"], row["resource_id"],
                         row["kind"], row["state"], row["supplier_identity"])
 
-    def create_ticket(self, principal):
+    def create_ticket(self, principal, photo=None):
         resource, event = new_ticket(principal)
         with self._connection() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -102,8 +107,20 @@ class SQLiteDemoWorkflow:
             db.execute("INSERT INTO demo_event VALUES (?,?,?,?,?,?,?)",
                        (event.trace_id, event.resource_id, event.role, event.action,
                         event.before, event.after, event.timestamp_utc))
+            if photo is not None:
+                db.execute("INSERT INTO demo_ticket_photo VALUES (?,?,?)",
+                           (resource.resource_id, principal.identity, photo))
             db.commit()
         return event
+
+    def ticket_photo(self, principal, resource_id):
+        with self._connection() as db:
+            row = db.execute("""SELECT demo_resource.*, author, png FROM demo_ticket_photo
+                                JOIN demo_resource USING (resource_id)
+                                WHERE resource_id=?""", (resource_id,)).fetchone()
+            if row is None or not may_view_ticket_photo(principal, self._resource(row), row["author"]):
+                raise PermissionError("operation denied")
+            return row["png"]
 
     def advance(self, principal: Principal, resource_id: str, action: str):
         with self._connection() as db:
@@ -130,6 +147,7 @@ class SQLiteDemoWorkflow:
         with self._connection() as db:
             resources = [self._resource(row) for row in
                          db.execute("SELECT * FROM demo_resource ORDER BY resource_id")]
+            authors = dict(db.execute("SELECT resource_id, author FROM demo_ticket_photo"))
         result = []
         for resource in resources:
             actions = sorted(action for kind, action, state in EDGES
@@ -137,7 +155,9 @@ class SQLiteDemoWorkflow:
                              and allowed(principal, action, resource))
             if actions or allowed(principal, "view", resource):
                 result.append({"resource_id": resource.resource_id, "kind": resource.kind,
-                               "state": resource.state, "actions": actions})
+                               "state": resource.state, "actions": actions,
+                               **({"has_photo": True} if resource.resource_id in authors and
+                                  may_view_ticket_photo(principal, resource, authors[resource.resource_id]) else {})})
         return result
 
     def event_count(self):

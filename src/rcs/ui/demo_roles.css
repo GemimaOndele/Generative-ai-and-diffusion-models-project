@@ -92,3 +92,6 @@ body:not(.signed-in){position:relative;isolation:isolate}body:not(.signed-in) ma
 #ticket-report h3,#ticket-report p{margin:0}
 #ticket-photo{max-width:100%}
 #ticket-photo-preview{max-width:100%;max-height:210px;border-radius:8px;object-fit:contain}
+
+.ticket-attachment{display:block;max-width:100%;max-height:240px;border-radius:8px;margin:.5rem 0}
+#tasks h3{overflow-wrap:anywhere}

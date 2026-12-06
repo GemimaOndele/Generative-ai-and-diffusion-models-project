@@ -30,6 +30,13 @@ jobs:
       - run: python scripts/demo_platform_browser.py
         env:
           RCS_AV_FILE: ${{ runner.temp }}/rcs-av/AV-CNC-01.webm
+      - name: Verify mobile photo handoff across roles
+        run: PYTHONPATH=src python scripts/professional_navigation_recipe.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rcs-mobile-photo-recipe
+          path: artifacts/professional-navigation/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: rcs-platform-visual

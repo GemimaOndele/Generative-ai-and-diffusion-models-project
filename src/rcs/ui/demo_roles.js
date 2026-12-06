@@ -30,10 +30,12 @@ for(const [id,direction] of [["nav-back",-1],["nav-forward",1]])el(id).addEventL
 function dashboardCard(label,value,note){const a=document.createElement("article"),h=document.createElement("span"),v=document.createElement("strong"),n=document.createElement("small");h.textContent=label;v.textContent=String(value??"ND");n.textContent=note;a.append(h,v,n);return a;}
 function initDashboard(dash,role){el("role-dashboard-title").textContent=roleDashboardTitles[role]||"Mon tableau de bord";el("role-kpis").replaceChildren(dashboardCard("Dossiers visibles",dash.tasks_visible,"Périmètre du compte"),dashboardCard("Actions autorisées",dash.actions_available,"Droits serveur"));if(dash.transversal)el("role-kpis").append(dashboardCard("Métiers supervisés",dash.transversal.roles.length,"Consultation transverse"),dashboardCard("Événements métier",dash.transversal.workflow_events,"Journal serveur"));
  const pendingIndicators={it_admin:["Disponibilité du parc","Budget mensuel","Coût par succès","Énergie locale (kWh)"],biomedical_manager:["Disponibilité du parc","MTTR","MTBF","Coût de maintenance"],biomedical_technician:["MTTR","MTBF","Temps d’inférence","Dérive du modèle"],clinical_staff:["Disponibilité clinique"],operator:["Disponibilité des équipements","Temps de prise en charge"],midwife:["Disponibilité maternité"],finance:["Budget mensuel (€)","Dépenses (€)","Prévision (€)","Écart budgétaire (€)"],procurement:["Commandes réelles","Délai de livraison","Coût de remplacement (€)"],supplier:["Commandes attribuées","Délai de livraison"]};
+ el("role-kpis").prepend(dashboardCard("Latence machine → réception par l’équipe","ND","Flux et notifications réels non raccordés"));
  for(const name of pendingIndicators[role]||[])el("role-kpis").append(dashboardCard(name,"ND","Non mesuré · source métier non raccordée"));
  const root=el("role-shortcuts");root.replaceChildren();for(const [id,label] of [["equipment-monitor","Machines : images, vidéos, sons et flux"],["maintenance-assistant","Assistant maintenance"],["business-panel",role==="finance"?"Budgets et validations":role==="procurement"||role==="supplier"?"Achats et devis":"Dossiers et interventions"],["account-panel","Comptes et sessions"],["data-panel","Bibliothèque multimodale"],["monitor-panel","Latences et traces"]]){if(!navAllowed(id))continue;const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",()=>navigateWorkspace(id));root.append(b);}navTrail=["role-dashboard"];navPosition=0;navigateWorkspace("role-dashboard",false);}
 function clearSession(){
  clearTicketPhoto();
+ clearAttachmentUrls();
  navTrail=[];navPosition=-1;document.querySelectorAll(".page-inactive").forEach(page=>page.classList.remove("page-inactive"));syncNavigation();el("role-kpis").replaceChildren();el("role-shortcuts").replaceChildren();document.body.removeAttribute("data-role");
  el("profile-avatar").hidden=true;el("profile-avatar").textContent="";el("nav-assistant").hidden=true;
  if(stopEquipment){stopEquipment();stopEquipment=null;}el("equipment-monitor").replaceChildren();el("equipment-monitor").hidden=true;el("nav-equipment").hidden=true;el("role-summary").replaceChildren();
@@ -43,9 +45,31 @@ function clearSession(){
   el("tasks").replaceChildren();el("status").textContent="";el("result").textContent="";el("quality").disabled=true;el("monitor").disabled=true;el("probe").disabled=true;el("metrics").replaceChildren();el("traces").textContent="";el("multimodal").disabled=true;el("lake-status").textContent="Gris — données non consultées";el("lake-metrics").replaceChildren();el("lake-proof").textContent="";el("sources").disabled=true;el("sources-table").replaceChildren();el("ai4i").disabled=true;el("ai4i-metrics").textContent="";el("ai4i-table").replaceChildren();el("ai4i-proof").textContent="";
 }
 let ticketPhotoUrl;
+let ticketPhotoFile;
+const attachmentUrls = new Set();
+
+function clearAttachmentUrls() {
+  for (const url of attachmentUrls) URL.revokeObjectURL(url);
+  attachmentUrls.clear();
+}
+
+async function encodeTicketPhoto(file) {
+  const bitmap = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, 480 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.getContext("2d", {alpha: false}).drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/png").split(",")[1];
+  } finally {
+    bitmap.close();
+  }
+}
 function clearTicketPhoto() {
   if (ticketPhotoUrl) URL.revokeObjectURL(ticketPhotoUrl);
   ticketPhotoUrl = undefined;
+  ticketPhotoFile = undefined;
   el("ticket-photo").value = "";
   el("ticket-photo-preview").removeAttribute("src");
   el("ticket-photo-preview").hidden = true;
@@ -59,6 +83,7 @@ el("ticket-photo").addEventListener("change", () => {
     el("status").textContent = "Choisissez une image JPEG, PNG ou WebP de 10 Mo maximum.";
     return;
   }
+  ticketPhotoFile = file;
   ticketPhotoUrl = URL.createObjectURL(file);
   el("ticket-photo-preview").src = ticketPhotoUrl;
   el("ticket-photo-preview").hidden = false;
@@ -70,7 +95,9 @@ el("new-ticket").addEventListener("click", async () => {
   const button = el("new-ticket");
   button.disabled = true;
   try {
-    await request("/api/tickets", {});
+    const photo = ticketPhotoFile ? await encodeTicketPhoto(ticketPhotoFile) : null;
+    if (g !== generation) return;
+    await request("/api/tickets", photo ? {photo_png: photo} : {});
     if (g === generation) {
       clearTicketPhoto();
       el("status").textContent = "Ticket créé, en attente du tri manipulateur.";
@@ -85,12 +112,40 @@ el("new-ticket").addEventListener("click", async () => {
 async function refresh(g){
   const payload=await request("/api/tasks");
   if(g!==generation)return;
+  clearAttachmentUrls();
   const root=el("tasks");root.replaceChildren();
   if(!payload.tasks.length) root.textContent="Aucun dossier accessible pour ce rôle à cette étape.";
   for(const task of payload.tasks){
     const card=document.createElement("article");
     const title=document.createElement("h3");title.textContent=task.resource_id;card.append(title);
     const state=document.createElement("p");state.textContent=task.kind+" · "+task.state;card.append(state);
+    if (task.has_photo) {
+      const show = document.createElement("button");
+      show.type = "button";
+      show.textContent = "Voir la photo du signalement";
+      show.addEventListener("click", async () => {
+        show.disabled = true;
+        try {
+          const response = await fetch("/api/tickets/" + task.resource_id + "/photo", {
+            headers: {Authorization: "Bearer " + token}, cache: "no-store"
+          });
+          if (!response.ok || response.headers.get("Content-Type") !== "image/png") throw new Error();
+          const photo = await response.blob();
+          if (g !== generation || !card.isConnected) return;
+          const image = document.createElement("img");
+          image.alt = "Photo jointe au signalement";
+          image.className = "ticket-attachment";
+          image.src = URL.createObjectURL(photo);
+          attachmentUrls.add(image.src);
+          show.replaceWith(image);
+        } catch {
+          if (g !== generation || !card.isConnected) return;
+          el("status").textContent = "Photo indisponible.";
+          show.disabled = false;
+        }
+      });
+      card.append(show);
+    }
     for(const action of task.actions){
       const b=document.createElement("button");b.textContent=actions[action]||action;
       b.addEventListener("click",async()=>{

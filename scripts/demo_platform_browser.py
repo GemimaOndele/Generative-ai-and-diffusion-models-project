@@ -64,7 +64,7 @@ def run():
                     expect(page.locator("#status")).to_have_text("Session refusée")
                     login(Role.ADMIN,"Administrateur IT")
                     expect(page.locator("#role-dashboard-title")).to_have_text("Console administrateur — supervision globale")
-                    expect(page.locator("#role-kpis article")).to_have_count(8)
+                    expect(page.locator("#role-kpis article")).to_have_count(9)
                     page.locator("#role-shortcuts").get_by_role("button",name="Machines : images, vidéos, sons et flux").click()
                     expect(page.locator("#nav-current")).to_have_text("Parc & flux")
                     page.locator("#nav-back").click()

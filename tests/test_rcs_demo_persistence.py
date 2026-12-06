@@ -44,6 +44,28 @@ class PersistentPlatformTests(unittest.TestCase):
                 db.execute("UPDATE demo_event SET role='admin'")
         self.assertEqual(reopened.event_count(),4)
 
+    def test_attachment_survives_reopen_and_respects_triage(self):
+        import base64
+        import struct
+        import zlib
+        from rcs.ticket_photo import _SIGNATURE, _chunk, normalize_ticket_photo
+
+        png = (_SIGNATURE + _chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+               + _chunk(b"tEXt", b"private\0metadata") + _chunk(b"IDAT", zlib.compress(bytes(4)))
+               + _chunk(b"IEND", b""))
+        clean = normalize_ticket_photo(base64.b64encode(png).decode())
+        self.assertNotIn(b"metadata", clean)
+        with self.assertRaises(ValueError):
+            normalize_ticket_photo(base64.b64encode(png + b"trailing").decode())
+        ticket = self.store.create_ticket(self.principal(Role.CLINICAL), clean).resource_id
+        store = SQLiteDemoWorkflow(self.temp.name)
+        self.assertEqual(store.ticket_photo(self.principal(Role.OPERATOR), ticket), clean)
+        for role in (Role.TECHNICIAN, Role.FINANCE, Role.SUPPLIER, Role.ADMIN, Role.MIDWIFE):
+            with self.assertRaises(PermissionError):
+                store.ticket_photo(self.principal(role), ticket)
+        store.advance(self.principal(Role.OPERATOR), ticket, "triage")
+        self.assertEqual(store.ticket_photo(self.principal(Role.TECHNICIAN), ticket), clean)
+
     def test_first_level_closure_is_limited_to_operator(self):
         ticket = self.store.create_ticket(self.principal(Role.CLINICAL)).resource_id
         for role in (Role.CLINICAL, Role.TECHNICIAN, Role.ADMIN):

@@ -73,3 +73,15 @@ Exigences reprises du message de Gémima et du complément « Poursuivi dans Wor
 | Production | Render Free reste une préproduction de démonstration ; pas de GO clinique ni application Play Store livrée. |
 
 Référence primaire vérifiée le 06/12/2026 : https://render.com/docs/free — système de fichiers éphémère, pas de disque persistant Free, PostgreSQL gratuit expirant à 30 jours. Aucun service créé, aucune dépense autorisée par cet incrément. Healthpredict-AI ne doit subir aucune mutation.
+
+
+## Passation de l'incrément mobile — RCS-54, RCS-66, RCS-91, RCS-94 et RCS-95
+
+- Dans la préproduction privée, Médecin, Sage-femme et Manipulateur peuvent ouvrir un ticket avec une image de test facultative. Le navigateur propose la caméra compatible ou la sélection d'un fichier. Il réduit l'image à 480 px maximum par côté. Le serveur valide et normalise le PNG, élimine les métadonnées et stocke la pièce avec le ticket. Utiliser uniquement des images de test autorisées, sans personne ni identifiant visible.
+- L'auteur et le manipulateur peuvent consulter l'image au tri. Le technicien et le responsable la voient après transmission, selon le service et l'état du dossier. Les comptes Finance, Achats, Fournisseur et Administrateur n'ont pas accès aux pièces par leur rôle.
+- Le manipulateur clôture le contrôle de premier niveau avec confirmation ou transmet le dossier. Le technicien et le responsable poursuivent la qualification et la validation. Le parcours de remplacement jusqu'à réception est simulé et audité. Aucune commande physique n'est envoyée.
+- Recette Chromium à 390 px : image synthétique téléversée par le médecin, lue par le manipulateur puis par le technicien. Les tests SQLite vérifient la reprise et les refus d'accès. La sélection simulée d'un fichier ne vérifie pas l'ouverture d'une caméra physique sur iOS ou Android.
+- KPI prioritaire : délai de la machine à la réception par l'équipe, affiché ND faute de flux et de notifications instrumentés. Les percentiles HTTP sont mesurés sur la fenêtre applicative. Aucun délai d'alerte clinique n'est déduit du rejeu.
+- Pour démontrer le raccordement Multi-LLM local, démarrer Ollama sur la boucle locale et configurer RCS_OLLAMA_ENABLED=yes ainsi que deux identifiants distincts RCS_OLLAMA_MODEL_A/B installés. Les reformulations sont séparées des constats calculés. Le routage/repli a été testé avec un transport simulé. La preuve CPU TP08 reste partagée dans docs/66_rcs92_http_cpu_integration.md et ne valide pas l'intégration du chatbot sur Render.
+- La version Render Free reste une préproduction de démonstration. La mise en veille, le redémarrage ou le redéploiement peuvent effacer tickets, pièces et sessions. Le dossier SQLite local du lanceur peut conserver tickets, pièces et audit. L'authentification publique sans clé, le stockage durable distant, l'exploitation LLM distante, les notifications réelles et la validation en établissement restent à traiter.
+- Le prototype GitHub Pages (#65) reste un support visuel séparé de l'application serveur (#53), avec comptes fictifs et scénarios simulés. Il ne collecte pas les photos de l'application.

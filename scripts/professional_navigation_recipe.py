@@ -6,6 +6,9 @@ from socketserver import ThreadingMixIn
 class Server(ThreadingMixIn, WSGIServer):
     daemon_threads=True
 from playwright.sync_api import sync_playwright, expect
+from rcs.ticket_photo import _SIGNATURE, _chunk
+import struct
+import zlib
 from rcs.demo_api import make_app, make_credentials, QuietHandler, DEMO_PASSWORD
 
 out=Path('artifacts/professional-navigation');out.mkdir(parents=True,exist_ok=True)
@@ -36,8 +39,32 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
             page.get_by_role('link',name='Dossiers & interventions').click();expect(page.locator('#business-panel')).to_be_visible();expect(page.locator('#role-dashboard')).to_be_hidden()
             assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
             page.screenshot(path=str(out/'finance-mobile.png'),full_page=True)
+            def sign_in(username):
+                page.locator('#logout').click()
+                page.locator('#username').fill(username)
+                page.locator('#password').fill(DEMO_PASSWORD)
+                page.locator('#password-login').click()
+                page.get_by_role('link', name='Dossiers & interventions').click()
+
+            sign_in('medecin')
+            photo = (_SIGNATURE + _chunk(b'IHDR', struct.pack('>IIBBBBB', 1, 1, 8, 2, 0, 0, 0))
+                     + _chunk(b'IDAT', zlib.compress(b'\x00\x39\x91\x80')) + _chunk(b'IEND', b''))
+            page.locator('#ticket-photo').set_input_files({'name':'test.png', 'mimeType':'image/png', 'buffer':photo})
+            expect(page.locator('#ticket-photo-preview')).to_be_visible()
+            page.locator('#new-ticket').click()
+            expect(page.locator('#status')).to_contain_text('Ticket créé')
+            expect(page.locator('#ticket-photo-preview')).to_be_hidden()
+            sign_in('manipulateur')
+            page.get_by_role('button', name='Voir la photo du signalement').click()
+            expect(page.locator('.ticket-attachment')).to_be_visible()
+            expect(page.locator('.ticket-attachment')).to_have_js_property('naturalWidth', 1)
+            page.screenshot(path=str(out/'manipulateur-photo-mobile.png'), full_page=True)
+            page.get_by_role('button', name='Transmettre au technicien').click()
+            sign_in('technicien')
+            page.get_by_role('button', name='Voir la photo du signalement').click()
+            expect(page.locator('.ticket-attachment')).to_have_js_property('naturalWidth', 1)
             assert not errors,errors
-            (out/'result.json').write_text(json.dumps({'status':'PASS','scope':'synthetic local Chromium','desktop':[1440,1000],'mobile':[390,844],'page_errors':errors,'checks':['single module','back navigation','admin accounts access','floating rules assistant','logout cleanup','finance denied admin and assistant','no mobile horizontal overflow']},indent=2),encoding='utf-8')
+            (out/'result.json').write_text(json.dumps({'status':'PASS','scope':'synthetic local Chromium','desktop':[1440,1000],'mobile':[390,844],'page_errors':errors,'checks':['single module','back navigation','admin accounts access','floating rules assistant','logout cleanup','finance denied admin and assistant','no mobile horizontal overflow','mobile photo from clinical role to operator and technician']},indent=2),encoding='utf-8')
             browser.close()
     finally:server.shutdown()
 

@@ -19,6 +19,7 @@ from wsgiref.simple_server import make_server, WSGIRequestHandler
 
 from .access_policy import Principal, Resource, Role, allowed
 from .demo_workflow import DemoWorkflow
+from .ticket_photo import PHOTO_BODY_LIMIT, normalize_ticket_photo
 from .demo_persistence import SQLiteDemoWorkflow
 from .demo_telemetry import DemoTelemetry
 from .data_preflight import inspect_batch
@@ -197,11 +198,11 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             except (sqlite3.Error, OSError):
                 return reply("503 Service Unavailable", {"status":"not_ready"})
             return reply("200 OK", {"status":"ready","scope":"workflow_only_not_llm"})
-        def json_body():
+        def json_body(limit=MAX_BODY):
             if env.get("CONTENT_TYPE","").split(";")[0] != "application/json":
                 raise ValueError("json_required")
             n=int(env.get("CONTENT_LENGTH",""))
-            if not 0 < n <= MAX_BODY:
+            if not 0 < n <= limit:
                 raise ValueError("invalid_body")
             data=json.loads(env["wsgi.input"].read(n))
             if not isinstance(data,dict):
@@ -500,9 +501,11 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             return reply("200 OK", {"role":role,"active":data["active"],"scope":"synthetic_session_directory"})
         if method == "POST" and path == "/api/tickets":
             try:
-                if json_body() != {}:
+                data = json_body(PHOTO_BODY_LIMIT)
+                if set(data) - {"photo_png"}:
                     raise ValueError()
-                event = workflow.create_ticket(principal)
+                photo = normalize_ticket_photo(data["photo_png"]) if "photo_png" in data else None
+                event = workflow.create_ticket(principal, photo)
             except (ValueError, TypeError, UnicodeError):
                 return reply("400 Bad Request", {"error":"invalid_request"})
             except PermissionError:
@@ -512,6 +515,14 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             except (sqlite3.Error, OSError):
                 return reply("503 Service Unavailable", {"error":"workflow_unavailable"})
             return reply("201 Created", {"event":asdict(event)})
+        if method == "GET" and re.fullmatch(r"/api/tickets/TICKET-[0-9a-f]{32}/photo", path):
+            try:
+                photo = workflow.ticket_photo(principal, path.split("/")[3])
+            except PermissionError:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            except (sqlite3.Error, OSError):
+                return reply("503 Service Unavailable", {"error":"workflow_unavailable"})
+            return reply("200 OK", photo, "image/png")
         if method == "GET" and path == "/api/tasks":
             try:
                 return reply("200 OK", {"tasks":workflow.task_view(principal)})
