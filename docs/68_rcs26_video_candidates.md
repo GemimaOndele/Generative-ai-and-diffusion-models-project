@@ -1,0 +1,3 @@
+# RCS-26 — deux candidats vidéo documentaires
+
+Acquisition de revue uniquement : fantôme de test échographique et ventilateur expérimental à turbine. Ils ne représentent pas les équipements SIM exacts et ne sont ni des jeux de panne ni de la télémétrie médicale. Téléchargement limité, licence et attribution vérifiées via Commons, empreintes et décodage complet, images d'inspection à cinq instants. L'audio éventuel reste non qualifié jusqu'à écoute et examen de la totalité du média. Aucun import automatique dans les deux applications. Pas de publication avant revue de contenu, droits et absence de données personnelles. Le corpus J2 RCS-81 reste pending : ne pas lancer de benchmark définitif avant ratification collective.
