@@ -197,5 +197,38 @@ class TP08ServiceTests(unittest.TestCase):
                 server.shutdown()
                 worker.join(timeout=3)
 
+    def test_real_http_rejects_undeclared_request_fields(self):
+        import threading
+        import urllib.error
+        import urllib.request
+        from http.server import ThreadingHTTPServer
+
+        settings = self.settings(enabled=False)
+        with ThreadingHTTPServer(("127.0.0.1", 0), make_handler(settings)) as server:
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            try:
+                request = urllib.request.Request(
+                    f"http://127.0.0.1:{server.server_port}/v1/generate",
+                    data=json.dumps({
+                        "case_id": SMOKE_CASE,
+                        "prompt": SMOKE_PROMPT,
+                        "category": "usual",
+                        "patient_name": "must-not-be-accepted",
+                    }).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with patch("src.tp08_service.generate") as generate_mock:
+                    with self.assertRaises(urllib.error.HTTPError) as error:
+                        urllib.request.urlopen(request, timeout=3)
+                    self.assertEqual(error.exception.code, 400)
+                    self.assertEqual(json.loads(error.exception.read()), {"error": "unexpected_fields"})
+                    generate_mock.assert_not_called()
+            finally:
+                server.shutdown()
+                worker.join(timeout=3)
+
+
 if __name__ == "__main__":
     unittest.main()
