@@ -119,7 +119,7 @@ def run():
                     page.locator("#av-clear").click()
                     expect(page.locator("#av-brand")).to_have_value("")
                     expect(page.locator("#equipment-monitor-select option")).to_have_count(8)
-                    for ident in ("SIM-003","SIM-004","SIM-008"):
+                    for ident in ("SIM-003","SIM-004","SIM-006","SIM-007","SIM-008"):
                         page.locator("#equipment-monitor-select").select_option(ident)
                         expect(page.locator(".equipment-photo")).to_have_attribute("src","/media/"+ident+".jpg")
                         page.locator(".equipment-photo").scroll_into_view_if_needed()

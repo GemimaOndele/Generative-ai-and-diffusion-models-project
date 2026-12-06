@@ -251,5 +251,39 @@
       "clinical_use": false,
       "public_release_pending": true
     }
+  },
+  {
+    "id": "PHOTO-SIM-006",
+    "name": "Pompe à perfusion B. Braun — photographie documentaire",
+    "modality": "Image documentaire",
+    "status": "Dérivé natif acquis, vérifié et intégré à la branche de revue",
+    "volume": "97708 octets",
+    "rights": "CC BY-SA 4.0 — Dctrzl ; redimensionnement, retrait métadonnées",
+    "url": "https://commons.wikimedia.org/wiki/File:Infusomat_BBraun.jpg",
+    "evidence": {
+      "original_sha256": "597fe304617aa631ad204ddcdf1d61ec5f5766a4efffa0a96166cef6ce763ad7",
+      "derivative_sha256": "d7809abf5c23b5387b18090f2ba5e31eac79a8dbc9654bcfb48b96a33f86dbce",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "run": "https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47626308951",
+      "clinical_use": false,
+      "public_release_pending": true
+    }
+  },
+  {
+    "id": "PHOTO-SIM-007",
+    "name": "Moniteur multiparamétrique — photographie documentaire (écran DEMO)",
+    "modality": "Image documentaire",
+    "status": "Dérivé natif acquis, vérifié et intégré à la branche de revue",
+    "volume": "170755 octets",
+    "rights": "CC BY-SA 4.0 — 副局長 ; redimensionnement, retrait métadonnées",
+    "url": "https://commons.wikimedia.org/wiki/File:PatientMonitor-1.jpg",
+    "evidence": {
+      "original_sha256": "3d51cdd8c901baaa45f3c00c1a0fe73c67dc223c2772ce06b22aab4a59c4fa27",
+      "derivative_sha256": "ae041f0581b933a39603451e26684158851e558aaefcf6e0ce3ccc5df4c8ae5a",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "run": "https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47626308951",
+      "clinical_use": false,
+      "public_release_pending": true
+    }
   }
 ]

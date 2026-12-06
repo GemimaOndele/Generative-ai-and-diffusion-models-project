@@ -28,3 +28,12 @@ Acquisition et provenance : https://github.com/GemimaOndele/Generative-ai-and-di
 | SIM-008.jpg | Lazborn, [Commons](https://commons.wikimedia.org/wiki/File:Cobas_machine.jpg) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 2ee22d5178acde8d0788b6358c1ac7eeb2f2fe71d49f8727ba4f39f00d32bb6f |
 
 SIM-006 et SIM-007 : téléchargement HTTP 429 ; non intégrés. Couverture photo : 6/8 familles. Aucun son biomédical ou vidéo de ces trois familles acquis par cette opération.
+
+## Deux photographies complémentaires — 06/12/2026
+
+Le second téléchargement a réussi pour SIM-006 et SIM-007 (run https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47626308951). Couverture documentaire : 8/8 familles. Dérivés JPEG, orientation EXIF, redimensionnement à 1000 px maximum, métadonnées retirées. Inspection visuelle : pas de patient visible ; écran du moniteur en mode DEMO. Aucun lien certifié avec les équipements fictifs, aucune mesure clinique. Publication finale soumise à revue indépendante.
+
+| Fichier | Auteur / provenance | Licence | SHA-256 du dérivé |
+|---|---|---|---|
+| SIM-006.jpg | Dctrzl, [Commons](https://commons.wikimedia.org/wiki/File:Infusomat_BBraun.jpg) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | d7809abf5c23b5387b18090f2ba5e31eac79a8dbc9654bcfb48b96a33f86dbce |
+| SIM-007.jpg | 副局長, [Commons](https://commons.wikimedia.org/wiki/File:PatientMonitor-1.jpg) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | ae041f0581b933a39603451e26684158851e558aaefcf6e0ce3ccc5df4c8ae5a |

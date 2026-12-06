@@ -31,10 +31,11 @@ def plain(s):
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("--out",type=Path,required=True);p.add_argument("--missing-only",action="store_true");a=p.parse_args()
     a.out.mkdir(parents=True,exist_ok=True)
-    records=[];errors=[];sheet=Image.new("RGB",(960,800),"white");draw=ImageDraw.Draw(sheet)
+    records=[];errors=[];attempted=0;sheet=Image.new("RGB",(960,800),"white");draw=ImageDraw.Draw(sheet)
     for i,(ident,name,expected) in enumerate(SOURCES):
         if a.missing_only and (Path(__file__).resolve().parents[1]/"src"/"rcs"/"ui"/"media"/(ident+".jpg")).is_file():
             continue
+        attempted+=1
         x=(i%4)*240;y=(i//4)*400
         draw.text((x+8,y+8),ident,fill="black")
         try:
@@ -58,5 +59,5 @@ def main():
     sheet.save(a.out/"contact.jpg")
     (a.out/"provenance.json").write_text(json.dumps({"items":records,"errors":errors,"scope":"private_review_only"},ensure_ascii=False,indent=2),encoding="utf-8")
     print(json.dumps({"acquired":len(records),"errors":errors},ensure_ascii=False))
-    if not records: raise SystemExit(1)
+    if attempted and not records: raise SystemExit(1)
 if __name__=="__main__":main()

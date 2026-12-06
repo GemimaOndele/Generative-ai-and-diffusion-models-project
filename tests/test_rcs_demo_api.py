@@ -216,10 +216,10 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.advance(Role.FINANCE,"financial_approve",r)[0],403)
         for role,action in [(Role.MANAGER,"propose"),(Role.FINANCE,"financial_approve"),(Role.PROCUREMENT,"request_quote"),(Role.SUPPLIER,"submit")]:
             self.assertEqual(self.advance(role,action,r)[0],200)
-    def test_six_documentary_photos_and_provenance(self):
+    def test_eight_documentary_photos_and_provenance(self):
         import hashlib
         from rcs.equipment_monitor import PHOTOS
-        expected={"SIM-001","SIM-002","SIM-003","SIM-004","SIM-005","SIM-008"}
+        expected={f"SIM-{i:03d}" for i in range(1,9)}
         self.assertEqual(set(PHOTOS),expected)
         for ident in sorted(expected):
             with self.subTest(ident=ident):
@@ -230,7 +230,7 @@ class APITests(unittest.TestCase):
         code, result=self.call("/api/equipment/replay/7",Role.ADMIN)
         self.assertEqual(code,200)
         self.assertEqual({d["id"] for d in result["devices"] if d["documentary_photo"]},expected)
-        for ident in ("SIM-006","SIM-007"):
+        for ident in ("SIM-999",):
             self.assertNotEqual(self.call("/media/"+ident+".jpg")[0],200)
 
     def test_bundled_video_ranges(self):
