@@ -159,5 +159,43 @@ class TP08ServiceTests(unittest.TestCase):
                 server.shutdown()
                 worker.join(timeout=5)
 
+    def test_real_http_redirect_is_refused(self):
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from urllib.error import URLError
+        from urllib.request import Request
+
+        state = {"redirect_target_hit": False}
+
+        class RedirectHandler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path == "/redirect":
+                    self.send_response(307)
+                    self.send_header("Location", "/capture")
+                    self.end_headers()
+                elif self.path == "/capture":
+                    state["redirect_target_hit"] = True
+                    self.send_response(200)
+                    self.end_headers()
+                    self.wfile.write(b'{"models": []}')
+                else:
+                    self.send_response(404)
+                    self.end_headers()
+
+            def log_message(self, _format, *args):
+                return
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), RedirectHandler) as server:
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            try:
+                request = Request(f"http://127.0.0.1:{server.server_port}/redirect")
+                with self.assertRaises(URLError):
+                    local_opener().open(request, timeout=3)
+                self.assertFalse(state["redirect_target_hit"])
+            finally:
+                server.shutdown()
+                worker.join(timeout=3)
+
 if __name__ == "__main__":
     unittest.main()
