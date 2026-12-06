@@ -153,7 +153,7 @@ async def main():
         await shot("07_models")
         await view("it_admin","fleet")
         await expect(page.locator("#equipment-monitor-select option")).to_have_count(8)
-        for ident in ("SIM-003","SIM-004","SIM-008"):
+        for ident in ("SIM-003","SIM-004","SIM-006","SIM-007","SIM-008"):
             await page.locator("#equipment-monitor-select").select_option(ident)
             await expect(page.locator(".equipment-photo")).to_have_attribute("src","media/"+ident+".jpg")
             await page.locator(".equipment-photo").scroll_into_view_if_needed()
