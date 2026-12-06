@@ -52,7 +52,7 @@ def replay(principal,step,now=None):
     for j,(ident,family,service,sequence) in enumerate(visible(principal)):
         events=[]
         for i,v in enumerate(sequence[:step+1]):
-            received=now-timedelta(seconds=(step-i)*2)
+            received=datetime(2026,1,1,10,0,tzinfo=timezone.utc)+timedelta(seconds=i*2)
             lag=80+j*17+i*11
             sent=received-timedelta(milliseconds=lag)
             events.append({"sequence":i,"event_utc":sent.isoformat(),"received_utc":received.isoformat() if v is not None else None,"simulated_latency_ms":lag if v is not None else None,"value":v,"status":status(v),"log":"fixture reçue" if v is not None else "fixture absente"})
