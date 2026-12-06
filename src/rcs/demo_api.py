@@ -170,7 +170,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if len(failed_logins)>=10:
                 return reply("429 Too Many Requests", {"error":"retry_later"})
             account=passwords.get(username)
-            key,salt,expected=account if account else ("",b"\\x00"*16,b"\\x00"*32)
+            key,salt,expected=account if account else ("",bytes(16),bytes(32))
             actual=hashlib.pbkdf2_hmac("sha256",data["password"].encode("utf-8"),salt,600000)
             principal=identities.get(key)
             if not secrets.compare_digest(actual,expected) or principal is None or principal.active is not True or key in suspended:
