@@ -280,7 +280,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             tasks=workflow.task_view(principal)
             result={"role":principal.role.value,"focus":ROLE_FOCUS[principal.role],"tasks_visible":len(tasks),"actions_available":sum(len(t["actions"]) for t in tasks),"scope":"synthetic_demo_only"}
             if principal.role==Role.ADMIN:
-                result["transversal"]={"workflow_events":workflow.event_count(),"roles":[{"role":r.value,"focus":ROLE_FOCUS[r]} for r in Role],"business_approval":False}
+                result["transversal"]={"workflow_events":workflow.event_count(),"roles":[{"role":r.value,"focus":ROLE_FOCUS[r],"tasks":workflow.task_view(Principal("DEMO-SUPPLIER" if r==Role.SUPPLIER else "DEMO-"+r.value,"DEMO",frozenset({"RAD"}),r))} for r in Role],"business_approval":False}
             return reply("200 OK",result)
         if path.startswith("/api/equipment/replay/"):
             if method!="GET":
