@@ -105,6 +105,8 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
     failed_logins = []
     invited = {}
     invitations = {}
+    account_requests = {}
+    request_times = []
     suspended = set()
     sessions = {}
     session_ttl = 1800
@@ -241,6 +243,32 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             sessions[digest(value)]=(key,now+session_ttl)
             record_session("login",principal)
             return reply("200 OK", {"session_token":value,"expires_in":session_ttl,"role":principal.role.value})
+        if path == "/api/account-requests" and method == "POST":
+            # Requests grant no identity or session. Approval is a separate admin action.
+            now_request = time.monotonic()
+            request_times[:] = [t for t in request_times if now_request-t < 60]
+            if len(request_times) >= 10:
+                return reply("429 Too Many Requests", {"error":"rate_limited"})
+            request_times.append(now_request)
+            try:
+                data=json_body()
+                if not named_login or set(data)!={"username","password","requested_role"}:
+                    raise ValueError()
+                username=data["username"]
+                password=data["password"]
+                role=Role(data["requested_role"])
+                if not isinstance(username,str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{2,39}",username) or not isinstance(password,str) or not 12<=len(password)<=128 or password==DEMO_PASSWORD:
+                    raise ValueError()
+                if role in {Role.ADMIN,Role.SUPPLIER}:
+                    return reply("403 Forbidden", {"error":"separate_assignment_required"})
+            except (ValueError,TypeError,UnicodeError):
+                return reply("400 Bad Request", {"error":"invalid_request"})
+            # Same response for duplicate usernames; no account enumeration.
+            if username not in passwords and not any(r["username"]==username for r in account_requests.values()):
+                if len(account_requests)>=50:
+                    return reply("503 Service Unavailable", {"error":"request_limit"})
+                account_requests[uuid4().hex]={"username":username,"role":role,"password_record":password_record(password)}
+            return reply("202 Accepted", {"status":"pending_admin_approval","persistence":"memory_until_restart"})
         if path == "/api/register":
             if method != "POST":
                 return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
@@ -330,6 +358,38 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             except (ValueError, TypeError, UnicodeError):
                 return reply("400 Bad Request", {"error":"invalid_request"})
             return reply("200 OK", result)
+        if path == "/api/account-requests":
+            if not allowed(principal,"manage",admin_resource):
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            if method == "GET":
+                return reply("200 OK", {"requests":[{"id":key,"username":r["username"],"requested_role":r["role"].value} for key,r in account_requests.items()],"persistence":"memory_until_restart"})
+            return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+        if path == "/api/account-decisions":
+            if not allowed(principal,"manage",admin_resource):
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            if method != "POST":
+                return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+            try:
+                data=json_body()
+                if set(data)!={"request_id","approve"} or not isinstance(data["request_id"],str) or type(data["approve"]) is not bool:
+                    raise ValueError()
+            except (ValueError,TypeError,UnicodeError):
+                return reply("400 Bad Request", {"error":"invalid_request"})
+            pending=account_requests.get(data["request_id"])
+            if pending is None:
+                return reply("404 Not Found", {"error":"request_not_found"})
+            if data["approve"]:
+                if len(invited)>=50 or pending["username"] in passwords:
+                    return reply("409 Conflict", {"error":"account_unavailable"})
+                account="DEMO-NEW-"+uuid4().hex[:12]
+                identity_key=digest(secrets.token_urlsafe(32))
+                approved=Principal(account,"DEMO",frozenset({"RAD"}),pending["role"])
+                identities[identity_key]=approved
+                invited[account]=identity_key
+                passwords[pending["username"]]=(identity_key,*pending["password_record"])
+            account_requests.pop(data["request_id"])
+            record_session("approve_account" if data["approve"] else "reject_account",principal)
+            return reply("200 OK", {"status":"approved" if data["approve"] else "rejected"})
         if path == "/api/invitations":
             if not allowed(principal,"manage",admin_resource):
                 return reply("403 Forbidden", {"error":"operation_denied"})

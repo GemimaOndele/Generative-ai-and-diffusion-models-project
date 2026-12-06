@@ -25,6 +25,7 @@ const biomedicalVideos=[
 function buildVideoLibrary(root){
  root.replaceChildren();
  for(const entry of biomedicalVideos){
+  if(entry.kind==="embed")continue; // Narration/content not independently verified.
   const card=document.createElement("article"),h=document.createElement("h3"),meta=document.createElement("p"),description=document.createElement("p"),button=document.createElement("button"),stage=document.createElement("div"),ref=document.createElement("a");
   card.className="biomedical-video-card";h.textContent=entry.title;meta.textContent=entry.brand+" · "+entry.source;description.textContent=entry.description;button.type="button";button.textContent="Lire dans RoboCare";button.dataset.videoId=entry.id;stage.className="biomedical-video-stage";ref.href=entry.url;ref.target="_blank";ref.rel="noopener noreferrer";ref.textContent="Source / attribution";
   if(entry.kind==="native"){const player=document.createElement("video");player.controls=true;player.preload="metadata";player.playsInline=true;player.src=entry.embed;player.dataset.videoId=entry.id;player.setAttribute("aria-label",entry.title);player.volume=0.5;stage.append(player);button.hidden=true;}

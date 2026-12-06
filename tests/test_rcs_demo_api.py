@@ -185,6 +185,28 @@ class APITests(unittest.TestCase):
         with patch("rcs.demo_api.time.monotonic",return_value=1601):
             self.assertEqual(self.call("/api/register",body={"invitation":invitation["invitation"]})[0],403)
         self.assertEqual(self.call("/api/register",body={"invitation":"x"},HTTP_ORIGIN="https://external.example")[0],403)
+    def test_account_request_requires_admin_approval(self):
+        self.tokens, identities=make_credentials()
+        self.app=validator(make_app(identities,demo_password_login=True))
+        payload={"username":"request-clinical","password":"unique-request-pass-2026","requested_role":Role.CLINICAL.value}
+        self.assertEqual(self.call("/api/account-requests",body=payload)[0],202)
+        self.assertEqual(self.call("/api/login",body={"username":payload["username"],"password":payload["password"]})[0],401)
+        self.assertEqual(self.call("/api/account-requests",Role.CLINICAL)[0],403)
+        code,result=self.call("/api/account-requests",Role.ADMIN)
+        self.assertEqual(code,200)
+        self.assertNotIn("password",json.dumps(result))
+        request_id=result["requests"][0]["id"]
+        decision={"request_id":request_id,"approve":True}
+        self.assertEqual(self.call("/api/account-decisions",Role.FINANCE,decision)[0],403)
+        self.assertEqual(self.call("/api/account-decisions",Role.ADMIN,decision)[0],200)
+        code,login=self.call("/api/login",body={"username":payload["username"],"password":payload["password"]})
+        self.assertEqual(code,200)
+        self.assertEqual(login["role"],Role.CLINICAL.value)
+        self.assertEqual(self.call("/api/accounts",token=login["session_token"])[0],403)
+        self.assertEqual(self.call("/api/account-decisions",Role.ADMIN,decision)[0],404)
+        self.assertEqual(self.call("/api/account-requests",body={**payload,"username":"request-admin","requested_role":Role.ADMIN.value})[0],403)
+        self.assertEqual(self.call("/api/account-requests",body={**payload,"role":Role.ADMIN.value})[0],400)
+
     def test_admin_directory_and_revocation(self):
         self.assertEqual(self.call("/api/accounts")[0],401)
         for role in Role:

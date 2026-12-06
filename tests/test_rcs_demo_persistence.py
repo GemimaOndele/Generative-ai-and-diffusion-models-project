@@ -1,3 +1,4 @@
+from contextlib import closing
 import http.client
 import json
 from pathlib import Path
@@ -35,7 +36,7 @@ class PersistentPlatformTests(unittest.TestCase):
         self.assertEqual(reopened.task_view(self.principal(Role.TECHNICIAN))[0]["state"],"recorded")
         with self.assertRaises(PermissionError):
             reopened.advance(self.principal(Role.TECHNICIAN),"DEMO-INCIDENT","record")
-        with sqlite3.connect(reopened.path) as db:
+        with closing(sqlite3.connect(reopened.path)) as db:
             self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(),[])
             with self.assertRaises(sqlite3.IntegrityError):
                 db.execute("DELETE FROM demo_event")
@@ -57,11 +58,12 @@ class PersistentPlatformTests(unittest.TestCase):
     def test_refuse_unrelated_database(self):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/self.store.path.name
-            with sqlite3.connect(p) as db:
+            with closing(sqlite3.connect(p)) as db:
                 db.execute("CREATE TABLE unrelated (id INTEGER)")
+                db.commit()
             with self.assertRaises(ValueError):
                 SQLiteDemoWorkflow(d)
-            with sqlite3.connect(p) as db:
+            with closing(sqlite3.connect(p)) as db:
                 self.assertEqual(db.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall(),[("unrelated",)])
 
     def test_real_http_alert_recovery_trace_and_access(self):

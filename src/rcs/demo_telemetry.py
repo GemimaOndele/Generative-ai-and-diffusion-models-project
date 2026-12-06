@@ -57,6 +57,7 @@ class DemoTelemetry:
                     "n":len(rows), "statuses":dict(counts),
                     "p50_ms":durations[ceil(.5*len(durations))-1] if durations else None,
                     "p95_ms":durations[ceil(.95*len(durations))-1] if durations else None,
+                    "p99_ms":durations[ceil(.99*len(durations))-1] if durations else None,
                     "server_errors":sum(r["status"] >= 500 for r in rows),
                     "readiness_alert_active":self._active, "alerts":list(self._alerts),
                     "recent_requests":rows[-20:],
