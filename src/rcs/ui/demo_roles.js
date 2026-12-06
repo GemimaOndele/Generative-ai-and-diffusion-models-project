@@ -1,6 +1,7 @@
 "use strict";
 let token = "";
 let generation = 0;
+let stopEquipment=null;
 let audioUrls=[];
 function clearAudio(){for(const url of audioUrls)URL.revokeObjectURL(url);audioUrls=[];el("audio-list").replaceChildren();}
 const el = id => document.getElementById(id);
@@ -16,6 +17,7 @@ async function request(path, data, session=token, method=null) {
   return response.json();
 }
 function clearSession(){
+ if(stopEquipment){stopEquipment();stopEquipment=null;}el("equipment-monitor").replaceChildren();el("equipment-monitor").hidden=true;el("nav-equipment").hidden=true;el("role-summary").replaceChildren();
   document.body.classList.remove("signed-in");el("login-fields").hidden=false;el("logout").hidden=true;el("session-title").textContent="Connexion";el("password").value="";el("register-password").value="";el("register-username").value="";
   el("biomedical-library").replaceChildren();clearVideo();clearAudio();el("real-audio").disabled=true;
   generation++;el("workspace").hidden=true;el("role-description").textContent="";el("registered-list").replaceChildren();el("invite-code").value="";el("invite-output").hidden=true;el("invite-status").textContent="";el("invitation").value="";el("new-credential").value="";el("credential-panel").hidden=true;el("registration-status").textContent="";el("account-panel").hidden=true;el("account-list").replaceChildren();el("account-status").textContent="";el("session-metrics").textContent="";el("session-log").textContent="";token="";el("token").value="";el("identity").textContent="Non connecté";
@@ -70,6 +72,10 @@ async function openSession(candidate,username,password){
     el("lake-panel").hidden=el("multimodal").disabled;
     el("monitor-panel").hidden=el("monitor").disabled;
     el("nav-monitor").hidden=el("monitor-panel").hidden;
+    const dash=await request("/api/dashboard");if(g!==generation)return;
+    el("role-summary").textContent=dash.focus+" · Dossiers accessibles : "+dash.tasks_visible+" · Actions autorisées : "+dash.actions_available;
+    if(dash.transversal){const p=document.createElement("p");p.textContent="Vue transverse : "+dash.transversal.workflow_events+" événements métier · lecture seule";el("role-summary").append(p);for(const r of dash.transversal.roles){const row=document.createElement("p");row.textContent=roleNames[r.role]+" — "+r.focus;el("role-summary").append(row)}}
+    const equipAllowed=!["finance","procurement","supplier"].includes(me.role);el("equipment-monitor").hidden=!equipAllowed;el("nav-equipment").hidden=!equipAllowed;if(equipAllowed)stopEquipment=mountEquipmentMonitor(el("equipment-monitor"),step=>request("/api/equipment/replay/"+step));
     if(me.role==="it_admin")await showAccounts(g);
     await refresh(g);
   }catch(e){if(g===generation){const failed=token;clearSession();if(failed)request("/api/session",null,failed,"DELETE").catch(()=>{});el("status").textContent=e.message;}}
