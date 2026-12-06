@@ -13,7 +13,7 @@ const access={
  assistant:technical,models:["biomedical_technician","biomedical_manager","it_admin"],
  monitor:["biomedical_manager","it_admin"],cost:["biomedical_manager","finance","procurement","it_admin"],admin:["it_admin"]
 };
-const canView=(role,module)=>Object.hasOwn(roles,role)&&Object.hasOwn(access,module)&&access[module].includes(role);
+const canView=(role,module)=>Object.hasOwn(roles,role)&&Object.hasOwn(access,module)&&(role==="it_admin"||access[module].includes(role));
 const devices=Object.freeze([
  {id:"SIM-001",family:"Respirateur",service:"Réanimation",critical:true,sequence:[24,30,34,41,52,61,73,82],modality:"série temporelle"},
  {id:"SIM-002",family:"Incubateur",service:"Néonatologie",critical:true,sequence:[20,23,25,24,28,30,34,31],modality:"série temporelle"},
