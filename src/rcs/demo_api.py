@@ -127,7 +127,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             start_response(code, [("Content-Type", content_type), ("Content-Length", str(len(payload))),
                 ("X-Request-ID",request_id), ("Cache-Control","no-store"), ("X-Content-Type-Options","nosniff"),
                 ("Referrer-Policy","no-referrer"), ("X-Frame-Options","DENY"),
-                ("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src blob: https://upload.wikimedia.org; frame-src https://www.youtube-nocookie.com; form-action 'none'; frame-ancestors 'none'")])
+                ("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src 'self' blob: https://upload.wikimedia.org; frame-src https://www.youtube-nocookie.com; form-action 'none'; frame-ancestors 'none'")])
             return [payload]
         host = env.get("HTTP_HOST","")
         if host not in {"127.0.0.1:8765","localhost:8765"}:
@@ -139,6 +139,18 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
         path, method = env.get("PATH_INFO",""), env.get("REQUEST_METHOD","")
         if env.get("QUERY_STRING"):
             return reply("400 Bad Request", {"error":"query_not_allowed"})
+        if method == "GET" and path in {"/media/CT-VID-01.webm","/media/MRI-PHANTOM-01.webm"}:
+            expected={
+                "/media/CT-VID-01.webm":(3119471,"dde6840b860a861c33eae62430dc6eb7790db1cc0b8454f8542d281d95046a14"),
+                "/media/MRI-PHANTOM-01.webm":(263624,"9c20ec38e90c339477ab6b885b8eb1a6ffa1a09c1280d00b777919049d8fadba")}
+            size,sha=expected[path]
+            try:
+                payload=(UI.parent/"media"/path.rsplit("/",1)[1]).read_bytes()
+                if len(payload)!=size or hashlib.sha256(payload).hexdigest()!=sha:
+                    raise ValueError("integrity")
+            except (OSError,ValueError):
+                return reply("503 Service Unavailable",{"error":"approved_media_unavailable"})
+            return reply("200 OK",payload,"video/webm")
         if method == "GET" and path in {"/","/demo.js","/demo.css","/media_helpers.js"}:
             filename, ctype = {"/":(UI,"text/html"),"/demo.js":(UI.with_name("demo_roles.js"),"application/javascript"),"/demo.css":(UI.with_name("demo_roles.css"),"text/css"),"/media_helpers.js":(UI.with_name("media_helpers.js"),"application/javascript")}[path]
             content=filename.read_bytes()
