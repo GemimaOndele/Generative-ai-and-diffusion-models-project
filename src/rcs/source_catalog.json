@@ -169,5 +169,23 @@
       "publication_authorized": false,
       "content_review": "Source describes gantry rotation with cover open; full image/audio review required before republication. No defect label."
     }
+  },
+  {
+    "id": "MRI-AV-01",
+    "name": "IRM — sons en salle d’examen",
+    "modality": "Vidéo documentaire + son",
+    "status": "Lecteur officiel intégré sur demande ; non ingéré",
+    "volume": "ND",
+    "rights": "Intégration officielle YouTube ; aucune copie. Modèle exact de chaque séquence et bruit non certifiés.",
+    "url": "https://www.youtube.com/watch?v=tHdIv0sUJRI"
+  },
+  {
+    "id": "PUMP-AV-01",
+    "name": "B. Braun Infusomat Space — alarme",
+    "modality": "Vidéo documentaire + son",
+    "status": "Lecteur officiel intégré sur demande ; non ingéré",
+    "volume": "ND",
+    "rights": "B. Braun Colombia ; intégration officielle, aucune copie. Pas de dataset de panne.",
+    "url": "https://www.youtube.com/watch?v=tXhrgg35F_4"
   }
 ]
