@@ -83,3 +83,8 @@ Vérifier sur la branche de rôle avec `git diff --check` et `git diff main...HE
 La décision reste C en l'absence de preuve live et topologie approuvée. Préférence A à instruire, aucune activation, dépense ou exposition de service autorisée. Les mesures de la recette métier ne sont pas substituables à une mesure de charge LLM ou de qualité scientifique. Le prototype public et le MVP n'exposent aucun flux hospitalier.
 
 **Actions de coordination restantes :** Ayoub remet la topologie validée (91) et le runbook exécuté (94), Elias consolide #55/#56 puis fournit la preuve d'inférence autorisée (92), Omar fournit les paliers de charge et le coût par succès (93/82), Aminata vérifie sécurité et UX ; Gémima consolide ces pièces, puis soumet la décision à ratification. Pas de reconstitution de résultats manquants.
+
+
+## 06/12/2026 — Actualisation préparation préproduction
+
+[Recette privée 47610662018](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47610662018) : trois tests de sécurité fonctionnelle, refus de démarrage sans approbation, construction et préparation Docker hors réseau. La topologie proposée est documentée dans deploy/private-preview/README.md. Pas de preuve de TLS public, hébergement, coût réel, charge LLM ou reprise moteur. RCS-91 reste en cours chez Ayoub et nécessite ratification ; aucune décision GO inférence ni dépense. Version stable Pages v7, MVP local et documentation existants préservés.
