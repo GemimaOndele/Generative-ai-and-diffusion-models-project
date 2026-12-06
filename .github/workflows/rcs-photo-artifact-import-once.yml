@@ -1,0 +1,56 @@
+name: RCS-26 — import final two documentary assets (one-shot)
+on:
+  pull_request:
+    types: [synchronize]
+    paths:
+      - '.github/workflows/rcs-photo-artifact-import-once.yml'
+permissions: {}
+jobs:
+  import:
+    if: github.repository == 'GemimaOndele/Generative-ai-and-diffusion-models-project' && github.event.pull_request.number == 53 && github.event.pull_request.head.repo.full_name == 'GemimaOndele/Generative-ai-and-diffusion-models-project' && github.head_ref == 'dev/governance-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: rcs-equipment-photo-review
+          run-id: 47626308951
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/rcs-approved-input
+      - name: Verify the two visually reviewed derivatives
+        env:
+          PHOTO_INPUT: ${{ runner.temp }}/rcs-approved-input
+        run: |
+          python - <<'PY'
+          import hashlib, os
+          from pathlib import Path
+          expected = {
+              "SIM-006.jpg": (97708, "d7809abf5c23b5387b18090f2ba5e31eac79a8dbc9654bcfb48b96a33f86dbce"),
+              "SIM-007.jpg": (170755, "ae041f0581b933a39603451e26684158851e558aaefcf6e0ce3ccc5df4c8ae5a"),
+          }
+          source = Path(os.environ["PHOTO_INPUT"])
+          destination = Path("src/rcs/ui/media")
+          assert destination.is_dir() and not destination.is_symlink()
+          for name, (size, sha) in expected.items():
+              raw = (source / name).read_bytes()
+              if len(raw) != size or hashlib.sha256(raw).hexdigest() != sha:
+                  raise SystemExit("Artifact integrity mismatch: " + name)
+              target = destination / name
+              if target.exists():
+                  raise SystemExit("Refusing to overwrite: " + name)
+              target.write_bytes(raw)
+          print("Verified both binary derivatives from run 47626308951.")
+          PY
+      - name: Commit only reviewed binaries to PR 53 (no force)
+        run: |
+          git add -- src/rcs/ui/media/SIM-006.jpg src/rcs/ui/media/SIM-007.jpg
+          git diff --cached --stat
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "data(RCS-26): add last two hash-verified documentary photographs"
+          git push origin HEAD:refs/heads/dev/governance-integration
