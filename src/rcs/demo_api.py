@@ -130,7 +130,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             start_response(code, [("Content-Type", content_type), ("Content-Length", str(len(payload))),
                 ("X-Request-ID",request_id), ("Cache-Control","no-store"), ("X-Content-Type-Options","nosniff"),
                 ("Referrer-Policy","no-referrer"), ("X-Frame-Options","DENY"),
-                ("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; media-src 'self' blob: https://upload.wikimedia.org; frame-src https://www.youtube-nocookie.com; form-action 'none'; frame-ancestors 'none'")] + list(extra_headers))
+                ("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; media-src 'self' blob: https://upload.wikimedia.org; frame-src https://www.youtube-nocookie.com; form-action 'none'; frame-ancestors 'none'")] + list(extra_headers))
             return [payload]
         host = env.get("HTTP_HOST","")
         if host not in {"127.0.0.1:8765","localhost:8765"}:

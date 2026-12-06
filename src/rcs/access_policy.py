@@ -64,7 +64,10 @@ for role in (Role.CLINICAL, Role.MIDWIFE, Role.OPERATOR):
 for role in (Role.PROCUREMENT, Role.SUPPLIER):
     ROLE_ACTIONS[role].add(("purchase", "view"))
 
+ROLE_ACTIONS[Role.OPERATOR].add(('incoming', 'close_first_level'))
+
 STATE_RULES = {
+    ('incoming', 'close_first_level'): {'awaiting_triage'},
     ('incoming', 'triage'): {'awaiting_triage'},
     ('intervention', 'recommend_replacement'): {'technically_validated'},
     ('quote', 'order'): {'submitted'},

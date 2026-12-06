@@ -44,6 +44,16 @@ class PersistentPlatformTests(unittest.TestCase):
                 db.execute("UPDATE demo_event SET role='admin'")
         self.assertEqual(reopened.event_count(),4)
 
+    def test_first_level_closure_is_limited_to_operator(self):
+        ticket = self.store.create_ticket(self.principal(Role.CLINICAL)).resource_id
+        for role in (Role.CLINICAL, Role.TECHNICIAN, Role.ADMIN):
+            with self.assertRaises(PermissionError):
+                self.store.advance(self.principal(role), ticket, "close_first_level")
+        event = self.store.advance(self.principal(Role.OPERATOR), ticket, "close_first_level")
+        self.assertEqual(event.after, "first_level_closed")
+        with self.assertRaises(PermissionError):
+            self.store.advance(self.principal(Role.OPERATOR), ticket, "triage")
+
     def test_new_tickets_require_triage_and_complete_purchase(self):
         ticket = self.store.create_ticket(self.principal(Role.CLINICAL)).resource_id
         other = self.store.create_ticket(self.principal(Role.MIDWIFE)).resource_id

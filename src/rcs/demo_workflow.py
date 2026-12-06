@@ -12,6 +12,7 @@ from .access_policy import Principal, Resource, Role, allowed
 
 # Each edge is a human-approved business transition; no model may call it.
 EDGES = {
+    ('incoming', 'close_first_level', 'awaiting_triage'): ('incoming', 'first_level_closed'),
     ('incoming', 'triage', 'awaiting_triage'): ('incident', 'reported'),
     ('intervention', 'recommend_replacement', 'technically_validated'): ('replacement', 'technical_review'),
     ('quote', 'order', 'submitted'): ('purchase', 'ordered'),

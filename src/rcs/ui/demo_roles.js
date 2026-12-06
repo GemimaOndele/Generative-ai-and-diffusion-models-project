@@ -7,7 +7,7 @@ function clearAudio(){for(const url of audioUrls)URL.revokeObjectURL(url);audioU
 const el = id => document.getElementById(id);
 const roleNames = {clinical_staff:"Médecin",operator:"Manipulateur",midwife:"Sage-femme",biomedical_technician:"Technicien biomédical",biomedical_manager:"Responsable biomédical",finance:"Finance",procurement:"Achats",supplier:"Fournisseur",it_admin:"Administrateur IT"};
 const roleDescriptions={clinical_staff:'Consulte les équipements et signale les incidents.',operator:'Signale les anomalies observées.',midwife:'Signale les incidents de son périmètre.',biomedical_technician:'Qualifie les incidents et consigne les interventions.',biomedical_manager:'Supervise le parc et valide techniquement les dossiers.',finance:'Valide les propositions financières.',procurement:'Gère les demandes de devis.',supplier:'Répond aux devis attribués.',it_admin:'Administre les comptes, sessions et paramètres, sans validation métier.'};
-const actions = {triage:"Transmettre au technicien",recommend_replacement:"Recommander le remplacement",order:"Commander (simulation)",ship:"Expédier (simulation)",receive:"Confirmer la réception",report:"Signaler",qualify:"Qualifier",validate:"Valider techniquement",record:"Enregistrer l'intervention",propose:"Approuver la proposition technique",financial_approve:"Valider le budget",request_quote:"Demander un devis",submit:"Soumettre le devis"};
+const actions = {close_first_level:"Clôturer après contrôle de premier niveau",triage:"Transmettre au technicien",recommend_replacement:"Recommander le remplacement",order:"Commander (simulation)",ship:"Expédier (simulation)",receive:"Confirmer la réception",report:"Signaler",qualify:"Qualifier",validate:"Valider techniquement",record:"Enregistrer l'intervention",propose:"Approuver la proposition technique",financial_approve:"Valider le budget",request_quote:"Demander un devis",submit:"Soumettre le devis"};
 async function request(path, data, session=token, method=null) {
   const options={headers:{Authorization:"Bearer "+session},cache:"no-store"};
   if(method)options.method=method;
@@ -33,6 +33,7 @@ function initDashboard(dash,role){el("role-dashboard-title").textContent=roleDas
  for(const name of pendingIndicators[role]||[])el("role-kpis").append(dashboardCard(name,"ND","Non mesuré · source métier non raccordée"));
  const root=el("role-shortcuts");root.replaceChildren();for(const [id,label] of [["equipment-monitor","Machines : images, vidéos, sons et flux"],["maintenance-assistant","Assistant maintenance"],["business-panel",role==="finance"?"Budgets et validations":role==="procurement"||role==="supplier"?"Achats et devis":"Dossiers et interventions"],["account-panel","Comptes et sessions"],["data-panel","Bibliothèque multimodale"],["monitor-panel","Latences et traces"]]){if(!navAllowed(id))continue;const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",()=>navigateWorkspace(id));root.append(b);}navTrail=["role-dashboard"];navPosition=0;navigateWorkspace("role-dashboard",false);}
 function clearSession(){
+ clearTicketPhoto();
  navTrail=[];navPosition=-1;document.querySelectorAll(".page-inactive").forEach(page=>page.classList.remove("page-inactive"));syncNavigation();el("role-kpis").replaceChildren();el("role-shortcuts").replaceChildren();document.body.removeAttribute("data-role");
  el("profile-avatar").hidden=true;el("profile-avatar").textContent="";el("nav-assistant").hidden=true;
  if(stopEquipment){stopEquipment();stopEquipment=null;}el("equipment-monitor").replaceChildren();el("equipment-monitor").hidden=true;el("nav-equipment").hidden=true;el("role-summary").replaceChildren();
@@ -41,6 +42,29 @@ function clearSession(){
   generation++;el("workspace").hidden=true;el("role-description").textContent="";el("registered-list").replaceChildren();el("account-requests").replaceChildren();el("invite-code").value="";el("invite-output").hidden=true;el("invite-status").textContent="";el("invitation").value="";el("new-credential").value="";el("credential-panel").hidden=true;el("registration-status").textContent="";el("account-panel").hidden=true;el("account-list").replaceChildren();el("account-status").textContent="";el("session-metrics").textContent="";el("session-log").textContent="";token="";el("token").value="";el("identity").textContent="Non connecté";
   el("tasks").replaceChildren();el("status").textContent="";el("result").textContent="";el("quality").disabled=true;el("monitor").disabled=true;el("probe").disabled=true;el("metrics").replaceChildren();el("traces").textContent="";el("multimodal").disabled=true;el("lake-status").textContent="Gris — données non consultées";el("lake-metrics").replaceChildren();el("lake-proof").textContent="";el("sources").disabled=true;el("sources-table").replaceChildren();el("ai4i").disabled=true;el("ai4i-metrics").textContent="";el("ai4i-table").replaceChildren();el("ai4i-proof").textContent="";
 }
+let ticketPhotoUrl;
+function clearTicketPhoto() {
+  if (ticketPhotoUrl) URL.revokeObjectURL(ticketPhotoUrl);
+  ticketPhotoUrl = undefined;
+  el("ticket-photo").value = "";
+  el("ticket-photo-preview").removeAttribute("src");
+  el("ticket-photo-preview").hidden = true;
+  el("clear-ticket-photo").hidden = true;
+}
+el("ticket-photo").addEventListener("change", () => {
+  const file = el("ticket-photo").files[0];
+  clearTicketPhoto();
+  if (!file) return;
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 10 * 1024 * 1024) {
+    el("status").textContent = "Choisissez une image JPEG, PNG ou WebP de 10 Mo maximum.";
+    return;
+  }
+  ticketPhotoUrl = URL.createObjectURL(file);
+  el("ticket-photo-preview").src = ticketPhotoUrl;
+  el("ticket-photo-preview").hidden = false;
+  el("clear-ticket-photo").hidden = false;
+});
+el("clear-ticket-photo").addEventListener("click", clearTicketPhoto);
 el("new-ticket").addEventListener("click", async () => {
   const g = generation;
   const button = el("new-ticket");
@@ -48,6 +72,7 @@ el("new-ticket").addEventListener("click", async () => {
   try {
     await request("/api/tickets", {});
     if (g === generation) {
+      clearTicketPhoto();
       el("status").textContent = "Ticket créé, en attente du tri manipulateur.";
       await refresh(g);
     }
@@ -70,6 +95,7 @@ async function refresh(g){
       const b=document.createElement("button");b.textContent=actions[action]||action;
       b.addEventListener("click",async()=>{
         if(g!==generation)return;
+        if (action === "close_first_level" && !window.confirm("Confirmer la clôture après contrôle selon le protocole de votre établissement ?")) return;
         b.disabled=true;
         try{
           const r=await request("/api/advance",{resource_id:task.resource_id,action});
@@ -91,7 +117,7 @@ async function openSession(candidate,username,password){
     if(g!==generation)return;
     el("identity").textContent=roleNames[me.role]||me.role;el("profile-avatar").textContent=(username||roleNames[me.role]||"RC").slice(0,2).toUpperCase();el("profile-avatar").hidden=false;
     el("role-description").textContent=roleDescriptions[me.role]||"";
-    el("new-ticket").hidden=!["clinical_staff","operator","midwife"].includes(me.role);
+    el("ticket-report").hidden=!["clinical_staff","operator","midwife"].includes(me.role);
     el("workspace").hidden=false;document.body.classList.add("signed-in");el("login-fields").hidden=true;el("logout").hidden=false;el("session-title").textContent="Votre session";
     el("quality").disabled=!["biomedical_technician","biomedical_manager"].includes(me.role);
     el("monitor").disabled=!["it_admin","biomedical_manager"].includes(me.role);
