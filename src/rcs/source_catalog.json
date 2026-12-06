@@ -157,9 +157,9 @@
     "id": "CT-VID-01",
     "name": "Commons — rotation d’un portique CT",
     "modality": "video",
-    "status": "Acquis et vérifié en environnement de revue ; non publié",
-    "volume": "2 756 043 octets",
-    "rights": "undefined · Hellerhoff with R. Markwitz · documentation sans label de panne ; revue avant republication",
+    "status": "WebM natif inclus, source et empreintes vérifiées",
+    "volume": "90,44 s · 3 119 471 octets",
+    "rights": "CC BY-SA 3.0 — transcodage VP9, Hellerhoff avec R. Markwitz ; sans piste audio",
     "url": "https://commons.wikimedia.org/wiki/File:CT-Rotation.ogv",
     "evidence": {
       "sha1": "c5e1603b8206dac67d48af63f2d01fbdb35f6131",
@@ -187,5 +187,18 @@
     "volume": "ND",
     "rights": "B. Braun Colombia ; intégration officielle, aucune copie. Pas de dataset de panne.",
     "url": "https://www.youtube.com/watch?v=tXhrgg35F_4"
+  },
+  {
+    "id": "MRI-PHANTOM-01",
+    "name": "IRM — dispositif mécanique de test hors scanner",
+    "modality": "Vidéo + son natif",
+    "status": "WebM natif inclus ; source et empreintes vérifiées",
+    "volume": "10 s · 263 624 octets",
+    "rights": "CC BY-SA 3.0 — Biomedizinische NMR Forschungs GmbH, transcodage VP9/Opus ; bruit exclusif et modèle ND",
+    "url": "https://commons.wikimedia.org/wiki/File:Motion_Phantom_in_Head_Coil_of_MR_Scanner.ogv",
+    "evidence": {
+      "original_sha256": "8d8e0f7065608b5a9e6622643db0d53ff62a054f6384770dc12ff985bcb036ff",
+      "derivative_sha256": "9c20ec38e90c339477ab6b885b8eb1a6ffa1a09c1280d00b777919049d8fadba"
+    }
   }
 ]
