@@ -21,7 +21,7 @@ jobs:
           set -eu
           base="https://gemimaondele.github.io/Generative-ai-and-diffusion-models-project"
           for attempt in $(seq 1 36); do
-            if curl -fsS --max-time 10 "$base/" -o /tmp/rcs-index.html && curl -fsS --max-time 10 "$base/platform/?utm_source=chatgpt.com&v=7" -o /tmp/rcs-platform.html && grep -q 'portal-v7.js' /tmp/rcs-platform.html && curl -fsS --max-time 10 "$base/platform/portal-v7.css" -o /tmp/rcs-style.css && curl -fsS --max-time 15 "$base/platform/portal-v7.js" -o /tmp/rcs-app.js && grep -q 'float-equipment' /tmp/rcs-style.css && grep -q 'RoboCareDemo2026!' /tmp/rcs-app.js; then
+            if curl -fsS --max-time 10 "$base/" -o /tmp/rcs-index.html && curl -fsS --max-time 10 "$base/platform/?utm_source=chatgpt.com&v=8" -o /tmp/rcs-platform.html && grep -q 'portal-v8.js' /tmp/rcs-platform.html && curl -fsS --max-time 10 "$base/platform/portal-v7.css" -o /tmp/rcs-style.css && curl -fsS --max-time 15 "$base/platform/portal-v8.js" -o /tmp/rcs-app.js && grep -q 'float-equipment' /tmp/rcs-style.css && grep -q 'RoboCareDemo2026!' /tmp/rcs-app.js; then
               echo "PASS: public release assets fetched over HTTPS."
               exit 0
             fi
@@ -41,8 +41,8 @@ jobs:
                   page.wait_for_url("**/platform/")
               errors=[]
               page.on("pageerror",lambda e: errors.append(str(e)))
-              page.goto("https://gemimaondele.github.io/Generative-ai-and-diffusion-models-project/platform/?utm_source=chatgpt.com&v=7")
-              expect(page.locator("html")).to_have_attribute("data-portal-ready","v7",timeout=30000)
+              page.goto("https://gemimaondele.github.io/Generative-ai-and-diffusion-models-project/platform/?utm_source=chatgpt.com&v=8")
+              expect(page.locator("html")).to_have_attribute("data-portal-ready","v8",timeout=30000)
               expect(page.locator("#access-screen")).to_have_css("display","grid")
               expect(page.locator("#background-ct svg")).to_have_count(1)
               page.locator("#login-name").fill("admin")
@@ -56,7 +56,13 @@ jobs:
               page.locator('#login-password').fill('RoboCareDemo2026!')
               page.locator('#login-button').click()
               page.locator('[data-module=signals]').click()
-              expect(page.locator('#biomedical-library .biomedical-video-card')).to_have_count(3)
+              expect(page.locator('#biomedical-library .biomedical-video-card')).to_have_count(4)
+              for ident,width in [('CT-VID-01',640),('MRI-PHANTOM-01',270)]:
+                  v=page.locator(f'video[data-video-id={ident}]')
+                  expect(v).to_have_js_property('videoWidth',width,timeout=30000)
+                  v.evaluate('(v)=>{v.muted=true;return v.play()}')
+                  expect(v).to_have_js_property('paused',False)
+                  v.evaluate('(v)=>v.pause()')
               expect(page.locator('#biomedical-library iframe')).to_have_count(0)
               assert not errors, errors
               print("PASS: live HTTPS Chromium — CSS, JS, administrator login and session dashboard.")

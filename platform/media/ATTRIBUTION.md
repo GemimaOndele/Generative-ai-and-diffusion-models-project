@@ -1,0 +1,6 @@
+# Médias documentaires CC BY-SA 3.0
+
+- CT-VID-01.webm : Hellerhoff avec R. Markwitz, [CT-Rotation.ogv](https://commons.wikimedia.org/wiki/File:CT-Rotation.ogv). Original SHA-256 d86a58b77de0966ff3c103687a9b2643b43a6111e2edbdac64e0f51cea46af9c. WebM dérivé VP9, 640×480, 90,44 s, aucun audio. SHA-256 dde6840b860a861c33eae62430dc6eb7790db1cc0b8454f8542d281d95046a14.
+- MRI-PHANTOM-01.webm : Biomedizinische NMR Forschungs GmbH, [Motion Phantom in Head Coil of MR Scanner.ogv](https://commons.wikimedia.org/wiki/File:Motion_Phantom_in_Head_Coil_of_MR_Scanner.ogv). Original SHA-256 8d8e0f7065608b5a9e6622643db0d53ff62a054f6384770dc12ff985bcb036ff. WebM dérivé VP9/Opus, 270×480, 10 s, audio natif stéréo 48 kHz. SHA-256 9c20ec38e90c339477ab6b885b8eb1a6ffa1a09c1280d00b777919049d8fadba.
+
+Les deux dérivés sont sous [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Modifications : transcodage et redimensionnement à 480 px de hauteur, conservation de la piste source si présente, aucun son ajouté. Pas d'approbation des auteurs ni de preuve scientifique de détection. Contact sheets échantillonnées inspectées, aucune personne visible ; son et marque non certifiés. Acquisition/décodage : https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47610762071. La licence du logiciel ne remplace pas celle des médias.

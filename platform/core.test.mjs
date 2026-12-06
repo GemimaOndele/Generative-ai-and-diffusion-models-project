@@ -34,3 +34,9 @@ audioTest("listening gain preserves original bytes and uses the same factor with
   audioAssert.ok(peak<16384);
  }
 });
+
+audioTest("bundled CC BY-SA WebM media match pinned reviewed derivatives",()=>{
+ for(const [name,sha] of [["CT-VID-01","dde6840b860a861c33eae62430dc6eb7790db1cc0b8454f8542d281d95046a14"],["MRI-PHANTOM-01","9c20ec38e90c339477ab6b885b8eb1a6ffa1a09c1280d00b777919049d8fadba"]]){
+  const b=readMediaSource(new URL("./media/"+name+".webm",import.meta.url));audioAssert.equal(mimiiHash("sha256").update(b).digest("hex"),sha);
+ }
+});
