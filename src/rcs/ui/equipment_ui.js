@@ -35,6 +35,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
  let seq=0,selected=opts.deviceId||"",timer=null,busy=false,closed=false,epoch=0;
  const picker=E("select");picker.id="equipment-monitor-select";picker.setAttribute("aria-label","Machine à surveiller");
  const stage=E("div"),mediaRoot=E("div"),status=E("p","Gris — aucun flux consulté","muted");status.id="equipment-monitor-status";status.setAttribute("role","status");
+ stage.id="equipment-flow";mediaRoot.id="equipment-media";
  const time=E("p","Temps et latence : ND");time.id="equipment-monitor-time";const play=B("Démarrer le rejeu",()=>{if(timer){clearInterval(timer);timer=null;play.textContent="Démarrer le rejeu";return}play.textContent="Mettre le rejeu en pause";timer=setInterval(()=>{if(!root.isConnected){dispose();return}if(!busy){seq=(seq+1)%8;load()}},2000);load()});
  const refresh=B("Actualiser le flux",()=>load()),next=B("Point suivant",()=>{if(!busy){seq=(seq+1)%8;load()}});
  let lastMedia=null,current=null,chatEpoch=0;
@@ -58,6 +59,6 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
   if(lastMedia!==selected){media(mediaRoot,d);lastMedia=selected;}
  }
  async function load(){if(closed||busy)return;busy=true;const e=++epoch,t=performance.now();try{const r=await fetchSnapshot(seq);if(closed||e!==epoch)return;show(r,performance.now()-t)}catch(err){if(!closed){current=null;chatEpoch++;history.replaceChildren();status.textContent="Gris — flux inaccessible";time.textContent="Latence et fraîcheur : ND";stage.replaceChildren();mediaRoot.replaceChildren();lastMedia=null;if(timer){clearInterval(timer);timer=null;play.textContent="Démarrer le rejeu"}}}finally{busy=false}}
- picker.addEventListener("change",()=>{selected=picker.value;load()});root.replaceChildren(E("h2","Monitoring détaillé par équipement"),E("p","Rejeu borné de 8 points. Les temps d’événement et de réception sont simulés ; la durée de traitement est mesurée. Aucun flux hospitalier.","muted"),A(E("div",null,"toolbar"),picker,play,next,refresh),status,time,stage,mediaRoot);if(opts.ask||opts.assistant)root.append(chat);load();return dispose;
+ picker.addEventListener("change",()=>{selected=picker.value;load()});root.replaceChildren(E("h2","Monitoring détaillé par équipement"),E("p","Rejeu borné de 8 points. Les temps d’événement et de réception sont simulés ; la durée de traitement est mesurée. Aucun flux hospitalier.","muted"),A(E("div",null,"toolbar"),picker,play,next,refresh),status,time,A(E("div",null,"equipment-jumps"),B("Images, vidéos et sons",()=>mediaRoot.scrollIntoView({block:"start"})),B("Flux et journaux",()=>stage.scrollIntoView({block:"start"})),...((opts.ask||opts.assistant)?[B("Assistant IA — mode règles",()=>chat.scrollIntoView({block:"start"}))]:[])),mediaRoot,stage);if(opts.ask||opts.assistant)root.append(chat);load();return dispose;
 }
 })();
