@@ -1,0 +1,50 @@
+name: RCS-92 — real CPU HTTP integration of pinned PR 55
+on:
+  pull_request:
+    paths:
+      - 'scripts/rcs92_http_cpu_integration.py'
+      - '.github/workflows/rcs92-http-cpu-integration.yml'
+permissions:
+  contents: read
+jobs:
+  integration:
+    if: github.event.pull_request.number == 53 && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        label: [A, B]
+    env:
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+      RCS_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: c2a93e57879f9d88924ccb6f3d4f60737109a4f5
+          path: .upstream-tp08
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch==2.8.0'
+          python -m pip install 'transformers==4.55.4' 'huggingface_hub==0.34.4' 'safetensors==0.6.2'
+      - name: Download verified public weights
+        run: python scripts/rcs92_offline_model_smoke.py fetch ${{ matrix.label }} --folder "$RUNNER_TEMP/model"
+      - name: Local HTTP and real offline model generation
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+        run: python scripts/rcs92_http_cpu_integration.py integration ${{ matrix.label }} --folder "$RUNNER_TEMP/model" --upstream .upstream-tp08 --out "$RUNNER_TEMP/evidence/metadata.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rcs92-http-cpu-${{ matrix.label }}
+          path: ${{ runner.temp }}/evidence/metadata.json
+          retention-days: 7
+          if-no-files-found: error
