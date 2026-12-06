@@ -123,7 +123,7 @@ def run():
                         page.locator("#equipment-monitor-select").select_option(ident)
                         expect(page.locator(".equipment-photo")).to_have_attribute("src","/media/"+ident+".jpg")
                         page.locator(".equipment-photo").scroll_into_view_if_needed()
-                        page.wait_for_function("document.querySelector('.equipment-photo').naturalWidth>0",timeout=15000)
+                        assert page.locator(".equipment-photo").evaluate("(img)=>img.decode().then(()=>img.naturalWidth)",timeout=15000)>0
                     expect(page.locator("#equipment-monitor-time")).to_contain_text("aller-retour HTTP mesuré")
                     page.locator("#equipment-monitor-select").select_option("SIM-005")
                     for _ in range(7):
