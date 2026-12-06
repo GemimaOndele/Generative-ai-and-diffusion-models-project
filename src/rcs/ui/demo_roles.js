@@ -12,10 +12,11 @@ async function request(path, data, session=token, method=null) {
   if(method)options.method=method;
   if(data){options.method="POST";options.headers["Content-Type"]="application/json";options.body=JSON.stringify(data);}
   const response=await fetch(path,options);
-  if(!response.ok) throw new Error(response.status===401?"Session refusée":response.status===403?"Action non autorisée":"Requête impossible");
+  if(!response.ok) throw new Error(response.status===429?"Trop de tentatives. Réessayez dans une minute.":response.status===401?"Session refusée":response.status===403?"Action non autorisée":"Requête impossible");
   return response.json();
 }
 function clearSession(){
+  document.body.classList.remove("signed-in");el("login-fields").hidden=false;el("logout").hidden=true;el("session-title").textContent="Connexion";el("password").value="";el("register-password").value="";el("register-username").value="";
   clearVideo();clearAudio();el("real-audio").disabled=true;
   generation++;el("workspace").hidden=true;el("role-description").textContent="";el("registered-list").replaceChildren();el("invite-code").value="";el("invite-output").hidden=true;el("invite-status").textContent="";el("invitation").value="";el("new-credential").value="";el("credential-panel").hidden=true;el("registration-status").textContent="";el("account-panel").hidden=true;el("account-list").replaceChildren();el("account-status").textContent="";el("session-metrics").textContent="";el("session-log").textContent="";token="";el("token").value="";el("identity").textContent="Non connecté";
   el("tasks").replaceChildren();el("status").textContent="";el("result").textContent="";el("quality").disabled=true;el("monitor").disabled=true;el("probe").disabled=true;el("metrics").replaceChildren();el("traces").textContent="";el("multimodal").disabled=true;el("lake-status").textContent="Gris — données non consultées";el("lake-metrics").replaceChildren();el("lake-proof").textContent="";el("sources").disabled=true;el("sources-table").replaceChildren();el("ai4i").disabled=true;el("ai4i-metrics").textContent="";el("ai4i-table").replaceChildren();el("ai4i-proof").textContent="";
@@ -44,17 +45,17 @@ async function refresh(g){
     }root.append(card);
   }
 }
-el("login").addEventListener("click",async()=>{
-  const candidate=el("token").value.trim(),old=token;clearSession();if(old)request("/api/session",null,old,"DELETE").catch(()=>{});const g=generation;
+async function openSession(candidate,username,password){
+  const old=token;clearSession();if(old)request("/api/session",null,old,"DELETE").catch(()=>{});const g=generation;
   try{
-    const opened=await request("/api/session",null,candidate,"POST");
+    const opened=username!==null?await request("/api/login",{username,password},""):await request("/api/session",null,candidate,"POST");
     if(g!==generation){await request("/api/session",null,opened.session_token,"DELETE").catch(()=>{});return;}
     token=opened.session_token;
     const me=await request("/api/me");
     if(g!==generation)return;
     el("identity").textContent=roleNames[me.role]||me.role;
     el("role-description").textContent=roleDescriptions[me.role]||"";
-    el("workspace").hidden=false;
+    el("workspace").hidden=false;document.body.classList.add("signed-in");el("login-fields").hidden=true;el("logout").hidden=false;el("session-title").textContent="Votre session";
     el("quality").disabled=!["biomedical_technician","biomedical_manager"].includes(me.role);
     el("monitor").disabled=!["it_admin","biomedical_manager"].includes(me.role);
     el("probe").disabled=el("monitor").disabled;
@@ -71,7 +72,9 @@ el("login").addEventListener("click",async()=>{
     if(me.role==="it_admin")await showAccounts(g);
     await refresh(g);
   }catch(e){if(g===generation){const failed=token;clearSession();if(failed)request("/api/session",null,failed,"DELETE").catch(()=>{});el("status").textContent=e.message;}}
-});
+}
+el("login").addEventListener("click",()=>openSession(el("token").value.trim(),null,null));
+el("password-form").addEventListener("submit",e=>{e.preventDefault();openSession(null,el("username").value.trim(),el("password").value)});
 el("logout").addEventListener("click",()=>{const old=token;clearSession();if(old)request("/api/session",null,old,"DELETE").catch(()=>{});});
 el("quality").addEventListener("click",async()=>{
   const g=generation;
@@ -172,10 +175,10 @@ el("create-invite").addEventListener("click",async()=>{
 });
 el("clear-invite").addEventListener("click",()=>{el("invite-code").value="";el("invite-output").hidden=true;});
 el("register").addEventListener("click",async()=>{
- const g=generation,invitation=el("invitation").value.trim();el("invitation").value="";el("new-credential").value="";el("credential-panel").hidden=true;el("registration-status").textContent="Création en cours…";el("register").disabled=true;
- try{const r=await request("/api/register",{invitation},"");if(g!==generation)return;el("new-credential").value=r.bootstrap_token;el("credential-panel").hidden=false;el("registration-status").textContent="Compte "+r.account+" créé · "+roleNames[r.role]+". Conservez le jeton localement.";}catch(e){if(g===generation)el("registration-status").textContent=e.message;}finally{el("register").disabled=false;}
+ const g=generation,invitation=el("invitation").value.trim(),username=el("register-username").value.trim(),password=el("register-password").value;el("register-password").value="";el("invitation").value="";el("new-credential").value="";el("credential-panel").hidden=true;el("registration-status").textContent="Création en cours…";el("register").disabled=true;
+ try{const r=await request("/api/register",username||password?{invitation,username,password}:{invitation},"");if(g!==generation)return;if(r.username){el("username").value=r.username;el("registration-status").textContent="Compte "+r.username+" créé · "+roleNames[r.role]+". Connectez-vous avec votre mot de passe.";}else{el("new-credential").value=r.bootstrap_token;el("credential-panel").hidden=false;el("registration-status").textContent="Compte "+r.account+" créé · "+roleNames[r.role]+". Conservez le jeton localement.";}}catch(e){if(g===generation)el("registration-status").textContent=e.message;}finally{el("register").disabled=false;}
 });
-el("use-credential").addEventListener("click",()=>{el("token").value=el("new-credential").value;el("new-credential").value="";el("credential-panel").hidden=true;el("token").focus();});
+el("use-credential").addEventListener("click",()=>{el("token").value=el("new-credential").value;el("new-credential").value="";el("credential-panel").hidden=true;el("legacy-login").open=true;el("token").focus();});
 el("clear-credential").addEventListener("click",()=>{el("new-credential").value="";el("credential-panel").hidden=true;});
 
 el("real-audio").addEventListener("click",async()=>{
