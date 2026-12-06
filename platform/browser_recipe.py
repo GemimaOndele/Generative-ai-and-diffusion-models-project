@@ -99,7 +99,7 @@ async def main():
         assert await page.locator("#av-file").get_attribute("accept")=="video/mp4,video/webm,video/ogg"
         if os.environ.get("RCS_AV_FILE"):
             await page.locator("#av-file").set_input_files(os.environ["RCS_AV_FILE"])
-            await expect(page.locator(".card video")).to_have_js_property("videoWidth",1280,timeout=15000)
+            await expect(page.locator(".card video:not([data-video-id])")).to_have_js_property("videoWidth",1280,timeout=15000)
             await page.get_by_text("Durée :",exact=False).filter(has_text="1280 × 720").wait_for()
         await page.locator("#av-brand").fill("Marque à vérifier")
         await page.locator("#av-model").fill("ND")
