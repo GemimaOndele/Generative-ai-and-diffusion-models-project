@@ -1,0 +1,47 @@
+name: RCS-92 — service local et suite de tests
+
+on:
+  pull_request:
+    paths:
+      - 'tools/rcs92_inference_service.py'
+      - 'tests/test_rcs92_inference_service.py'
+      - 'experiments/tp04_cases.jsonl'
+      - 'src/**'
+      - 'tests/**'
+      - 'requirements-rcs92.txt'
+      - 'docs/50_rcs92_tp08_service.md'
+      - '.github/workflows/rcs92-inference-service.yml'
+  push:
+    branches:
+      - dev/genai-diffusion-llm
+    paths:
+      - 'tools/rcs92_inference_service.py'
+      - 'tests/test_rcs92_inference_service.py'
+      - 'experiments/tp04_cases.jsonl'
+      - 'src/**'
+      - 'tests/**'
+      - 'requirements-rcs92.txt'
+      - 'docs/50_rcs92_tp08_service.md'
+      - '.github/workflows/rcs92-inference-service.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install runtime dependencies
+        run: python -m pip install -r requirements-rcs92.txt
+      - name: Compile Python sources
+        run: python -m compileall -q src tools tests
+      - name: RCS-92 HTTP contract tests
+        run: python -m unittest discover -s tests -p 'test_rcs92_inference_service.py' -v
+      - name: Full unit test suite
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
+      - name: TP04 demo smoke test (no live model)
+        run: python -m src.run_benchmark --mode demo --cases experiments/tp04_cases.jsonl --out experiments/results/rcs92_ci_smoke
