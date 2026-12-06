@@ -230,5 +230,81 @@ class TP08ServiceTests(unittest.TestCase):
                 worker.join(timeout=3)
 
 
+    def test_real_http_live_smoke_contract_with_local_backend_stub(self):
+        import tempfile
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from scripts import tp08_smoke
+
+        digest = "a" * 64
+        state = {"generate_calls": 0, "payload": None}
+
+        class OllamaStub(BaseHTTPRequestHandler):
+            def _send(self, payload):
+                raw = json.dumps(payload).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+            def do_GET(self):
+                if self.path != "/api/tags":
+                    self.send_error(404)
+                    return
+                self._send({"models": [{"name": "qwen2.5:3b", "digest": digest}]})
+
+            def do_POST(self):
+                state["generate_calls"] += 1
+                state["payload"] = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                self._send({
+                    "model": "qwen2.5:3b",
+                    "response": "synthetic fixture response",
+                    "done": True,
+                    "prompt_eval_count": 9,
+                    "eval_count": 5,
+                })
+
+            def log_message(self, _format, *args):
+                return
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), OllamaStub) as backend:
+            backend_worker = threading.Thread(target=backend.serve_forever, daemon=True)
+            backend_worker.start()
+            settings = self.settings(backend_url=f"http://127.0.0.1:{backend.server_port}")
+            with ThreadingHTTPServer(("127.0.0.1", 0), make_handler(settings)) as service:
+                service_worker = threading.Thread(target=service.serve_forever, daemon=True)
+                service_worker.start()
+                try:
+                    with tempfile.TemporaryDirectory() as directory:
+                        out = Path(directory) / "smoke.json"
+                        with patch.object(sys, "argv", [
+                            "tp08_smoke", "--base-url", f"http://127.0.0.1:{service.server_port}",
+                            "--allow-live", "--out", str(out),
+                        ]):
+                            self.assertEqual(tp08_smoke.main(), 0)
+                        evidence_text = out.read_text(encoding="utf-8")
+                        evidence = json.loads(evidence_text)
+                        self.assertEqual(evidence["decision"], "A_TESTER")
+                        self.assertEqual(evidence["inference"]["status"], "PASS")
+                        self.assertEqual(evidence["inference"]["model"], "qwen2.5:3b")
+                        self.assertEqual(evidence["inference"]["model_digest"], "sha256:" + digest)
+                        self.assertTrue(evidence["inference"]["trace_id"])
+                        self.assertEqual(evidence["inference"]["call_count"], 1)
+                        self.assertFalse(evidence["prompt_stored"])
+                        self.assertFalse(evidence["answer_stored"])
+                        self.assertNotIn(SMOKE_PROMPT, evidence_text)
+                        self.assertNotIn("synthetic fixture response", evidence_text)
+                        self.assertIn("cpu_logical_count", evidence["hardware"])
+                        self.assertIn("ram_total_mb", evidence["hardware"])
+                    self.assertEqual(state["generate_calls"], 1)
+                    self.assertEqual(state["payload"]["prompt"], SMOKE_PROMPT)
+                    self.assertEqual(state["payload"]["options"]["num_predict"], MAX_OUTPUT_TOKENS)
+                finally:
+                    service.shutdown()
+                    service_worker.join(timeout=3)
+            backend.shutdown()
+            backend_worker.join(timeout=3)
+
 if __name__ == "__main__":
     unittest.main()
