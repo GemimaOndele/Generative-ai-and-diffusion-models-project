@@ -33,7 +33,7 @@ def main():
     a.out.mkdir(parents=True,exist_ok=True)
     records=[];errors=[];sheet=Image.new("RGB",(960,800),"white");draw=ImageDraw.Draw(sheet)
     for i,(ident,name,expected) in enumerate(SOURCES):
-        if a.missing_only and ident in {"SIM-001","SIM-002","SIM-005"}:
+        if a.missing_only and (Path(__file__).resolve().parents[1]/"src"/"rcs"/"ui"/"media"/(ident+".jpg")).is_file():
             continue
         x=(i%4)*240;y=(i//4)*400
         draw.text((x+8,y+8),ident,fill="black")
