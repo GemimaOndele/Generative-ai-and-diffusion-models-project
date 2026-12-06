@@ -64,6 +64,35 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.call("/api/login",body={"username":"manip-demo","password":"LocalTest2026!x"})[0],401)
         self.assertEqual(self.call("/api/session",token=admin,REQUEST_METHOD="DELETE")[0],200)
         self.assertEqual(self.call("/api/me",token=admin)[0],401)
+    def test_role_dashboards_and_machine_replay(self):
+        for role in Role:
+            code,d=self.call("/api/dashboard",role)
+            self.assertEqual(code,200)
+            self.assertEqual(d["role"],role.value)
+            self.assertEqual("transversal" in d,role==Role.ADMIN)
+            if role==Role.ADMIN:
+                self.assertEqual(len(d["transversal"]["roles"]),9)
+                self.assertFalse(d["transversal"]["business_approval"])
+            code,r=self.call("/api/equipment/replay/7",role)
+            if role in {Role.FINANCE,Role.PROCUREMENT,Role.SUPPLIER}:
+                self.assertEqual(code,403)
+                continue
+            self.assertEqual(code,200)
+            self.assertEqual(len(r["devices"]),8 if role in {Role.ADMIN,Role.TECHNICIAN,Role.MANAGER} else 2)
+            self.assertIsNone(r["real_sensor_latency_ms"])
+            self.assertGreaterEqual(r["server_processing_ms"],0)
+            for device in r["devices"]:
+                self.assertEqual(len(device["events"]),8)
+                self.assertEqual(device["real_sensor_status"],"ND")
+                if device["id"]=="SIM-005":
+                    self.assertEqual(device["status"],"gray")
+                    self.assertIsNone(device["events"][-1]["simulated_latency_ms"])
+                    self.assertIsNone(device["events"][-1]["received_utc"])
+        self.assertEqual(self.call("/api/equipment/replay/0")[0],401)
+        self.assertEqual(self.call("/api/equipment/replay/0",token="wrong-service")[0],403)
+        self.assertEqual(self.call("/api/equipment/replay/8",Role.ADMIN)[0],400)
+        self.assertEqual(self.call("/api/equipment/replay/0",Role.ADMIN,body={"role":"finance"})[0],405)
+        self.assertEqual(self.advance(Role.ADMIN,"report")[0],403)
     def test_auth_and_no_role_spoofing(self):
         self.assertEqual(self.call("/api/me")[0],401)
         self.assertEqual(self.call("/api/me",token="revoked")[0],401)
