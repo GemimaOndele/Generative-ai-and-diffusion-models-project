@@ -13,6 +13,7 @@ import hashlib
 import json
 from pathlib import Path
 import secrets
+import re
 import tempfile
 from wsgiref.simple_server import make_server, WSGIRequestHandler
 
@@ -26,6 +27,13 @@ from . import multimodal_demo
 from .ai4i_snapshot import read_ai4i_snapshot
 from .mimii_snapshot import read_mimii_samples
 from datetime import datetime, timezone
+
+DEMO_PASSWORD = "RoboCareDemo2026!"
+DEMO_USERNAMES = {"it_admin":"admin","biomedical_manager":"responsable","biomedical_technician":"technicien","clinical_staff":"medecin","operator":"manipulateur","midwife":"sage-femme","finance":"finance","procurement":"achats","supplier":"fournisseur"}
+
+def password_record(password):
+    salt=secrets.token_bytes(16)
+    return salt,hashlib.pbkdf2_hmac("sha256",password.encode("utf-8"),salt,600000)
 
 MAX_BODY = 2048
 UI = Path(__file__).with_name("ui") / "demo_roles.html"
@@ -72,7 +80,7 @@ def read_multimodal_snapshot(root):
     return expected
 
 
-def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=None):
+def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=None, demo_password_login=False):
     workflow = workflow if workflow is not None else DemoWorkflow()
     identities = dict(identities)
     # This directory is deliberately limited to server-issued synthetic accounts.
@@ -81,6 +89,8 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                  if p.organisation == "DEMO" and p.services == frozenset({"RAD"})
                  and p.identity == ("DEMO-SUPPLIER" if p.role == Role.SUPPLIER else "DEMO-" + p.role.value)
                  and p.active is True}
+    passwords = {DEMO_USERNAMES[role]:(key,*password_record(DEMO_PASSWORD)) for role,key in directory.items()} if demo_password_login else {}
+    failed_logins = []
     invited = {}
     invitations = {}
     suspended = set()
@@ -141,13 +151,54 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             return data
         # A one-time local invitation is the only registration credential.
         # It is created by a trusted administrator and never logged or persisted.
+        if path == "/api/login":
+            if method != "POST":
+                return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+            if not demo_password_login:
+                return reply("403 Forbidden", {"error":"password_login_disabled"})
+            try:
+                data=json_body()
+                if set(data)!={"username","password"} or not all(isinstance(v,str) and 1<=len(v)<=128 for v in data.values()):
+                    raise ValueError()
+                username=data["username"].strip().lower()
+                if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{2,39}",username):
+                    raise ValueError()
+            except (ValueError,TypeError,UnicodeError):
+                return reply("400 Bad Request", {"error":"invalid_request"})
+            now=time.monotonic()
+            failed_logins[:]=[t for t in failed_logins if now-t<60]
+            if len(failed_logins)>=10:
+                return reply("429 Too Many Requests", {"error":"retry_later"})
+            account=passwords.get(username)
+            key,salt,expected=account if account else ("",b"\\x00"*16,b"\\x00"*32)
+            actual=hashlib.pbkdf2_hmac("sha256",data["password"].encode("utf-8"),salt,600000)
+            principal=identities.get(key)
+            if not secrets.compare_digest(actual,expected) or principal is None or principal.active is not True or key in suspended:
+                failed_logins.append(now)
+                return reply("401 Unauthorized", {"error":"authentication_required"})
+            for session_key,pair in list(sessions.items()):
+                if pair[1]<=now:
+                    sessions.pop(session_key,None)
+            if len(sessions)>=100:
+                return reply("503 Service Unavailable", {"error":"session_limit"})
+            value=secrets.token_urlsafe(32)
+            sessions[digest(value)]=(key,now+session_ttl)
+            record_session("login",principal)
+            return reply("200 OK", {"session_token":value,"expires_in":session_ttl,"role":principal.role.value})
         if path == "/api/register":
             if method != "POST":
                 return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
             try:
                 data=json_body()
-                if set(data)!={"invitation"} or not isinstance(data["invitation"],str) or not 1<=len(data["invitation"])<=100:
+                if set(data) not in ({"invitation"},{"invitation","username","password"}) or not isinstance(data["invitation"],str) or not 1<=len(data["invitation"])<=100:
                     raise ValueError()
+                username=None
+                if "username" in data:
+                    if not demo_password_login or not isinstance(data["username"],str) or not isinstance(data["password"],str):
+                        raise ValueError()
+                    username=data["username"].strip().lower()
+                    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{2,39}",username) or username in passwords or not 12<=len(data["password"])<=128:
+                        raise ValueError()
                 key=digest(data["invitation"])
             except (ValueError,TypeError,UnicodeError):
                 return reply("400 Bad Request", {"error":"invalid_request"})
@@ -166,6 +217,9 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             identities[identity_key]=principal
             invited[account]=identity_key
             record_session("registration",principal)
+            if username is not None:
+                passwords[username]=(identity_key,*password_record(data["password"]))
+                return reply("201 Created", {"account":account,"role":role.value,"username":username})
             return reply("201 Created", {"account":account,"role":role.value,"bootstrap_token":credential})
         auth = env.get("HTTP_AUTHORIZATION","")
         if not auth.startswith("Bearer ") or len(auth) > 160:
@@ -377,6 +431,7 @@ def main():
     parser.add_argument("--state-dir", help="Dedicated local directory for synthetic SQLite state (omit for memory)")
     parser.add_argument("--lake-dir", help="Existing dedicated synthetic Bronze/Silver/Gold directory; read-only API")
     parser.add_argument("--ai4i-csv", help="Local AI4I CSV with exact approved UCI SHA-256; read-only")
+    parser.add_argument("--demo-password-login",action="store_true",help="Enable public demo credentials on loopback only; not production")
     args = parser.parse_args()
     workflow = SQLiteDemoWorkflow(args.state_dir) if args.state_dir else DemoWorkflow()
     tokens, identities = make_credentials()
@@ -387,8 +442,10 @@ def main():
         json.dump(tokens,f,indent=2)
     print("DEMO SYNTHETIQUE — http://127.0.0.1:8765")
     print("Jetons éphémères locaux (ne pas partager ni versionner) :",credentials)
+    if args.demo_password_login:
+        print("Compte de démonstration local : admin / "+DEMO_PASSWORD,flush=True)
     try:
-        with make_server("127.0.0.1",8765,make_app(identities, workflow, lake_dir=args.lake_dir, ai4i_csv=args.ai4i_csv),handler_class=QuietHandler) as server:
+        with make_server("127.0.0.1",8765,make_app(identities, workflow, lake_dir=args.lake_dir, ai4i_csv=args.ai4i_csv,demo_password_login=args.demo_password_login),handler_class=QuietHandler) as server:
             server.serve_forever()
     finally:
         credentials.unlink(missing_ok=True)
