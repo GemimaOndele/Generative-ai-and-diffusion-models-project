@@ -353,6 +353,8 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 if set(data) != {"equipment_id", "step", "question"}:
                     raise ValueError("invalid request")
                 result = answer(principal, data["equipment_id"], data["step"], data["question"])
+                from .assistant_llm import explain
+                result = explain(result, data["question"])
             except PermissionError:
                 return reply("403 Forbidden", {"error":"operation_denied"})
             except (ValueError, TypeError, UnicodeError):
