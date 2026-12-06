@@ -85,3 +85,14 @@ Référence primaire vérifiée le 06/12/2026 : https://render.com/docs/free —
 - Pour démontrer le raccordement Multi-LLM local, démarrer Ollama sur la boucle locale et configurer RCS_OLLAMA_ENABLED=yes ainsi que deux identifiants distincts RCS_OLLAMA_MODEL_A/B installés. Les reformulations sont séparées des constats calculés. Le routage/repli a été testé avec un transport simulé. La preuve CPU TP08 reste partagée dans docs/66_rcs92_http_cpu_integration.md et ne valide pas l'intégration du chatbot sur Render.
 - La version Render Free reste une préproduction de démonstration. La mise en veille, le redémarrage ou le redéploiement peuvent effacer tickets, pièces et sessions. Le dossier SQLite local du lanceur peut conserver tickets, pièces et audit. L'authentification publique sans clé, le stockage durable distant, l'exploitation LLM distante, les notifications réelles et la validation en établissement restent à traiter.
 - Le prototype GitHub Pages (#65) reste un support visuel séparé de l'application serveur (#53), avec comptes fictifs et scénarios simulés. Il ne collecte pas les photos de l'application.
+
+
+## Console de supervision — revue visuelle RCS-38 / RCS-54
+
+La préproduction utilise une palette sombre pour les espaces métier et ses écrans de connexion. Sur grand écran, la vidéo ou la photo documentaire est alignée avec le tracé du rejeu. Sur mobile, le signal précède le média. Le journal des huit points est disponible sous les panneaux, sur demande. Le repère de position et le tracé restent indépendants de la lecture vidéo.
+
+Les huit photos de famille et les trois vidéos embarquées conservent leurs références documentaires et droits. Pour la vidéo du fantôme IRM, la forme d'onde suit la piste effectivement lue par le navigateur après activation. Elle ne représente pas un capteur du parc. Les deux extraits MIMII d'un ventilateur industriel restent accessibles depuis la console aux métiers techniques, avec leur provenance. Les familles sans média sonore vérifié l'indiquent. Aucune nouvelle vidéo ni piste non vérifiée n'a été importée.
+
+La console affiche séparément l'indice pédagogique, le délai HTTP observé et la latence capteur indisponible. Le formatage du journal est en UTC. Les mesures de rejeu ne constituent ni une alerte en direct ni une validation hospitalière.
+
+La recette Chromium contrôle la mise en colonnes, l'empilement à 390 px, la lecture vidéo avec forme d'onde, la progression du rejeu sans interruption du lecteur et les accès par rôle. Les captures supervision-desktop.png et supervision-mobile.png se trouvent dans artifacts/professional-navigation.
