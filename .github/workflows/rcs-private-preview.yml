@@ -1,0 +1,39 @@
+name: RCS — préparation de préproduction privée
+on:
+  pull_request:
+    paths:
+      - 'src/rcs/**'
+      - 'tests/test_rcs_private_preview.py'
+      - 'scripts/run_rcs_private_preview.py'
+      - 'scripts/create_rcs_preview_credentials.py'
+      - 'deploy/private-preview/**'
+      - '.github/workflows/rcs-private-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  boundary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Private preview boundary tests
+        run: PYTHONPATH=src python -m unittest discover -s tests -p test_rcs_private_preview.py -v
+      - name: Fail closed without approval
+        run: |
+          if python scripts/run_rcs_private_preview.py --prepare-only; then
+            echo "Unexpected startup without approval"; exit 1
+          fi
+      - name: Build and verify isolated image (no deployment)
+        shell: bash
+        run: |
+          set -eu
+          python scripts/create_rcs_preview_credentials.py "$RUNNER_TEMP/rcs-preview.env" --host preview.example.invalid
+          sed -i 's/^RCS_PREVIEW_APPROVED=no$/RCS_PREVIEW_APPROVED=yes/' "$RUNNER_TEMP/rcs-preview.env"
+          docker build -f deploy/private-preview/Dockerfile -t rcs-private-preview:test .
+          docker run --rm --network none --env-file "$RUNNER_TEMP/rcs-preview.env" rcs-private-preview:test python scripts/run_rcs_private_preview.py --prepare-only
+          rm -f "$RUNNER_TEMP/rcs-preview.env"
+          echo "PASS: local container preparation only, no published service."
