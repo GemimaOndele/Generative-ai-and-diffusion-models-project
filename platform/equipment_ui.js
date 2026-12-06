@@ -20,19 +20,35 @@ function media(root,d){
  if(!(d.documentary_media||[]).length)capture.append(A(E("section",null,"card"),E("strong","Médias réels : ND"),E("p","Aucun fichier réel validé pour ce périmètre et cette famille.")));
  capture.append(A(E("section",null,"card"),E("strong","Son synthétique de test"),E("p","Tonalité générée, non représentative d’un équipement médical. Le MIMII amplifié reste dans la bibliothèque industrielle."),B("Écouter le signal de test",()=>syntheticSound(Number(d.id.slice(-2))))));root.append(capture);
 }
+
+const assistantQuestions=["Quel est l'état du flux ?","Quelle est la tendance ?","Quelle action de maintenance proposer ?","Pourquoi une donnée est-elle ND ?"];
+function previewAnswer(d,question){
+ const tail=d.events.slice(-3).map(e=>e.value),projected=tail.length===3&&tail.every(v=>Number.isFinite(v))?Math.max(0,Math.min(100,tail[2]+(tail[2]-tail[0])/2)):null;
+ const rec={gray:"Vérifier la disponibilité et la provenance des données avec le technicien ; ne pas conclure à un état normal.",green:"Conserver la surveillance de démonstration et la traçabilité du dossier.",orange:"Proposer une revue technique du dossier et une vérification des données avant toute décision.",red:"Soumettre le dossier à la qualification du technicien et à la validation du responsable biomédical ; aucun arrêt ni achat automatique."};
+ const answers=["État simulé : "+d.status+". Indice abstrait : "+(d.value??"ND")+". Latence capteur réelle : ND.",(projected==null?"Projection ND : trois mesures consécutives valides sont nécessaires.":"Projection pédagogique au point suivant : "+projected+"/100, à partir de trois points consécutifs (pente moyenne).")+" Ce n'est pas une probabilité de panne ni une prévision clinique.",rec[d.status],"ND signifie donnée absente, invalide ou non mesurée. Une absence n'est jamais un état vert. Aucun capteur réel n'est raccordé."];
+ return {text:answers[assistantQuestions.indexOf(question)]||"Question hors périmètre. Sélectionnez une question de démonstration ; aucune saisie libre n'est conservée.",sources:["RCS-38 : équipement et rejeu synthétique","RCS-39 : validation humaine"]};
+}
+function loginScene(){const v=document.getElementById("login-scene-video"),b=document.getElementById("login-video-toggle");if(!v||!b)return;const stop=()=>{v.pause();v.removeAttribute("src");v.load();v.hidden=true;b.setAttribute("aria-pressed","false");b.textContent="Voir le scanner en mouvement"};b.addEventListener("click",async()=>{if(!v.hidden){stop();return}v.src=v.dataset.src;v.muted=true;v.hidden=false;try{await v.play();b.setAttribute("aria-pressed","true");b.textContent="Arrêter la vidéo d'accueil"}catch(e){stop()}});new MutationObserver(()=>{const screen=document.getElementById("access-screen");if(!v.hidden&&(document.body.classList.contains("signed-in")||(screen&&screen.hidden)))stop()}).observe(document.body,{attributes:true,subtree:true,attributeFilter:["class","hidden"]});window.addEventListener("pagehide",stop)}
+loginScene();
+
 window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
  let seq=0,selected=opts.deviceId||"",timer=null,busy=false,closed=false,epoch=0;
  const picker=E("select");picker.id="equipment-monitor-select";picker.setAttribute("aria-label","Machine à surveiller");
  const stage=E("div"),mediaRoot=E("div"),status=E("p","Gris — aucun flux consulté","muted");status.id="equipment-monitor-status";status.setAttribute("role","status");
  const time=E("p","Temps et latence : ND");time.id="equipment-monitor-time";const play=B("Démarrer le rejeu",()=>{if(timer){clearInterval(timer);timer=null;play.textContent="Démarrer le rejeu";return}play.textContent="Mettre le rejeu en pause";timer=setInterval(()=>{if(!root.isConnected){dispose();return}if(!busy){seq=(seq+1)%8;load()}},2000);load()});
  const refresh=B("Actualiser le flux",()=>load()),next=B("Point suivant",()=>{if(!busy){seq=(seq+1)%8;load()}});
- let lastMedia=null;
+ let lastMedia=null,current=null,chatEpoch=0;
+ const chat=E("section",null,"maintenance-chat"),history=E("div",null,"maintenance-chat-log");chat.id="maintenance-assistant";history.setAttribute("aria-live","polite");
+ const input=E("input");input.maxLength=180;input.placeholder="Question de démonstration, sans donnée personnelle";input.setAttribute("aria-label","Question de maintenance");
+ const ask=async question=>{if(!current||closed||!question.trim())return;const d=current,stamp=chatEpoch,point=d.events[d.events.length-1].sequence;input.value="";const q=assistantQuestions.includes(question)?question:"Question hors scénario (non conservée)";history.append(E("p","Vous · "+d.id+" · T"+point+" : "+q,"assistant-question"));try{const result=opts.ask?await opts.ask(d.id,point,assistantQuestions.includes(question)?question:"hors scénario"):previewAnswer(d,question);if(closed||stamp!==chatEpoch)return;history.append(E("p","RoboCare · "+result.text),E("small",(result.sources||[]).join(" · ")));while(history.childElementCount>30)history.firstChild.remove();history.scrollTop=history.scrollHeight}catch(e){if(!closed&&stamp===chatEpoch)history.append(E("p","Assistant indisponible. Aucune action déclenchée."))}};
+ const tools=E("div",null,"toolbar");for(const q of assistantQuestions)tools.append(B(q,()=>ask(q)));chat.append(E("h3","Assistant maintenance"),E("p","Assistant documentaire par règles, sans LLM. Projection pédagogique, aucune décision ni commande réelle. Les questions hors scénario sont refusées.","muted"),history,tools,input,B("Envoyer",()=>ask(input.value)),B("Effacer la conversation",()=>{chatEpoch++;history.replaceChildren();input.value=""}));input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();ask(input.value)}});
+
  function dispose(){closed=true;epoch++;if(timer)clearInterval(timer);timer=null;mediaRoot.replaceChildren()}
  function show(r,rtt){
   if(!r.devices.length){stage.replaceChildren(E("p","Aucun accès au parc pour ce métier."));mediaRoot.replaceChildren();return}
   if(!r.devices.some(x=>x.id===selected))selected=r.devices[0].id;
   picker.replaceChildren(...r.devices.map(d=>{const o=E("option",d.id+" · "+d.family+" · "+d.service);o.value=d.id;return o}));picker.value=selected;
-  const d=r.devices.find(x=>x.id===selected),last=d.events[d.events.length-1];
+  const d=r.devices.find(x=>x.id===selected),last=d.events[d.events.length-1];if(current&&current.id!==d.id){chatEpoch++;history.replaceChildren()}current=d;
   status.textContent=labels[d.status]+" · "+d.family+" · télémétrie réelle : ND";
   time.textContent="Traitement "+(r.server_processing_ms??"ND")+" ms ("+(opts.static?"calcul navigateur":"serveur")+") · "+(opts.static?"temps de calcul local":"aller-retour HTTP mesuré")+" : "+rtt.toFixed(1)+" ms · latence capteur réelle : ND · fraîcheur réelle : ND";
   const table=E("table"),head=E("tr");for(const h of ["N°","Événement simulé UTC","Réception simulée UTC","Délai simulé ms","Indice","État / journal"])head.append(E("th",h));table.append(A(E("thead"),head));const body=E("tbody");
@@ -41,7 +57,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
   stage.replaceChildren(E("h3",d.id+" — "+d.family),E("p","Horodatage de consultation : "+r.snapshot_utc+" · scénario "+r.step+"/7","muted"),E("p","Capture synthétique du flux et journal technique — indice abstrait 0–100, jamais une valeur physique."),data,A(E("div",null,"tablewrap"),table));
   if(lastMedia!==selected){media(mediaRoot,d);lastMedia=selected;}
  }
- async function load(){if(closed||busy)return;busy=true;const e=++epoch,t=performance.now();try{const r=await fetchSnapshot(seq);if(closed||e!==epoch)return;show(r,performance.now()-t)}catch(err){if(!closed){status.textContent="Gris — flux inaccessible";time.textContent="Latence et fraîcheur : ND";stage.replaceChildren();mediaRoot.replaceChildren();lastMedia=null;if(timer){clearInterval(timer);timer=null;play.textContent="Démarrer le rejeu"}}}finally{busy=false}}
- picker.addEventListener("change",()=>{selected=picker.value;load()});root.replaceChildren(E("h2","Monitoring détaillé par équipement"),E("p","Rejeu borné de 8 points. Les temps d’événement et de réception sont simulés ; la durée de traitement est mesurée. Aucun flux hospitalier.","muted"),A(E("div",null,"toolbar"),picker,play,next,refresh),status,time,stage,mediaRoot);load();return dispose;
+ async function load(){if(closed||busy)return;busy=true;const e=++epoch,t=performance.now();try{const r=await fetchSnapshot(seq);if(closed||e!==epoch)return;show(r,performance.now()-t)}catch(err){if(!closed){current=null;chatEpoch++;history.replaceChildren();status.textContent="Gris — flux inaccessible";time.textContent="Latence et fraîcheur : ND";stage.replaceChildren();mediaRoot.replaceChildren();lastMedia=null;if(timer){clearInterval(timer);timer=null;play.textContent="Démarrer le rejeu"}}}finally{busy=false}}
+ picker.addEventListener("change",()=>{selected=picker.value;load()});root.replaceChildren(E("h2","Monitoring détaillé par équipement"),E("p","Rejeu borné de 8 points. Les temps d’événement et de réception sont simulés ; la durée de traitement est mesurée. Aucun flux hospitalier.","muted"),A(E("div",null,"toolbar"),picker,play,next,refresh),status,time,stage,mediaRoot);if(opts.ask||opts.assistant)root.append(chat);load();return dispose;
 }
 })();

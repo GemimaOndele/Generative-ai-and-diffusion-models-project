@@ -24,6 +24,12 @@ async def main():
         assert await page.locator("#access-screen").evaluate("(e)=>getComputedStyle(e).display")=="grid"
         assert await page.locator("#background-ct svg").count()==1
         await page.screenshot(path=str(out/"16_connexion.png"),full_page=True)
+        await page.locator("#login-video-toggle").click()
+        await expect(page.locator("#login-scene-video")).to_have_js_property("videoWidth",640,timeout=20000)
+        await expect(page.locator("#login-scene-video")).to_have_js_property("paused",False)
+        await page.screenshot(path=str(out/"18_connexion_video.png"),full_page=True)
+        await page.locator("#login-video-toggle").click()
+        await expect(page.locator("#login-scene-video")).to_be_hidden()
         async def login(name):
             if await page.locator("#workspace").is_visible():
                 await page.locator("#logout").click()
@@ -113,6 +119,7 @@ async def main():
         assert await page.get_by_label("Niveau d’écoute",exact=True).count()==2
         gain=page.get_by_label("Niveau d’écoute",exact=True).first
         assert await gain.input_value()=="boost"
+        await expect(players.first).to_have_js_property("volume",0.6)
         await gain.select_option("original")
         await expect(page.locator(".real-audio-list audio").first).to_have_js_property("duration",10,timeout=15000)
         await gain.select_option("boost")
@@ -149,7 +156,18 @@ async def main():
         await page.locator("#equipment-monitor-select").select_option("SIM-005")
         await page.get_by_role("button",name="Point suivant",exact=True).click()
         await expect(page.locator("#equipment-monitor-time")).to_contain_text("latence capteur réelle : ND")
+        await page.locator("#maintenance-assistant").get_by_role("button",name="Quelle est la tendance ?").click()
+        await expect(page.locator(".maintenance-chat-log")).to_contain_text("Projection ND")
+        await page.locator("#equipment-monitor-select").select_option("SIM-001")
+        await expect(page.locator("#equipment-monitor-status")).to_contain_text("Respirateur")
+        await page.get_by_role("button",name="Point suivant",exact=True).click()
+        await expect(page.locator("#equipment-monitor h3").first).to_contain_text("SIM-001")
+        await expect(page.locator("#equipment-monitor").get_by_text("scénario 2/7",exact=False)).to_be_visible()
+        await page.locator("#maintenance-assistant").get_by_role("button",name="Quelle est la tendance ?").click()
+        await expect(page.locator(".maintenance-chat-log")).to_contain_text("Projection pédagogique")
+        await shot("19_assistant_machine")
         await view("midwife","fleet")
+        assert await page.locator("#maintenance-assistant").count()==0
         await expect(page.locator("#equipment-monitor-select option")).to_have_count(2)
         assert not await page.locator("#equipment-monitor-select option[value=SIM-005]").count()
         await view("it_admin","alerts")
@@ -207,7 +225,7 @@ async def main():
         assert not errors,errors
         assert not external,external
         await browser.close()
-    report={"scope":"public_static_synthetic_prototype","result":"PASS","screenshots":17,"mimii_playback_metadata":True,"audio_gain_toggle":True,"biomedical_video_cards":4,"bundled_video_playback":True,"equipment_replay_role_scope":True,"session_lifecycle":True,"credential_form":True,"single_portal":True,"av_review_form":True,"av_candidate_loaded":bool(os.environ.get("RCS_AV_FILE")),"invalid_password_rejected":True,"admin_login":True,"query_url_verified":True,"css_loaded":True,"dataset_catalog":True,"verified_log_aggregate":True,"workflow_transitions":8,"legacy_entry_points_verified":True,"pwa_manifest":True,"offline_reload":True,"offline_cache_paths":cache_paths,"state_not_persisted":True,"interactive_3d_rotation":True,"simulated_account_suspension":True,"tablet_and_mobile":True,"browser_errors":0,"external_requests":0,"local_blob_requests":len(local_blobs),"limitations":"No real authentication, model inference, clinical telemetry or purchases"}
+    report={"scope":"public_static_synthetic_prototype","result":"PASS","screenshots":19,"documentary_login_video":True,"maintenance_assistant":True,"mimii_playback_metadata":True,"audio_gain_toggle":True,"biomedical_video_cards":4,"bundled_video_playback":True,"equipment_replay_role_scope":True,"session_lifecycle":True,"credential_form":True,"single_portal":True,"av_review_form":True,"av_candidate_loaded":bool(os.environ.get("RCS_AV_FILE")),"invalid_password_rejected":True,"admin_login":True,"query_url_verified":True,"css_loaded":True,"dataset_catalog":True,"verified_log_aggregate":True,"workflow_transitions":8,"legacy_entry_points_verified":True,"pwa_manifest":True,"offline_reload":True,"offline_cache_paths":cache_paths,"state_not_persisted":True,"interactive_3d_rotation":True,"simulated_account_suspension":True,"tablet_and_mobile":True,"browser_errors":0,"external_requests":0,"local_blob_requests":len(local_blobs),"limitations":"No real authentication, model inference, clinical telemetry or purchases"}
     (out/"report.json").write_text(json.dumps(report,indent=2))
     print(json.dumps(report))
 asyncio.run(main())
