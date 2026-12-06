@@ -38,6 +38,32 @@ class APITests(unittest.TestCase):
 
     def advance(self,role,action,resource="DEMO-INCIDENT"):
         return self.call("/api/advance",role,{"resource_id":resource,"action":action})
+    def test_named_password_login_and_invitation(self):
+        from rcs.demo_api import DEMO_PASSWORD
+        self.assertEqual(self.call("/api/login",body={"username":"admin","password":DEMO_PASSWORD})[0],403)
+        self.tokens,identities=make_credentials()
+        self.app=validator(make_app(identities,demo_password_login=True))
+        self.assertEqual(self.call("/api/login",body={"username":"admin","password":"wrong"})[0],401)
+        self.assertEqual(self.call("/api/login",body={"username":"admin","password":DEMO_PASSWORD,"role":"operator"})[0],400)
+        code, result=self.call("/api/login",body={"username":"admin","password":DEMO_PASSWORD})
+        self.assertEqual(code,200)
+        admin=result["session_token"]
+        self.assertEqual(self.call("/api/me",token=admin)[1]["role"],Role.ADMIN.value)
+        code,inv=self.call("/api/invitations",token=admin,body={"role":Role.OPERATOR.value})
+        self.assertEqual(code,201)
+        code,new=self.call("/api/register",body={"invitation":inv["invitation"],"username":"manip-demo","password":"LocalTest2026!x"})
+        self.assertEqual(code,201)
+        self.assertNotIn("bootstrap_token",new)
+        self.assertEqual(self.call("/api/register",body={"invitation":inv["invitation"],"username":"other-demo","password":"LocalTest2026!x"})[0],403)
+        code,opened=self.call("/api/login",body={"username":"manip-demo","password":"LocalTest2026!x"})
+        self.assertEqual(code,200)
+        session=opened["session_token"]
+        self.assertEqual(self.call("/api/me",token=session)[1]["role"],Role.OPERATOR.value)
+        self.assertEqual(self.call("/api/registered-accounts",token=admin,body={"account":new["account"],"active":False})[0],200)
+        self.assertEqual(self.call("/api/me",token=session)[0],401)
+        self.assertEqual(self.call("/api/login",body={"username":"manip-demo","password":"LocalTest2026!x"})[0],401)
+        self.assertEqual(self.call("/api/session",token=admin,REQUEST_METHOD="DELETE")[0],200)
+        self.assertEqual(self.call("/api/me",token=admin)[0],401)
     def test_auth_and_no_role_spoofing(self):
         self.assertEqual(self.call("/api/me")[0],401)
         self.assertEqual(self.call("/api/me",token="revoked")[0],401)
