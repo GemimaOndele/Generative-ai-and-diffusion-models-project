@@ -26,6 +26,7 @@ from .ingestion import SOURCE_AI4I
 from . import multimodal_demo
 from .ai4i_snapshot import read_ai4i_snapshot
 from .mimii_snapshot import read_mimii_samples
+from .equipment_monitor import replay, ROLE_FOCUS
 from datetime import datetime, timezone
 
 DEMO_PASSWORD = "RoboCareDemo2026!"
@@ -271,6 +272,25 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
         principal = identities.get(identity_key)
         if principal is None or principal.active is not True or identity_key in suspended:
             return reply("401 Unauthorized", {"error":"authentication_required"})
+        if path == "/api/dashboard":
+            if method!="GET":
+                return reply("405 Method Not Allowed",{"error":"read_only"})
+            if principal.organisation!="DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            tasks=workflow.task_view(principal)
+            result={"role":principal.role.value,"focus":ROLE_FOCUS[principal.role],"tasks_visible":len(tasks),"actions_available":sum(len(t["actions"]) for t in tasks),"scope":"synthetic_demo_only"}
+            if principal.role==Role.ADMIN:
+                result["transversal"]={"workflow_events":workflow.event_count(),"roles":[{"role":r.value,"focus":ROLE_FOCUS[r]} for r in Role],"business_approval":False}
+            return reply("200 OK",result)
+        if path.startswith("/api/equipment/replay/"):
+            if method!="GET":
+                return reply("405 Method Not Allowed",{"error":"read_only"})
+            if principal.organisation!="DEMO" or "RAD" not in principal.services or principal.role in {Role.FINANCE,Role.PROCUREMENT,Role.SUPPLIER}:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            step=path.rsplit("/",1)[1]
+            if step not in tuple(str(i) for i in range(8)):
+                return reply("400 Bad Request",{"error":"invalid_step"})
+            return reply("200 OK",replay(principal,int(step)))
         if path == "/api/invitations":
             if not allowed(principal,"manage",admin_resource):
                 return reply("403 Forbidden", {"error":"operation_denied"})
