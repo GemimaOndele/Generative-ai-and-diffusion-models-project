@@ -1,0 +1,46 @@
+/* Shared equipment view. No external data transfers; every series is synthetic. */
+(function(){
+"use strict";
+const E=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
+const A=(n,...x)=>{n.append(...x);return n};
+const B=(text,fn)=>{const b=E("button",text,"secondary");b.type="button";b.addEventListener("click",fn);return b};
+const labels={green:"Vert — normal simulé",orange:"Orange — vigilance simulée",red:"Rouge — critique simulé",gray:"Gris — donnée absente"};
+function graph(events){
+ const ns="http://www.w3.org/2000/svg",s=document.createElementNS(ns,"svg");s.setAttribute("viewBox","0 0 640 180");s.setAttribute("role","img");s.setAttribute("aria-label","Flux par machine — indice synthétique");s.classList.add("chart");
+ const draw=(tag,attrs,text)=>{const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(text)n.textContent=text;s.append(n)};
+ for(const v of [0,25,50,75,100]){const y=152-v*1.35;draw("line",{x1:40,y1:y,x2:610,y2:y,stroke:"#dce7eb"});draw("text",{x:30,y:y+4,"text-anchor":"end","font-size":10,fill:"#526978"},String(v))}
+ let prev=null;events.forEach((e,i)=>{const x=40+i*570/7;draw("text",{x,y:169,"text-anchor":"middle","font-size":10,fill:"#526978"},String(e.sequence));if(e.value==null){prev=null;return}const y=152-e.value*1.35;if(prev)draw("line",{x1:prev[0],y1:prev[1],x2:x,y2:y,stroke:"#086f70","stroke-width":3});draw("circle",{cx:x,cy:y,r:4,fill:"#086f70"});prev=[x,y]});return s;
+}
+function syntheticSound(index){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const ctx=new C();ctx.resume().then(()=>{const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type="sine";osc.frequency.value=180+index*25;gain.gain.setValueAtTime(.055,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.65);osc.connect(gain).connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+.7);osc.onended=()=>ctx.close()}).catch(()=>ctx.close())}
+function media(root,d){
+ root.replaceChildren(E("h3","Médias de la famille sélectionnée"),E("p","Aucun média n’est une mesure de cette machine fictive. Les fichiers documentaires et les données de test sont séparés.","muted"));
+ const capture=E("div",null,"monitor-media-grid");
+ for(const m of d.documentary_media||[]){const video=E("video");video.controls=true;video.preload="metadata";video.playsInline=true;video.src=m.path;video.volume=.5;const canvas=E("canvas");canvas.hidden=true;canvas.setAttribute("aria-label","Image documentaire extraite du média "+m.id);const status=E("p","Image réelle : extraire une image de la vidéo.","muted");const snap=B("Extraire une image réelle",()=>{if(video.readyState<2){status.textContent="Lancer la vidéo avant de capturer une image.";return}canvas.width=video.videoWidth;canvas.height=video.videoHeight;canvas.getContext("2d").drawImage(video,0,0);canvas.hidden=false;status.textContent="Image documentaire extraite du fichier "+m.id+" à "+video.currentTime.toFixed(2)+" s ; pas une image clinique."});const a=E("a","Source · "+m.license);a.href=m.source;a.target="_blank";a.rel="noopener noreferrer";capture.append(A(E("section",null,"card"),E("strong",m.id+" · "+m.nature),E("p","Marque / modèle : ND"),video,snap,canvas,status,a))}
+ if(!(d.documentary_media||[]).length)capture.append(A(E("section",null,"card"),E("strong","Médias réels : ND"),E("p","Aucun fichier réel validé pour ce périmètre et cette famille.")));
+ capture.append(A(E("section",null,"card"),E("strong","Son synthétique de test"),E("p","Tonalité générée, non représentative d’un équipement médical. Le MIMII amplifié reste dans la bibliothèque industrielle."),B("Écouter le signal de test",()=>syntheticSound(Number(d.id.slice(-2))))));root.append(capture);
+}
+window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
+ let seq=0,selected=opts.deviceId||"",timer=null,busy=false,closed=false,epoch=0;
+ const picker=E("select");picker.id="equipment-monitor-select";picker.setAttribute("aria-label","Machine à surveiller");
+ const stage=E("div"),mediaRoot=E("div"),status=E("p","Gris — aucun flux consulté","muted");status.id="equipment-monitor-status";status.setAttribute("role","status");
+ const time=E("p","Temps et latence : ND");time.id="equipment-monitor-time";const play=B("Démarrer le rejeu",()=>{if(timer){clearInterval(timer);timer=null;play.textContent="Démarrer le rejeu";return}play.textContent="Mettre le rejeu en pause";timer=setInterval(()=>{if(!root.isConnected){dispose();return}if(!busy){seq=(seq+1)%8;load()}},2000);load()});
+ const refresh=B("Actualiser le flux",()=>load()),next=B("Point suivant",()=>{if(!busy){seq=(seq+1)%8;load()}});
+ let lastMedia=null;
+ function dispose(){closed=true;epoch++;if(timer)clearInterval(timer);timer=null;mediaRoot.replaceChildren()}
+ function show(r,rtt){
+  if(!r.devices.length){stage.replaceChildren(E("p","Aucun accès au parc pour ce métier."));mediaRoot.replaceChildren();return}
+  if(!r.devices.some(x=>x.id===selected))selected=r.devices[0].id;
+  picker.replaceChildren(...r.devices.map(d=>{const o=E("option",d.id+" · "+d.family+" · "+d.service);o.value=d.id;return o}));picker.value=selected;
+  const d=r.devices.find(x=>x.id===selected),last=d.events[d.events.length-1];
+  status.textContent=labels[d.status]+" · "+d.family+" · télémétrie réelle : ND";
+  time.textContent="Traitement "+(r.server_processing_ms??"ND")+" ms ("+(opts.static?"calcul navigateur":"serveur")+") · "+(opts.static?"temps de calcul local":"aller-retour HTTP mesuré")+" : "+rtt.toFixed(1)+" ms · latence capteur réelle : ND · fraîcheur réelle : ND";
+  const table=E("table"),head=E("tr");for(const h of ["N°","Événement simulé UTC","Réception simulée UTC","Délai simulé ms","Indice","État / journal"])head.append(E("th",h));table.append(A(E("thead"),head));const body=E("tbody");
+  for(const e of d.events){const tr=E("tr");for(const v of [e.sequence,e.event_utc,e.received_utc??"ND",e.simulated_latency_ms??"ND",e.value??"ND",labels[e.status]+" · "+e.log])tr.append(E("td",String(v)));body.append(tr)}table.append(body);
+  const data=graph(d.events);data.setAttribute("aria-label","Capture synthétique du flux d’indice "+d.id);
+  stage.replaceChildren(E("h3",d.id+" — "+d.family),E("p","Horodatage de consultation : "+r.snapshot_utc+" · scénario "+r.step+"/7","muted"),E("p","Capture synthétique du flux et journal technique — indice abstrait 0–100, jamais une valeur physique."),data,A(E("div",null,"tablewrap"),table));
+  if(lastMedia!==selected){media(mediaRoot,d);lastMedia=selected;}
+ }
+ async function load(){if(closed||busy)return;busy=true;const e=++epoch,t=performance.now();try{const r=await fetchSnapshot(seq);if(closed||e!==epoch)return;show(r,performance.now()-t)}catch(err){if(!closed){status.textContent="Gris — flux inaccessible";time.textContent="Latence et fraîcheur : ND";stage.replaceChildren();mediaRoot.replaceChildren();lastMedia=null;if(timer){clearInterval(timer);timer=null;play.textContent="Démarrer le rejeu"}}}finally{busy=false}}
+ picker.addEventListener("change",()=>{selected=picker.value;load()});root.replaceChildren(E("h2","Monitoring détaillé par équipement"),E("p","Rejeu borné de 8 points. Les temps d’événement et de réception sont simulés ; la durée de traitement est mesurée. Aucun flux hospitalier.","muted"),A(E("div",null,"toolbar"),picker,play,next,refresh),status,time,stage,mediaRoot);load();return dispose;
+}
+})();
