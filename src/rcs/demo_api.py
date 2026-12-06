@@ -128,7 +128,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             start_response(code, [("Content-Type", content_type), ("Content-Length", str(len(payload))),
                 ("X-Request-ID",request_id), ("Cache-Control","no-store"), ("X-Content-Type-Options","nosniff"),
                 ("Referrer-Policy","no-referrer"), ("X-Frame-Options","DENY"),
-                ("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src 'self' blob: https://upload.wikimedia.org; frame-src https://www.youtube-nocookie.com; form-action 'none'; frame-ancestors 'none'")])
+                ("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; media-src 'self' blob: https://upload.wikimedia.org; frame-src https://www.youtube-nocookie.com; form-action 'none'; frame-ancestors 'none'")])
             return [payload]
         host = env.get("HTTP_HOST","")
         if host not in {"127.0.0.1:8765","localhost:8765"}:
@@ -140,6 +140,16 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
         path, method = env.get("PATH_INFO",""), env.get("REQUEST_METHOD","")
         if env.get("QUERY_STRING"):
             return reply("400 Bad Request", {"error":"query_not_allowed"})
+        if method=="GET" and path in {"/media/SIM-001.jpg","/media/SIM-002.jpg","/media/SIM-005.jpg"}:
+            from .equipment_monitor import PHOTOS
+            ident=path.rsplit("/",1)[1][:-4]
+            try:
+                payload=(UI.parent/"media"/(ident+".jpg")).read_bytes()
+                if hashlib.sha256(payload).hexdigest()!=PHOTOS[ident]["sha256"]:
+                    raise ValueError("integrity")
+            except (OSError,ValueError):
+                return reply("503 Service Unavailable",{"error":"approved_media_unavailable"})
+            return reply("200 OK",payload,"image/jpeg")
         if method == "GET" and path in {"/media/CT-VID-01.webm","/media/MRI-PHANTOM-01.webm"}:
             expected={
                 "/media/CT-VID-01.webm":(3119471,"dde6840b860a861c33eae62430dc6eb7790db1cc0b8454f8542d281d95046a14"),
