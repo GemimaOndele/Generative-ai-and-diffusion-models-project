@@ -4,3 +4,15 @@
 - MRI-PHANTOM-01.webm : Biomedizinische NMR Forschungs GmbH, [Motion Phantom in Head Coil of MR Scanner.ogv](https://commons.wikimedia.org/wiki/File:Motion_Phantom_in_Head_Coil_of_MR_Scanner.ogv). Original SHA-256 8d8e0f7065608b5a9e6622643db0d53ff62a054f6384770dc12ff985bcb036ff. WebM dérivé VP9/Opus, 270×480, 10 s, audio natif stéréo 48 kHz. SHA-256 9c20ec38e90c339477ab6b885b8eb1a6ffa1a09c1280d00b777919049d8fadba.
 
 Les deux dérivés sont sous [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Modifications : transcodage et redimensionnement à 480 px de hauteur, conservation de la piste source si présente, aucun son ajouté. Pas d'approbation des auteurs ni de preuve scientifique de détection. Contact sheets échantillonnées inspectées, aucune personne visible ; son et marque non certifiés. Acquisition/décodage : https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47610762071. La licence du logiciel ne remplace pas celle des médias.
+
+## Photographies documentaires de familles (06/12/2026)
+
+Les trois fichiers JPEG suivants sont des dérivés documentaires, non des images des équipements SIM ni des données cliniques. Modifications : orientation EXIF, redimensionnement à 1000 px maximum, conversion JPEG et retrait des métadonnées. Images examinées : aucun patient/personne visible. Les valeurs d'écran ne sont pas assimilées à des mesures du parc fictif.
+
+| Fichier | Auteur / provenance | Licence du dérivé | SHA-256 du dérivé |
+|---|---|---|---|
+| SIM-001.jpg | Hanno H. Endres, [Draeger evita dura respirator.jpg](https://commons.wikimedia.org/wiki/File:Draeger_evita_dura_respirator.jpg) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | ed2496fdfc135cea77f2400c8aa98e57f6e2fa444cd87fabcb1504dfd34d61d5 |
+| SIM-002.jpg | Amuzujoe, [Incubator 04.jpg](https://commons.wikimedia.org/wiki/File:Incubator_04.jpg) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | 6ac49752228e08ff395dd698f0b9458b7b635d3c1f6a0484a20aa43105a497c9 |
+| SIM-005.jpg | ChumpusRex, import Commons par Bjecas, [Ct-internals.jpg](https://commons.wikimedia.org/wiki/File:Ct-internals.jpg) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | 24f3968c96f491f8d8cc368402471bef50bea972c34f81ba8ae2b3b43b004ce7 |
+
+Acquisition 47613736113 : trois succès, cinq HTTP 429. Les autres familles restent ND ; ne pas assimiler des références non acquises à des fichiers disponibles. Attribution et licence conservées. Aucun usage de validation clinique.
