@@ -180,28 +180,51 @@ class TestRCS92Service(unittest.TestCase):
                     local_base_url(url)
 
     def test_ollama_client_does_not_follow_redirects(self):
-        hits = []
+        receiver_hits = []
+
+        class ReceiverHandler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                receiver_hits.append(self.path)
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b'{"response":"unexpected","done":true}')
+
+            def log_message(self, *args):
+                pass
+
+        receiver = HTTPServer(("127.0.0.1", 0), ReceiverHandler)
+        receiver_thread = threading.Thread(target=receiver.serve_forever, daemon=True)
+        receiver_thread.start()
 
         class RedirectHandler(BaseHTTPRequestHandler):
             def do_POST(self):
                 self.send_response(307)
-                self.send_header("Location", "http://127.0.0.1:1/collect")
+                self.send_header(
+                    "Location",
+                    f"http://127.0.0.1:{receiver.server_address[1]}/collect",
+                )
                 self.end_headers()
 
             def log_message(self, *args):
                 pass
 
         redirect_server = HTTPServer(("127.0.0.1", 0), RedirectHandler)
-        thread = threading.Thread(target=redirect_server.serve_forever, daemon=True)
-        thread.start()
+        redirect_thread = threading.Thread(target=redirect_server.serve_forever, daemon=True)
+        redirect_thread.start()
         try:
-            client = OllamaLocalClient("model-A", f"http://127.0.0.1:{redirect_server.server_address[1]}")
+            client = OllamaLocalClient(
+                "model-A", f"http://127.0.0.1:{redirect_server.server_address[1]}"
+            )
             response = client.generate("synthetic prompt", timeout_s=1)
             self.assertEqual(response.status, "error")
+            self.assertEqual(receiver_hits, [])
         finally:
             redirect_server.shutdown()
             redirect_server.server_close()
-            thread.join(timeout=3)
+            redirect_thread.join(timeout=3)
+            receiver.shutdown()
+            receiver.server_close()
+            receiver_thread.join(timeout=3)
 
 
 if __name__ == "__main__":
