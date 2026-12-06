@@ -93,8 +93,8 @@ async def main():
         await page.get_by_role("button",name="Mettre en pause le flux fictif").click()
         await page.get_by_role("img",name="Série d’indices synthétiques").wait_for()
         await page.get_by_role("heading",name="Inspection audiovisuelle — vidéo et son synchronisés").wait_for()
-        assert await page.locator("#biomedical-library .biomedical-video-card").count()==4
-        for ident,width in [("CT-VID-01",640),("MRI-PHANTOM-01",270)]:
+        assert await page.locator("#biomedical-library .biomedical-video-card").count()==5
+        for ident,width in [("CT-VID-01",640),("MRI-PHANTOM-01",270),("US-PHANTOM-01",640)]:
             v=page.locator(f"video[data-video-id={ident}]")
             await expect(v).to_have_js_property("videoWidth",width,timeout=20000)
             await v.evaluate("(v)=>{v.muted=true;return v.play()}")
