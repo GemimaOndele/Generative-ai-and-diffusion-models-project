@@ -205,7 +205,7 @@ def load_runtime() -> Runtime:
     client_b = OllamaLocalClient(model_b, base_url)
     # live=False est volontaire : la politique TP04 lie live=True aux appels
     # payants. Le service fournit son propre garde-fou local strict ci-dessus.
-    policy = BenchmarkPolicy(allow_paid_calls=False, max_calls_per_case=2)
+    policy = BenchmarkPolicy(allow_paid_calls=False, max_calls_per_case=2, max_output_tokens_per_call=64)
     orchestrator = Orchestrator(
         client_a, client_b, policy=policy, spec_a=spec_a, spec_b=spec_b, live=False
     )
