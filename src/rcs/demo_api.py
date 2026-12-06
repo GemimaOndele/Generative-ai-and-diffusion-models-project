@@ -5,6 +5,8 @@ written to a private temporary directory outside the repository. Never deploy
 this HTTP demo server to a public network.
 """
 from dataclasses import asdict
+from collections import deque
+from threading import Lock
 import argparse
 import sqlite3
 import time
@@ -27,7 +29,8 @@ from .ingestion import SOURCE_AI4I
 from . import multimodal_demo
 from .ai4i_snapshot import read_ai4i_snapshot
 from .mimii_snapshot import read_mimii_samples
-from .equipment_monitor import replay, ROLE_FOCUS, PHOTOS
+from .equipment_monitor import replay, ROLE_FOCUS, PHOTOS, TECHNICAL
+from .assistant_llm import configured_models, converse
 from datetime import datetime, timezone
 
 DEMO_PASSWORD = "RoboCareDemo2026!"
@@ -116,6 +119,8 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
         session_events.append({"action":action,"account":principal.identity,"role":principal.role.value,"timestamp_utc":datetime.now(timezone.utc).isoformat()})
         del session_events[:-100]
     admin_resource = Resource("DEMO", "RAD", "DEMO-DIRECTORY", "identity", "active")
+    assistant_calls = deque()
+    assistant_lock = Lock()
     telemetry = telemetry if telemetry is not None else DemoTelemetry()
     def app(env, start_response):
         started = time.perf_counter()
@@ -333,6 +338,8 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return reply("403 Forbidden",{"error":"operation_denied"})
             tasks=workflow.task_view(principal)
             result={"role":principal.role.value,"focus":ROLE_FOCUS[principal.role],"tasks_visible":len(tasks),"actions_available":sum(len(t["actions"]) for t in tasks),"scope":"synthetic_demo_only"}
+            if principal.role in TECHNICAL:
+                result["assistant_chat_configured"] = configured_models() is not None
             if principal.role==Role.ADMIN:
                 result["transversal"]={"workflow_events":workflow.event_count(),"roles":[{"role":r.value,"focus":ROLE_FOCUS[r],"tasks":workflow.task_view(Principal("DEMO-SUPPLIER" if r==Role.SUPPLIER else "DEMO-"+r.value,"DEMO",frozenset({"RAD"}),r))} for r in Role],"business_approval":False}
             return reply("200 OK",result)
@@ -345,6 +352,29 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if step not in tuple(str(i) for i in range(8)):
                 return reply("400 Bad Request",{"error":"invalid_step"})
             return reply("200 OK",replay(principal,int(step)))
+        if path == "/api/assistant/chat":
+            if principal.role not in TECHNICAL or principal.organisation != "DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            if method != "POST":
+                return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+            try:
+                data = json_body(8192)
+                if set(data) != {"equipment_id", "step", "question", "previous"}:
+                    raise ValueError("invalid request")
+                if configured_models():
+                    now = time.monotonic()
+                    with assistant_lock:
+                        while assistant_calls and assistant_calls[0] <= now - 60:
+                            assistant_calls.popleft()
+                        if len(assistant_calls) >= 10:
+                            return reply("429 Too Many Requests", {"error":"rate_limited"})
+                        assistant_calls.append(now)
+                result = converse(principal, data["equipment_id"], data["step"], data["question"], data["previous"])
+            except PermissionError:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            except (TypeError, ValueError, UnicodeError):
+                return reply("400 Bad Request", {"error":"invalid_request"})
+            return reply("200 OK", result)
         if path == "/api/assistant":
             from .maintenance_assistant import answer
             if method != "POST":

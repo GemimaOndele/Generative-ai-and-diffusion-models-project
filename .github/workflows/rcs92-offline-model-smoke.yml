@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'scripts/rcs92_offline_model_smoke.py'
+      - 'scripts/rcs92_chat_cpu_recipe.py'
+      - 'src/rcs/assistant_llm.py'
       - '.github/workflows/rcs92-offline-model-smoke.yml'
 permissions:
   contents: read
@@ -37,9 +39,14 @@ jobs:
           HF_HUB_OFFLINE: '1'
           TRANSFORMERS_OFFLINE: '1'
         run: python scripts/rcs92_offline_model_smoke.py generate ${{ matrix.label }} --folder "$RUNNER_TEMP/model" --out "$RUNNER_TEMP/evidence/metadata.json"
+      - name: RoboCare chat through real local CPU generation
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+        run: python scripts/rcs92_chat_cpu_recipe.py ${{ matrix.label }} --folder "$RUNNER_TEMP/model" --out "$RUNNER_TEMP/evidence/chat.json"
       - uses: actions/upload-artifact@v4
         with:
           name: rcs92-offline-model-smoke-${{ matrix.label }}
-          path: ${{ runner.temp }}/evidence/metadata.json
+          path: ${{ runner.temp }}/evidence/
           retention-days: 7
           if-no-files-found: error

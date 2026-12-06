@@ -172,6 +172,15 @@ async function openSession(candidate,username,password){
     if(g!==generation)return;
     el("identity").textContent=roleNames[me.role]||me.role;el("profile-avatar").textContent=(username||roleNames[me.role]||"RC").slice(0,2).toUpperCase();el("profile-avatar").hidden=false;
     el("role-description").textContent=roleDescriptions[me.role]||"";
+    const taskTitles = {
+      biomedical_technician: "Maintenance et interventions",
+      biomedical_manager: "Validation technique et remplacements",
+      finance: "Validations budgétaires",
+      procurement: "Achats et réceptions",
+      supplier: "Devis et expéditions",
+      operator: "Signalements à trier et dossiers"
+    };
+    el("business-panel").querySelector("h2").textContent = taskTitles[me.role] || "Signalements et dossiers";
     el("ticket-report").hidden=!["clinical_staff","operator","midwife"].includes(me.role);
     el("workspace").hidden=false;document.body.classList.add("signed-in");el("login-fields").hidden=true;el("logout").hidden=false;el("session-title").textContent="Votre session";
     el("quality").disabled=!["biomedical_technician","biomedical_manager"].includes(me.role);
@@ -193,6 +202,8 @@ async function openSession(candidate,username,password){
     if(dash.transversal){const p=document.createElement("p");p.textContent="Vue transverse : "+dash.transversal.workflow_events+" événements métier · lecture seule";el("role-summary").append(p);for(const r of dash.transversal.roles){const row=document.createElement("p");row.textContent=roleNames[r.role]+" — "+r.focus;el("role-summary").append(row);const list=document.createElement("ul");for(const t of r.tasks||[]){const item=document.createElement("li");item.textContent=t.resource_id+" · "+t.state+" · actions du titulaire : "+(t.actions.join(", ")||"aucune");list.append(item)}if(!list.childElementCount){const item=document.createElement("li");item.textContent="Aucun dossier visible à cette étape";list.append(item)}el("role-summary").append(list)}}
     const equipAllowed=!["finance","procurement","supplier"].includes(me.role);el("equipment-monitor").hidden=!equipAllowed;el("nav-equipment").hidden=!equipAllowed;const technical=["it_admin","biomedical_manager","biomedical_technician"].includes(me.role);el("nav-assistant").hidden=!technical;if(equipAllowed)stopEquipment=mountEquipmentMonitor(el("equipment-monitor"),step=>request("/api/equipment/replay/"+step),{
       ask:technical?(equipment_id,step,question)=>request("/api/assistant",{equipment_id,step,question}):null,
+      chat:technical&&dash.assistant_chat_configured?(equipment_id,step,question,previous)=>
+        request("/api/assistant/chat",{equipment_id,step,question,previous}):null,
       openAudioLibrary:technical?()=>{
         navigateWorkspace("data-panel");
         el("real-audio").scrollIntoView({block:"start"});

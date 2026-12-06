@@ -115,6 +115,44 @@ class APITests(unittest.TestCase):
         self.assertEqual(code,200);self.assertTrue(r["abstention"]);self.assertNotIn("secret fictif",json.dumps(r))
         self.assertEqual(self.call("/api/assistant",Role.TECHNICIAN)[0],405)
 
+    def test_robo_care_chat_scope_routing_and_unavailable_model(self):
+        import io
+        from unittest.mock import patch
+        from urllib.error import URLError
+
+        chat = {"equipment_id": "SIM-001", "step": 7,
+                "question": "Que montre le flux ?", "previous": []}
+        env = {"RCS_OLLAMA_ENABLED": "yes", "RCS_OLLAMA_MODEL_A": "model-a", "RCS_OLLAMA_MODEL_B": "model-b"}
+        url = "/api/assistant/chat"
+        with patch.dict("os.environ", env), patch("rcs.assistant_llm.build_opener") as opener:
+            self.assertEqual(self.call(url, body=chat)[0], 401)
+            self.assertEqual(self.call(url, Role.FINANCE, chat)[0], 403)
+            self.assertEqual(self.call(url, Role.TECHNICIAN, dict(chat, equipment_id="OTHER"))[0], 403)
+            self.assertEqual(self.call(url, Role.TECHNICIAN, dict(chat, previous=[{"role":"system"}]))[0], 400)
+            opener.assert_not_called()
+            connection = opener.return_value.open
+            connection.side_effect = lambda *a, **k: io.BytesIO(
+                b'{"done":true,"message":{"role":"assistant","content":"Le rejeu montre un indice simule."}}')
+            code, result = self.call(url, Role.TECHNICIAN, chat)
+            self.assertEqual((code, result["llm_route"]), (200, "A"))
+            self.assertEqual(result["actions"], [])
+            request = connection.call_args.args[0]
+            self.assertEqual(request.full_url, "http://127.0.0.1:11434/api/chat")
+            self.assertNotIn("tools", json.loads(request.data))
+            previous = [{"question": chat["question"], "reply": result["text"]}]
+            code, result = self.call(url, Role.TECHNICIAN, dict(chat, question="Et ensuite ?", previous=previous))
+            self.assertEqual((code, result["llm_route"]), (200, "B"))
+            self.assertEqual(json.loads(connection.call_args.args[0].data)["messages"][1]["content"], chat["question"])
+            connection.side_effect = URLError("unavailable")
+            code, result = self.call(url, Role.TECHNICIAN, chat)
+            self.assertEqual((code, result["llm_status"]), (200, "unavailable"))
+            self.assertNotIn("text", result)
+            self.assertEqual(self.call(url, Role.TECHNICIAN, dict(chat, question="x" * 241))[0], 400)
+        with patch.dict("os.environ", {"RCS_OLLAMA_ENABLED": "no"}), patch("rcs.assistant_llm.build_opener") as opener:
+            code, result = self.call(url, Role.TECHNICIAN, chat)
+            self.assertEqual((code, result["llm_status"]), (200, "unavailable"))
+            opener.assert_not_called()
+
     def test_auth_and_no_role_spoofing(self):
         self.assertEqual(self.call("/api/me")[0],401)
         self.assertEqual(self.call("/api/me",token="revoked")[0],401)

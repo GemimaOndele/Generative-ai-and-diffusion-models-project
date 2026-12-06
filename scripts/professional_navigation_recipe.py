@@ -45,6 +45,14 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
             expect(video).to_have_js_property("paused", False)
             expect(page.locator('.equipment-audio .audio-waveform')).to_be_visible()
             page.locator('.equipment-journal summary').click()
+            page.locator('.fleet-panel summary').click()
+            expect(page.locator('.fleet-device')).to_have_count(8)
+            expect(page.get_by_role('button',name='RoboCare AI')).to_be_visible()
+            page.locator('.replay-alerts summary').click()
+            sound = page.get_by_role('button',name='Activer les sons de simulation',exact=True)
+            sound.click()
+            expect(page.get_by_role('button',name='Désactiver les sons de simulation',exact=True)).to_have_attribute('aria-pressed','true')
+
             page.get_by_role('button',name='Point suivant',exact=True).click()
             expect(signal).to_contain_text('Point 2 / 8')
             expect(page.locator('.equipment-journal tbody tr')).to_have_count(2)
@@ -52,6 +60,11 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
             for point in (3, 4, 5):
                 page.get_by_role('button',name='Point suivant',exact=True).click()
                 expect(signal).to_contain_text(f'Point {point} / 8')
+            expect(page.locator('.replay-alert-latest')).to_contain_text('Orange — vigilance simulée')
+            page.get_by_role('button',name='Actualiser le flux',exact=True).click()
+            expect(page.locator('.replay-alert-latest')).to_contain_text('point 5')
+            page.get_by_role('button',name='Désactiver les sons de simulation',exact=True).click()
+            expect(sound).to_have_attribute('aria-pressed','false')
             page.locator('.equipment-page-heading').scroll_into_view_if_needed()
             page.evaluate('window.scrollTo(0,0)')
             page.screenshot(path=str(out/'supervision-desktop.png'),full_page=True)
@@ -98,7 +111,7 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
             page.get_by_role('button', name='Voir la photo du signalement').click()
             expect(page.locator('.ticket-attachment')).to_have_js_property('naturalWidth', 1)
             assert not errors,errors
-            (out/'result.json').write_text(json.dumps({'status':'PASS','scope':'synthetic local Chromium','desktop':[1440,1000],'mobile':[390,844],'page_errors':errors,'checks':['single module','back navigation','admin accounts access','floating rules assistant','logout cleanup','finance denied admin and assistant','no mobile horizontal overflow','mobile photo from clinical role to operator and technician','documentary video with waveform','replay and documentary player remain independent','desktop columns and mobile reflow']},indent=2),encoding='utf-8')
+            (out/'result.json').write_text(json.dumps({'status':'PASS','scope':'synthetic local Chromium','desktop':[1440,1000],'mobile':[390,844],'page_errors':errors,'checks':['single module','back navigation','admin accounts access','floating rules assistant','logout cleanup','finance denied admin and assistant','no mobile horizontal overflow','mobile photo from clinical role to operator and technician','documentary video with waveform','replay and documentary player remain independent','desktop columns and mobile reflow','fleet grid','opt-in simulated alert transition','RoboCare AI guided state']},indent=2),encoding='utf-8')
             browser.close()
     finally:server.shutdown()
 

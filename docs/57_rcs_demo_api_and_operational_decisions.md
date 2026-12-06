@@ -96,3 +96,10 @@ Les huit photos de famille et les trois vidéos embarquées conservent leurs ré
 La console affiche séparément l'indice pédagogique, le délai HTTP observé et la latence capteur indisponible. Le formatage du journal est en UTC. Les mesures de rejeu ne constituent ni une alerte en direct ni une validation hospitalière.
 
 La recette Chromium contrôle la mise en colonnes, l'empilement à 390 px, la lecture vidéo avec forme d'onde, la progression du rejeu sans interruption du lecteur et les accès par rôle. Les captures supervision-desktop.png et supervision-mobile.png se trouvent dans artifacts/professional-navigation.
+
+
+## RoboCare AI et sons de rejeu — RCS-38 / RCS-54 / RCS-92
+
+- Mode guidé sur Render lorsque les deux modèles ne sont pas configurés. En local, le chat accepte une question libre et transmet au plus les deux échanges précédents au moteur Ollama sur la boucle locale. Il n'exécute aucune action. Utiliser uniquement des cas fictifs sans donnée personnelle. Lancer Ollama en mode local sans cloud, puis renseigner RCS_OLLAMA_ENABLED=yes, RCS_OLLAMA_MODEL_A/B. Le modèle A traite les questions simples et B traite les tendances et les relances. Les faits calculés sont conservés si le moteur ne répond pas. Aucune prévision à plusieurs jours ou mois n'est mesurée.
+- La CI CPU utilise les deux poids épinglés du projet à travers un adaptateur local de recette. Cet adaptateur n'est pas le runtime Ollama et n'est pas déployé. Les preuves conservent les temps, les empreintes et le nombre de tokens, sans texte généré ni donnée patient.
+- La grille expose les états du rejeu des seuls équipements visibles par le rôle. Les sons de simulation sont désactivés tant que l'utilisateur n'a pas choisi de les activer. Orange, rouge, gris et retour au vert ont des motifs distincts lors d'une transition du même équipement. Une actualisation du même point ne rejoue pas le son. Cette fonction ne distribue pas de notification institutionnelle. Alerte machine réelle, haute disponibilité et latence machine-équipe restent à instrumenter et à valider avant un pilote.

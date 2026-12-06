@@ -12,6 +12,82 @@ function graph(events){
  let prev=null;events.forEach((e,i)=>{const x=40+i*570/7;draw("text",{x,y:169,"text-anchor":"middle","font-size":14,fill:"currentColor"},String(e.sequence+1));if(e.value==null){prev=null;return}const y=152-e.value*1.35;if(prev)draw("line",{x1:prev[0],y1:prev[1],x2:x,y2:y,stroke:"#66ada4","stroke-width":3});draw("circle",{cx:x,cy:y,r:4,fill:"#66ada4"});prev=[x,y]});return s;
 }
 function syntheticSound(index){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const ctx=new C();ctx.resume().then(()=>{const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type="sine";osc.frequency.value=180+index*25;gain.gain.setValueAtTime(.055,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.65);osc.connect(gain).connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+.7);osc.onended=()=>ctx.close()}).catch(()=>ctx.close())}
+function replayAlerts() {
+ const patterns = {orange: [523, 523], red: [660, 840, 840], gray: [260, 195], green: [350, 470]};
+ let audio = null;
+ const message = E("p", "Les sons du rejeu sont désactivés.", "muted");
+ message.setAttribute("role", "status");
+ const button = B("Activer les sons de simulation", async () => {
+  if (audio) {
+   close();
+   message.textContent = "Les sons du rejeu sont désactivés.";
+   return;
+  }
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!Audio) {
+   message.textContent = "Ce navigateur ne permet pas la lecture des sons de simulation.";
+   return;
+  }
+  button.disabled = true;
+  try {
+   audio = new Audio();
+   await audio.resume();
+   if (!audio) return;
+   button.textContent = "Désactiver les sons de simulation";
+   button.setAttribute("aria-pressed", "true");
+   message.textContent = "Sons activés pour les changements d’état du rejeu.";
+  } catch {
+   close();
+   message.textContent = "La lecture audio est indisponible.";
+  } finally { button.disabled = false; }
+ });
+ button.setAttribute("aria-pressed", "false");
+ const notice = E("p", "Aucun changement d’état sur ce rejeu.", "replay-alert-latest");
+ notice.setAttribute("role", "status");
+
+ function close() {
+  const active = audio;
+  audio = null;
+  if (active) active.close().catch(() => {});
+  button.textContent = "Activer les sons de simulation";
+  button.setAttribute("aria-pressed", "false");
+ }
+
+ function signal(state) {
+  if (audio?.state !== "running" || document.visibilityState === "hidden") return;
+  const frequencies = patterns[state];
+  if (!frequencies) return;
+  const start = audio.currentTime + 0.02;
+  frequencies.forEach((frequency, index) => {
+   const at = start + index * 0.19;
+   const osc = audio.createOscillator(), gain = audio.createGain();
+   osc.frequency.value = frequency;
+   gain.gain.setValueAtTime(0.001, at);
+   gain.gain.exponentialRampToValueAtTime(0.04, at + 0.02);
+   gain.gain.exponentialRampToValueAtTime(0.001, at + 0.13);
+   osc.connect(gain).connect(audio.destination);
+   osc.start(at);
+   osc.stop(at + 0.14);
+   osc.onended = () => { osc.disconnect(); gain.disconnect(); };
+  });
+ }
+
+ return {
+  view: A(E("details", null, "replay-alerts"), E("summary", "Alertes locales du rejeu"),
+   notice, button, message),
+  notify(device, row, visible) {
+   notice.textContent = device.family + " · point " + (row.sequence + 1) + " · " + labels[device.status];
+   notice.dataset.health = device.status;
+   if (visible) signal(device.status);
+  },
+  reset() {
+   notice.textContent = "Aucun changement d’état sur ce rejeu.";
+   delete notice.dataset.health;
+  },
+  close
+ };
+}
+
 function externalLink(label, href) {
  const link = E("a", label);
  link.href = href;
@@ -186,34 +262,96 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
  const time=E("p","Temps et latence : ND");time.id="equipment-monitor-time";const play=B("Démarrer le rejeu",()=>{if(timer){clearInterval(timer);timer=null;play.textContent="Démarrer le rejeu";return}play.textContent="Mettre le rejeu en pause";timer=setInterval(()=>{if(!root.isConnected){dispose();return}if(!busy){seq=(seq+1)%8;load()}},2000);load()});
  const refresh=B("Actualiser le flux",()=>load()),next=B("Point suivant",()=>{if(!busy){seq=(seq+1)%8;load()}});
  let lastMedia=null,current=null,chatEpoch=0,clearMedia=()=>{};
- const chat=E("section",null,"maintenance-chat"),history=E("div",null,"maintenance-chat-log");chat.id="maintenance-assistant";chat.classList.add("chat-collapsed");const chatToggle=B("Assistant · règles",()=>{chat.classList.toggle("chat-collapsed");chatToggle.setAttribute("aria-expanded",String(!chat.classList.contains("chat-collapsed")))});chatToggle.className="assistant-launcher";chatToggle.setAttribute("aria-expanded","false");chatToggle.setAttribute("aria-controls","maintenance-assistant");chat.prepend(B("Fermer",()=>{chat.classList.add("chat-collapsed");chatToggle.setAttribute("aria-expanded","false")}));history.setAttribute("role","log");history.setAttribute("aria-label","Conversation de maintenance");history.setAttribute("aria-live","polite");
- const input=E("input");input.maxLength=180;input.placeholder="Question de démonstration, sans donnée personnelle";input.setAttribute("aria-label","Question de maintenance");
- const ask=async question=>{if(!current||closed||!question.trim())return;const d=current,stamp=chatEpoch,point=d.events[d.events.length-1].sequence;input.value="";const q=assistantQuestions.includes(question)?question:"Question hors scénario (non conservée)";history.append(E("p","Vous · "+d.id+" · T"+point+" : "+q,"assistant-question"));try{const result=opts.ask?await opts.ask(d.id,point,assistantQuestions.includes(question)?question:"hors scénario"):previewAnswer(d,question);if(closed||stamp!==chatEpoch)return;history.append(E("p","RoboCare · "+result.text),E("small",(result.sources||[]).join(" · ")));if(result.llm_status==="generated"){history.append(E("p","Reformulation LLM à vérifier · "+result.llm_explanation),E("small",result.llm_model+" · route "+result.llm_route+" · "+result.llm_latency_ms+" ms"));}else if(result.llm_status==="unavailable"){history.append(E("small","Modèle indisponible · résultat calculé affiché"));}while(history.childElementCount>30)history.firstChild.remove();history.scrollTop=history.scrollHeight}catch(e){if(!closed&&stamp===chatEpoch)history.append(E("p","Assistant indisponible. Aucune action déclenchée."))}};
+ const chat = E("section", null, "maintenance-chat");
+ const history = E("div", null, "maintenance-chat-log");
+ chat.id = "maintenance-assistant";
+ chat.classList.add("chat-collapsed");
+ const toggle = open => {
+  chat.classList.toggle("chat-collapsed", !open);
+  chatToggle.setAttribute("aria-expanded", String(open));
+ };
+ const chatToggle = B("RoboCare AI", () => toggle(chat.classList.contains("chat-collapsed")));
+ chatToggle.className = "assistant-launcher";
+ chatToggle.setAttribute("aria-expanded", "false");
+ chatToggle.setAttribute("aria-controls", "maintenance-assistant");
+ history.setAttribute("role", "log");
+ history.setAttribute("aria-label", "Conversation RoboCare AI");
+ history.setAttribute("aria-live", "polite");
+ const input = E("input");
+ input.maxLength = 240;
+ input.placeholder = "Écrire un message sur le rejeu";
+ input.setAttribute("aria-label", "Message à RoboCare AI");
+ const busyNote = E("p", "", "assistant-mode");
+ busyNote.setAttribute("role", "status");
+ const exchanges = [];
+ let pending = false;
+ const send = B("Envoyer", () => ask(input.value, true));
+ const composer = A(E("form", null, "assistant-composer"), input, send);
+ composer.hidden = !opts.chat;
+ composer.addEventListener("submit", event => { event.preventDefault(); ask(input.value, true); });
+ const scope = E("p", "Sélectionnez un équipement.", "assistant-mode");
+ const welcome = () => E("p", opts.chat ?
+  "Bonjour. Je peux expliquer les signaux du rejeu. Ne saisissez aucune donnée personnelle." :
+  "Bonjour. Choisissez une question guidée pour consulter le rejeu.", "assistant-welcome");
+ const resetConversation = () => {
+  chatEpoch++;
+  history.replaceChildren(welcome());
+  exchanges.length = 0;
+  input.value = "";
+  busyNote.textContent = "";
+ };
  const tools = E("div", null, "assistant-prompts");
- for (const question of assistantQuestions) tools.append(B(question, () => ask(question)));
- const welcome = () => E("p", "Choisissez une question sur l’équipement sélectionné.", "assistant-welcome");
- history.append(welcome());
- const heading = E("h3", "Assistant de maintenance");
+ for (const question of assistantQuestions) tools.append(B(question, () => ask(question, false)));
+ async function ask(raw, freeForm) {
+  const question = raw.trim();
+  if (!current || closed || pending || !question || (freeForm && !opts.chat)) return;
+  const device = current, stamp = chatEpoch;
+  const point = device.events[device.events.length - 1].sequence;
+  pending = true;
+  send.disabled = true;
+  busyNote.textContent = "Réponse en cours…";
+  input.value = "";
+  history.append(E("p", question, "assistant-question"));
+  history.scrollTop = history.scrollHeight;
+  try {
+   if (freeForm) {
+    const result = await opts.chat(device.id, point, question, exchanges.slice(-2));
+    if (closed || stamp !== chatEpoch) return;
+    if (result.llm_status === "generated") {
+     history.append(E("p", result.text), E("small", result.llm_model + " · réponse générée à vérifier"));
+     exchanges.push({question, reply: result.text});
+     if (exchanges.length > 2) exchanges.shift();
+    } else {
+     history.append(E("p", "Le modèle est indisponible. Voici les faits calculés pour ce point."),
+      E("p", result.facts));
+    }
+   } else {
+    const result = opts.ask ? await opts.ask(device.id, point, question) : previewAnswer(device, question);
+    if (closed || stamp !== chatEpoch) return;
+    history.append(E("p", result.text), E("small", (result.sources || []).join(" · ")));
+    if (result.llm_status === "generated")
+     history.append(E("p", result.llm_explanation), E("small", result.llm_model + " · reformulation à vérifier"));
+   }
+   while (history.childElementCount > 30) history.firstChild.remove();
+   history.scrollTop = history.scrollHeight;
+  } catch {
+   if (!closed && stamp === chatEpoch) history.append(E("p", "Réponse indisponible. Réessayez ou choisissez une question guidée."));
+  } finally {
+   pending = false;
+   send.disabled = false;
+   if (stamp === chatEpoch) busyNote.textContent = "";
+  }
+ }
+ const heading = E("h3", "RoboCare AI");
  heading.id = "assistant-title";
  chat.setAttribute("aria-labelledby", heading.id);
  const header = A(E("div", null, "assistant-header"), heading,
-   E("span", "Résultats calculés · explication LLM selon disponibilité", "assistant-mode"));
- const send = B("Envoyer", () => ask(input.value));
- const composer = A(E("div", null, "assistant-composer"), input, send);
- const reset = B("Effacer la conversation", () => {
-   chatEpoch++;
-   history.replaceChildren(welcome());
-   input.value = "";
- });
+  E("span", opts.chat ? "Conversation avec le modèle local · simulation" :
+   "Mode guidé · aucun modèle connecté", "assistant-mode"));
+ const reset = B("Effacer la conversation", resetConversation);
  reset.className = "assistant-reset";
- chat.prepend(header);
- chat.append(history, tools, composer, reset);
- input.addEventListener("keydown", event => {
-   if (event.key === "Enter") {
-     event.preventDefault();
-     ask(input.value);
-   }
- });
+ history.append(welcome());
+ chat.append(header, B("Fermer", () => toggle(false)), scope, history, tools, composer, busyNote, reset);
 
  const trace = E("div", null, "flow-trace");
  const timeline = E("div", null, "flow-timeline");
@@ -224,9 +362,30 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
  const sourceNote = E("p", "Rejeu de huit points · télémétrie hospitalière non raccordée", "muted");
  const toolbar = A(E("div", null, "replay-controls"), picker, play, next, refresh);
  const health = A(E("div", null, "equipment-health"), status, time);
+ const alerts = replayAlerts();
+ const fleet = E("div", null, "equipment-fleet");
+ const fleetCards = new Map();
+ const fleetPanel = A(E("details", null, "fleet-panel"), E("summary", "Grille des équipements du périmètre"), fleet);
+ function updateFleet(devices) {
+  for (const [id, card] of fleetCards) {
+   if (!devices.some(device => device.id === id)) { card.remove(); fleetCards.delete(id); }
+  }
+  for (const device of devices) {
+   let card = fleetCards.get(device.id);
+   if (!card) {
+    card = B("", () => { selected = device.id; picker.value = selected; load(); });
+    card.classList.add("fleet-device");
+    fleet.append(card);
+    fleetCards.set(device.id, card);
+   }
+   card.textContent = device.family + " · " + device.id + " · " + labels[device.status];
+   card.dataset.health = device.status;
+   card.setAttribute("aria-pressed", String(selected === device.id));
+  }
+ }
  picker.addEventListener("change", () => { selected = picker.value; load(); });
  root.replaceChildren(A(E("div", null, "equipment-page-heading"),
-  E("h2", "Supervision des équipements"), sourceNote), toolbar, health, flowGrid, journal);
+  E("h2", "Supervision des équipements"), sourceNote), toolbar, health, fleetPanel, flowGrid, alerts.view, journal);
  if (opts.ask || opts.assistant) document.body.append(chat, chatToggle);
  load();
  return dispose;
@@ -239,10 +398,12 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
   if (timer) clearInterval(timer);
   timer = null;
   clearMedia();
+  alerts.close();
   mediaRoot.replaceChildren();
  }
 
  function show(snapshot, rtt) {
+  updateFleet(snapshot.devices);
   if (!snapshot.devices.length) {
    stage.replaceChildren(E("p", "Aucun équipement dans ce périmètre."));
    clearMedia();
@@ -264,11 +425,16 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
   picker.value = selected;
   const device = snapshot.devices.find(item => item.id === selected);
   const last = device.events[device.events.length - 1];
-  if (current && current.id !== device.id) {
-   chatEpoch++;
-   history.replaceChildren(welcome());
+  if (!current || current.id !== device.id) {
+   resetConversation();
+   alerts.reset();
+  } else {
+   const previous = current.events.at(-1);
+   if (last.sequence > previous.sequence && current.status !== device.status)
+    alerts.notify(device, last, !root.closest("[hidden], .page-inactive"));
   }
   current = device;
+  scope.textContent = device.family + " · " + device.id + " · point " + (last.sequence + 1) + " / 8";
   status.textContent = labels[device.status] + " · " + device.family;
   status.dataset.health = device.status;
   const transport = opts.static ? "temps de calcul local" : "aller-retour HTTP mesuré";
@@ -279,7 +445,8 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
   const chart = graph(device.events);
   chart.setAttribute("aria-label", "Indice synthétique du rejeu " + device.id);
   trace.replaceChildren(value, E("span", "Indice simulé", "muted"), chart);
-  stage.replaceChildren(tags, trace, E("p", "Dernier événement simulé · " + last.log, "flow-note"));
+  stage.replaceChildren(tags, trace, E("p", "Dernier événement simulé · " + last.log, "flow-note"),
+   E("p", "Prévision de panne à plusieurs jours ou mois : ND", "flow-note"));
   const header = E("tr");
   for (const label of ["Point", "Émis (UTC)", "Reçu (UTC)", "Délai simulé (ms)", "Indice", "État simulé"]) {
    const th = E("th", label);
@@ -324,8 +491,10 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
    if (!closed) {
     clearMedia();
     current = null;
-    chatEpoch++;
-    history.replaceChildren(welcome());
+    resetConversation();
+    scope.textContent = "Flux indisponible.";
+    alerts.reset();
+    updateFleet([]);
     status.textContent = "Gris — flux inaccessible";
     status.dataset.health = "gray";
     time.textContent = "Latence et fraîcheur : ND";
