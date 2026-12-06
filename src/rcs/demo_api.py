@@ -26,7 +26,7 @@ from .ingestion import SOURCE_AI4I
 from . import multimodal_demo
 from .ai4i_snapshot import read_ai4i_snapshot
 from .mimii_snapshot import read_mimii_samples
-from .equipment_monitor import replay, ROLE_FOCUS
+from .equipment_monitor import replay, ROLE_FOCUS, PHOTOS
 from datetime import datetime, timezone
 
 DEMO_PASSWORD = "RoboCareDemo2026!"
@@ -140,8 +140,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
         path, method = env.get("PATH_INFO",""), env.get("REQUEST_METHOD","")
         if env.get("QUERY_STRING"):
             return reply("400 Bad Request", {"error":"query_not_allowed"})
-        if method=="GET" and path in {"/media/SIM-001.jpg","/media/SIM-002.jpg","/media/SIM-005.jpg"}:
-            from .equipment_monitor import PHOTOS
+        if method=="GET" and path in {"/media/"+ident+".jpg" for ident in PHOTOS}:
             ident=path.rsplit("/",1)[1][:-4]
             try:
                 payload=(UI.parent/"media"/(ident+".jpg")).read_bytes()

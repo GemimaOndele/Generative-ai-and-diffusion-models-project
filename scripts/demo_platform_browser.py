@@ -119,6 +119,11 @@ def run():
                     page.locator("#av-clear").click()
                     expect(page.locator("#av-brand")).to_have_value("")
                     expect(page.locator("#equipment-monitor-select option")).to_have_count(8)
+                    for ident in ("SIM-003","SIM-004","SIM-008"):
+                        page.locator("#equipment-monitor-select").select_option(ident)
+                        expect(page.locator(".equipment-photo")).to_have_attribute("src","/media/"+ident+".jpg")
+                        expect(page.locator(".equipment-photo")).to_have_js_property("complete",True)
+                        assert page.locator(".equipment-photo").evaluate("img=>img.naturalWidth")>0
                     expect(page.locator("#equipment-monitor-time")).to_contain_text("aller-retour HTTP mesuré")
                     page.locator("#equipment-monitor-select").select_option("SIM-005")
                     for _ in range(7):

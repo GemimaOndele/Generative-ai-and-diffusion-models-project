@@ -200,5 +200,56 @@
       "original_sha256": "8d8e0f7065608b5a9e6622643db0d53ff62a054f6384770dc12ff985bcb036ff",
       "derivative_sha256": "9c20ec38e90c339477ab6b885b8eb1a6ffa1a09c1280d00b777919049d8fadba"
     }
+  },
+  {
+    "id": "PHOTO-SIM-003",
+    "name": "Échographe — photographie documentaire",
+    "modality": "Image documentaire",
+    "status": "Dérivé natif acquis, vérifié et intégré à la branche de revue",
+    "volume": "59038 octets",
+    "rights": "CC BY 2.0 — Shixart1985 ; redimensionnement, retrait métadonnées",
+    "url": "https://commons.wikimedia.org/wiki/File:Ultrasound_machine_setup_in_a_clean_medical_room.jpg",
+    "evidence": {
+      "original_sha256": "3758c76f7cfc335a8ac7c9e4739664369e15a24b2bf7c842798d2409895c791e",
+      "derivative_sha256": "0825ab2f7fc41466b63c3a854f55281924411832dd7a6ee7e3e6b2d2859e77e7",
+      "license_url": "https://creativecommons.org/licenses/by/2.0/",
+      "run": "https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47625366364",
+      "clinical_use": false,
+      "public_release_pending": true
+    }
+  },
+  {
+    "id": "PHOTO-SIM-004",
+    "name": "IRM 1,5 T — photographie documentaire",
+    "modality": "Image documentaire",
+    "status": "Dérivé natif acquis, vérifié et intégré à la branche de revue",
+    "volume": "112656 octets",
+    "rights": "CC BY-SA 4.0 — Sergei.Verzilin ; redimensionnement, retrait métadonnées",
+    "url": "https://commons.wikimedia.org/wiki/File:MRI_1.5_Tesla.jpg",
+    "evidence": {
+      "original_sha256": "fdacebdeaac45bc14848feffdffc320f8bd00a4c1341273a9dc1fe972d795e86",
+      "derivative_sha256": "df5fc457f46461678d8ad011d0d8bb0163659b666dd1d3f1c8f7c571356b0c9d",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "run": "https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47625366364",
+      "clinical_use": false,
+      "public_release_pending": true
+    }
+  },
+  {
+    "id": "PHOTO-SIM-008",
+    "name": "Analyseur Cobas — photographie documentaire",
+    "modality": "Image documentaire",
+    "status": "Dérivé natif acquis, vérifié et intégré à la branche de revue",
+    "volume": "90492 octets",
+    "rights": "CC0 1.0 — Lazborn ; redimensionnement, retrait métadonnées",
+    "url": "https://commons.wikimedia.org/wiki/File:Cobas_machine.jpg",
+    "evidence": {
+      "original_sha256": "b770b3e34ef79e2bf020b11ac3ab93720a735117e3f87382aa924b088df76bc9",
+      "derivative_sha256": "2ee22d5178acde8d0788b6358c1ac7eeb2f2fe71d49f8727ba4f39f00d32bb6f",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "run": "https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47625366364",
+      "clinical_use": false,
+      "public_release_pending": true
+    }
   }
 ]

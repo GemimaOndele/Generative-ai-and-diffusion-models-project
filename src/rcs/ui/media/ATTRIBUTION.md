@@ -16,3 +16,15 @@ Les trois fichiers JPEG suivants sont des dérivés documentaires, non des image
 | SIM-005.jpg | ChumpusRex, import Commons par Bjecas, [Ct-internals.jpg](https://commons.wikimedia.org/wiki/File:Ct-internals.jpg) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | 24f3968c96f491f8d8cc368402471bef50bea972c34f81ba8ae2b3b43b004ce7 |
 
 Acquisition 47613736113 : trois succès, cinq HTTP 429. Les autres familles restent ND ; ne pas assimiler des références non acquises à des fichiers disponibles. Attribution et licence conservées. Aucun usage de validation clinique.
+
+## Trois photographies complémentaires — 06/12/2026
+
+Acquisition et provenance : https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47625366364. Contrôle des empreintes SHA-256, inspection visuelle des trois dérivés (aucune personne visible ; écran du Cobas sans identifiant patient lisible). Dérivés JPEG redimensionnés à 1000 px maximum, orientation EXIF, retrait des métadonnées. Images documentaires uniquement ; aucun label de panne ni modèle de parc certifié. Intégration dans la branche de revue, publication finale soumise à revue indépendante.
+
+| Fichier | Auteur / source | Licence | SHA-256 du dérivé |
+|---|---|---|---|
+| SIM-003.jpg | Shixart1985, [Commons](https://commons.wikimedia.org/wiki/File:Ultrasound_machine_setup_in_a_clean_medical_room.jpg) | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | 0825ab2f7fc41466b63c3a854f55281924411832dd7a6ee7e3e6b2d2859e77e7 |
+| SIM-004.jpg | Sergei.Verzilin, [Commons](https://commons.wikimedia.org/wiki/File:MRI_1.5_Tesla.jpg) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | df5fc457f46461678d8ad011d0d8bb0163659b666dd1d3f1c8f7c571356b0c9d |
+| SIM-008.jpg | Lazborn, [Commons](https://commons.wikimedia.org/wiki/File:Cobas_machine.jpg) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 2ee22d5178acde8d0788b6358c1ac7eeb2f2fe71d49f8727ba4f39f00d32bb6f |
+
+SIM-006 et SIM-007 : téléchargement HTTP 429 ; non intégrés. Couverture photo : 6/8 familles. Aucun son biomédical ou vidéo de ces trois familles acquis par cette opération.
