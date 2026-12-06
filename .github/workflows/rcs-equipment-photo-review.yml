@@ -17,8 +17,9 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install Pillow==11.3.0
-      - run: python scripts/acquire_equipment_photos.py --out "$RUNNER_TEMP/rcs-photo-review"
+      - run: python scripts/acquire_equipment_photos.py --missing-only --out "$RUNNER_TEMP/rcs-photo-review"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: rcs-equipment-photo-review
           path: ${{ runner.temp }}/rcs-photo-review/
