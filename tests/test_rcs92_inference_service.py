@@ -1,16 +1,19 @@
 """Tests HTTP RCS-92 : aucune sortie réseau distante ni inférence réelle."""
 import json
+import os
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+from unittest.mock import patch
 
 from tools.rcs92_inference_service import (
     OllamaLocalClient,
     Runtime,
     build_server,
     local_base_url,
+    load_runtime,
 )
 
 
@@ -166,6 +169,28 @@ class TestRCS92Service(unittest.TestCase):
             server.shutdown()
             server.server_close()
             thread.join(timeout=3)
+
+    def test_runtime_is_local_only_and_caps_output_tokens(self):
+        env = {
+            "RCS92_LIVE_INFERENCE_ENABLED": "1",
+            "RCS92_DATA_AUTHORIZED": "1",
+            "RCS92_OLLAMA_URL": "http://127.0.0.1:11434",
+            "RCS92_MODEL_A": "model-a:latest",
+            "RCS92_MODEL_A_VERSION": "version-a",
+            "RCS92_MODEL_A_DIGEST": "a" * 64,
+            "RCS92_MODEL_A_LICENSE": "license-a",
+            "RCS92_MODEL_B": "model-b:latest",
+            "RCS92_MODEL_B_VERSION": "version-b",
+            "RCS92_MODEL_B_DIGEST": "b" * 64,
+            "RCS92_MODEL_B_LICENSE": "license-b",
+            "TP04_ALLOW_PAID_CALLS": "0",
+        }
+        with patch.dict(os.environ, env, clear=True):
+            runtime = load_runtime()
+        self.assertFalse(runtime.orchestrator.policy.allow_paid_calls)
+        self.assertEqual(runtime.orchestrator.policy.max_output_tokens_per_call, 64)
+        self.assertEqual(runtime.model_a["provider"], "ollama-local")
+        self.assertEqual(runtime.model_b["provider"], "ollama-local")
 
     def test_backend_url_must_be_strict_loopback(self):
         for url in (
