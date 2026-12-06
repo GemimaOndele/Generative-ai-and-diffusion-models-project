@@ -28,6 +28,7 @@ ROLE_FOCUS={
 }
 TECHNICAL={Role.ADMIN,Role.MANAGER,Role.TECHNICIAN}
 MEDIA={
+ "SIM-003":[{"id":"US-PHANTOM-01","type":"video","nature":"documentaire réel, fantôme de test échographique sans audio","path":"/media/US-PHANTOM-01.webm","source":"https://commons.wikimedia.org/wiki/File:Imaging_video_taken_on_a_COVID-19_lung_ultrasound_phantom.webm","license":"CC BY 4.0","author":"James R. McLaughlan, Lewis Howell, Nicola Ingram","license_url":"https://creativecommons.org/licenses/by/4.0/","brand":None}],
  "SIM-004":[{"id":"MRI-PHANTOM-01","type":"video_audio","nature":"documentaire réel, fantôme hors scanner","path":"/media/MRI-PHANTOM-01.webm","source":"https://commons.wikimedia.org/wiki/File:Motion_Phantom_in_Head_Coil_of_MR_Scanner.ogv","license":"CC BY-SA 3.0","brand":None}],
  "SIM-005":[{"id":"CT-VID-01","type":"video","nature":"documentaire réel, vidéo sans audio","path":"/media/CT-VID-01.webm","source":"https://commons.wikimedia.org/wiki/File:CT-Rotation.ogv","license":"CC BY-SA 3.0","brand":None}],
 }

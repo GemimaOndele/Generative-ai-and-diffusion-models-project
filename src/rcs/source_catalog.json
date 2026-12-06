@@ -285,5 +285,31 @@
       "clinical_use": false,
       "public_release_pending": true
     }
+  },
+  {
+    "id": "US-PHANTOM-01",
+    "name": "Échographie — vidéo de fantôme de test",
+    "modality": "Vidéo documentaire native",
+    "status": "Acquis et intégré en branche de revue",
+    "volume": "3,066 s · 90 306 octets · sans audio",
+    "rights": "James R. McLaughlan, Lewis Howell, Nicola Ingram · CC BY 4.0 · transcodage et redimensionnement",
+    "url": "https://commons.wikimedia.org/wiki/File:Imaging_video_taken_on_a_COVID-19_lung_ultrasound_phantom.webm",
+    "evidence": {
+      "original_sha256": "2d330f716a0a48ea1791909135fc56f6816810e4c77ede2c6a85bacae6ac00f0",
+      "derivative_sha256": "00a0b23a7b71cfc8bdcd87b6ce5c956ca8e713be80c35c62fe39c6646ad98d34",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "run": "https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47630034447",
+      "clinical_use": false,
+      "public_release_pending": true
+    }
+  },
+  {
+    "id": "VENT-RESEARCH-01",
+    "name": "Ventilation de bâtiment — candidat rejeté",
+    "modality": "Vidéo et son documentaire",
+    "status": "REJETÉ — pas un respirateur médical ; non intégré",
+    "volume": "11,723 s",
+    "rights": "CC BY 4.0 · 驭龙飞车手 ; pertinence biomédicale non satisfaite",
+    "url": "https://commons.wikimedia.org/wiki/File:Video_of_non-powered_turbine_ventilator.webm"
   }
 ]

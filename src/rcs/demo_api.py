@@ -149,8 +149,9 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             except (OSError,ValueError):
                 return reply("503 Service Unavailable",{"error":"approved_media_unavailable"})
             return reply("200 OK",payload,"image/jpeg")
-        if method == "GET" and path in {"/media/CT-VID-01.webm","/media/MRI-PHANTOM-01.webm"}:
+        if method == "GET" and path in {"/media/CT-VID-01.webm","/media/MRI-PHANTOM-01.webm","/media/US-PHANTOM-01.webm"}:
             expected={
+                "/media/US-PHANTOM-01.webm":(90306,"00a0b23a7b71cfc8bdcd87b6ce5c956ca8e713be80c35c62fe39c6646ad98d34"),
                 "/media/CT-VID-01.webm":(3119471,"dde6840b860a861c33eae62430dc6eb7790db1cc0b8454f8542d281d95046a14"),
                 "/media/MRI-PHANTOM-01.webm":(263624,"9c20ec38e90c339477ab6b885b8eb1a6ffa1a09c1280d00b777919049d8fadba")}
             size,sha=expected[path]

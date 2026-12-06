@@ -233,6 +233,20 @@ class APITests(unittest.TestCase):
         for ident in ("SIM-999",):
             self.assertNotEqual(self.call("/media/"+ident+".jpg")[0],200)
 
+    def test_ultrasound_phantom_media(self):
+        import hashlib
+        path="/media/US-PHANTOM-01.webm"
+        code, raw=self.call(path)
+        self.assertEqual(code,200)
+        self.assertEqual(len(raw),90306)
+        self.assertEqual(hashlib.sha256(raw).hexdigest(),"00a0b23a7b71cfc8bdcd87b6ce5c956ca8e713be80c35c62fe39c6646ad98d34")
+        self.assertEqual(self.call(path,HTTP_RANGE="bytes=0-31"),(206,raw[:32]))
+        self.assertNotEqual(self.call("/media/VENT-RESEARCH-01.webm")[0],200)
+        code,result=self.call("/api/equipment/replay/7",Role.ADMIN)
+        self.assertEqual(code,200)
+        ultrasound=next(d for d in result["devices"] if d["id"]=="SIM-003")
+        self.assertEqual(ultrasound["documentary_media"][0]["id"],"US-PHANTOM-01")
+
     def test_bundled_video_ranges(self):
         path="/media/MRI-PHANTOM-01.webm"
         code, raw=self.call(path)
