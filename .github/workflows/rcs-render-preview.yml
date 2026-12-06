@@ -1,0 +1,36 @@
+name: RCS-91 — Render private preview boundary
+on:
+  pull_request:
+    paths:
+      - 'src/rcs/**'
+      - 'scripts/run_rcs_render_preview.py'
+      - 'tests/test_rcs_render_preview.py'
+      - 'deploy/render/**'
+      - '.github/workflows/rcs-render-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Gate and nine role tests
+        run: PYTHONPATH=src python -m unittest discover -s tests -p test_rcs_render_preview.py -v
+      - name: Refuse unapproved startup
+        run: |
+          if python scripts/run_rcs_render_preview.py --prepare-only; then
+            exit 1
+          fi
+      - name: Verify configured startup with temporary test secrets
+        run: |
+          python - <<'PY'
+          import json, os, secrets, subprocess, sys
+          names = 'admin responsable technicien medecin manipulateur sage-femme finance achats fournisseur'.split()
+          env = dict(os.environ, RCS_RENDER_APPROVED='yes', RENDER_EXTERNAL_HOSTNAME='rcs-test.onrender.com', RCS_RENDER_ACCESS_KEY=secrets.token_urlsafe(32), RCS_PREVIEW_PASSWORDS_JSON=json.dumps({n:secrets.token_urlsafe(32) for n in names}))
+          subprocess.run([sys.executable,'scripts/run_rcs_render_preview.py','--prepare-only'],env=env,check=True)
+          PY
