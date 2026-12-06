@@ -31,6 +31,7 @@ MEDIA={
  "SIM-004":[{"id":"MRI-PHANTOM-01","type":"video_audio","nature":"documentaire réel, fantôme hors scanner","path":"/media/MRI-PHANTOM-01.webm","source":"https://commons.wikimedia.org/wiki/File:Motion_Phantom_in_Head_Coil_of_MR_Scanner.ogv","license":"CC BY-SA 3.0","brand":None}],
  "SIM-005":[{"id":"CT-VID-01","type":"video","nature":"documentaire réel, vidéo sans audio","path":"/media/CT-VID-01.webm","source":"https://commons.wikimedia.org/wiki/File:CT-Rotation.ogv","license":"CC BY-SA 3.0","brand":None}],
 }
+PHOTOS={"SIM-001":{"title":"Dräger Evita 2 dura — photographie documentaire","author":"Hanno H. Endres","license":"CC BY-SA 3.0","source":"https://commons.wikimedia.org/wiki/File:Draeger_evita_dura_respirator.jpg","sha256":"ed2496fdfc135cea77f2400c8aa98e57f6e2fa444cd87fabcb1504dfd34d61d5"},"SIM-002":{"title":"Incubateur — photographie documentaire","author":"Amuzujoe","license":"CC BY-SA 4.0","source":"https://commons.wikimedia.org/wiki/File:Incubator_04.jpg","sha256":"6ac49752228e08ff395dd698f0b9458b7b635d3c1f6a0484a20aa43105a497c9"},"SIM-005":{"title":"Scanner CT — composants internes","author":"ChumpusRex ; source Commons importée par Bjecas","license":"CC BY-SA 3.0","source":"https://commons.wikimedia.org/wiki/File:Ct-internals.jpg","sha256":"24f3968c96f491f8d8cc368402471bef50bea972c34f81ba8ae2b3b43b004ce7"}}
 def visible(principal):
     if not principal.active or principal.organisation!="DEMO" or "RAD" not in principal.services:
         return ()
@@ -53,9 +54,9 @@ def replay(principal,step,now=None):
         events=[]
         for i,v in enumerate(sequence[:step+1]):
             received=datetime(2026,1,1,10,0,tzinfo=timezone.utc)+timedelta(seconds=i*2)
-            lag=80+j*17+i*11
+            lag=80*(1)+int(ident[-2:])*17+i*11
             sent=received-timedelta(milliseconds=lag)
             events.append({"sequence":i,"event_utc":sent.isoformat(),"received_utc":received.isoformat() if v is not None else None,"simulated_latency_ms":lag if v is not None else None,"value":v,"status":status(v),"log":"fixture reçue" if v is not None else "fixture absente"})
         last=events[-1]
-        rows.append({"id":ident,"family":family,"service":service,"status":last["status"],"value":last["value"],"events":events,"documentary_media":MEDIA.get(ident,[]) if principal.role in TECHNICAL else [],"real_sensor_status":"ND","real_sensor_latency_ms":None,"real_sensor_age_seconds":None})
+        rows.append({"id":ident,"family":family,"service":service,"status":last["status"],"value":last["value"],"events":events,"documentary_photo":dict(PHOTOS[ident],path="/media/"+ident+".jpg") if ident in PHOTOS else None,"documentary_media":MEDIA.get(ident,[]) if principal.role in TECHNICAL else [],"real_sensor_status":"ND","real_sensor_latency_ms":None,"real_sensor_age_seconds":None})
     return {"scope":"synthetic_replay_not_live","role":principal.role.value,"focus":ROLE_FOCUS[principal.role],"step":step,"snapshot_utc":now.isoformat(),"devices":rows,"counts":dict(Counter(r["status"] for r in rows)),"server_processing_ms":round((time.perf_counter()-start)*1000,3),"real_sensor_latency_ms":None,"real_sensor_freshness":"ND","limitations":"Horodatages de rejeu et délais simulés. Pas de capteur réel, de diagnostic ni de commande."}
