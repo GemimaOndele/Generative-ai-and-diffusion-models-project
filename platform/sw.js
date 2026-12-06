@@ -2,8 +2,8 @@
    query strings, external URLs, API responses, accounts, or conversation state. */
 const root = new URL("./", self.location.href);
 const prefix = "rcs-public-console:" + root.pathname + ":";
-const cacheName = prefix + "2026-12-06-pwa7";
-const paths = ["./", "index.html", "portal-v7.css", "portal-v7.js", "pwa.mjs.js", "manifest.webmanifest", "icon.svg", "icon-maskable.svg"];
+const cacheName = prefix + "2026-12-06-pwa8";
+const paths = ["./", "index.html", "portal-v7.css", "portal-v8.js", "pwa.mjs.js", "manifest.webmanifest", "icon.svg", "icon-maskable.svg"];
 const urls = new Set(paths.map(p => new URL(p, root).href));
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
