@@ -153,6 +153,11 @@ async def main():
         await shot("07_models")
         await view("it_admin","fleet")
         await expect(page.locator("#equipment-monitor-select option")).to_have_count(8)
+        for ident in ("SIM-003","SIM-004","SIM-008"):
+            await page.locator("#equipment-monitor-select").select_option(ident)
+            await expect(page.locator(".equipment-photo")).to_have_attribute("src","media/"+ident+".jpg")
+            await page.locator(".equipment-photo").scroll_into_view_if_needed()
+            await page.wait_for_function("document.querySelector('.equipment-photo').naturalWidth>0")
         await page.locator("#equipment-monitor-select").select_option("SIM-005")
         await page.get_by_role("button",name="Point suivant",exact=True).click()
         await expect(page.locator("#equipment-monitor-time")).to_contain_text("latence capteur réelle : ND")
