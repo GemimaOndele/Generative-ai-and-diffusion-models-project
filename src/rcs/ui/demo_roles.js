@@ -17,6 +17,7 @@ async function request(path, data, session=token, method=null) {
   return response.json();
 }
 function clearSession(){
+ el("profile-avatar").hidden=true;el("profile-avatar").textContent="";el("nav-assistant").hidden=true;
  if(stopEquipment){stopEquipment();stopEquipment=null;}el("equipment-monitor").replaceChildren();el("equipment-monitor").hidden=true;el("nav-equipment").hidden=true;el("role-summary").replaceChildren();
   document.body.classList.remove("signed-in");el("login-fields").hidden=false;el("logout").hidden=true;el("session-title").textContent="Connexion";el("password").value="";el("register-password").value="";el("register-username").value="";
   el("biomedical-library").replaceChildren();clearVideo();clearAudio();el("real-audio").disabled=true;
@@ -55,7 +56,7 @@ async function openSession(candidate,username,password){
     token=opened.session_token;
     const me=await request("/api/me");
     if(g!==generation)return;
-    el("identity").textContent=roleNames[me.role]||me.role;
+    el("identity").textContent=roleNames[me.role]||me.role;el("profile-avatar").textContent=(username||roleNames[me.role]||"RC").slice(0,2).toUpperCase();el("profile-avatar").hidden=false;
     el("role-description").textContent=roleDescriptions[me.role]||"";
     el("workspace").hidden=false;document.body.classList.add("signed-in");el("login-fields").hidden=true;el("logout").hidden=false;el("session-title").textContent="Votre session";
     el("quality").disabled=!["biomedical_technician","biomedical_manager"].includes(me.role);
@@ -75,7 +76,7 @@ async function openSession(candidate,username,password){
     const dash=await request("/api/dashboard");if(g!==generation)return;
     el("role-summary").textContent=dash.focus+" · Dossiers accessibles : "+dash.tasks_visible+" · Actions autorisées : "+dash.actions_available;
     if(dash.transversal){const p=document.createElement("p");p.textContent="Vue transverse : "+dash.transversal.workflow_events+" événements métier · lecture seule";el("role-summary").append(p);for(const r of dash.transversal.roles){const row=document.createElement("p");row.textContent=roleNames[r.role]+" — "+r.focus;el("role-summary").append(row);const list=document.createElement("ul");for(const t of r.tasks||[]){const item=document.createElement("li");item.textContent=t.resource_id+" · "+t.state+" · actions du titulaire : "+(t.actions.join(", ")||"aucune");list.append(item)}if(!list.childElementCount){const item=document.createElement("li");item.textContent="Aucun dossier visible à cette étape";list.append(item)}el("role-summary").append(list)}}
-    const equipAllowed=!["finance","procurement","supplier"].includes(me.role);el("equipment-monitor").hidden=!equipAllowed;el("nav-equipment").hidden=!equipAllowed;if(equipAllowed)stopEquipment=mountEquipmentMonitor(el("equipment-monitor"),step=>request("/api/equipment/replay/"+step));
+    const equipAllowed=!["finance","procurement","supplier"].includes(me.role);el("equipment-monitor").hidden=!equipAllowed;el("nav-equipment").hidden=!equipAllowed;const technical=["it_admin","biomedical_manager","biomedical_technician"].includes(me.role);el("nav-assistant").hidden=!technical;if(equipAllowed)stopEquipment=mountEquipmentMonitor(el("equipment-monitor"),step=>request("/api/equipment/replay/"+step),{ask:technical?(equipment_id,step,question)=>request("/api/assistant",{equipment_id,step,question}):null});
     if(me.role==="it_admin")await showAccounts(g);
     await refresh(g);
   }catch(e){if(g===generation){const failed=token;clearSession();if(failed)request("/api/session",null,failed,"DELETE").catch(()=>{});el("status").textContent=e.message;}}

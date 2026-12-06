@@ -93,6 +93,28 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.call("/api/equipment/replay/8",Role.ADMIN)[0],400)
         self.assertEqual(self.call("/api/equipment/replay/0",Role.ADMIN,body={"role":"finance"})[0],405)
         self.assertEqual(self.advance(Role.ADMIN,"report")[0],403)
+    def test_maintenance_assistant_scope_and_abstention(self):
+        body={"equipment_id":"SIM-001","step":7,"question":"Quelle est la tendance ?"}
+        for role in Role:
+            code, result=self.call("/api/assistant",role,body)
+            if role in {Role.ADMIN,Role.MANAGER,Role.TECHNICIAN}:
+                self.assertEqual(code,200)
+                self.assertEqual(result["next_index"],92.5)
+                self.assertIsNone(result["real_failure_probability"])
+                self.assertEqual(result["actions"],[])
+            else:
+                self.assertEqual(code,403)
+        self.assertEqual(self.call("/api/assistant",body=body)[0],401)
+        self.assertEqual(self.call("/api/assistant",Role.TECHNICIAN,dict(body,role="admin"))[0],400)
+        self.assertEqual(self.call("/api/assistant",Role.TECHNICIAN,dict(body,step=True))[0],400)
+        self.assertEqual(self.call("/api/assistant",Role.TECHNICIAN,dict(body,equipment_id="OTHER"))[0],403)
+        for invalid in [dict(body,step=0),dict(body,equipment_id="SIM-005")]:
+            code,r=self.call("/api/assistant",Role.TECHNICIAN,invalid)
+            self.assertEqual(code,200);self.assertTrue(r["abstention"]);self.assertIsNone(r["next_index"])
+        code,r=self.call("/api/assistant",Role.TECHNICIAN,dict(body,question="secret fictif hors scénario"))
+        self.assertEqual(code,200);self.assertTrue(r["abstention"]);self.assertNotIn("secret fictif",json.dumps(r))
+        self.assertEqual(self.call("/api/assistant",Role.TECHNICIAN)[0],405)
+
     def test_auth_and_no_role_spoofing(self):
         self.assertEqual(self.call("/api/me")[0],401)
         self.assertEqual(self.call("/api/me",token="revoked")[0],401)

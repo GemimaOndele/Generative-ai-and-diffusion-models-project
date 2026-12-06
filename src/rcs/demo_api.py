@@ -316,6 +316,20 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if step not in tuple(str(i) for i in range(8)):
                 return reply("400 Bad Request",{"error":"invalid_step"})
             return reply("200 OK",replay(principal,int(step)))
+        if path == "/api/assistant":
+            from .maintenance_assistant import answer
+            if method != "POST":
+                return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+            try:
+                data = json_body()
+                if set(data) != {"equipment_id", "step", "question"}:
+                    raise ValueError("invalid request")
+                result = answer(principal, data["equipment_id"], data["step"], data["question"])
+            except PermissionError:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            except (ValueError, TypeError, UnicodeError):
+                return reply("400 Bad Request", {"error":"invalid_request"})
+            return reply("200 OK", result)
         if path == "/api/invitations":
             if not allowed(principal,"manage",admin_resource):
                 return reply("403 Forbidden", {"error":"operation_denied"})
