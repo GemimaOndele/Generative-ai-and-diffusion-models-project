@@ -1,5 +1,5 @@
 """Real Chromium form submission through local TLS; no production secrets."""
-import secrets, ssl, subprocess, tempfile, threading, sys
+import os, secrets, ssl, subprocess, tempfile, threading, sys
 from pathlib import Path
 from wsgiref.simple_server import make_server, WSGIRequestHandler
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"src"))
@@ -32,12 +32,12 @@ with tempfile.TemporaryDirectory() as tmp:
         url="https://127.0.0.1:"+str(server.server_port)
         try:
             with sync_playwright() as pw:
-                browser=pw.chromium.launch()
+                browser=pw.chromium.launch(executable_path=os.environ.get('RCS_CHROMIUM_PATH') or None)
                 page=browser.new_page(ignore_https_errors=True)
                 page.goto(url+"/?utm_source=chatgpt.com")
                 expect(page.locator("h1")).to_have_text("Bienvenue sur RoboCare Sentinel")
                 assert page.url==url+"/"
-                assert page.locator(".card").evaluate("el=>getComputedStyle(el).borderRadius")=="20px"
+                expect(page.locator(".card")).to_have_css("background-color","rgb(27, 38, 48)")
                 page.locator("#key").fill("incorrect")
                 page.get_by_role("button",name="Ouvrir la plateforme").click()
                 expect(page.get_by_role("alert")).to_contain_text("Clé non reconnue")
@@ -51,3 +51,4 @@ with tempfile.TemporaryDirectory() as tmp:
                 browser.close()
             print("PASS: native Chromium form, tracking redirect, invalid key, style CSP, private login, cookie and anonymous API denial")
         finally:server.shutdown();t.join(timeout=3)
+
