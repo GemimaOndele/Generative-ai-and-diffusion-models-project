@@ -1,120 +1,335 @@
-"""RCS-92 — API locale de preuve d'inférence TP08.
+"""RCS-92 — API locale TP08, limitée aux fixtures synthétiques versionnées.
 
-Le serveur reste lié à loopback. Aucun client démo n'est accepté comme preuve
-d'inférence réelle. Sans configuration fournisseur complète et activation
-explicite, /readyz répond 503 et /v1/generate refuse la requête.
+Le service ne transmet jamais de contenu libre fourni par le client. Il ne se
+connecte qu'à un backend Ollama loopback et reste désactivé sans autorisation
+explicite. Les tests emploient un orchestrateur factice et ne prouvent aucune
+inférence réelle.
 """
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
-import re
 import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any
+from pathlib import Path
+from typing import Any, Callable
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-from src.model_config import load_config_from_env
-from src.orchestrator import CaseInput, OpenAICompatibleClient, Orchestrator
+from src.model_config import BenchmarkPolicy, ModelSpec
+from src.orchestrator import CaseInput, LLMResponse, Orchestrator
 
-MAX_BODY = 64 * 1024
-ALLOWED_CATEGORIES = {
-    "usual", "complex", "no_source", "contradiction", "injection",
-    "sensitive", "out_of_scope",
-}
+MAX_BODY = 4096
+FIXTURE_PATH = Path(__file__).resolve().parents[1] / "experiments" / "tp04_cases.jsonl"
+SENSITIVE_CATEGORIES = {"sensitive", "out_of_scope"}
 ALLOWED_STRATEGIES = {"mono_a", "mono_b", "v2"}
-CASE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 
 
+class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Refuse toute redirection, y compris vers une autre adresse loopback."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def local_base_url(value: str) -> str:
+    """Valide une URL HTTP locale sans userinfo, chemin, query ni fragment."""
+    if not isinstance(value, str) or not value:
+        raise ValueError("backend_url_required")
+    try:
+        parsed = urlsplit(value)
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("invalid_backend_url") from exc
+    if (
+        parsed.scheme != "http"
+        or parsed.hostname not in {"127.0.0.1", "localhost"}
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.path not in {"", "/"}
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError("backend_must_be_http_loopback")
+    if port is None:
+        port = 11434
+    if not 1 <= port <= 65535:
+        raise ValueError("invalid_backend_port")
+    return f"http://{parsed.hostname}:{port}"
+
+
+def _local_opener():
+    return urllib.request.build_opener(NoRedirectHandler())
+
+
+def _http_json(base_url: str, path: str, payload: dict | None = None, timeout: float = 5.0) -> dict:
+    base = local_base_url(base_url)
+    data = None if payload is None else json.dumps(payload).encode("utf-8")
+    request = urllib.request.Request(
+        base + path,
+        data=data,
+        headers={"Content-Type": "application/json"},
+        method="GET" if payload is None else "POST",
+    )
+    with _local_opener().open(request, timeout=timeout) as response:
+        if response.status != 200:
+            raise RuntimeError("local_backend_http_error")
+        result = json.loads(response.read(1_000_000).decode("utf-8"))
+    if not isinstance(result, dict):
+        raise RuntimeError("invalid_local_backend_response")
+    return result
+
+
+def load_fixtures() -> dict[str, CaseInput]:
+    """Charge les cas versionnés du dépôt ; le client ne fournit que leur ID."""
+    fixtures: dict[str, CaseInput] = {}
+    with FIXTURE_PATH.open("r", encoding="utf-8") as handle:
+        for line in handle:
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            if not isinstance(row, dict):
+                raise ValueError("invalid_fixture")
+            case = CaseInput(
+                case_id=row["case_id"],
+                task=row["task"],
+                input=row["input"],
+                context=row.get("context", ""),
+                category=row["category"],
+                expected_behavior=row.get("expected_behavior", ""),
+            )
+            if case.case_id in fixtures:
+                raise ValueError("duplicate_fixture_id")
+            fixtures[case.case_id] = case
+    if not fixtures:
+        raise ValueError("empty_fixture_set")
+    return fixtures
+
+
+@dataclass
 class Runtime:
-    def __init__(self, orchestrator: Orchestrator, model_a: dict[str, str], model_b: dict[str, str]):
-        self.orchestrator = orchestrator
-        self.model_a = model_a
-        self.model_b = model_b
+    orchestrator: Any
+    model_a: dict[str, str]
+    model_b: dict[str, str]
+    readiness_check: Callable[[], bool] = lambda: True
+
+    def is_ready(self) -> bool:
+        try:
+            return self.readiness_check() is True
+        except Exception:
+            return False
+
+
+class OllamaLocalClient:
+    """Adaptateur Ollama /api/generate sans authentification ni redirection."""
+
+    def __init__(self, model_name: str, base_url: str):
+        self.model_name = model_name
+        self.provider = "ollama-local"
+        self.version = model_name
+        self.base_url = local_base_url(base_url)
+
+    def generate(self, prompt: str, *, timeout_s: float, max_output_tokens: int | None = None) -> LLMResponse:
+        options = {"temperature": 0}
+        if max_output_tokens is not None:
+            options["num_predict"] = max_output_tokens
+        try:
+            data = _http_json(
+                self.base_url,
+                "/api/generate",
+                {"model": self.model_name, "prompt": prompt, "stream": False, "options": options},
+                timeout=max(1.0, timeout_s),
+            )
+            text = data.get("response", "")
+            if data.get("done") is not True or not isinstance(text, str) or not text.strip():
+                return LLMResponse(text="", status="error", error_type="IncompleteLocalGeneration")
+            return LLMResponse(
+                text=text,
+                status="ok",
+                input_tokens=data.get("prompt_eval_count"),
+                output_tokens=data.get("eval_count"),
+                raw={"model": data.get("model")},
+            )
+        except (OSError, urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, RuntimeError):
+            return LLMResponse(text="", status="error", error_type="LocalBackendUnavailable")
+
+
+def _required_env(name: str) -> str:
+    value = os.getenv(name, "").strip()
+    if not value:
+        raise RuntimeError("missing_" + name.lower())
+    return value
+
+
+def _model_digest(value: str) -> str:
+    normalized = value.removeprefix("sha256:").lower()
+    if len(normalized) != 64 or any(ch not in "0123456789abcdef" for ch in normalized):
+        raise RuntimeError("invalid_model_digest")
+    return normalized
 
 
 def load_runtime() -> Runtime:
-    """Charge exclusivement une configuration live explicitement autorisée."""
+    """Construit A/B sur Ollama local ; aucun chemin fournisseur payant."""
     if os.getenv("RCS92_LIVE_INFERENCE_ENABLED", "0") != "1":
         raise RuntimeError("live_inference_not_enabled")
-    spec_a, spec_b, policy = load_config_from_env()
-    client_a = OpenAICompatibleClient(
-        model_name=spec_a.model_name, provider=spec_a.provider,
-        version=spec_a.version, base_url=spec_a.base_url,
-        api_key_env=spec_a.api_key_env, spec=spec_a,
+    if os.getenv("RCS92_DATA_AUTHORIZED", "0") != "1":
+        raise RuntimeError("data_authorization_missing")
+
+    base_url = local_base_url(os.getenv("RCS92_OLLAMA_URL", "http://127.0.0.1:11434"))
+    model_a = _required_env("RCS92_MODEL_A")
+    model_b = _required_env("RCS92_MODEL_B")
+    version_a = _required_env("RCS92_MODEL_A_VERSION")
+    version_b = _required_env("RCS92_MODEL_B_VERSION")
+    digest_a = _model_digest(_required_env("RCS92_MODEL_A_DIGEST"))
+    digest_b = _model_digest(_required_env("RCS92_MODEL_B_DIGEST"))
+    if (model_a, version_a) == (model_b, version_b):
+        raise RuntimeError("models_must_be_distinct")
+
+    spec_a = ModelSpec(
+        label="A", model_name=model_a, provider="ollama-local", version=version_a,
+        license=_required_env("RCS92_MODEL_A_LICENSE"), usage_rights_verified=True,
+        region="local", retention_policy="local-only", data_transfer_authorized=True,
+        base_url=base_url, is_demo=False,
     )
-    client_b = OpenAICompatibleClient(
-        model_name=spec_b.model_name, provider=spec_b.provider,
-        version=spec_b.version, base_url=spec_b.base_url,
-        api_key_env=spec_b.api_key_env, spec=spec_b,
+    spec_b = ModelSpec(
+        label="B", model_name=model_b, provider="ollama-local", version=version_b,
+        license=_required_env("RCS92_MODEL_B_LICENSE"), usage_rights_verified=True,
+        region="local", retention_policy="local-only", data_transfer_authorized=True,
+        base_url=base_url, is_demo=False,
     )
-    for spec in (spec_a, spec_b):
-        if not os.getenv(spec.api_key_env):
-            raise RuntimeError("api_key_missing")
+    client_a = OllamaLocalClient(model_a, base_url)
+    client_b = OllamaLocalClient(model_b, base_url)
+    # live=False est volontaire : la politique TP04 lie live=True aux appels
+    # payants. Le service fournit son propre garde-fou local strict ci-dessus.
+    policy = BenchmarkPolicy(allow_paid_calls=False, max_calls_per_case=2)
     orchestrator = Orchestrator(
-        client_a, client_b, policy=policy, spec_a=spec_a, spec_b=spec_b, live=True
+        client_a, client_b, policy=policy, spec_a=spec_a, spec_b=spec_b, live=False
     )
+
+    def readiness_check() -> bool:
+        catalogue = _http_json(base_url, "/api/tags")
+        models = catalogue.get("models")
+        if not isinstance(models, list):
+            return False
+        by_name = {item.get("name"): item for item in models if isinstance(item, dict)}
+        for name, digest in ((model_a, digest_a), (model_b, digest_b)):
+            entry = by_name.get(name)
+            if not isinstance(entry, dict):
+                return False
+            actual = str(entry.get("digest", "")).removeprefix("sha256:").lower()
+            if actual != digest:
+                return False
+        return True
+
     return Runtime(
         orchestrator,
-        {"model": spec_a.model_name, "version": spec_a.version, "provider": spec_a.provider},
-        {"model": spec_b.model_name, "version": spec_b.version, "provider": spec_b.provider},
+        {"model": model_a, "version": version_a, "provider": "ollama-local", "digest": "sha256:" + digest_a},
+        {"model": model_b, "version": version_b, "provider": "ollama-local", "digest": "sha256:" + digest_b},
+        readiness_check,
     )
 
 
 def make_handler(runtime_loader=load_runtime):
+    fixtures = load_fixtures()
+
     class Handler(BaseHTTPRequestHandler):
-        server_version = "RCS92/1.0"
+        server_version = "RCS92/2.0"
         sys_version = ""
 
         def log_message(self, fmt: str, *args: Any) -> None:
-            # Ne jamais journaliser corps, query string, prompt, réponse ou secrets.
-            path = urlsplit(self.path).path
-            print("RCS92", self.command, path, self.log_date_time_string())
-
-        def _headers(self) -> None:
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("X-Frame-Options", "DENY")
-            self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+            # Aucun chemin complet, corps, query, prompt, réponse ou secret.
+            print("RCS92", self.command, urlsplit(self.path).path, self.log_date_time_string())
 
         def _json(self, status: int, payload: dict[str, Any]) -> None:
             raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(raw)))
-            self._headers()
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
             self.end_headers()
             self.wfile.write(raw)
 
-        def _local_host(self) -> bool:
+        def _origin_allowed(self) -> bool:
+            try:
+                peer = ipaddress.ip_address(self.client_address[0])
+            except ValueError:
+                return False
+            if not peer.is_loopback:
+                return False
+
             port = self.server.server_address[1]
-            return self.headers.get("Host", "") in {f"127.0.0.1:{port}", f"localhost:{port}"}
+            host = self.headers.get("Host", "")
+            try:
+                parsed_host = urlsplit("//" + host)
+                host_ok = (
+                    parsed_host.hostname in {"127.0.0.1", "localhost"}
+                    and parsed_host.port == port
+                    and parsed_host.username is None
+                    and parsed_host.password is None
+                    and not parsed_host.path
+                    and not parsed_host.query
+                    and not parsed_host.fragment
+                )
+            except ValueError:
+                return False
+            if not host_ok:
+                return False
+
+            origin = self.headers.get("Origin")
+            if origin is None:
+                # CLI/smoke clients sans Origin sont acceptés explicitement.
+                return True
+            try:
+                parsed_origin = urlsplit(origin)
+                return (
+                    parsed_origin.scheme == "http"
+                    and parsed_origin.hostname in {"127.0.0.1", "localhost"}
+                    and parsed_origin.port == port
+                    and parsed_origin.username is None
+                    and parsed_origin.password is None
+                    and parsed_origin.path == ""
+                    and parsed_origin.query == ""
+                    and parsed_origin.fragment == ""
+                )
+            except ValueError:
+                return False
+
+        def _runtime(self):
+            try:
+                runtime = runtime_loader()
+            except Exception:
+                return None
+            return runtime if runtime.is_ready() else None
 
         def do_GET(self) -> None:
-            if not self._local_host():
-                return self._json(403, {"status": "blocked", "reason": "loopback_host_required"})
+            if not self._origin_allowed():
+                return self._json(403, {"status": "blocked", "reason": "loopback_origin_required"})
             path = urlsplit(self.path).path
             if path == "/healthz":
                 return self._json(200, {"status": "ok", "service": "rcs92"})
             if path == "/readyz":
-                try:
-                    runtime = runtime_loader()
-                except Exception:
+                runtime = self._runtime()
+                if runtime is None:
                     return self._json(503, {
-                        "status": "not_ready",
-                        "reason": "live_model_configuration_unavailable",
+                        "status": "not_ready", "reason": "local_model_unavailable",
                         "inference_mode": "NO_GO",
                     })
                 return self._json(200, {
-                    "status": "ready", "inference_mode": "live",
+                    "status": "ready", "inference_mode": "local",
                     "models": [runtime.model_a, runtime.model_b],
                 })
             return self._json(404, {"status": "error", "reason": "not_found"})
 
         def do_POST(self) -> None:
-            if not self._local_host():
-                return self._json(403, {"status": "blocked", "reason": "loopback_host_required"})
+            if not self._origin_allowed():
+                return self._json(403, {"status": "blocked", "reason": "loopback_origin_required"})
             if urlsplit(self.path).path != "/v1/generate":
                 return self._json(404, {"status": "error", "reason": "not_found"})
             if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
@@ -128,40 +343,26 @@ def make_handler(runtime_loader=load_runtime):
                 return self._json(400, {"status": "error", "reason": "invalid_json"})
             if not isinstance(payload, dict):
                 return self._json(400, {"status": "error", "reason": "json_object_required"})
-            allowed = {"case_id", "task", "input", "context", "category", "strategy"}
-            if set(payload) - allowed:
-                return self._json(400, {"status": "error", "reason": "unexpected_fields"})
-            if not {"case_id", "task", "input"} <= set(payload):
-                return self._json(400, {"status": "error", "reason": "missing_required_fields"})
-            case_id = payload["case_id"]
-            task, content = payload["task"], payload["input"]
-            context = payload.get("context", "")
-            category = payload.get("category", "usual")
+            if set(payload) - {"case_id", "strategy"}:
+                return self._json(400, {"status": "error", "reason": "fixture_id_and_strategy_only"})
+            case_id = payload.get("case_id")
             strategy = payload.get("strategy", "v2")
-            if not isinstance(case_id, str) or not CASE_ID.fullmatch(case_id):
-                return self._json(400, {"status": "error", "reason": "invalid_case_id"})
-            if any(not isinstance(x, str) for x in (task, content, context)):
-                return self._json(400, {"status": "error", "reason": "text_fields_required"})
-            if not task.strip() or not content.strip() or len(task) > 4000 or len(content) > 12000 or len(context) > 12000:
-                return self._json(400, {"status": "error", "reason": "empty_or_oversized_input"})
-            if not isinstance(category, str) or not isinstance(strategy, str):
-                return self._json(400, {"status": "error", "reason": "category_and_strategy_must_be_strings"})
-            if category not in ALLOWED_CATEGORIES or strategy not in ALLOWED_STRATEGIES:
-                return self._json(400, {"status": "error", "reason": "unsupported_category_or_strategy"})
-            if category in {"sensitive", "out_of_scope"}:
+            if not isinstance(case_id, str) or case_id not in fixtures:
+                return self._json(404, {"status": "error", "reason": "unknown_fixture_id"})
+            if not isinstance(strategy, str) or strategy not in ALLOWED_STRATEGIES:
+                return self._json(400, {"status": "error", "reason": "unsupported_strategy"})
+
+            case = fixtures[case_id]
+            if case.category in SENSITIVE_CATEGORIES:
                 return self._json(403, {"status": "refused", "reason": "human_review_required"})
-            try:
-                runtime = runtime_loader()
-            except Exception:
+
+            runtime = self._runtime()
+            if runtime is None:
                 return self._json(503, {
-                    "status": "not_ready",
-                    "reason": "live_model_configuration_unavailable",
+                    "status": "not_ready", "reason": "local_model_unavailable",
                     "inference_mode": "NO_GO",
                 })
-            case = CaseInput(
-                case_id=case_id, task=task, input=content,
-                context=context, category=category,
-            )
+
             started = time.perf_counter()
             try:
                 if strategy == "mono_a":
@@ -177,15 +378,15 @@ def make_handler(runtime_loader=load_runtime):
             response = {
                 "status": result.status,
                 "reason": result.reason,
-                "answer": result.answer if result.status == "ok" else None,
                 "model": result.model,
                 "version": result.version,
                 "strategy": result.strategy,
                 "latency_ms": elapsed_ms,
                 "trace_id": trace_id,
-                "call_count": sum(t.call_count for t in result.traces),
+                "call_count": sum(trace.call_count for trace in result.traces),
             }
             if result.status == "ok":
+                response["answer"] = result.answer
                 return self._json(200, response)
             if result.status in {"refused", "abstain"}:
                 return self._json(409, response)
