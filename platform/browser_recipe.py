@@ -175,7 +175,7 @@ async def main():
         await page.locator("#equipment-monitor-select").select_option("SIM-001")
         await expect(page.locator("#equipment-monitor-status")).to_contain_text("Respirateur")
         await page.get_by_role("button",name="Point suivant",exact=True).click()
-        await expect(page.locator("#equipment-monitor h3").first).to_contain_text("SIM-001")
+        await expect(page.locator("#equipment-flow h3").first).to_contain_text("SIM-001")
         await expect(page.locator("#equipment-monitor").get_by_text("scénario 2/7",exact=False)).to_be_visible()
         await page.locator("#maintenance-assistant").get_by_role("button",name="Quelle est la tendance ?").click()
         await expect(page.locator(".maintenance-chat-log")).to_contain_text("Projection pédagogique")
