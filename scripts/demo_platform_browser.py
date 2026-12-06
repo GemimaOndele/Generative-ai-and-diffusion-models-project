@@ -10,7 +10,7 @@ from wsgiref.simple_server import make_server
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"src"))
 from playwright.sync_api import sync_playwright, expect
 from rcs.access_policy import Role
-from rcs.demo_api import make_app, make_credentials, QuietHandler
+from rcs.demo_api import make_app, make_credentials, QuietHandler, DEMO_PASSWORD, DEMO_USERNAMES
 from rcs.demo_persistence import SQLiteDemoWorkflow
 from rcs.multimodal_demo import run as build_lake
 
@@ -23,7 +23,7 @@ def run():
         build_lake(lake)
         csv_path=Path("data/raw/ai4i2020.csv")
         tokens, identities=make_credentials()
-        with make_server("127.0.0.1",8765,make_app(identities,store,lake_dir=lake,ai4i_csv=csv_path if csv_path.is_file() else None),handler_class=QuietHandler) as server:
+        with make_server("127.0.0.1",8765,make_app(identities,store,lake_dir=lake,ai4i_csv=csv_path if csv_path.is_file() else None,demo_password_login=True),handler_class=QuietHandler) as server:
             thread=threading.Thread(target=server.serve_forever,daemon=True)
             thread.start()
             try:
@@ -34,8 +34,11 @@ def run():
                     errors=[]
                     page.on("pageerror",lambda e: errors.append(type(e).__name__))
                     def login(role, label):
-                        page.locator("#token").fill(tokens[role.value])
-                        page.locator("#login").click()
+                        if page.locator("#logout").is_visible():
+                            page.locator("#logout").click()
+                        page.locator("#username").fill(DEMO_USERNAMES[role.value])
+                        page.locator("#password").fill(DEMO_PASSWORD)
+                        page.locator("#password-login").click()
                         expect(page.locator("#identity")).to_have_text(label)
                         expect(page.locator("#token")).to_have_value("")
                         expect(page.locator("#tasks")).not_to_be_empty()
@@ -46,6 +49,12 @@ def run():
                         page.get_by_role("button",name=action,exact=True).click()
                         expect(page.locator("#status")).to_contain_text("Action tracée : "+state)
                     expect(page.locator("#workspace")).to_be_hidden()
+                    expect(page.locator("#session-panel")).to_be_visible()
+                    expect(page.locator("#password-form")).to_be_visible()
+                    page.locator("#username").fill("admin")
+                    page.locator("#password").fill("bad-password")
+                    page.locator("#password-login").click()
+                    expect(page.locator("#status")).to_have_text("Session refusée")
                     login(Role.ADMIN,"Administrateur IT")
                     page.locator("#invite-role").select_option("operator")
                     page.locator("#create-invite").click()
@@ -55,11 +64,13 @@ def run():
                     expect(page.locator("#workspace")).to_be_hidden()
                     page.locator("#registration summary").click()
                     page.locator("#invitation").fill(invitation)
+                    page.locator("#register-username").fill("manip-demo")
+                    page.locator("#register-password").fill("LocalTest2026!x")
                     page.locator("#register").click()
                     expect(page.locator("#registration-status")).to_contain_text("créé")
-                    credential=page.locator("#new-credential").input_value()
-                    page.locator("#use-credential").click()
-                    page.locator("#login").click()
+                    page.locator("#username").fill("manip-demo")
+                    page.locator("#password").fill("LocalTest2026!x")
+                    page.locator("#password-login").click()
                     expect(page.locator("#identity")).to_have_text("Manipulateur")
                     expect(page.locator("#account-panel")).to_be_hidden()
                     expect(page.locator("#data-panel")).to_be_hidden()
@@ -69,8 +80,10 @@ def run():
                     expect(page.locator("#registered-list article")).to_have_count(1)
                     page.locator("#registered-list button").click()
                     expect(page.locator("#registered-list article")).to_contain_text("Suspendu")
-                    page.locator("#token").fill(credential)
-                    page.locator("#login").click()
+                    page.locator("#logout").click()
+                    page.locator("#username").fill("manip-demo")
+                    page.locator("#password").fill("LocalTest2026!x")
+                    page.locator("#password-login").click()
                     expect(page.locator("#status")).to_have_text("Session refusée")
                     login(Role.ADMIN,"Administrateur IT")
                     page.locator("#registered-list button").click()
@@ -160,8 +173,10 @@ def run():
                     page.get_by_role("button",name="Suspendre Finance",exact=True).click()
                     expect(page.get_by_role("button",name="Réactiver Finance",exact=True)).to_be_visible()
                     shot("11_administration")
-                    page.locator("#token").fill(tokens[Role.FINANCE.value])
-                    page.locator("#login").click()
+                    page.locator("#logout").click()
+                    page.locator("#username").fill("finance")
+                    page.locator("#password").fill(DEMO_PASSWORD)
+                    page.locator("#password-login").click()
                     expect(page.locator("#status")).to_have_text("Session refusée")
                     expect(page.locator("#account-panel")).to_be_hidden()
                     login(Role.ADMIN,"Administrateur IT")
@@ -194,7 +209,7 @@ def run():
                     assert not errors, "browser errors"
                     assert store.event_count()==8
                     browser.close()
-                report={"scope":"synthetic_local_browser_recipe","result":"PASS","screenshots":sorted(p.name for p in output.glob("*.png")),"workflow_events":8,"server_sessions":True,"mimii_audio_verified":True,"av_review_form":True,"av_candidate_loaded":bool(os.environ.get("RCS_AV_FILE")),"invitation_registration":True,"role_navigation":True,"ai4i_csv_verified":csv_path.is_file(),"multimodal_objects":4,"server_account_suspension":True,"multimodal_corruption_refused":True,"multimodal_mobile_no_horizontal_overflow":True,"browser":"Chromium","limitations":"Automated browser recipe, not independent human UX validation; no LLM, no medical system."}
+                report={"scope":"synthetic_local_browser_recipe","result":"PASS","screenshots":sorted(p.name for p in output.glob("*.png")),"workflow_events":8,"server_sessions":True,"password_login":True,"mimii_audio_verified":True,"av_review_form":True,"av_candidate_loaded":bool(os.environ.get("RCS_AV_FILE")),"invitation_registration":True,"role_navigation":True,"ai4i_csv_verified":csv_path.is_file(),"multimodal_objects":4,"server_account_suspension":True,"multimodal_corruption_refused":True,"multimodal_mobile_no_horizontal_overflow":True,"browser":"Chromium","limitations":"Automated browser recipe, not independent human UX validation; no LLM, no medical system."}
                 (output/"report.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
                 print(json.dumps(report))
             finally:
