@@ -68,6 +68,27 @@ def may_view_quote(principal, resource):
     return principal.role in {Role.FINANCE, Role.PROCUREMENT, Role.SUPPLIER} and allowed(principal, "view", resource)
 
 
+def discussion_channel(principal, resource):
+    if resource is None or principal.role == Role.ADMIN:
+        return None
+    if not (allowed(principal, "view", resource) or any(
+        kind == resource.kind and state == resource.state and allowed(principal, action, resource)
+        for kind, action, state in EDGES
+    )):
+        return None
+    if principal.role in {Role.FINANCE, Role.PROCUREMENT, Role.SUPPLIER}:
+        return "achats" if resource.kind in {"replacement", "quote", "purchase"} else None
+    return "biomedical"
+
+
+def dossier_message(principal, text):
+    if (not isinstance(text, str) or not 1 <= len(text.strip()) <= 1000 or len(text) > 1000 or
+            any(ord(c) < 32 and c not in "\r\n\t" for c in text)):
+        raise ValueError("invalid message")
+    return {"id": uuid4().hex, "role": principal.role.value, "text": text.strip(),
+            "timestamp_utc": datetime.now(timezone.utc).isoformat()}
+
+
 class DemoWorkflow:
     """Isolated in-memory synthetic data. Not persistent and not a clinical workflow."""
     def __init__(self):
@@ -80,6 +101,7 @@ class DemoWorkflow:
         self._photos = {}
         self._observations = {}
         self._quotes = {}
+        self._messages = {}
 
     def create_ticket(self, principal, photo=None, observation=None):
         with self._lock:
@@ -107,6 +129,20 @@ class DemoWorkflow:
             if entry is None or not may_view_ticket_photo(principal, self._resources[resource_id], entry[0]):
                 raise PermissionError("operation denied")
             return entry[1]
+
+    def discussion(self, principal, resource_id, text=None):
+        with self._lock:
+            channel = discussion_channel(principal, self._resources.get(resource_id))
+            if channel is None:
+                raise PermissionError("operation denied")
+            key = (resource_id, channel)
+            rows = self._messages.get(key, [])
+            if text is not None:
+                if len(rows) >= 100:
+                    raise OverflowError("message limit")
+                rows.append(dossier_message(principal, text))
+                self._messages[key] = rows
+            return {"channel": channel, "messages": [dict(row) for row in rows]}
 
     def advance(self, principal: Principal, resource_id: str, action: str, quote_cents=None):
         validate_quote_amount(action, quote_cents)
@@ -143,6 +179,7 @@ class DemoWorkflow:
                 if actions or allowed(principal, "view", resource):
                     rows.append({"resource_id": resource.resource_id, "kind": resource.kind,
                                  "state": resource.state, "actions": actions,
+                                 "discussion": discussion_channel(principal, resource),
                                  **({"has_photo": True} if resource.resource_id in self._photos and
                                     may_view_ticket_photo(principal, resource, self._photos[resource.resource_id][0]) else {}),
                                  **({"has_observation": True} if resource.resource_id in self._observations and

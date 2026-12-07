@@ -30,7 +30,8 @@ from . import multimodal_demo
 from .ai4i_snapshot import read_ai4i_snapshot
 from .mimii_snapshot import read_mimii_samples
 from .equipment_monitor import replay, ROLE_FOCUS, PHOTOS, visible
-from .assistant_llm import configured_models, converse
+from .assistant_llm import configured_models, converse, prepare_conversation
+from .pilot_receipts import receipt_metrics
 from datetime import datetime, timezone
 
 DEMO_PASSWORD = "RoboCareDemo2026!"
@@ -85,7 +86,8 @@ def read_multimodal_snapshot(root):
     return expected
 
 
-def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=None, demo_password_login=False, private_preview_passwords=None):
+def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=None, demo_password_login=False,
+             private_preview_passwords=None, hosted_assistant=None, pilot_receipts_path=None):
     workflow = workflow if workflow is not None else DemoWorkflow()
     identities = dict(identities)
     # This directory is deliberately limited to server-issued synthetic accounts.
@@ -354,7 +356,14 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             tasks=workflow.task_view(principal)
             result={"role":principal.role.value,"focus":ROLE_FOCUS[principal.role],"tasks_visible":len(tasks),"actions_available":sum(len(t["actions"]) for t in tasks),"scope":"synthetic_demo_only"}
             result["ticket_states"] = dict(Counter(task["state"] for task in tasks))
-            result["assistant_chat_configured"] = configured_models() is not None
+            result["assistant_chat_configured"] = hosted_assistant is not None or configured_models() is not None
+            if hosted_assistant is not None:
+                result["assistant_state"] = hosted_assistant.readiness()
+            if pilot_receipts_path and principal.role in {Role.ADMIN, Role.MANAGER}:
+                try:
+                    result["team_alert_latency"] = receipt_metrics(pilot_receipts_path)
+                except (OSError, ValueError, UnicodeError):
+                    result["team_alert_latency"] = {"scope": "invalid_or_unavailable", "p95_ms": None}
             result["purchase_states"] = dict(Counter(task["state"] for task in tasks
                                                     if task["kind"] in {"replacement", "budget", "quote", "purchase"}))
             if principal.role in {Role.FINANCE, Role.PROCUREMENT, Role.SUPPLIER}:
@@ -387,6 +396,11 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if step not in tuple(str(i) for i in range(8)):
                 return reply("400 Bad Request",{"error":"invalid_step"})
             return reply("200 OK",replay(principal,int(step)))
+        if method == "GET" and re.fullmatch(r"/api/assistant/jobs/[0-9a-f]{32}", path):
+            result = hosted_assistant.poll(auth_key, path.rsplit("/", 1)[1]) if hosted_assistant else None
+            if result is None:
+                return reply("404 Not Found", {"error": "job_not_found"})
+            return reply("200 OK", result)
         if path == "/api/assistant/chat":
             if principal.organisation != "DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden", {"error":"operation_denied"})
@@ -407,8 +421,13 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                         if len(assistant_calls) >= 10:
                             return reply("429 Too Many Requests", {"error":"rate_limited"})
                         assistant_calls.append(now)
-                result = converse(principal, data["equipment_id"], data["step"], data["question"],
-                                  data["previous"], data.get("language", "fr"))
+                args = (principal, data["equipment_id"], data["step"], data["question"],
+                        data["previous"], data.get("language", "fr"))
+                if hosted_assistant is not None:
+                    conversation, fallback = prepare_conversation(*args)
+                    result = hosted_assistant.submit(auth_key, conversation, fallback)
+                else:
+                    result = converse(*args)
             except PermissionError:
                 return reply("403 Forbidden", {"error":"operation_denied"})
             except (TypeError, ValueError, UnicodeError):
@@ -568,6 +587,26 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                         sessions.pop(session_key, None)
                 record_session("suspend", identities[key])
             return reply("200 OK", {"role":role,"active":data["active"],"scope":"synthetic_session_directory"})
+        if re.fullmatch(r"/api/dossiers/(?:TICKET-[0-9a-f]{32}|DEMO-INCIDENT|DEMO-REPLACEMENT)/messages", path):
+            if method not in {"GET", "POST"}:
+                return reply("405 Method Not Allowed", {"error": "method_not_allowed"})
+            try:
+                text = None
+                if method == "POST":
+                    payload = json_body(6200)
+                    if set(payload) != {"text"} or not isinstance(payload["text"], str):
+                        raise ValueError("invalid message")
+                    text = payload["text"]
+                result = workflow.discussion(principal, path.split("/")[3], text)
+            except PermissionError:
+                return reply("403 Forbidden", {"error": "operation_denied"})
+            except (ValueError, TypeError, UnicodeError):
+                return reply("400 Bad Request", {"error": "invalid_message"})
+            except OverflowError:
+                return reply("409 Conflict", {"error": "message_limit"})
+            except (sqlite3.Error, OSError):
+                return reply("503 Service Unavailable", {"error": "workflow_unavailable"})
+            return reply("201 Created" if method == "POST" else "200 OK", result)
         if method == "POST" and path == "/api/tickets":
             try:
                 data = json_body(PHOTO_BODY_LIMIT)

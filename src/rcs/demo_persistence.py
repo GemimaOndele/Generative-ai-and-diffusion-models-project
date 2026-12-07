@@ -11,7 +11,8 @@ import json
 from uuid import uuid4
 
 from .access_policy import Principal, Resource, allowed
-from .demo_workflow import EDGES, Event, new_ticket, may_view_ticket_photo, validate_quote_amount, may_view_quote
+from .demo_workflow import (EDGES, Event, new_ticket, may_view_ticket_photo, validate_quote_amount,
+                            may_view_quote, discussion_channel, dossier_message)
 
 
 SCHEMA_VERSION = "rcs-synthetic-workflow-v1"
@@ -81,6 +82,11 @@ class SQLiteDemoWorkflow:
                 resource_id TEXT PRIMARY KEY REFERENCES demo_resource(resource_id),
                 euros_cents INTEGER NOT NULL CHECK(euros_cents BETWEEN 1 AND 100000000)
             )""")
+            db.execute("""CREATE TABLE IF NOT EXISTS demo_dossier_message (
+                id TEXT PRIMARY KEY NOT NULL,
+                resource_id TEXT NOT NULL REFERENCES demo_resource(resource_id),
+                channel TEXT NOT NULL, role TEXT NOT NULL, text TEXT NOT NULL, timestamp_utc TEXT NOT NULL
+            )""")
             db.commit()
         self.path.chmod(0o600)
 
@@ -143,6 +149,26 @@ class SQLiteDemoWorkflow:
                 raise PermissionError("operation denied")
             return row["png"]
 
+    def discussion(self, principal, resource_id, text=None):
+        with self._connection() as db:
+            db.execute("BEGIN IMMEDIATE" if text is not None else "BEGIN")
+            row = db.execute("SELECT * FROM demo_resource WHERE resource_id=?", (resource_id,)).fetchone()
+            channel = discussion_channel(principal, self._resource(row) if row is not None else None)
+            if channel is None:
+                raise PermissionError("operation denied")
+            rows = [dict(message) for message in db.execute(
+                "SELECT id,role,text,timestamp_utc FROM demo_dossier_message "
+                "WHERE resource_id=? AND channel=? ORDER BY rowid", (resource_id, channel))]
+            if text is not None:
+                if len(rows) >= 100:
+                    raise OverflowError("message limit")
+                message = dossier_message(principal, text)
+                db.execute("INSERT INTO demo_dossier_message VALUES (?,?,?,?,?,?)",
+                           (message["id"], resource_id, channel, message["role"], message["text"], message["timestamp_utc"]))
+                rows.append(message)
+            db.commit()
+            return {"channel": channel, "messages": rows}
+
     def advance(self, principal: Principal, resource_id: str, action: str, quote_cents=None):
         validate_quote_amount(action, quote_cents)
         with self._connection() as db:
@@ -182,6 +208,7 @@ class SQLiteDemoWorkflow:
             if actions or allowed(principal, "view", resource):
                 result.append({"resource_id": resource.resource_id, "kind": resource.kind,
                                "state": resource.state, "actions": actions,
+                               "discussion": discussion_channel(principal, resource),
                                **({"has_photo": True} if resource.resource_id in authors and
                                   may_view_ticket_photo(principal, resource, authors[resource.resource_id]) else {}),
                                **({"has_observation": True} if resource.resource_id in observations and

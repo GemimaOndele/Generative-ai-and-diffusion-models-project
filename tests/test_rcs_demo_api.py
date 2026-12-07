@@ -38,6 +38,27 @@ class APITests(unittest.TestCase):
 
     def advance(self,role,action,resource="DEMO-INCIDENT"):
         return self.call("/api/advance",role,{"resource_id":resource,"action":action})
+
+    def test_interservice_messages_follow_case_access_and_channel(self):
+        code, result = self.call("/api/tickets", Role.CLINICAL, {})
+        self.assertEqual(code, 201)
+        resource = result["event"]["resource_id"]
+        path = f"/api/dossiers/{resource}/messages"
+        self.assertEqual(self.call(path, Role.CLINICAL, {"text":"Vérification biomédicale demandée."})[0], 201)
+        self.assertEqual(self.call(path, Role.TECHNICIAN)[0], 403)
+        self.assertEqual(self.call(path, Role.FINANCE)[0], 403)
+        self.assertEqual(self.call(path, Role.ADMIN)[0], 403)
+        self.assertEqual(self.advance(Role.OPERATOR, "triage", resource)[0], 200)
+        code, discussion = self.call(path, Role.TECHNICIAN)
+        self.assertEqual((code, discussion["channel"]), (200, "biomedical"))
+        self.assertEqual(discussion["messages"][0]["role"], Role.CLINICAL.value)
+        self.assertEqual(self.call(path, Role.TECHNICIAN, {"text":" ", "role":"admin"})[0], 400)
+        purchase = "/api/dossiers/DEMO-REPLACEMENT/messages"
+        self.assertEqual(self.call(purchase, Role.MANAGER, {"text":"Consigne interne biomédicale"})[0], 201)
+        for role, action in ((Role.MANAGER, "propose"), (Role.FINANCE, "financial_approve"), (Role.PROCUREMENT, "request_quote")):
+            self.assertEqual(self.advance(role, action, "DEMO-REPLACEMENT")[0], 200)
+        code, discussion = self.call(purchase, Role.SUPPLIER)
+        self.assertEqual((code, discussion), (200, {"channel": "achats", "messages": []}))
     def test_named_password_login_and_invitation(self):
         from rcs.demo_api import DEMO_PASSWORD
         self.assertEqual(self.call("/api/login",body={"username":"admin","password":DEMO_PASSWORD})[0],403)

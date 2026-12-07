@@ -4,6 +4,7 @@ let generation = 0;
 let stopEquipment=null;
 let assistant=null;
 let currentRole=null;
+let focusedEquipment=null;
 let audioUrls=[];
 function clearAudio(){for(const url of audioUrls)URL.revokeObjectURL(url);audioUrls=[];el("audio-list").replaceChildren();}
 const el = id => document.getElementById(id);
@@ -25,8 +26,10 @@ let navTrail=[],navPosition=-1;
 function navAllowed(id){const link=Array.from(el("workspace").querySelectorAll("nav a")).find(a=>a.getAttribute("href")==="#"+id);const target=el(id);return !!token&&!!link&&!link.hidden&&!!target&&!target.closest("[hidden]");}
 function syncNavigation(){el("nav-back").disabled=navPosition<=0;el("nav-forward").disabled=navPosition>=navTrail.length-1;const id=navTrail[navPosition];const links=Array.from(el("workspace").querySelectorAll("nav a"));for(const a of links){if(a.getAttribute("href")==="#"+id)a.setAttribute("aria-current","location");else a.removeAttribute("aria-current");}el("nav-current").textContent=links.find(a=>a.getAttribute("href")==="#"+id)?.textContent||"Tableau de bord";}
 function navigateWorkspace(id,record=true){if(!navAllowed(id))return;if(id==="maintenance-assistant"){assistant?.open();return;}if(record&&navTrail[navPosition]!==id){navTrail=navTrail.slice(0,navPosition+1);navTrail.push(id);if(navTrail.length>40)navTrail.shift();navPosition=navTrail.length-1;}syncNavigation();
+assistant?.setEquipment(id==="equipment-monitor"?focusedEquipment:null);
 for(const page of el("workspace").querySelectorAll(".workspace-content > section, .workspace-content > #data-panel"))page.classList.toggle("page-inactive",page.id!==id);
 el("session-panel").classList.remove("page-inactive");
+if(id==="messages-panel")loadDiscussion();
 window.scrollTo({top:0,behavior:"instant"});}
 el("workspace").querySelector("nav").addEventListener("click",e=>{const a=e.target.closest("a");if(!a)return;e.preventDefault();navigateWorkspace(a.getAttribute("href").slice(1));});
 document.querySelector(".header-help").addEventListener("click",()=>{el("help-center").open=true;});
@@ -125,14 +128,18 @@ function renderDistribution(dash, role) {
 function showDashboard(dash,role){el("role-dashboard-title").textContent=roleDashboardTitles[role]||"Mon tableau de bord";el("role-kpis").replaceChildren(dashboardCard(dash.transversal?"Dossiers transverses":"Dossiers visibles",dash.transversal?Object.values(dash.transversal.ticket_states).reduce((sum,n)=>sum+n,0):dash.tasks_visible,"Périmètre du compte"),dashboardCard("Actions autorisées",dash.actions_available,"Droits serveur"));if(dash.transversal)el("role-kpis").append(dashboardCard("Métiers supervisés",dash.transversal.roles.length,"Consultation transverse"),dashboardCard("Événements métier",dash.transversal.workflow_events,"Journal serveur"));
  if (dash.equipment_count) el("role-kpis").append(dashboardCard("Parc visible",dash.equipment_count,"Équipements du périmètre"));
  const pendingIndicators={it_admin:["Disponibilité du parc","Budget mensuel","Coût par succès","Énergie locale (kWh)"],biomedical_manager:["Disponibilité du parc","MTTR","MTBF","Coût de maintenance"],biomedical_technician:["MTTR","MTBF","Temps d’inférence","Dérive du modèle"],clinical_staff:["Disponibilité clinique"],operator:["Disponibilité des équipements","Temps de prise en charge"],midwife:["Disponibilité maternité"],finance:["Budget mensuel (€)","Dépenses (€)","Prévision (€)","Écart budgétaire (€)"],procurement:["Commandes réelles","Délai de livraison","Coût de remplacement (€)"],supplier:["Commandes attribuées","Délai de livraison"]};
- el("role-kpis").prepend(dashboardCard("Latence machine → réception par l’équipe","ND","Flux et notifications réels non raccordés"));
+ const receipts=dash.team_alert_latency;
+ el("role-kpis").prepend(dashboardCard("Latence machine → réception par l’équipe",
+   receipts?.p95_ms==null?"ND":receipts.p95_ms.toLocaleString("fr-FR")+" ms",
+   receipts?.scope==="operator_supplied_receipts"?"P95 calculé · "+receipts.received+" sur "+receipts.events+" reçues":"Export de réception non disponible"));
  for(const name of pendingIndicators[role]||[])el("role-kpis").append(dashboardCard(name,"ND","Non mesuré · source métier non raccordée"));
  renderDistribution(dash,role);
 }
 function initDashboard(dash,role){showDashboard(dash,role);
  const root=el("role-shortcuts");root.replaceChildren();for(const [id,label] of [["equipment-monitor","Machines : images, vidéos, sons et flux"],["maintenance-assistant","Assistant maintenance"],["business-panel",role==="finance"?"Budgets et validations":role==="procurement"||role==="supplier"?"Achats et devis":"Dossiers et interventions"],["account-panel","Comptes et sessions"],["data-panel","Bibliothèque multimodale"],["monitor-panel","Latences et traces"]]){if(!navAllowed(id))continue;const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",()=>navigateWorkspace(id));root.append(b);}navTrail=["role-dashboard"];navPosition=0;navigateWorkspace("role-dashboard",false);}
 function clearSession(){
- assistant?.dispose(); assistant=null; currentRole=null;
+ assistant?.dispose(); assistant=null; currentRole=null; focusedEquipment=null;
+ updateDiscussions([]);
  clearTicketPhoto();
  clearTicketText();
  clearAttachmentUrls();
@@ -237,11 +244,58 @@ el("new-ticket").addEventListener("click", async () => {
     button.disabled = false;
   }
 });
+let discussionEpoch=0;
+function updateDiscussions(tasks){
+  const picker=el("discussion-dossier"),current=picker.value;
+  const available=tasks.filter(task=>task.discussion);
+  picker.replaceChildren(...available.map(task=>{
+    const option=document.createElement("option");option.value=task.resource_id;
+    option.textContent=(stateLabels[task.state]||task.state)+" · "+task.resource_id;
+    return option;
+  }));
+  if(available.some(task=>task.resource_id===current))picker.value=current;
+  el("nav-messages").hidden=el("messages-panel").hidden=!available.length;
+  if(!available.length){
+    discussionEpoch++;
+    el("discussion-log").replaceChildren();el("discussion-form").hidden=true;
+    el("discussion-text").value="";el("discussion-status").textContent="";
+  }
+}
+async function loadDiscussion(text){
+  const dossier=el("discussion-dossier").value,g=generation;
+  if(!dossier||!token)return;
+  const turn=++discussionEpoch, status=el("discussion-status"),log=el("discussion-log"),form=el("discussion-form");
+  const submit=form.querySelector("button");
+  submit.disabled=true;
+  if(text===undefined){log.replaceChildren();status.textContent="Chargement…";form.hidden=true;}
+  try{
+    const result=await request("/api/dossiers/"+dossier+"/messages",text===undefined?null:{text});
+    if(g!==generation||turn!==discussionEpoch)return;
+    const nodes=result.messages.map(message=>{
+      const item=document.createElement("li"),meta=document.createElement("strong"),time=document.createElement("time"),body=document.createElement("p");
+      meta.textContent=roleNames[message.role]||message.role;
+      time.dateTime=message.timestamp_utc;time.textContent=new Date(message.timestamp_utc).toLocaleString("fr-FR");
+      body.textContent=message.text;item.append(meta,time,body);return item;
+    });
+    log.replaceChildren(...nodes);
+    status.textContent=(result.channel==="achats"?"Échanges achats":"Échanges biomédicaux")+(nodes.length?"":" · aucun message");
+    if(text!==undefined)el("discussion-text").value="";
+    form.hidden=false;
+  }catch(error){if(g===generation&&turn===discussionEpoch)status.textContent=error.message;}
+  finally{if(g===generation&&turn===discussionEpoch)submit.disabled=false;}
+}
+el("discussion-dossier").addEventListener("change",()=>{el("discussion-text").value="";loadDiscussion();});
+el("discussion-form").addEventListener("submit",event=>{
+  event.preventDefault();
+  const text=el("discussion-text").value.trim();
+  if(text)loadDiscussion(text);
+});
 async function refresh(g){
   const [payload,dash]=await Promise.all([request("/api/tasks"),request("/api/dashboard")]);
   if(g!==generation)return;
   clearAttachmentUrls();
   if(currentRole)showDashboard(dash,currentRole);
+  updateDiscussions(payload.tasks);
   const root=el("tasks");root.replaceChildren();
   if(!payload.tasks.length) root.textContent="Aucun dossier accessible pour ce rôle à cette étape.";
   for(const task of payload.tasks){
@@ -250,6 +304,16 @@ async function refresh(g){
     const title=document.createElement("h3");title.textContent=kinds[task.kind]||"Dossier";
     const reference=document.createElement("small");reference.textContent="Réf. "+task.resource_id;card.append(title,reference);
     const state=document.createElement("p");state.textContent=(stateLabels[task.state]||task.state);card.append(state);
+    if(task.discussion){
+      const messages=document.createElement("button");messages.type="button";messages.className="secondary";
+      messages.textContent="Messages du dossier";
+      messages.addEventListener("click",()=>{
+        if(g!==generation)return;
+        el("discussion-dossier").value=task.resource_id;el("discussion-text").value="";
+        navigateWorkspace("messages-panel");
+      });
+      card.append(messages);
+    }
     if(Number.isSafeInteger(task.quote_cents)){
       const amount=document.createElement("strong");amount.textContent="Devis · "+euro.format(task.quote_cents/100);card.append(amount);
     }
@@ -370,14 +434,23 @@ async function openSession(candidate,username,password){
     el("nav-monitor").hidden=el("monitor-panel").hidden;
     const dash=await request("/api/dashboard");if(g!==generation)return;
     currentRole=me.role;
-    assistant=mountRoboCareChat({configured:dash.assistant_chat_configured,roleLabel:roleNames[me.role],
-      chat:(equipment_id,step,question,previous,language)=>request("/api/assistant/chat",{equipment_id,step,question,previous,language})});
+    const destinations={open_cases:"business-panel",open_fleet:"equipment-monitor",open_dashboard:"role-dashboard",open_messages:"messages-panel",draft_incident:"business-panel"};
+    assistant=mountRoboCareChat({configured:dash.assistant_chat_configured, initialState:dash.assistant_state,
+      roleLabel:roleNames[me.role],
+      chat:(equipment_id,step,question,previous,language)=>request("/api/assistant/chat",{equipment_id,step,question,previous,language}),
+      poll:id=>request("/api/assistant/jobs/"+id),
+      act:action=>{
+        if(g!==generation||!Object.hasOwn(destinations,action)||!navAllowed(destinations[action]))return;
+        if(action==="draft_incident"&&el("ticket-report").hidden)return;
+        navigateWorkspace(destinations[action]);
+        if(action==="draft_incident")el("ticket-description").focus();
+      }});
     el("nav-assistant").hidden=false;
     const equipAllowed=!!dash.equipment_count;
     el("equipment-monitor").hidden=!equipAllowed;el("nav-equipment").hidden=!equipAllowed;
     const technical=["it_admin","biomedical_manager","biomedical_technician"].includes(me.role);
     if(equipAllowed)stopEquipment=mountEquipmentMonitor(el("equipment-monitor"),step=>request("/api/equipment/replay/"+step),{
-      onDevice:device=>assistant?.setEquipment(device),
+      onDevice:device=>{focusedEquipment=device;if(navTrail[navPosition]==="equipment-monitor")assistant?.setEquipment(device);},
       openAudioLibrary:technical?()=>{
         navigateWorkspace("data-panel");
         el("real-audio").scrollIntoView({block:"start"});

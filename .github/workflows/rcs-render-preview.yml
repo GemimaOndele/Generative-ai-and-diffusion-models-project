@@ -6,6 +6,7 @@ on:
       - 'scripts/run_rcs_render_preview.py'
       - 'scripts/rcs_render_https_local_recipe.py'
       - 'scripts/rcs_render_browser_recipe.py'
+      - 'scripts/rcs_hosted_chat_recipe.py'
       - 'tests/test_rcs_render_preview.py'
       - 'deploy/render/**'
       - '.github/workflows/rcs-render-preview.yml'
@@ -51,3 +52,17 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Native browser form regression
         run: python scripts/rcs_render_browser_recipe.py
+  cpu-model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exercise model and scoped app response
+        run: python scripts/rcs_hosted_chat_recipe.py --out "$RUNNER_TEMP/rcs-hosted-chat.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rcs-hosted-chat-evidence
+          path: ${{ runner.temp }}/rcs-hosted-chat.json

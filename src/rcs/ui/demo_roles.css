@@ -271,6 +271,11 @@ button.fleet-device[data-health="gray"], .replay-alert-latest[data-health="gray"
 .chart-legend svg { width:.7rem; height:.7rem; }
 .chart-legend strong { color:var(--text-primary); }
 .media-credits { font-size:.78rem; }
+.discussion-log { display:grid; gap:.6rem; list-style:none; padding:0; }
+.discussion-log li { padding:.65rem .8rem; border-radius:.6rem; border:1px solid var(--surface-line); background:var(--surface-inset); }
+.discussion-log time { margin-inline-start:.6rem; color:var(--text-secondary); font-size:.78rem; }
+.discussion-log p { margin:.3rem 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+#discussion-text { display:block; width:min(100%,46rem); color:var(--text-primary); background:var(--surface-inset); border:1px solid var(--surface-line); border-radius:.55rem; padding:.65rem; font:inherit; margin:.35rem 0; }
 .header-help { display:grid; place-items:center; width:36px; height:36px; border:1px solid var(--surface-line); border-radius:50%; color:var(--text-primary); text-decoration:none; }
 .header-help:hover, .header-help:focus-visible { background:#29414d; }
 .app-footer, body:not(.signed-in) footer.app-footer { display:flex; flex-wrap:wrap; align-items:baseline; gap:.6rem 1.4rem; width:min(100%,1180px); padding:1rem; color:var(--text-secondary); }

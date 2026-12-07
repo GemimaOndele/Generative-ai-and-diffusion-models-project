@@ -384,7 +384,9 @@ window.mountRoboCareChat=function(opts={}){
  const voiceControls = A(E("div", null, "assistant-voix"), language, record, listen);
  const busyNote = E("p", "", "assistant-mode");
  busyNote.setAttribute("role", "status");
- const modelMode = E("span", opts.configured ? "Modèle serveur" : "Modèle serveur indisponible", "assistant-mode");
+ const serverLabel = opts.initialState === "starting" ? "Moteur serveur en démarrage" :
+  opts.configured ? "Modèle serveur" : "Modèle serveur indisponible";
+ const modelMode = E("span", serverLabel, "assistant-mode");
  let localModel = null, localLanguage = null, loadingModel = null;
  const enableLocal = B("Utiliser l’IA de cet appareil", async () => {
   if (closed || loadingModel) return;
@@ -420,7 +422,7 @@ window.mountRoboCareChat=function(opts={}){
   loadingModel?.abort();
   localModel?.destroy();
   localModel = null;
-  modelMode.textContent = opts.configured ? "Modèle serveur" : "Modèle serveur indisponible";
+  modelMode.textContent = serverLabel;
  };
  language.addEventListener("change", clearLocal);
  const exchanges = [];
@@ -463,7 +465,15 @@ window.mountRoboCareChat=function(opts={}){
     result = typeof reply === "string" && reply.trim() ?
      {llm_status:"generated",text:reply.trim().slice(0, 1800),llm_model:"Gemini Nano sur l’appareil"} : {};
    } else {
-    result = await opts.chat(device?.id ?? null, point, question, exchanges.slice(-2), responseLanguage.slice(0, 2));
+    const submit = () => opts.chat(device?.id ?? null, point, question, exchanges.slice(-2), responseLanguage.slice(0, 2));
+    result = await submit();
+    const deadline = Date.now() + 70000;
+    while ((result.llm_status === "starting" || result.llm_status === "pending") && Date.now() < deadline) {
+     busyNote.textContent = result.llm_status === "starting" ? "Démarrage du moteur…" : "RoboCare AI rédige…";
+     await new Promise(resolve => setTimeout(resolve, 1400));
+     if (closed || stamp !== chatEpoch) return;
+     result = result.llm_status === "pending" ? await opts.poll(result.job_id) : await submit();
+    }
    }
    if (closed || stamp !== chatEpoch) return;
    if (result.llm_status === "generated") {
@@ -471,10 +481,22 @@ window.mountRoboCareChat=function(opts={}){
      E("p", result.llm_model + " · génération à vérifier. Aucune action exécutée."));
     history.append(E("p", result.text), source);
     lastReply = {text: result.text, language: responseLanguage};
-    exchanges.push({question, reply: result.text});
+    modelMode.textContent = result.llm_model;
+    exchanges.push({question, reply: result.text.slice(0, 720)});
     if (exchanges.length > 2) exchanges.shift();
    } else {
-    history.append(E("p", "Le moteur de conversation est indisponible sur ce service pour le moment."));
+    const text = result.llm_status === "busy" ? "Une génération est déjà en cours. Tu peux renvoyer ton message dans quelques instants." :
+     result.llm_status === "starting" || result.llm_status === "pending" ? "Le délai de réponse a été dépassé." :
+     "Le moteur de conversation est indisponible sur ce service pour le moment.";
+    history.append(E("p", text));
+    input.value = question;
+   }
+   const actionLabels = {open_cases:"Ouvrir les dossiers",open_fleet:"Ouvrir le parc",open_dashboard:"Ouvrir le tableau de bord",open_messages:"Ouvrir la messagerie",draft_incident:"Ouvrir un brouillon"};
+   if (opts.act && Object.hasOwn(actionLabels, result.workspace_action)) {
+    history.append(B(actionLabels[result.workspace_action], () => {
+     toggle(false);
+     opts.act(result.workspace_action);
+    }));
    }
    while (history.childElementCount > 30) history.firstChild.remove();
    history.scrollTop = history.scrollHeight;

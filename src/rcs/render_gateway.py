@@ -32,7 +32,7 @@ RATE_LIMIT = gate_page('<p class="notice" role="alert">Trop de tentatives. Rées
 
 
 
-def make_render_gateway(app, host, access_key):
+def make_render_gateway(app, host, access_key, assistant_state=None):
     if not isinstance(host, str) or not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,62}\.onrender\.com', host):
         raise ValueError('Exact Render hostname required')
     if not isinstance(access_key, str) or not re.fullmatch(r'[A-Za-z0-9_-]{43,100}', access_key):
@@ -103,7 +103,8 @@ def make_render_gateway(app, host, access_key):
         path = env.get('PATH_INFO', '')
         method = env.get('REQUEST_METHOD', '')
         if path == '/healthz' and method == 'GET':
-            return reply(start, '200 OK', b'alive')
+            extra = [('X-RCS-Assistant-State', assistant_state())] if assistant_state is not None else ()
+            return reply(start, '200 OK', b'alive', extra=extra)
         if env.get('HTTP_HOST') != host or env.get('HTTP_X_FORWARDED_PROTO') != 'https' or env.get('HTTP_ORIGIN') not in (None, origin):
             return reply(start, '403 Forbidden', b'Access denied')
         query = env.get('QUERY_STRING', '')
