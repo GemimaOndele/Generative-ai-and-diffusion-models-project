@@ -48,7 +48,21 @@ with tempfile.TemporaryDirectory() as tmp:
                 cookie=next(c for c in page.context.cookies() if c["name"]=="rcs_preview_gate")
                 assert cookie["secure"] and cookie["httpOnly"] and cookie["sameSite"]=="Strict"
                 assert page.request.get(url+"/api/accounts").status==401
+                direct = browser.new_page(ignore_https_errors=True)
+                direct.goto(url + "/connexion")
+                expect(direct.locator("#password-form")).to_be_visible(timeout=15000)
+                expect(direct.locator("#key")).to_have_count(0)
+                output = Path("artifacts/professional-navigation")
+                output.mkdir(parents=True, exist_ok=True)
+                direct.screenshot(path=str(output / "connexion-par-compte.png"))
+                assert direct.request.get(url + "/api/accounts").status == 401
+                direct.locator("#username").fill("admin")
+                direct.locator("#password").fill(passwords["admin"])
+                direct.locator("#password-login").click()
+                expect(direct.locator("#identity")).to_contain_text("Administrateur IT")
+                expect(direct.locator("#dash-distribution h3")).to_contain_text("vue transverse")
+                direct.locator("#logout").click()
+                expect(direct.locator("#password-form")).to_be_visible()
                 browser.close()
             print("PASS: native Chromium form, tracking redirect, invalid key, style CSP, private login, cookie and anonymous API denial")
         finally:server.shutdown();t.join(timeout=3)
-

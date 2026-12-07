@@ -261,3 +261,37 @@ button.fleet-device[data-health="gray"], .replay-alert-latest[data-health="gray"
 .replay-alerts p { font-size: .85rem; }
 .maintenance-chat > .assistant-mode { margin: .65rem 0 0; }
 .maintenance-chat > .assistant-mode:empty { display: none; }
+.dash-distribution {
+  padding: .85rem 1rem;
+  background: var(--surface-inset);
+  border: 1px solid var(--surface-line);
+  border-radius: 8px;
+  margin-block: .9rem;
+}
+.dash-distribution h3 { margin: 0; font-size: 1rem; }
+.dash-distribution p { font-size: .82rem; color: var(--text-secondary); margin: .3rem 0 .65rem; }
+.dash-bar { display: grid; grid-template-columns: minmax(8rem, 11rem) minmax(0, 1fr) 2rem; align-items: center; gap: .65rem; margin-block: .55rem; font-size: .83rem; }
+.dash-bar meter { width: 100%; height: .9rem; }
+.dash-bar meter::-webkit-meter-bar { background: #243542; border: 0; }
+.dash-bar meter::-webkit-meter-optimum-value { background: #71b4a9; }
+.dash-bar meter::-moz-meter-bar { background: #71b4a9; }
+.dash-bar strong { text-align: right; }
+#ticket-report textarea {
+  width: min(100%, 42rem); resize: vertical; font: inherit; padding: .65rem;
+  color: var(--text-primary); background: var(--surface-inset); border: 1px solid #54707f; border-radius: 7px;
+}
+#ticket-evidence-help { color: var(--text-secondary); font-size: .82rem; }
+.ticket-log-excerpt { max-height: 12rem; overflow: auto; padding: .5rem; border: 1px solid var(--surface-line); background: var(--surface-inset); }
+.assistant-voix, .replay-sound-samples, .replay-volume { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .55rem; }
+.assistant-voix select { max-width: 100%; }
+.assistant-voix button, .replay-sound-samples button { margin: 0; min-height: 39px; }
+.replay-volume label { font-size: .83rem; }
+.replay-volume input { width: min(10rem, 100%); }
+.replay-alert-latest[data-health="orange"] { color: #ffe3b1; background: #382f22; }
+.replay-alert-latest[data-health="red"] { color: #ffd3d5; background: #432a30; }
+.replay-alert-latest[data-health="red"].replay-alert-pulse { animation: replay-red 1.3s ease-in-out 3; }
+.replay-alert-latest[data-health="orange"].replay-alert-pulse { animation: replay-orange 1.8s ease-in-out 2; }
+@keyframes replay-red { 50% { box-shadow: inset 0 0 0 2px #e99296; background: #57383e; } }
+@keyframes replay-orange { 50% { box-shadow: inset 0 0 0 1px #bda06a; background: #483921; } }
+@media (prefers-reduced-motion: reduce) { .replay-alert-latest[data-health].replay-alert-pulse { animation: none; } }
+@media (max-width: 500px) { .dash-bar { grid-template-columns: minmax(6rem, 8rem) minmax(0, 1fr) 1.5rem; gap: .4rem; } }

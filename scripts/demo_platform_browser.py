@@ -223,7 +223,7 @@ def run():
                     advance("Valider techniquement","technically_validated")
                     login(Role.TECHNICIAN,"Technicien biomédical")
                     advance("Enregistrer l'intervention","recorded")
-                    expect(page.locator("#tasks")).to_contain_text("recorded")
+                    expect(page.locator("#tasks")).to_contain_text("Intervention consignée")
                     shot("03_intervention")
                     login(Role.MANAGER,"Responsable biomédical")
                     advance("Approuver la proposition technique","technical_approved")

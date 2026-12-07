@@ -153,6 +153,24 @@ class APITests(unittest.TestCase):
             self.assertEqual((code, result["llm_status"]), (200, "unavailable"))
             opener.assert_not_called()
 
+    def test_ticket_observation_follows_triage_and_is_not_training_data(self):
+        body = {"description": "Observation fictive", "log_excerpt": "REPLAY t5 signal absent"}
+        code, result = self.call("/api/tickets", Role.CLINICAL, body)
+        self.assertEqual(code, 201)
+        ticket = result["event"]["resource_id"]
+        url = f"/api/tickets/{ticket}/observation"
+        self.assertEqual(self.call(url)[0], 401)
+        self.assertEqual(self.call(url, Role.TECHNICIAN)[0], 403)
+        self.assertEqual(self.call(url, Role.FINANCE)[0], 403)
+        code, result = self.call(url, Role.OPERATOR)
+        self.assertEqual((code, result), (200, {"observation": body, "training_approved": False}))
+        _, admin = self.call("/api/dashboard", Role.ADMIN)
+        self.assertNotIn(body["log_excerpt"], json.dumps(admin))
+        self.assertEqual(self.call("/api/advance", Role.OPERATOR,
+                                   {"resource_id": ticket, "action": "triage"})[0], 200)
+        self.assertEqual(self.call(url, Role.TECHNICIAN)[0], 200)
+        self.assertEqual(self.call("/api/tickets", Role.CLINICAL, {"log_excerpt":"x" * 2501})[0], 400)
+
     def test_auth_and_no_role_spoofing(self):
         self.assertEqual(self.call("/api/me")[0],401)
         self.assertEqual(self.call("/api/me",token="revoked")[0],401)

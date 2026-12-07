@@ -12,6 +12,8 @@ async function request(path, data, session=token, method=null) {
   const options={headers:{Authorization:"Bearer "+session},cache:"no-store"};
   if(method)options.method=method;
   if(data){options.method="POST";options.headers["Content-Type"]="application/json";options.body=JSON.stringify(data);}
+  if (location.pathname === "/connexion" && data &&
+      ["/api/login", "/api/account-requests", "/api/register"].includes(path)) path = "/connexion" + path;
   const response=await fetch(path,options);
   if(!response.ok) throw new Error(response.status===429?"Trop de tentatives. Réessayez dans une minute.":response.status===401?"Session refusée":response.status===403?"Action non autorisée":"Requête impossible");
   return response.json();
@@ -28,14 +30,50 @@ if(id==="maintenance-assistant"){el(id).classList.remove("chat-collapsed");const
 el("workspace").querySelector("nav").addEventListener("click",e=>{const a=e.target.closest("a");if(!a)return;e.preventDefault();navigateWorkspace(a.getAttribute("href").slice(1));});
 for(const [id,direction] of [["nav-back",-1],["nav-forward",1]])el(id).addEventListener("click",()=>{const next=navPosition+direction;if(next<0||next>=navTrail.length||!navAllowed(navTrail[next]))return;navPosition=next;navigateWorkspace(navTrail[next],false);});
 function dashboardCard(label,value,note){const a=document.createElement("article"),h=document.createElement("span"),v=document.createElement("strong"),n=document.createElement("small");h.textContent=label;v.textContent=String(value??"ND");n.textContent=note;a.append(h,v,n);return a;}
+const stateLabels = {
+  new:"Nouveau", reported:"Transmis au technicien", awaiting_triage:"À trier",
+  qualified:"Qualifié", technically_validated:"Validé techniquement",
+  recorded:"Intervention consignée", first_level_closed:"Contrôle terminé",
+  technical_review:"Revue technique", technical_approved:"Remplacement validé",
+  financial_approved:"Budget validé", requested:"Devis demandé", submitted:"Devis reçu",
+  ordered:"Commandé", shipped:"Expédié", received:"Réceptionné"
+};
+function renderDistribution(counts, admin = false) {
+  const panel = el("dash-distribution");
+  const title = document.createElement("h3");
+  title.textContent = admin ? "Dossiers par état · vue transverse" : "Dossiers par état · votre périmètre";
+  const values = Object.entries(counts).filter(([, count]) => Number.isSafeInteger(count) && count > 0);
+  const caption = document.createElement("p");
+  const total = values.reduce((sum, [, count]) => sum + count, 0);
+  caption.textContent = total ? total + " dossiers comptés · environnement de test" : "Aucun dossier visible à cette étape.";
+  panel.replaceChildren(title, caption);
+  for (const [state, count] of values.sort((a,b) => b[1] - a[1])) {
+    const row = document.createElement("div");
+    row.className = "dash-bar";
+    const label = document.createElement("span");
+    label.textContent = stateLabels[state] || state;
+    const bar = document.createElement("meter");
+    bar.min = 0;
+    bar.max = total;
+    bar.value = count;
+    bar.setAttribute("aria-label", label.textContent + " : " + count + " dossiers sur " + total);
+    const value = document.createElement("strong");
+    value.textContent = String(count);
+    row.append(label, bar, value);
+    panel.append(row);
+  }
+}
 function initDashboard(dash,role){el("role-dashboard-title").textContent=roleDashboardTitles[role]||"Mon tableau de bord";el("role-kpis").replaceChildren(dashboardCard("Dossiers visibles",dash.tasks_visible,"Périmètre du compte"),dashboardCard("Actions autorisées",dash.actions_available,"Droits serveur"));if(dash.transversal)el("role-kpis").append(dashboardCard("Métiers supervisés",dash.transversal.roles.length,"Consultation transverse"),dashboardCard("Événements métier",dash.transversal.workflow_events,"Journal serveur"));
  const pendingIndicators={it_admin:["Disponibilité du parc","Budget mensuel","Coût par succès","Énergie locale (kWh)"],biomedical_manager:["Disponibilité du parc","MTTR","MTBF","Coût de maintenance"],biomedical_technician:["MTTR","MTBF","Temps d’inférence","Dérive du modèle"],clinical_staff:["Disponibilité clinique"],operator:["Disponibilité des équipements","Temps de prise en charge"],midwife:["Disponibilité maternité"],finance:["Budget mensuel (€)","Dépenses (€)","Prévision (€)","Écart budgétaire (€)"],procurement:["Commandes réelles","Délai de livraison","Coût de remplacement (€)"],supplier:["Commandes attribuées","Délai de livraison"]};
  el("role-kpis").prepend(dashboardCard("Latence machine → réception par l’équipe","ND","Flux et notifications réels non raccordés"));
  for(const name of pendingIndicators[role]||[])el("role-kpis").append(dashboardCard(name,"ND","Non mesuré · source métier non raccordée"));
+ renderDistribution(dash.transversal?.ticket_states ?? dash.ticket_states ?? {}, !!dash.transversal);
  const root=el("role-shortcuts");root.replaceChildren();for(const [id,label] of [["equipment-monitor","Machines : images, vidéos, sons et flux"],["maintenance-assistant","Assistant maintenance"],["business-panel",role==="finance"?"Budgets et validations":role==="procurement"||role==="supplier"?"Achats et devis":"Dossiers et interventions"],["account-panel","Comptes et sessions"],["data-panel","Bibliothèque multimodale"],["monitor-panel","Latences et traces"]]){if(!navAllowed(id))continue;const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",()=>navigateWorkspace(id));root.append(b);}navTrail=["role-dashboard"];navPosition=0;navigateWorkspace("role-dashboard",false);}
 function clearSession(){
  clearTicketPhoto();
+ clearTicketText();
  clearAttachmentUrls();
+ el("dash-distribution").replaceChildren();
  navTrail=[];navPosition=-1;document.querySelectorAll(".page-inactive").forEach(page=>page.classList.remove("page-inactive"));syncNavigation();el("role-kpis").replaceChildren();el("role-shortcuts").replaceChildren();document.body.removeAttribute("data-role");
  el("profile-avatar").hidden=true;el("profile-avatar").textContent="";el("nav-assistant").hidden=true;
  if(stopEquipment){stopEquipment();stopEquipment=null;}el("equipment-monitor").replaceChildren();el("equipment-monitor").hidden=true;el("nav-equipment").hidden=true;el("role-summary").replaceChildren();
@@ -90,6 +128,27 @@ el("ticket-photo").addEventListener("change", () => {
   el("clear-ticket-photo").hidden = false;
 });
 el("clear-ticket-photo").addEventListener("click", clearTicketPhoto);
+function clearTicketText() {
+  for (const id of ["ticket-description", "ticket-log", "ticket-log-file"]) el(id).value = "";
+}
+el("ticket-log-file").addEventListener("change", async () => {
+  const file = el("ticket-log-file").files[0];
+  const g = generation;
+  if (!file) return;
+  if (!/\.(?:txt|log)$/i.test(file.name) || file.size > 10000) {
+    el("status").textContent = "Chargez un journal TXT ou LOG de 10 Ko maximum.";
+    return;
+  }
+  try {
+    const content = new TextDecoder("utf-8", {fatal:true}).decode(await file.arrayBuffer());
+    if (g !== generation || el("ticket-log-file").files[0] !== file) return;
+    if (content.length > 2500 || /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(content))
+      throw new Error();
+    el("ticket-log").value = content;
+  } catch {
+    if (g === generation) el("status").textContent = "Journal attendu en UTF-8, avec 2 500 caractères maximum.";
+  }
+});
 el("new-ticket").addEventListener("click", async () => {
   const g = generation;
   const button = el("new-ticket");
@@ -97,9 +156,15 @@ el("new-ticket").addEventListener("click", async () => {
   try {
     const photo = ticketPhotoFile ? await encodeTicketPhoto(ticketPhotoFile) : null;
     if (g !== generation) return;
-    await request("/api/tickets", photo ? {photo_png: photo} : {});
+    const data = {
+      description: el("ticket-description").value.trim(),
+      log_excerpt: el("ticket-log").value.trim()
+    };
+    if (photo) data.photo_png = photo;
+    await request("/api/tickets", data);
     if (g === generation) {
       clearTicketPhoto();
+      clearTicketText();
       el("status").textContent = "Ticket créé, en attente du tri manipulateur.";
       await refresh(g);
     }
@@ -113,12 +178,45 @@ async function refresh(g){
   const payload=await request("/api/tasks");
   if(g!==generation)return;
   clearAttachmentUrls();
+  if (document.body.dataset.role !== "it_admin") {
+    const counts = Object.create(null);
+    for (const task of payload.tasks) counts[task.state] = (counts[task.state] || 0) + 1;
+    renderDistribution(counts);
+  }
   const root=el("tasks");root.replaceChildren();
   if(!payload.tasks.length) root.textContent="Aucun dossier accessible pour ce rôle à cette étape.";
   for(const task of payload.tasks){
     const card=document.createElement("article");
     const title=document.createElement("h3");title.textContent=task.resource_id;card.append(title);
-    const state=document.createElement("p");state.textContent=task.kind+" · "+task.state;card.append(state);
+    const state=document.createElement("p");state.textContent=(stateLabels[task.state]||task.state);card.append(state);
+    if (task.has_observation) {
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = "Observation et journal";
+      details.append(summary);
+      details.addEventListener("toggle", async () => {
+        if (!details.open || details.dataset.loaded) return;
+        details.dataset.loaded = "pending";
+        try {
+          const result = await request("/api/tickets/" + task.resource_id + "/observation");
+          if (g !== generation || !card.isConnected) return;
+          const note = document.createElement("p");
+          note.textContent = result.observation.description || "Aucune observation saisie.";
+          details.append(note);
+          if (result.observation.log_excerpt) {
+            const log = document.createElement("pre");
+            log.className = "ticket-log-excerpt";
+            log.textContent = result.observation.log_excerpt;
+            details.append(log);
+          }
+          details.dataset.loaded = "yes";
+        } catch {
+          delete details.dataset.loaded;
+          if (g === generation) el("status").textContent = "Observation indisponible.";
+        }
+      });
+      card.append(details);
+    }
     if (task.has_photo) {
       const show = document.createElement("button");
       show.type = "button";
@@ -202,8 +300,8 @@ async function openSession(candidate,username,password){
     if(dash.transversal){const p=document.createElement("p");p.textContent="Vue transverse : "+dash.transversal.workflow_events+" événements métier · lecture seule";el("role-summary").append(p);for(const r of dash.transversal.roles){const row=document.createElement("p");row.textContent=roleNames[r.role]+" — "+r.focus;el("role-summary").append(row);const list=document.createElement("ul");for(const t of r.tasks||[]){const item=document.createElement("li");item.textContent=t.resource_id+" · "+t.state+" · actions du titulaire : "+(t.actions.join(", ")||"aucune");list.append(item)}if(!list.childElementCount){const item=document.createElement("li");item.textContent="Aucun dossier visible à cette étape";list.append(item)}el("role-summary").append(list)}}
     const equipAllowed=!["finance","procurement","supplier"].includes(me.role);el("equipment-monitor").hidden=!equipAllowed;el("nav-equipment").hidden=!equipAllowed;const technical=["it_admin","biomedical_manager","biomedical_technician"].includes(me.role);el("nav-assistant").hidden=!technical;if(equipAllowed)stopEquipment=mountEquipmentMonitor(el("equipment-monitor"),step=>request("/api/equipment/replay/"+step),{
       ask:technical?(equipment_id,step,question)=>request("/api/assistant",{equipment_id,step,question}):null,
-      chat:technical&&dash.assistant_chat_configured?(equipment_id,step,question,previous)=>
-        request("/api/assistant/chat",{equipment_id,step,question,previous}):null,
+      chat:technical&&dash.assistant_chat_configured?(equipment_id,step,question,previous,language)=>
+        request("/api/assistant/chat",{equipment_id,step,question,previous,language}):null,
       openAudioLibrary:technical?()=>{
         navigateWorkspace("data-panel");
         el("real-audio").scrollIntoView({block:"start"});

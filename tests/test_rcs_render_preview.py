@@ -74,6 +74,27 @@ class RenderPreview(unittest.TestCase):
             self.assertEqual(self.call('/api/me', token=token)[0], 401)
         self.assertEqual(self.call('/media/MRI-PHANTOM-01.webm', cookie=cookie, HTTP_RANGE='bytes=0-31')[0], 206)
 
+    def test_named_connection_requires_credentials_before_any_private_data(self):
+        code, raw, _ = self.call('/connexion')
+        self.assertEqual(code, 200)
+        self.assertIn(b'/connexion/demo.js', raw)
+        self.assertNotIn(DEMO_PASSWORD.encode(), raw)
+        self.assertEqual(self.call('/connexion/demo.js')[0], 200)
+        self.assertEqual(self.call('/connexion/api/accounts')[0], 401)
+        self.assertEqual(self.call('/connexion/media/MRI-PHANTOM-01.webm')[0], 401)
+        body = {'username':'admin', 'password':self.passwords['admin']}
+        for origin in ('https://other.invalid', 'null', ''):
+            self.assertEqual(self.call('/connexion/api/login', body, HTTP_ORIGIN=origin)[0], 403)
+        code, _, headers = self.call('/connexion/api/login', {'username':'admin','password':DEMO_PASSWORD})
+        self.assertEqual(code, 401)
+        self.assertNotIn('Set-Cookie', headers)
+        code, raw, headers = self.call('/connexion/api/login', body)
+        self.assertEqual(code, 200)
+        self.assertIn('Secure; HttpOnly; SameSite=Strict', headers['Set-Cookie'])
+        cookie = headers['Set-Cookie'].split(';')[0]
+        self.assertEqual(self.call('/api/accounts', cookie=cookie)[0], 401)
+        self.assertEqual(self.call('/api/accounts', cookie=cookie, token=json.loads(raw)['session_token'])[0], 200)
+
     def test_configuration_rejects_bad_host_and_key(self):
         with self.assertRaises(ValueError): make_render_gateway(None, 'other.invalid', self.key)
         with self.assertRaises(ValueError): make_render_gateway(None, 'rcs-test.onrender.com', 'short')

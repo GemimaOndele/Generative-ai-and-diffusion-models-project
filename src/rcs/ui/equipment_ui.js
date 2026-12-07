@@ -13,7 +13,15 @@ function graph(events){
 }
 function syntheticSound(index){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const ctx=new C();ctx.resume().then(()=>{const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type="sine";osc.frequency.value=180+index*25;gain.gain.setValueAtTime(.055,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.65);osc.connect(gain).connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+.7);osc.onended=()=>ctx.close()}).catch(()=>ctx.close())}
 function replayAlerts() {
- const patterns = {orange: [523, 523], red: [660, 840, 840], gray: [260, 195], green: [350, 470]};
+ const patterns = {orange: [520, 620], red: [720, 880, 720, 880], gray: [260, 195], green: [350, 470]};
+ const volume = E("input");
+ volume.id = "replay-alert-volume";
+ volume.type = "range";
+ volume.min = "0";
+ volume.max = "100";
+ volume.value = "60";
+ const volumeLabel = E("label", "Volume des sons de simulation");
+ volumeLabel.htmlFor = volume.id;
  let audio = null;
  const message = E("p", "Les sons du rejeu sont désactivés.", "muted");
  message.setAttribute("role", "status");
@@ -57,13 +65,16 @@ function replayAlerts() {
   if (audio?.state !== "running" || document.visibilityState === "hidden") return;
   const frequencies = patterns[state];
   if (!frequencies) return;
+  const level = Number(volume.value) / 100;
+  if (!level) return;
   const start = audio.currentTime + 0.02;
   frequencies.forEach((frequency, index) => {
    const at = start + index * 0.19;
    const osc = audio.createOscillator(), gain = audio.createGain();
    osc.frequency.value = frequency;
    gain.gain.setValueAtTime(0.001, at);
-   gain.gain.exponentialRampToValueAtTime(0.04, at + 0.02);
+   const peak = Math.max(0.002, level * (state === "red" ? 0.24 : state === "orange" ? 0.16 : 0.10));
+   gain.gain.exponentialRampToValueAtTime(peak, at + 0.02);
    gain.gain.exponentialRampToValueAtTime(0.001, at + 0.13);
    osc.connect(gain).connect(audio.destination);
    osc.start(at);
@@ -72,12 +83,24 @@ function replayAlerts() {
   });
  }
 
+ const samples = E("div", null, "replay-sound-samples");
+ for (const [state, label] of Object.entries({orange:"Écouter orange",red:"Écouter rouge",gray:"Écouter gris",green:"Écouter vert"})) {
+  samples.append(B(label, () => {
+   if (audio?.state !== "running") {
+    message.textContent = "Activez les sons pour écouter un exemple.";
+    return;
+   }
+   signal(state);
+  }));
+ }
  return {
   view: A(E("details", null, "replay-alerts"), E("summary", "Alertes locales du rejeu"),
-   notice, button, message),
+   notice, button, message, A(E("div", null, "replay-volume"), volumeLabel, volume), samples),
   notify(device, row, visible) {
    notice.textContent = device.family + " · point " + (row.sequence + 1) + " · " + labels[device.status];
    notice.dataset.health = device.status;
+   notice.classList.remove("replay-alert-pulse");
+   requestAnimationFrame(() => { if (notice.isConnected) notice.classList.add("replay-alert-pulse"); });
    if (visible) signal(device.status);
   },
   reset() {
@@ -267,6 +290,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
  chat.id = "maintenance-assistant";
  chat.classList.add("chat-collapsed");
  const toggle = open => {
+  if (!open) stopSpeech();
   chat.classList.toggle("chat-collapsed", !open);
   chatToggle.setAttribute("aria-expanded", String(open));
  };
@@ -281,6 +305,90 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
  input.maxLength = 240;
  input.placeholder = "Écrire un message sur le rejeu";
  input.setAttribute("aria-label", "Message à RoboCare AI");
+ const language = E("select");
+ language.setAttribute("aria-label", "Langue de RoboCare AI");
+ for (const [tag, label] of [["fr-FR","Français"],["en-US","English"]]) {
+  const option = E("option", label);
+  option.value = tag;
+  language.append(option);
+ }
+ language.hidden = !opts.chat;
+ const voiceNotice = E("p", "", "assistant-mode");
+ voiceNotice.setAttribute("role", "status");
+ let dictation = null, lastReply = null, speechPlaying = false;
+ function stopSpeech() {
+  dictation?.abort();
+  dictation = null;
+  record.textContent = "Dicter";
+  if (speechPlaying) window.speechSynthesis?.cancel();
+  speechPlaying = false;
+ }
+ const listen = B("Lire la réponse", () => {
+  const speech = window.speechSynthesis;
+  const Voice = window.SpeechSynthesisUtterance;
+  if (!lastReply || !speech || !Voice) {
+   voiceNotice.textContent = "Aucune réponse à lire ou lecture indisponible.";
+   return;
+  }
+  const voice = speech.getVoices().find(entry => entry.localService &&
+   entry.lang.toLowerCase().startsWith(lastReply.language.toLowerCase().slice(0, 2)));
+  if (!voice) {
+   voiceNotice.textContent = "Aucune voix locale disponible pour cette langue.";
+   return;
+  }
+  if (speechPlaying) speech.cancel();
+  const reading = new Voice(lastReply.text);
+  reading.voice = voice;
+  reading.lang = lastReply.language;
+  reading.onend = reading.onerror = () => { speechPlaying = false; };
+  speechPlaying = true;
+  speech.speak(reading);
+ });
+ const record = B("Dicter", async () => {
+  if (dictation) { dictation.stop(); return; }
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Recognition || !("processLocally" in Recognition.prototype) || !Recognition.available) {
+   voiceNotice.textContent = "Dictée locale indisponible sur ce navigateur. Saisissez votre message au clavier.";
+   return;
+  }
+  const stamp = chatEpoch;
+  const lang = language.value;
+  record.disabled = true;
+  try {
+   const available = await Recognition.available({langs:[lang],processLocally:true});
+   if (closed || stamp !== chatEpoch || chat.classList.contains("chat-collapsed")) return;
+   if (available !== "available") {
+    voiceNotice.textContent = "Pack de dictée locale indisponible pour cette langue.";
+    return;
+   }
+   const recognizer = new Recognition();
+   recognizer.processLocally = true;
+   recognizer.lang = lang;
+   recognizer.onresult = event => {
+    if (!closed && stamp === chatEpoch && dictation === recognizer)
+     input.value = event.results[0][0].transcript.slice(0, input.maxLength);
+   };
+   recognizer.onerror = () => {
+    if (!closed && stamp === chatEpoch && dictation === recognizer)
+     voiceNotice.textContent = "Dictée interrompue. Vérifiez le microphone ou utilisez le clavier.";
+   };
+   recognizer.onend = () => {
+    if (dictation !== recognizer) return;
+    dictation = null;
+    record.textContent = "Dicter";
+    if (input.value) voiceNotice.textContent = "Relisez le texte avant de l’envoyer.";
+   };
+   dictation = recognizer;
+   recognizer.start();
+   record.textContent = "Arrêter la dictée";
+   voiceNotice.textContent = "Dictée locale en cours.";
+  } catch {
+   dictation = null;
+   voiceNotice.textContent = "Le navigateur n’a pas autorisé la dictée locale.";
+  } finally { record.disabled = false; }
+ });
+ record.hidden = !opts.chat;
+ const voiceControls = A(E("div", null, "assistant-voix"), language, record, listen);
  const busyNote = E("p", "", "assistant-mode");
  busyNote.setAttribute("role", "status");
  const exchanges = [];
@@ -295,6 +403,9 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
   "Bonjour. Choisissez une question guidée pour consulter le rejeu.", "assistant-welcome");
  const resetConversation = () => {
   chatEpoch++;
+  stopSpeech();
+  lastReply = null;
+  voiceNotice.textContent = "";
   history.replaceChildren(welcome());
   exchanges.length = 0;
   input.value = "";
@@ -307,6 +418,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
   if (!current || closed || pending || !question || (freeForm && !opts.chat)) return;
   const device = current, stamp = chatEpoch;
   const point = device.events[device.events.length - 1].sequence;
+  const responseLanguage = language.value;
   pending = true;
   send.disabled = true;
   busyNote.textContent = "Réponse en cours…";
@@ -315,10 +427,11 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
   history.scrollTop = history.scrollHeight;
   try {
    if (freeForm) {
-    const result = await opts.chat(device.id, point, question, exchanges.slice(-2));
+    const result = await opts.chat(device.id, point, question, exchanges.slice(-2), responseLanguage.slice(0, 2));
     if (closed || stamp !== chatEpoch) return;
     if (result.llm_status === "generated") {
      history.append(E("p", result.text), E("small", result.llm_model + " · réponse générée à vérifier"));
+     lastReply = {text: result.text, language: responseLanguage};
      exchanges.push({question, reply: result.text});
      if (exchanges.length > 2) exchanges.shift();
     } else {
@@ -329,6 +442,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
     const result = opts.ask ? await opts.ask(device.id, point, question) : previewAnswer(device, question);
     if (closed || stamp !== chatEpoch) return;
     history.append(E("p", result.text), E("small", (result.sources || []).join(" · ")));
+    lastReply = {text: result.text, language: "fr-FR"};
     if (result.llm_status === "generated")
      history.append(E("p", result.llm_explanation), E("small", result.llm_model + " · reformulation à vérifier"));
    }
@@ -351,7 +465,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
  const reset = B("Effacer la conversation", resetConversation);
  reset.className = "assistant-reset";
  history.append(welcome());
- chat.append(header, B("Fermer", () => toggle(false)), scope, history, tools, composer, busyNote, reset);
+ chat.append(header, B("Fermer", () => toggle(false)), scope, history, tools, composer, voiceControls, voiceNotice, busyNote, reset);
 
  const trace = E("div", null, "flow-trace");
  const timeline = E("div", null, "flow-timeline");
@@ -391,6 +505,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
  return dispose;
 
  function dispose() {
+  stopSpeech();
   chat.remove();
   chatToggle.remove();
   closed = true;

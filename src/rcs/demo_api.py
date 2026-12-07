@@ -5,7 +5,7 @@ written to a private temporary directory outside the repository. Never deploy
 this HTTP demo server to a public network.
 """
 from dataclasses import asdict
-from collections import deque
+from collections import Counter, deque
 from threading import Lock
 import argparse
 import sqlite3
@@ -194,6 +194,11 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 content=content.replace(b'<details id="legacy-login">',b'<details id="legacy-login" hidden>')
                 if b"RoboCareDemo2026!" in content:
                     return reply("503 Service Unavailable", {"error":"preview_ui_misconfigured"})
+            if private_preview and path == "/" and env.get("rcs.direct_login") is True:
+                for asset in (b'/demo.css', b'/demo.js', b'/media_helpers.js', b'/equipment_ui.js',
+                              b'/media/SIM-001.jpg', b'/media/SIM-002.jpg', b'/media/SIM-005.jpg',
+                              b'/media/CT-VID-01.webm'):
+                    content = content.replace(b'"' + asset + b'"', b'"/connexion' + asset + b'"')
             return reply("200 OK",content,ctype+"; charset=utf-8")
         if method == "GET" and path == "/healthz":
             return reply("200 OK", {"status":"alive","scope":"synthetic_local_api"})
@@ -338,10 +343,14 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return reply("403 Forbidden",{"error":"operation_denied"})
             tasks=workflow.task_view(principal)
             result={"role":principal.role.value,"focus":ROLE_FOCUS[principal.role],"tasks_visible":len(tasks),"actions_available":sum(len(t["actions"]) for t in tasks),"scope":"synthetic_demo_only"}
+            result["ticket_states"] = dict(Counter(task["state"] for task in tasks))
             if principal.role in TECHNICAL:
                 result["assistant_chat_configured"] = configured_models() is not None
             if principal.role==Role.ADMIN:
                 result["transversal"]={"workflow_events":workflow.event_count(),"roles":[{"role":r.value,"focus":ROLE_FOCUS[r],"tasks":workflow.task_view(Principal("DEMO-SUPPLIER" if r==Role.SUPPLIER else "DEMO-"+r.value,"DEMO",frozenset({"RAD"}),r))} for r in Role],"business_approval":False}
+                visible = {task["resource_id"]: task["state"]
+                           for entry in result["transversal"]["roles"] for task in entry["tasks"]}
+                result["transversal"]["ticket_states"] = dict(Counter(visible.values()))
             return reply("200 OK",result)
         if path.startswith("/api/equipment/replay/"):
             if method!="GET":
@@ -359,7 +368,8 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
             try:
                 data = json_body(8192)
-                if set(data) != {"equipment_id", "step", "question", "previous"}:
+                required = {"equipment_id", "step", "question", "previous"}
+                if not required <= set(data) or set(data) - required - {"language"}:
                     raise ValueError("invalid request")
                 if configured_models():
                     now = time.monotonic()
@@ -369,7 +379,8 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                         if len(assistant_calls) >= 10:
                             return reply("429 Too Many Requests", {"error":"rate_limited"})
                         assistant_calls.append(now)
-                result = converse(principal, data["equipment_id"], data["step"], data["question"], data["previous"])
+                result = converse(principal, data["equipment_id"], data["step"], data["question"],
+                                  data["previous"], data.get("language", "fr"))
             except PermissionError:
                 return reply("403 Forbidden", {"error":"operation_denied"})
             except (TypeError, ValueError, UnicodeError):
@@ -532,10 +543,20 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
         if method == "POST" and path == "/api/tickets":
             try:
                 data = json_body(PHOTO_BODY_LIMIT)
-                if set(data) - {"photo_png"}:
+                if set(data) - {"photo_png", "description", "log_excerpt"}:
                     raise ValueError()
+                observation = {}
+                for key, limit in (("description", 600), ("log_excerpt", 2500)):
+                    if key not in data:
+                        continue
+                    value = data[key]
+                    if (not isinstance(value, str) or len(value) > limit or
+                            any(ord(character) < 32 and character not in "\n\r\t" for character in value)):
+                        raise ValueError()
+                    if value.strip():
+                        observation[key] = value.strip()
                 photo = normalize_ticket_photo(data["photo_png"]) if "photo_png" in data else None
-                event = workflow.create_ticket(principal, photo)
+                event = workflow.create_ticket(principal, photo, observation)
             except (ValueError, TypeError, UnicodeError):
                 return reply("400 Bad Request", {"error":"invalid_request"})
             except PermissionError:
@@ -545,6 +566,14 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             except (sqlite3.Error, OSError):
                 return reply("503 Service Unavailable", {"error":"workflow_unavailable"})
             return reply("201 Created", {"event":asdict(event)})
+        if method == "GET" and re.fullmatch(r"/api/tickets/TICKET-[0-9a-f]{32}/observation", path):
+            try:
+                observation = workflow.ticket_observation(principal, path.split("/")[3])
+                return reply("200 OK", {"observation": observation, "training_approved": False})
+            except PermissionError:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            except (sqlite3.Error, OSError):
+                return reply("503 Service Unavailable", {"error":"workflow_unavailable"})
         if method == "GET" and re.fullmatch(r"/api/tickets/TICKET-[0-9a-f]{32}/photo", path):
             try:
                 photo = workflow.ticket_photo(principal, path.split("/")[3])

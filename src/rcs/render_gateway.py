@@ -21,8 +21,9 @@ STYLE += (
     "input{background:#111a23;border-color:#54707f;color:#dee8ee;color-scheme:dark}"
     "button{background:#33655f}.notice{background:#3e3426;border-color:#8d7449;color:#f0d7a4}"
 )
+STYLE += "a.direct-login{display:block;color:#9ccdc4;margin-top:16px;text-align:center}"
 STYLE_HASH = base64.b64encode(hashlib.sha256(STYLE.encode('utf-8')).digest()).decode('ascii')
-PAGE_TEMPLATE = "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>RoboCare Sentinel | Préproduction privée</title><style>__STYLE__</style></head><body><header><span class=\"mark\">R</span><div class=\"brand\">RoboCare <span>Sentinel</span></div><span class=\"tag\">RECHERCHE · PRÉPRODUCTION</span></header><main><svg class=\"scene\" aria-hidden=\"true\" viewBox=\"0 0 1200 650\" preserveAspectRatio=\"xMidYMid slice\" fill=\"none\" stroke=\"#90d5db\" stroke-width=\"4\"><g class=\"machine\"><rect x=\"65\" y=\"115\" width=\"270\" height=\"330\" rx=\"100\" fill=\"#387a88\"/><ellipse cx=\"200\" cy=\"265\" rx=\"85\" ry=\"115\" fill=\"#102535\"/><path d=\"M197 325 L375 490 L282 520 L145 373 Z\" fill=\"#649fab\"/><path d=\"M110 445v45h190v-45\"/></g><g class=\"machine monitor\"><rect x=\"880\" y=\"100\" width=\"230\" height=\"145\" rx=\"15\" fill=\"#2b6978\"/><rect x=\"900\" y=\"121\" width=\"190\" height=\"103\" rx=\"6\" fill=\"#142d3e\"/><path class=\"pulse\" d=\"M910 178h30l12-24 13 46 15-65 12 43h80\" stroke=\"#a9f3cb\"/><path d=\"M995 245v105m-65 0h130\"/></g><g class=\"machine pump\"><path d=\"M1000 390v195m-65 0h130\"/><rect x=\"955\" y=\"407\" width=\"90\" height=\"105\" rx=\"9\" fill=\"#357988\"/><rect x=\"968\" y=\"420\" width=\"64\" height=\"28\" fill=\"#122d3c\"/><path d=\"M1005 512v35q0 20 25 20\"/></g></svg><section class=\"card\"><span class=\"eyebrow\">Accès sécurisé · Étape 1 sur 2</span><h1>Bienvenue sur RoboCare Sentinel</h1><p>Environnement de démonstration réservé aux testeurs autorisés. Données fictives et documentaires, sans usage clinique.</p>__NOTICE__<form action=\"/preview/access\" method=\"post\"><label for=\"key\">Clé de test</label><input id=\"key\" type=\"password\" name=\"key\" required maxlength=\"100\" autocomplete=\"current-password\"><button>Ouvrir la plateforme</button></form><p class=\"hint\">Après validation, connectez-vous avec votre compte métier. Ne partagez jamais votre clé ni votre mot de passe.</p></section></main><footer>RoboCare Sentinel · Intelligence biomédicale · Projet académique</footer></body></html>"
+PAGE_TEMPLATE = "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>RoboCare Sentinel | Préproduction privée</title><style>__STYLE__</style></head><body><header><span class=\"mark\">R</span><div class=\"brand\">RoboCare <span>Sentinel</span></div><span class=\"tag\">RECHERCHE · PRÉPRODUCTION</span></header><main><svg class=\"scene\" aria-hidden=\"true\" viewBox=\"0 0 1200 650\" preserveAspectRatio=\"xMidYMid slice\" fill=\"none\" stroke=\"#90d5db\" stroke-width=\"4\"><g class=\"machine\"><rect x=\"65\" y=\"115\" width=\"270\" height=\"330\" rx=\"100\" fill=\"#387a88\"/><ellipse cx=\"200\" cy=\"265\" rx=\"85\" ry=\"115\" fill=\"#102535\"/><path d=\"M197 325 L375 490 L282 520 L145 373 Z\" fill=\"#649fab\"/><path d=\"M110 445v45h190v-45\"/></g><g class=\"machine monitor\"><rect x=\"880\" y=\"100\" width=\"230\" height=\"145\" rx=\"15\" fill=\"#2b6978\"/><rect x=\"900\" y=\"121\" width=\"190\" height=\"103\" rx=\"6\" fill=\"#142d3e\"/><path class=\"pulse\" d=\"M910 178h30l12-24 13 46 15-65 12 43h80\" stroke=\"#a9f3cb\"/><path d=\"M995 245v105m-65 0h130\"/></g><g class=\"machine pump\"><path d=\"M1000 390v195m-65 0h130\"/><rect x=\"955\" y=\"407\" width=\"90\" height=\"105\" rx=\"9\" fill=\"#357988\"/><rect x=\"968\" y=\"420\" width=\"64\" height=\"28\" fill=\"#122d3c\"/><path d=\"M1005 512v35q0 20 25 20\"/></g></svg><section class=\"card\"><span class=\"eyebrow\">Accès sécurisé · Étape 1 sur 2</span><h1>Bienvenue sur RoboCare Sentinel</h1><p>Environnement de démonstration réservé aux testeurs autorisés. Données fictives et documentaires, sans usage clinique.</p>__NOTICE__<form action=\"/preview/access\" method=\"post\"><label for=\"key\">Clé de test</label><input id=\"key\" type=\"password\" name=\"key\" required maxlength=\"100\" autocomplete=\"current-password\"><button>Ouvrir la plateforme</button></form><a class=\"direct-login\" href=\"/connexion\">Me connecter avec mon compte</a><p class=\"hint\">Après validation, connectez-vous avec votre compte métier. Ne partagez jamais votre clé ni votre mot de passe.</p></section></main><footer>RoboCare Sentinel · Intelligence biomédicale · Projet académique</footer></body></html>"
 def gate_page(notice=''):
     return PAGE_TEMPLATE.replace('__STYLE__', STYLE).replace('__NOTICE__', notice).encode('utf-8')
 PAGE = gate_page()
@@ -41,6 +42,26 @@ def make_render_gateway(app, host, access_key):
     internal = make_preview_gateway(app, host, edge)
     origin = 'https://' + host
     failures = deque(maxlen=20)
+    connection_pages = {'/connexion': '/'}
+    for asset in ('/demo.css', '/demo.js', '/media_helpers.js', '/equipment_ui.js',
+                  '/media/SIM-001.jpg', '/media/SIM-002.jpg', '/media/SIM-005.jpg',
+                  '/media/CT-VID-01.webm'):
+        connection_pages['/connexion' + asset] = asset
+    connection_actions = {
+        '/connexion/api/login': '/api/login',
+        '/connexion/api/register': '/api/register',
+        '/connexion/api/account-requests': '/api/account-requests',
+    }
+
+    def through(env, start, path, direct_page=False):
+        # The public allowlist enters the same protected application boundary.
+        copied = dict(env)
+        copied.update(REMOTE_ADDR='127.0.0.1', HTTP_X_RCS_EDGE_TOKEN=edge, PATH_INFO=path)
+        copied.pop('HTTP_COOKIE', None)
+        copied.pop('rcs.direct_login', None)
+        if direct_page:
+            copied['rcs.direct_login'] = True
+        return internal(copied, start)
     def reply(start, code, payload, ctype='text/plain; charset=utf-8', extra=()):
         start(code, [('Content-Type', ctype), ('Content-Length', str(len(payload))),
                      ('Cache-Control', 'no-store'), ('X-Content-Type-Options', 'nosniff'),
@@ -50,6 +71,18 @@ def make_render_gateway(app, host, access_key):
         return [payload]
     def sign(value):
         return hmac.new(signing, value.encode('ascii'), hashlib.sha256).hexdigest()
+    def session_cookie():
+        body = str(int(time.time()) + 3600) + '.' + secrets.token_urlsafe(32)
+        value = body + '.' + sign(body)
+        return f'{COOKIE}={value}; Path=/; Max-Age=3600; Secure; HttpOnly; SameSite=Strict'
+
+    def after_named_login(start):
+        def respond(status, headers, exc_info=None):
+            if status == '200 OK':
+                headers = headers + [('Set-Cookie', session_cookie())]
+            return start(status, headers, exc_info)
+        return respond
+
     def authenticated(env):
         raw = env.get('HTTP_COOKIE', '')
         if len(raw) > 4096:
@@ -74,14 +107,21 @@ def make_render_gateway(app, host, access_key):
             return reply(start, '403 Forbidden', b'Access denied')
         query = env.get('QUERY_STRING', '')
         if query:
-            if method == 'GET' and path == '/' and len(query) <= 1024:
+            if method == 'GET' and path in ('/', '/connexion') and len(query) <= 1024:
                 try:
                     pairs = parse_qs(query, strict_parsing=True, max_num_fields=8, keep_blank_values=True)
                     if pairs and set(pairs) <= {'utm_source','utm_medium','utm_campaign','utm_content','utm_term','utm_id'}:
-                        return reply(start, '303 See Other', b'', extra=(('Location', '/'),))
+                        return reply(start, '303 See Other', b'', extra=(('Location', path),))
                 except ValueError:
                     pass
             return reply(start, '403 Forbidden', b'Access denied')
+        if method == 'GET' and path in connection_pages:
+            return through(env, start, connection_pages[path], direct_page=(path == '/connexion'))
+        if method == 'POST' and path in connection_actions:
+            if env.get('HTTP_ORIGIN') != origin or env.get('CONTENT_TYPE', '').split(';')[0] != 'application/json':
+                return reply(start, '403 Forbidden', b'Access denied')
+            action = connection_actions[path]
+            return through(env, after_named_login(start) if action == '/api/login' else start, action)
         if path == '/preview/access' and method == 'POST':
             if env.get('HTTP_ORIGIN') != origin or env.get('CONTENT_TYPE', '').split(';')[0] != 'application/x-www-form-urlencoded':
                 return reply(start, '403 Forbidden', b'Access denied')
@@ -101,16 +141,10 @@ def make_render_gateway(app, host, access_key):
             except (ValueError, KeyError, UnicodeError):
                 failures.append(now)
                 return reply(start, '403 Forbidden', INVALID_KEY, 'text/html; charset=utf-8')
-            body = str(int(time.time()) + 3600) + '.' + secrets.token_urlsafe(32)
-            value = body + '.' + sign(body)
-            return reply(start, '303 See Other', b'', extra=(('Location', '/'), ('Set-Cookie', f'{COOKIE}={value}; Path=/; Max-Age=3600; Secure; HttpOnly; SameSite=Strict')))
+            return reply(start, '303 See Other', b'', extra=(('Location', '/'), ('Set-Cookie', session_cookie())))
         if not authenticated(env):
             if path == '/' and method == 'GET':
                 return reply(start, '200 OK', PAGE, 'text/html; charset=utf-8')
             return reply(start, '401 Unauthorized', b'Private preview')
-        # Never accept a client-supplied internal edge credential or identity.
-        copied = dict(env)
-        copied.update(REMOTE_ADDR='127.0.0.1', HTTP_X_RCS_EDGE_TOKEN=edge)
-        copied.pop('HTTP_COOKIE', None)
-        return internal(copied, start)
+        return through(env, start, path)
     return gateway

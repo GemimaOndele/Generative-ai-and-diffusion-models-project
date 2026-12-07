@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 import sqlite3
+import json
 from uuid import uuid4
 
 from .access_policy import Principal, Resource, allowed
@@ -72,6 +73,10 @@ class SQLiteDemoWorkflow:
                 resource_id TEXT PRIMARY KEY REFERENCES demo_resource(resource_id),
                 author TEXT NOT NULL, png BLOB NOT NULL
             )""")
+            db.execute("""CREATE TABLE IF NOT EXISTS demo_ticket_observation (
+                resource_id TEXT PRIMARY KEY REFERENCES demo_resource(resource_id),
+                author TEXT NOT NULL, payload TEXT NOT NULL
+            )""")
             db.commit()
         self.path.chmod(0o600)
 
@@ -95,7 +100,7 @@ class SQLiteDemoWorkflow:
         return Resource(row["organisation"], row["service"], row["resource_id"],
                         row["kind"], row["state"], row["supplier_identity"])
 
-    def create_ticket(self, principal, photo=None):
+    def create_ticket(self, principal, photo=None, observation=None):
         resource, event = new_ticket(principal)
         with self._connection() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -110,8 +115,20 @@ class SQLiteDemoWorkflow:
             if photo is not None:
                 db.execute("INSERT INTO demo_ticket_photo VALUES (?,?,?)",
                            (resource.resource_id, principal.identity, photo))
+            if observation:
+                db.execute("INSERT INTO demo_ticket_observation VALUES (?,?,?)",
+                           (resource.resource_id, principal.identity, json.dumps(observation, ensure_ascii=False)))
             db.commit()
         return event
+
+    def ticket_observation(self, principal, resource_id):
+        with self._connection() as db:
+            row = db.execute("""SELECT demo_resource.*, author, payload FROM demo_ticket_observation
+                                JOIN demo_resource USING (resource_id)
+                                WHERE resource_id=?""", (resource_id,)).fetchone()
+            if row is None or not may_view_ticket_photo(principal, self._resource(row), row["author"]):
+                raise PermissionError("operation denied")
+            return json.loads(row["payload"])
 
     def ticket_photo(self, principal, resource_id):
         with self._connection() as db:
@@ -148,6 +165,7 @@ class SQLiteDemoWorkflow:
             resources = [self._resource(row) for row in
                          db.execute("SELECT * FROM demo_resource ORDER BY resource_id")]
             authors = dict(db.execute("SELECT resource_id, author FROM demo_ticket_photo"))
+            observations = dict(db.execute("SELECT resource_id, author FROM demo_ticket_observation"))
         result = []
         for resource in resources:
             actions = sorted(action for kind, action, state in EDGES
@@ -157,7 +175,9 @@ class SQLiteDemoWorkflow:
                 result.append({"resource_id": resource.resource_id, "kind": resource.kind,
                                "state": resource.state, "actions": actions,
                                **({"has_photo": True} if resource.resource_id in authors and
-                                  may_view_ticket_photo(principal, resource, authors[resource.resource_id]) else {})})
+                                  may_view_ticket_photo(principal, resource, authors[resource.resource_id]) else {}),
+                               **({"has_observation": True} if resource.resource_id in observations and
+                                  may_view_ticket_photo(principal, resource, observations[resource.resource_id]) else {})})
         return result
 
     def event_count(self):

@@ -69,8 +69,9 @@ class DemoWorkflow:
         }
         self._events = []
         self._photos = {}
+        self._observations = {}
 
-    def create_ticket(self, principal, photo=None):
+    def create_ticket(self, principal, photo=None, observation=None):
         with self._lock:
             resource, event = new_ticket(principal)
             if len(self._resources) >= 102:
@@ -79,7 +80,16 @@ class DemoWorkflow:
             self._events.append(event)
             if photo is not None:
                 self._photos[resource.resource_id] = (principal.identity, photo)
+            if observation:
+                self._observations[resource.resource_id] = (principal.identity, observation)
             return event
+
+    def ticket_observation(self, principal, resource_id):
+        with self._lock:
+            entry = self._observations.get(resource_id)
+            if entry is None or not may_view_ticket_photo(principal, self._resources[resource_id], entry[0]):
+                raise PermissionError("operation denied")
+            return dict(entry[1])
 
     def ticket_photo(self, principal, resource_id):
         with self._lock:
@@ -121,7 +131,9 @@ class DemoWorkflow:
                     rows.append({"resource_id": resource.resource_id, "kind": resource.kind,
                                  "state": resource.state, "actions": actions,
                                  **({"has_photo": True} if resource.resource_id in self._photos and
-                                    may_view_ticket_photo(principal, resource, self._photos[resource.resource_id][0]) else {})})
+                                    may_view_ticket_photo(principal, resource, self._photos[resource.resource_id][0]) else {}),
+                                 **({"has_observation": True} if resource.resource_id in self._observations and
+                                    may_view_ticket_photo(principal, resource, self._observations[resource.resource_id][0]) else {})})
             return rows
 
     def event_count(self):
