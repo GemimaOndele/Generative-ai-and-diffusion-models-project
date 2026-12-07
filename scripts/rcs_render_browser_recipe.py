@@ -52,6 +52,11 @@ with tempfile.TemporaryDirectory() as tmp:
                 direct.goto(url + "/connexion")
                 expect(direct.locator("#password-form")).to_be_visible(timeout=15000)
                 expect(direct.locator("#key")).to_have_count(0)
+                expect(direct.locator("#login-scene-video")).to_have_js_property("videoWidth", 470)
+                manifest = direct.request.get(url + "/connexion/manifest.webmanifest")
+                assert manifest.ok and manifest.json()["start_url"] == "/connexion"
+                for icon in manifest.json()["icons"]:
+                    assert direct.request.get(url + icon["src"]).ok
                 output = Path("artifacts/professional-navigation")
                 output.mkdir(parents=True, exist_ok=True)
                 direct.screenshot(path=str(output / "connexion-par-compte.png"))
@@ -60,7 +65,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 direct.locator("#password").fill(passwords["admin"])
                 direct.locator("#password-login").click()
                 expect(direct.locator("#identity")).to_contain_text("Administrateur IT")
-                expect(direct.locator("#dash-distribution h3")).to_contain_text("vue transverse")
+                expect(direct.locator("#dash-distribution figcaption").first).to_have_text("Répartition des dossiers")
+                expect(direct.locator("#dash-distribution figure > svg")).to_have_count(2)
                 direct.locator("#logout").click()
                 expect(direct.locator("#password-form")).to_be_visible()
                 browser.close()
