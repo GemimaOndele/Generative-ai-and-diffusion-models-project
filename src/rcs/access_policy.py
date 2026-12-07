@@ -63,6 +63,7 @@ for role in (Role.CLINICAL, Role.MIDWIFE, Role.OPERATOR):
     ROLE_ACTIONS[role].update({("incoming", "view"), ("incoming", "create")})
 for role in (Role.PROCUREMENT, Role.SUPPLIER):
     ROLE_ACTIONS[role].add(("purchase", "view"))
+ROLE_ACTIONS[Role.FINANCE].update({("quote", "view"), ("purchase", "view")})
 
 ROLE_ACTIONS[Role.OPERATOR].add(('incoming', 'close_first_level'))
 

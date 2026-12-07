@@ -44,8 +44,9 @@ def make_render_gateway(app, host, access_key):
     failures = deque(maxlen=20)
     connection_pages = {'/connexion': '/'}
     for asset in ('/demo.css', '/demo.js', '/media_helpers.js', '/equipment_ui.js',
+                  '/manifest.webmanifest', '/icon-192.png', '/icon-512.png',
                   '/media/SIM-001.jpg', '/media/SIM-002.jpg', '/media/SIM-005.jpg',
-                  '/media/CT-VID-01.webm'):
+                  '/media/PORTAL-BIOMED-01.webm'):
         connection_pages['/connexion' + asset] = asset
     connection_actions = {
         '/connexion/api/login': '/api/login',

@@ -29,7 +29,7 @@ from .ingestion import SOURCE_AI4I
 from . import multimodal_demo
 from .ai4i_snapshot import read_ai4i_snapshot
 from .mimii_snapshot import read_mimii_samples
-from .equipment_monitor import replay, ROLE_FOCUS, PHOTOS, TECHNICAL
+from .equipment_monitor import replay, ROLE_FOCUS, PHOTOS, visible
 from .assistant_llm import configured_models, converse
 from datetime import datetime, timezone
 
@@ -136,7 +136,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             start_response(code, [("Content-Type", content_type), ("Content-Length", str(len(payload))),
                 ("X-Request-ID",request_id), ("Cache-Control","no-store"), ("X-Content-Type-Options","nosniff"),
                 ("Referrer-Policy","no-referrer"), ("X-Frame-Options","DENY"),
-                ("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; media-src 'self' blob: https://upload.wikimedia.org; frame-src https://www.youtube-nocookie.com; form-action 'none'; frame-ancestors 'none'")] + list(extra_headers))
+                ("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; manifest-src 'self'; media-src 'self' blob: https://upload.wikimedia.org; frame-src https://www.youtube-nocookie.com; form-action 'none'; frame-ancestors 'none'")] + list(extra_headers))
             return [payload]
         host = env.get("HTTP_HOST","")
         if host not in {"127.0.0.1:8765","localhost:8765"}:
@@ -157,11 +157,12 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             except (OSError,ValueError):
                 return reply("503 Service Unavailable",{"error":"approved_media_unavailable"})
             return reply("200 OK",payload,"image/jpeg")
-        if method == "GET" and path in {"/media/CT-VID-01.webm","/media/MRI-PHANTOM-01.webm","/media/US-PHANTOM-01.webm"}:
+        if method == "GET" and path in {"/media/CT-VID-01.webm","/media/MRI-PHANTOM-01.webm","/media/US-PHANTOM-01.webm","/media/PORTAL-BIOMED-01.webm"}:
             expected={
                 "/media/US-PHANTOM-01.webm":(90306,"00a0b23a7b71cfc8bdcd87b6ce5c956ca8e713be80c35c62fe39c6646ad98d34"),
                 "/media/CT-VID-01.webm":(3119471,"dde6840b860a861c33eae62430dc6eb7790db1cc0b8454f8542d281d95046a14"),
-                "/media/MRI-PHANTOM-01.webm":(263624,"9c20ec38e90c339477ab6b885b8eb1a6ffa1a09c1280d00b777919049d8fadba")}
+                "/media/MRI-PHANTOM-01.webm":(263624,"9c20ec38e90c339477ab6b885b8eb1a6ffa1a09c1280d00b777919049d8fadba"),
+                "/media/PORTAL-BIOMED-01.webm":(123842,"8e937a44502bb133c320f2657197d2ec7a91fce49c293e8805394146384e6c1b")}
             size,sha=expected[path]
             try:
                 payload=(UI.parent/"media"/path.rsplit("/",1)[1]).read_bytes()
@@ -185,6 +186,15 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return reply("416 Range Not Satisfiable", b"", "video/webm",
                              headers+[("Content-Range", f"bytes */{size}")])
             return reply("200 OK",payload,"video/webm",headers)
+        if method == "GET" and path == "/manifest.webmanifest":
+            manifest = json.loads(UI.with_name("manifest.webmanifest").read_text(encoding="utf-8"))
+            if not private_preview:
+                manifest["id"] = manifest["start_url"] = "/"
+                for icon in manifest["icons"]:
+                    icon["src"] = icon["src"].removeprefix("/connexion")
+            return reply("200 OK", json.dumps(manifest).encode(), "application/manifest+json")
+        if method == "GET" and path in {"/icon-192.png", "/icon-512.png"}:
+            return reply("200 OK", UI.with_name(path[1:]).read_bytes(), "image/png")
         if method == "GET" and path in {"/","/demo.js","/demo.css","/media_helpers.js","/equipment_ui.js"}:
             filename, ctype = {"/":(UI,"text/html"),"/demo.js":(UI.with_name("demo_roles.js"),"application/javascript"),"/demo.css":(UI.with_name("demo_roles.css"),"text/css"),"/media_helpers.js":(UI.with_name("media_helpers.js"),"application/javascript"),"/equipment_ui.js":(UI.with_name("equipment_ui.js"),"application/javascript")}[path]
             content=filename.read_bytes()
@@ -197,7 +207,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if private_preview and path == "/" and env.get("rcs.direct_login") is True:
                 for asset in (b'/demo.css', b'/demo.js', b'/media_helpers.js', b'/equipment_ui.js',
                               b'/media/SIM-001.jpg', b'/media/SIM-002.jpg', b'/media/SIM-005.jpg',
-                              b'/media/CT-VID-01.webm'):
+                              b'/media/PORTAL-BIOMED-01.webm', b'/manifest.webmanifest', b'/icon-192.png'):
                     content = content.replace(b'"' + asset + b'"', b'"/connexion' + asset + b'"')
             return reply("200 OK",content,ctype+"; charset=utf-8")
         if method == "GET" and path == "/healthz":
@@ -344,13 +354,29 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             tasks=workflow.task_view(principal)
             result={"role":principal.role.value,"focus":ROLE_FOCUS[principal.role],"tasks_visible":len(tasks),"actions_available":sum(len(t["actions"]) for t in tasks),"scope":"synthetic_demo_only"}
             result["ticket_states"] = dict(Counter(task["state"] for task in tasks))
-            if principal.role in TECHNICAL:
-                result["assistant_chat_configured"] = configured_models() is not None
+            result["assistant_chat_configured"] = configured_models() is not None
+            result["purchase_states"] = dict(Counter(task["state"] for task in tasks
+                                                    if task["kind"] in {"replacement", "budget", "quote", "purchase"}))
+            if principal.role in {Role.FINANCE, Role.PROCUREMENT, Role.SUPPLIER}:
+                result["purchase_amounts"] = {}
+                for task in tasks:
+                    if "quote_cents" in task:
+                        state = task["state"]
+                        result["purchase_amounts"][state] = result["purchase_amounts"].get(state, 0) + task["quote_cents"]
+            if visible(principal):
+                result["equipment_count"] = len(visible(principal))
             if principal.role==Role.ADMIN:
                 result["transversal"]={"workflow_events":workflow.event_count(),"roles":[{"role":r.value,"focus":ROLE_FOCUS[r],"tasks":workflow.task_view(Principal("DEMO-SUPPLIER" if r==Role.SUPPLIER else "DEMO-"+r.value,"DEMO",frozenset({"RAD"}),r))} for r in Role],"business_approval":False}
-                visible = {task["resource_id"]: task["state"]
-                           for entry in result["transversal"]["roles"] for task in entry["tasks"]}
-                result["transversal"]["ticket_states"] = dict(Counter(visible.values()))
+                distinct = {task["resource_id"]: task["state"]
+                            for entry in result["transversal"]["roles"] for task in entry["tasks"]}
+                result["transversal"]["ticket_states"] = dict(Counter(distinct.values()))
+                purchases = {task["resource_id"]: task["state"]
+                             for entry in result["transversal"]["roles"] for task in entry["tasks"]
+                             if task["kind"] in {"replacement", "budget", "quote", "purchase"}}
+                result["purchase_states"] = dict(Counter(purchases.values()))
+                for entry in result["transversal"]["roles"]:
+                    for task in entry["tasks"]:
+                        task.pop("quote_cents", None)
             return reply("200 OK",result)
         if path.startswith("/api/equipment/replay/"):
             if method!="GET":
@@ -362,7 +388,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return reply("400 Bad Request",{"error":"invalid_step"})
             return reply("200 OK",replay(principal,int(step)))
         if path == "/api/assistant/chat":
-            if principal.role not in TECHNICAL or principal.organisation != "DEMO" or "RAD" not in principal.services:
+            if principal.organisation != "DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden", {"error":"operation_denied"})
             if method != "POST":
                 return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
@@ -371,6 +397,8 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 required = {"equipment_id", "step", "question", "previous"}
                 if not required <= set(data) or set(data) - required - {"language"}:
                     raise ValueError("invalid request")
+                if data["equipment_id"] is not None and not visible(principal):
+                    raise PermissionError("operation denied")
                 if configured_models():
                     now = time.monotonic()
                     with assistant_lock:
@@ -647,12 +675,16 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 if not 0 < n <= MAX_BODY:
                     raise ValueError()
                 data=json.loads(env["wsgi.input"].read(n))
-                if not isinstance(data,dict) or set(data)!={"resource_id","action"} or any(not isinstance(v,str) or not 1<=len(v)<=80 for v in data.values()):
+                if not isinstance(data,dict) or not {"resource_id","action"} <= set(data) <= {"resource_id","action","quote_cents"} or any(not isinstance(data[k],str) or not 1<=len(data[k])<=80 for k in ("resource_id","action")):
+                    raise ValueError()
+                if "quote_cents" in data and type(data["quote_cents"]) is not int:
                     raise ValueError()
             except (ValueError,TypeError,UnicodeError):
                 return reply("400 Bad Request", {"error":"invalid_request"})
             try:
-                event=workflow.advance(principal,data["resource_id"],data["action"])
+                event=workflow.advance(principal,data["resource_id"],data["action"],quote_cents=data.get("quote_cents"))
+            except ValueError:
+                return reply("400 Bad Request", {"error":"invalid_quote"})
             except PermissionError:
                 return reply("403 Forbidden", {"error":"operation_denied"})
             except (sqlite3.Error, OSError):

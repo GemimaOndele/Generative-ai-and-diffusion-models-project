@@ -2,6 +2,8 @@
 let token = "";
 let generation = 0;
 let stopEquipment=null;
+let assistant=null;
+let currentRole=null;
 let audioUrls=[];
 function clearAudio(){for(const url of audioUrls)URL.revokeObjectURL(url);audioUrls=[];el("audio-list").replaceChildren();}
 const el = id => document.getElementById(id);
@@ -22,12 +24,12 @@ const roleDashboardTitles={it_admin:"Console administrateur — supervision glob
 let navTrail=[],navPosition=-1;
 function navAllowed(id){const link=Array.from(el("workspace").querySelectorAll("nav a")).find(a=>a.getAttribute("href")==="#"+id);const target=el(id);return !!token&&!!link&&!link.hidden&&!!target&&!target.closest("[hidden]");}
 function syncNavigation(){el("nav-back").disabled=navPosition<=0;el("nav-forward").disabled=navPosition>=navTrail.length-1;const id=navTrail[navPosition];const links=Array.from(el("workspace").querySelectorAll("nav a"));for(const a of links){if(a.getAttribute("href")==="#"+id)a.setAttribute("aria-current","location");else a.removeAttribute("aria-current");}el("nav-current").textContent=links.find(a=>a.getAttribute("href")==="#"+id)?.textContent||"Tableau de bord";}
-function navigateWorkspace(id,record=true){if(!navAllowed(id))return;if(record&&navTrail[navPosition]!==id){navTrail=navTrail.slice(0,navPosition+1);navTrail.push(id);if(navTrail.length>40)navTrail.shift();navPosition=navTrail.length-1;}syncNavigation();
-const pageId=id==="maintenance-assistant"?"equipment-monitor":id;
-for(const page of el("workspace").querySelectorAll(".workspace-content > section, .workspace-content > #data-panel"))page.classList.toggle("page-inactive",page.id!==pageId);
+function navigateWorkspace(id,record=true){if(!navAllowed(id))return;if(id==="maintenance-assistant"){assistant?.open();return;}if(record&&navTrail[navPosition]!==id){navTrail=navTrail.slice(0,navPosition+1);navTrail.push(id);if(navTrail.length>40)navTrail.shift();navPosition=navTrail.length-1;}syncNavigation();
+for(const page of el("workspace").querySelectorAll(".workspace-content > section, .workspace-content > #data-panel"))page.classList.toggle("page-inactive",page.id!==id);
 el("session-panel").classList.remove("page-inactive");
-if(id==="maintenance-assistant"){el(id).classList.remove("chat-collapsed");const launcher=document.querySelector(".assistant-launcher");if(launcher)launcher.setAttribute("aria-expanded","true");}else window.scrollTo({top:0,behavior:"instant"});}
+window.scrollTo({top:0,behavior:"instant"});}
 el("workspace").querySelector("nav").addEventListener("click",e=>{const a=e.target.closest("a");if(!a)return;e.preventDefault();navigateWorkspace(a.getAttribute("href").slice(1));});
+document.querySelector(".header-help").addEventListener("click",()=>{el("help-center").open=true;});
 for(const [id,direction] of [["nav-back",-1],["nav-forward",1]])el(id).addEventListener("click",()=>{const next=navPosition+direction;if(next<0||next>=navTrail.length||!navAllowed(navTrail[next]))return;navPosition=next;navigateWorkspace(navTrail[next],false);});
 function dashboardCard(label,value,note){const a=document.createElement("article"),h=document.createElement("span"),v=document.createElement("strong"),n=document.createElement("small");h.textContent=label;v.textContent=String(value??"ND");n.textContent=note;a.append(h,v,n);return a;}
 const stateLabels = {
@@ -38,45 +40,106 @@ const stateLabels = {
   financial_approved:"Budget validé", requested:"Devis demandé", submitted:"Devis reçu",
   ordered:"Commandé", shipped:"Expédié", received:"Réceptionné"
 };
-function renderDistribution(counts, admin = false) {
-  const panel = el("dash-distribution");
-  const title = document.createElement("h3");
-  title.textContent = admin ? "Dossiers par état · vue transverse" : "Dossiers par état · votre périmètre";
-  const values = Object.entries(counts).filter(([, count]) => Number.isSafeInteger(count) && count > 0);
+const chartColors = ["#65c5bc", "#849de7", "#e9b86a", "#d686a7", "#9ace82", "#ad9bde", "#75bce0", "#e4a087"];
+const euro = new Intl.NumberFormat("fr-FR", {style:"currency", currency:"EUR"});
+function dashboardChart(title, values, type, note, format=String) {
+  const figure = document.createElement("figure");
+  figure.className = "operation-chart";
+  const heading = document.createElement("figcaption");
+  heading.textContent = title;
   const caption = document.createElement("p");
-  const total = values.reduce((sum, [, count]) => sum + count, 0);
-  caption.textContent = total ? total + " dossiers comptés · environnement de test" : "Aucun dossier visible à cette étape.";
-  panel.replaceChildren(title, caption);
-  for (const [state, count] of values.sort((a,b) => b[1] - a[1])) {
-    const row = document.createElement("div");
-    row.className = "dash-bar";
-    const label = document.createElement("span");
-    label.textContent = stateLabels[state] || state;
-    const bar = document.createElement("meter");
-    bar.min = 0;
-    bar.max = total;
-    bar.value = count;
-    bar.setAttribute("aria-label", label.textContent + " : " + count + " dossiers sur " + total);
+  caption.textContent = note;
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", type === "ring" ? "0 0 240 155" : "0 0 320 155");
+  svg.setAttribute("aria-hidden", "true");
+  const shape = (tag, properties, label) => {
+    const node = document.createElementNS(svg.namespaceURI, tag);
+    for (const [key, value] of Object.entries(properties)) node.setAttribute(key, value);
+    if (label != null) node.textContent = label;
+    svg.append(node);
+  };
+  const total = values.reduce((sum, [, value]) => sum + value, 0);
+  const colorAt = index => chartColors[index % chartColors.length];
+  if (type === "ring") {
+    const circle = {cx:120, cy:76, r:52, fill:"none", "stroke-width":16, pathLength:100};
+    shape("circle", {...circle, stroke:"#344754"});
+    let offset = 0;
+    values.forEach(([, count], index) => {
+      if (!count) return;
+      const segment = count * 100 / total;
+      shape("circle", {...circle, stroke:colorAt(index), "stroke-dasharray":`${segment} ${100-segment}`,
+        "stroke-dashoffset":-offset, transform:"rotate(-90 120 76)"});
+      offset += segment;
+    });
+    shape("text", {x:120, y:84, "text-anchor":"middle", "font-size":28, fill:"currentColor"}, total);
+  } else {
+    const scale = Math.max(1, ...values.map(([, value]) => value));
+    const step = 284 / Math.max(1, values.length);
+    for (const y of [28, 62, 96, 130]) shape("line", {x1:14,x2:306,y1:y,y2:y,stroke:"#344754"});
+    values.forEach(([, count], index) => {
+      const x = 20 + step * index, height = count / scale * 100, width = Math.min(step - 10, 48);
+      if (count) shape("rect", {x,y:130-height,width,height,rx:4,fill:colorAt(index)});
+      if (format === String) shape("text", {x:x+width/2,y:122-height,"text-anchor":"middle","font-size":12,fill:"currentColor"}, count);
+    });
+  }
+  const legend = document.createElement("ul");
+  legend.className = "chart-legend";
+  values.forEach(([label, count], index) => {
+    const item = document.createElement("li");
+    const dot = document.createElementNS(svg.namespaceURI, "svg");
+    dot.setAttribute("viewBox", "0 0 12 12");
+    dot.setAttribute("aria-hidden", "true");
+    const circle = document.createElementNS(svg.namespaceURI, "circle");
+    Object.entries({cx:6,cy:6,r:5,fill:colorAt(index)}).forEach(([key,value]) => circle.setAttribute(key,value));
+    dot.append(circle);
     const value = document.createElement("strong");
-    value.textContent = String(count);
-    row.append(label, bar, value);
-    panel.append(row);
+    value.textContent = format(count);
+    item.append(dot, document.createTextNode(label), value);
+    legend.append(item);
+  });
+  figure.append(heading, caption, svg, legend);
+  return figure;
+}
+function stateSeries(counts) {
+  return Object.entries(counts).filter(([, count]) => Number.isSafeInteger(count) && count >= 0)
+    .map(([state, count]) => [stateLabels[state] || state, count]);
+}
+function renderDistribution(dash, role) {
+  const states = dash.transversal?.ticket_states ?? dash.ticket_states ?? {};
+  const entries = stateSeries(Object.keys(states).length ? states : {awaiting_triage:0, qualified:0, recorded:0});
+  const panel = el("dash-distribution");
+  panel.replaceChildren(dashboardChart("Répartition des dossiers", entries, "ring",
+    dash.transversal ? "Vue transverse · dossiers distincts" : "Dossiers accessibles à votre compte"));
+  const stages = ["technical_review","technical_approved","financial_approved","requested","submitted","ordered","shipped","received"];
+  if (["it_admin","biomedical_manager","finance","procurement","supplier"].includes(role)) {
+    panel.append(dashboardChart("Avancement des achats", stateSeries(Object.fromEntries(stages.map(state =>
+      [state, dash.purchase_states?.[state] ?? 0]))), "bars", "Dossiers par étape · quantités enregistrées"));
+  } else {
+    panel.append(dashboardChart("Charge de travail par état", entries, "bars", "Nombre de dossiers dans votre périmètre"));
+  }
+  if (Object.keys(dash.purchase_amounts || {}).length) {
+    panel.append(dashboardChart("Montants de devis suivis", stateSeries(dash.purchase_amounts), "bars",
+      "Montants saisis dans les dossiers · hors paiements", cents=>euro.format(cents/100)));
   }
 }
-function initDashboard(dash,role){el("role-dashboard-title").textContent=roleDashboardTitles[role]||"Mon tableau de bord";el("role-kpis").replaceChildren(dashboardCard("Dossiers visibles",dash.tasks_visible,"Périmètre du compte"),dashboardCard("Actions autorisées",dash.actions_available,"Droits serveur"));if(dash.transversal)el("role-kpis").append(dashboardCard("Métiers supervisés",dash.transversal.roles.length,"Consultation transverse"),dashboardCard("Événements métier",dash.transversal.workflow_events,"Journal serveur"));
+function showDashboard(dash,role){el("role-dashboard-title").textContent=roleDashboardTitles[role]||"Mon tableau de bord";el("role-kpis").replaceChildren(dashboardCard(dash.transversal?"Dossiers transverses":"Dossiers visibles",dash.transversal?Object.values(dash.transversal.ticket_states).reduce((sum,n)=>sum+n,0):dash.tasks_visible,"Périmètre du compte"),dashboardCard("Actions autorisées",dash.actions_available,"Droits serveur"));if(dash.transversal)el("role-kpis").append(dashboardCard("Métiers supervisés",dash.transversal.roles.length,"Consultation transverse"),dashboardCard("Événements métier",dash.transversal.workflow_events,"Journal serveur"));
+ if (dash.equipment_count) el("role-kpis").append(dashboardCard("Parc visible",dash.equipment_count,"Équipements du périmètre"));
  const pendingIndicators={it_admin:["Disponibilité du parc","Budget mensuel","Coût par succès","Énergie locale (kWh)"],biomedical_manager:["Disponibilité du parc","MTTR","MTBF","Coût de maintenance"],biomedical_technician:["MTTR","MTBF","Temps d’inférence","Dérive du modèle"],clinical_staff:["Disponibilité clinique"],operator:["Disponibilité des équipements","Temps de prise en charge"],midwife:["Disponibilité maternité"],finance:["Budget mensuel (€)","Dépenses (€)","Prévision (€)","Écart budgétaire (€)"],procurement:["Commandes réelles","Délai de livraison","Coût de remplacement (€)"],supplier:["Commandes attribuées","Délai de livraison"]};
  el("role-kpis").prepend(dashboardCard("Latence machine → réception par l’équipe","ND","Flux et notifications réels non raccordés"));
  for(const name of pendingIndicators[role]||[])el("role-kpis").append(dashboardCard(name,"ND","Non mesuré · source métier non raccordée"));
- renderDistribution(dash.transversal?.ticket_states ?? dash.ticket_states ?? {}, !!dash.transversal);
+ renderDistribution(dash,role);
+}
+function initDashboard(dash,role){showDashboard(dash,role);
  const root=el("role-shortcuts");root.replaceChildren();for(const [id,label] of [["equipment-monitor","Machines : images, vidéos, sons et flux"],["maintenance-assistant","Assistant maintenance"],["business-panel",role==="finance"?"Budgets et validations":role==="procurement"||role==="supplier"?"Achats et devis":"Dossiers et interventions"],["account-panel","Comptes et sessions"],["data-panel","Bibliothèque multimodale"],["monitor-panel","Latences et traces"]]){if(!navAllowed(id))continue;const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",()=>navigateWorkspace(id));root.append(b);}navTrail=["role-dashboard"];navPosition=0;navigateWorkspace("role-dashboard",false);}
 function clearSession(){
+ assistant?.dispose(); assistant=null; currentRole=null;
  clearTicketPhoto();
  clearTicketText();
  clearAttachmentUrls();
  el("dash-distribution").replaceChildren();
  navTrail=[];navPosition=-1;document.querySelectorAll(".page-inactive").forEach(page=>page.classList.remove("page-inactive"));syncNavigation();el("role-kpis").replaceChildren();el("role-shortcuts").replaceChildren();document.body.removeAttribute("data-role");
  el("profile-avatar").hidden=true;el("profile-avatar").textContent="";el("nav-assistant").hidden=true;
- if(stopEquipment){stopEquipment();stopEquipment=null;}el("equipment-monitor").replaceChildren();el("equipment-monitor").hidden=true;el("nav-equipment").hidden=true;el("role-summary").replaceChildren();
+ if(stopEquipment){stopEquipment();stopEquipment=null;}el("equipment-monitor").replaceChildren();el("equipment-monitor").hidden=true;el("nav-equipment").hidden=true;
   document.body.classList.remove("signed-in");el("login-fields").hidden=false;el("logout").hidden=true;el("session-title").textContent="Connexion";el("password").value="";el("register-password").value="";el("register-username").value="";
   el("biomedical-library").replaceChildren();clearVideo();clearAudio();el("real-audio").disabled=true;
   generation++;el("workspace").hidden=true;el("role-description").textContent="";el("registered-list").replaceChildren();el("account-requests").replaceChildren();el("invite-code").value="";el("invite-output").hidden=true;el("invite-status").textContent="";el("invitation").value="";el("new-credential").value="";el("credential-panel").hidden=true;el("registration-status").textContent="";el("account-panel").hidden=true;el("account-list").replaceChildren();el("account-status").textContent="";el("session-metrics").textContent="";el("session-log").textContent="";token="";el("token").value="";el("identity").textContent="Non connecté";
@@ -175,20 +238,21 @@ el("new-ticket").addEventListener("click", async () => {
   }
 });
 async function refresh(g){
-  const payload=await request("/api/tasks");
+  const [payload,dash]=await Promise.all([request("/api/tasks"),request("/api/dashboard")]);
   if(g!==generation)return;
   clearAttachmentUrls();
-  if (document.body.dataset.role !== "it_admin") {
-    const counts = Object.create(null);
-    for (const task of payload.tasks) counts[task.state] = (counts[task.state] || 0) + 1;
-    renderDistribution(counts);
-  }
+  if(currentRole)showDashboard(dash,currentRole);
   const root=el("tasks");root.replaceChildren();
   if(!payload.tasks.length) root.textContent="Aucun dossier accessible pour ce rôle à cette étape.";
   for(const task of payload.tasks){
     const card=document.createElement("article");
-    const title=document.createElement("h3");title.textContent=task.resource_id;card.append(title);
+    const kinds={incoming:"Signalement d’équipement",incident:"Incident biomédical",intervention:"Intervention",replacement:"Dossier de remplacement",quote:"Devis fournisseur",purchase:"Commande"};
+    const title=document.createElement("h3");title.textContent=kinds[task.kind]||"Dossier";
+    const reference=document.createElement("small");reference.textContent="Réf. "+task.resource_id;card.append(title,reference);
     const state=document.createElement("p");state.textContent=(stateLabels[task.state]||task.state);card.append(state);
+    if(Number.isSafeInteger(task.quote_cents)){
+      const amount=document.createElement("strong");amount.textContent="Devis · "+euro.format(task.quote_cents/100);card.append(amount);
+    }
     if (task.has_observation) {
       const details = document.createElement("details");
       const summary = document.createElement("summary");
@@ -246,12 +310,21 @@ async function refresh(g){
     }
     for(const action of task.actions){
       const b=document.createElement("button");b.textContent=actions[action]||action;
+      let quote;
+      if(action==="submit"){
+        const label=document.createElement("label");label.textContent="Montant du devis (€)";
+        quote=document.createElement("input");quote.type="number";quote.min="0.01";quote.max="1000000";quote.step="0.01";quote.required=true;
+        label.append(quote);card.append(label);
+      }
       b.addEventListener("click",async()=>{
         if(g!==generation)return;
         if (action === "close_first_level" && !window.confirm("Confirmer la clôture après contrôle selon le protocole de votre établissement ?")) return;
+        if(quote&&!quote.reportValidity())return;
         b.disabled=true;
         try{
-          const r=await request("/api/advance",{resource_id:task.resource_id,action});
+          const data={resource_id:task.resource_id,action};
+          if(quote)data.quote_cents=Math.round(quote.valueAsNumber*100);
+          const r=await request("/api/advance",data);
           if(g!==generation)return;
           el("status").textContent="Action tracée : "+r.event.after+" / "+r.event.trace_id;
           await refresh(g);
@@ -296,12 +369,15 @@ async function openSession(candidate,username,password){
     el("monitor-panel").hidden=el("monitor").disabled;
     el("nav-monitor").hidden=el("monitor-panel").hidden;
     const dash=await request("/api/dashboard");if(g!==generation)return;
-    el("role-summary").textContent=dash.focus+" · Dossiers accessibles : "+dash.tasks_visible+" · Actions autorisées : "+dash.actions_available;
-    if(dash.transversal){const p=document.createElement("p");p.textContent="Vue transverse : "+dash.transversal.workflow_events+" événements métier · lecture seule";el("role-summary").append(p);for(const r of dash.transversal.roles){const row=document.createElement("p");row.textContent=roleNames[r.role]+" — "+r.focus;el("role-summary").append(row);const list=document.createElement("ul");for(const t of r.tasks||[]){const item=document.createElement("li");item.textContent=t.resource_id+" · "+t.state+" · actions du titulaire : "+(t.actions.join(", ")||"aucune");list.append(item)}if(!list.childElementCount){const item=document.createElement("li");item.textContent="Aucun dossier visible à cette étape";list.append(item)}el("role-summary").append(list)}}
-    const equipAllowed=!["finance","procurement","supplier"].includes(me.role);el("equipment-monitor").hidden=!equipAllowed;el("nav-equipment").hidden=!equipAllowed;const technical=["it_admin","biomedical_manager","biomedical_technician"].includes(me.role);el("nav-assistant").hidden=!technical;if(equipAllowed)stopEquipment=mountEquipmentMonitor(el("equipment-monitor"),step=>request("/api/equipment/replay/"+step),{
-      ask:technical?(equipment_id,step,question)=>request("/api/assistant",{equipment_id,step,question}):null,
-      chat:technical&&dash.assistant_chat_configured?(equipment_id,step,question,previous,language)=>
-        request("/api/assistant/chat",{equipment_id,step,question,previous,language}):null,
+    currentRole=me.role;
+    assistant=mountRoboCareChat({configured:dash.assistant_chat_configured,roleLabel:roleNames[me.role],
+      chat:(equipment_id,step,question,previous,language)=>request("/api/assistant/chat",{equipment_id,step,question,previous,language})});
+    el("nav-assistant").hidden=false;
+    const equipAllowed=!!dash.equipment_count;
+    el("equipment-monitor").hidden=!equipAllowed;el("nav-equipment").hidden=!equipAllowed;
+    const technical=["it_admin","biomedical_manager","biomedical_technician"].includes(me.role);
+    if(equipAllowed)stopEquipment=mountEquipmentMonitor(el("equipment-monitor"),step=>request("/api/equipment/replay/"+step),{
+      onDevice:device=>assistant?.setEquipment(device),
       openAudioLibrary:technical?()=>{
         navigateWorkspace("data-panel");
         el("real-audio").scrollIntoView({block:"start"});
@@ -360,8 +436,22 @@ el("multimodal").addEventListener("click",async()=>{
 async function showAccounts(g){
   try{
     const [r,s,registered]=await Promise.all([request("/api/accounts"),request("/api/sessions"),request("/api/registered-accounts")]);if(g!==generation)return;
-    el("session-metrics").textContent="Sessions actives : "+s.active_sessions+" · événements : "+s.events.length;
-    el("session-log").textContent=JSON.stringify(s.events,null,2);
+    const sessionCounts=Object.entries(s.by_role).map(([role,count])=>[roleNames[role],count]);
+    const accountCount=[...r.accounts,...registered.accounts];
+    const active=accountCount.filter(account=>account.active).length;
+    const adminCharts=el("session-metrics");
+    adminCharts.replaceChildren(dashboardChart("État des comptes",[["Actifs",active],["Suspendus",accountCount.length-active]],"ring","Annuaire des accès"),
+      dashboardChart("Sessions actives par métier",sessionCounts,"bars","État observé à l’actualisation"));
+    const sessionEvents={login:"Connexion",logout:"Déconnexion",registration:"Inscription",suspend:"Suspension",reactivate:"Réactivation"};
+    const table=document.createElement("table"),head=table.createTHead().insertRow();
+    for(const text of ["Date et heure","Métier","Événement"]){ const th=document.createElement("th"); th.scope="col"; th.textContent=text; head.append(th); }
+    const sessionBody=table.createTBody();
+    for(const event of [...s.events].reverse()){
+      const row=sessionBody.insertRow();
+      const timestamp=event.timestamp_utc;
+      for(const value of [timestamp?new Date(timestamp).toLocaleString("fr-FR"):"ND",roleNames[event.role]||"—",sessionEvents[event.action]||event.action||"—"])row.insertCell().textContent=value;
+    }
+    el("session-log").replaceChildren(table);
     const root=el("account-list");root.replaceChildren();
     for(const a of r.accounts){
       const row=document.createElement("article");

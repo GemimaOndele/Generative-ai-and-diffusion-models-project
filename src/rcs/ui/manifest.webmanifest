@@ -1,0 +1,25 @@
+{
+  "id": "/connexion",
+  "name": "RoboCare Sentinel",
+  "short_name": "RoboCare",
+  "lang": "fr",
+  "start_url": "/connexion",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#101820",
+  "theme_color": "#101820",
+  "icons": [
+    {
+      "src": "/connexion/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/connexion/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

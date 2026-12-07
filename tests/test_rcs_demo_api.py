@@ -139,6 +139,11 @@ class APITests(unittest.TestCase):
             request = connection.call_args.args[0]
             self.assertEqual(request.full_url, "http://127.0.0.1:11434/api/chat")
             self.assertNotIn("tools", json.loads(request.data))
+            account_chat = dict(chat, equipment_id=None, step=None)
+            code, reply = self.call(url, Role.FINANCE, account_chat)
+            self.assertEqual((code, reply["scope"], reply["llm_status"]), (200, "role_navigation", "generated"))
+            self.assertEqual(self.call(url, Role.CLINICAL, chat)[0], 403)
+            self.assertEqual(self.call(url, Role.CLINICAL, dict(chat, equipment_id="SIM-004"))[0], 200)
             previous = [{"question": chat["question"], "reply": result["text"]}]
             code, result = self.call(url, Role.TECHNICIAN, dict(chat, question="Et ensuite ?", previous=previous))
             self.assertEqual((code, result["llm_route"]), (200, "B"))

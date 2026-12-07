@@ -83,19 +83,9 @@ function replayAlerts() {
   });
  }
 
- const samples = E("div", null, "replay-sound-samples");
- for (const [state, label] of Object.entries({orange:"Écouter orange",red:"Écouter rouge",gray:"Écouter gris",green:"Écouter vert"})) {
-  samples.append(B(label, () => {
-   if (audio?.state !== "running") {
-    message.textContent = "Activez les sons pour écouter un exemple.";
-    return;
-   }
-   signal(state);
-  }));
- }
  return {
   view: A(E("details", null, "replay-alerts"), E("summary", "Alertes locales du rejeu"),
-   notice, button, message, A(E("div", null, "replay-volume"), volumeLabel, volume), samples),
+   notice, button, message, A(E("div", null, "replay-volume"), volumeLabel, volume)),
   notify(device, row, visible) {
    notice.textContent = device.family + " · point " + (row.sequence + 1) + " · " + labels[device.status];
    notice.dataset.health = device.status;
@@ -235,7 +225,8 @@ function media(root, audioScope, device, openAudioLibrary) {
    caption.textContent = "Image extraite à " + video.currentTime.toFixed(2) + " s · " + reference.nature;
   });
   const view = A(E("div", null, "documentary-video"), video, caption,
-   A(E("div", null, "media-links"), externalLink("Source · " + reference.license, reference.source), snap), canvas);
+   A(E("div", null, "media-links"),
+    A(E("details", null, "media-credits"), E("summary", "Source et droits"), externalLink(reference.license, reference.source)), snap), canvas);
   disposers.push(() => { video.pause(); video.removeAttribute("src"); video.load(); });
   if (reference.type === "video_audio") {
    const audio = waveform(video);
@@ -251,7 +242,7 @@ function media(root, audioScope, device, openAudioLibrary) {
   image.alt = p.title;
   image.loading = "lazy";
   const label = A(E("figcaption"), E("strong", p.title),
-   externalLink(p.author + " · " + p.license, p.source));
+   A(E("details", null, "media-credits"), E("summary", "Photo et droits"), externalLink(p.author + " · " + p.license, p.source)));
   root.append(A(E("figure", null, references.length ? "documentary-photo companion-photo" : "documentary-photo"), image, label));
  }
  if (!references.length) root.append(E("p", "Vidéo documentaire indisponible pour cette vue.", "muted"));
@@ -267,24 +258,26 @@ function media(root, audioScope, device, openAudioLibrary) {
  return () => { for (const dispose of disposers) dispose(); };
 }
 
-const assistantQuestions=["Quel est l'état du flux ?","Quelle est la tendance ?","Quelle action de maintenance proposer ?","Pourquoi une donnée est-elle ND ?"];
-function previewAnswer(d,question){
- const tail=d.events.slice(-3).map(e=>e.value),projected=tail.length===3&&tail.every(v=>Number.isFinite(v))?Math.max(0,Math.min(100,tail[2]+(tail[2]-tail[0])/2)):null;
- const rec={gray:"Vérifier la disponibilité et la provenance des données avec le technicien ; ne pas conclure à un état normal.",green:"Conserver la surveillance de démonstration et la traçabilité du dossier.",orange:"Proposer une revue technique du dossier et une vérification des données avant toute décision.",red:"Soumettre le dossier à la qualification du technicien et à la validation du responsable biomédical ; aucun arrêt ni achat automatique."};
- const answers=["État simulé : "+d.status+". Indice abstrait : "+(d.value??"ND")+". Latence capteur réelle : ND.",(projected==null?"Projection ND : trois mesures consécutives valides sont nécessaires.":"Projection pédagogique au point suivant : "+projected+"/100, à partir de trois points consécutifs (pente moyenne).")+" Ce n'est pas une probabilité de panne ni une prévision clinique.",rec[d.status],"ND signifie donnée absente, invalide ou non mesurée. Une absence n'est jamais un état vert. Aucun capteur réel n'est raccordé."];
- return {text:answers[assistantQuestions.indexOf(question)]||"Question hors périmètre. Sélectionnez une question de démonstration ; aucune saisie libre n'est conservée.",sources:["RCS-38 : équipement et rejeu synthétique","RCS-39 : validation humaine"]};
+function loginScene() {
+ const video = document.getElementById("login-scene-video");
+ if (!video) return;
+ const motion = matchMedia("(prefers-reduced-motion: reduce)");
+ function sync() {
+  const running = !document.body.classList.contains("signed-in") && !motion.matches &&
+   document.visibilityState === "visible";
+  if (!running) { video.pause(); return; }
+  if (!video.hasAttribute("src")) video.src = video.dataset.src;
+  video.play().catch(() => {});
+ }
+ new MutationObserver(sync).observe(document.body, {attributes:true, attributeFilter:["class"]});
+ motion.addEventListener("change", sync);
+ document.addEventListener("visibilitychange", sync);
+ sync();
 }
-function loginScene(){const v=document.getElementById("login-scene-video"),b=document.getElementById("login-video-toggle");if(!v||!b)return;const stop=()=>{v.pause();v.removeAttribute("src");v.load();v.hidden=true;b.setAttribute("aria-pressed","false");b.textContent="Voir le scanner en mouvement"};b.addEventListener("click",async()=>{if(!v.hidden){stop();return}v.src=v.dataset.src;v.muted=true;v.hidden=false;try{await v.play();b.setAttribute("aria-pressed","true");b.textContent="Arrêter la vidéo d'accueil"}catch(e){stop()}});new MutationObserver(()=>{const screen=document.getElementById("access-screen");if(!v.hidden&&(document.body.classList.contains("signed-in")||(screen&&screen.hidden)))stop()}).observe(document.body,{attributes:true,subtree:true,attributeFilter:["class","hidden"]});window.addEventListener("pagehide",stop)}
 loginScene();
 
-window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
- let seq=0,selected=opts.deviceId||"",timer=null,busy=false,closed=false,epoch=0;
- const picker=E("select");picker.id="equipment-monitor-select";picker.setAttribute("aria-label","Machine à surveiller");
- const stage=E("div"),mediaRoot=E("div"),status=E("p","Gris — aucun flux consulté","muted");status.id="equipment-monitor-status";status.setAttribute("role","status");
- stage.id="equipment-flow";mediaRoot.id="equipment-media";
- const time=E("p","Temps et latence : ND");time.id="equipment-monitor-time";const play=B("Démarrer le rejeu",()=>{if(timer){clearInterval(timer);timer=null;play.textContent="Démarrer le rejeu";return}play.textContent="Mettre le rejeu en pause";timer=setInterval(()=>{if(!root.isConnected){dispose();return}if(!busy){seq=(seq+1)%8;load()}},2000);load()});
- const refresh=B("Actualiser le flux",()=>load()),next=B("Point suivant",()=>{if(!busy){seq=(seq+1)%8;load()}});
- let lastMedia=null,current=null,chatEpoch=0,clearMedia=()=>{};
+window.mountRoboCareChat=function(opts={}){
+ let current=null, closed=false, chatEpoch=0;
  const chat = E("section", null, "maintenance-chat");
  const history = E("div", null, "maintenance-chat-log");
  chat.id = "maintenance-assistant";
@@ -303,7 +296,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
  history.setAttribute("aria-live", "polite");
  const input = E("input");
  input.maxLength = 240;
- input.placeholder = "Écrire un message sur le rejeu";
+ input.placeholder = "Écrivez votre message";
  input.setAttribute("aria-label", "Message à RoboCare AI");
  const language = E("select");
  language.setAttribute("aria-label", "Langue de RoboCare AI");
@@ -312,7 +305,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
   option.value = tag;
   language.append(option);
  }
- language.hidden = !opts.chat;
+ language.value = "fr-FR";
  const voiceNotice = E("p", "", "assistant-mode");
  voiceNotice.setAttribute("role", "status");
  let dictation = null, lastReply = null, speechPlaying = false;
@@ -387,23 +380,61 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
    voiceNotice.textContent = "Le navigateur n’a pas autorisé la dictée locale.";
   } finally { record.disabled = false; }
  });
- record.hidden = !opts.chat;
+ record.hidden = false;
  const voiceControls = A(E("div", null, "assistant-voix"), language, record, listen);
  const busyNote = E("p", "", "assistant-mode");
  busyNote.setAttribute("role", "status");
+ const modelMode = E("span", opts.configured ? "Modèle serveur" : "Modèle serveur indisponible", "assistant-mode");
+ let localModel = null, localLanguage = null, loadingModel = null;
+ const enableLocal = B("Utiliser l’IA de cet appareil", async () => {
+  if (closed || loadingModel) return;
+  const tag = language.value.slice(0, 2);
+  const expected = [{type:"text", languages:[tag]}];
+  const controller = new AbortController();
+  loadingModel = controller;
+  enableLocal.disabled = true;
+  try {
+   const constraints = {expectedInputs:expected, expectedOutputs:expected};
+   if (await window.LanguageModel.availability(constraints) === "unavailable") {
+    voiceNotice.textContent = "Le modèle local est indisponible sur cet appareil ou dans cette langue.";
+    return;
+   }
+   if (closed || controller.signal.aborted) return;
+   voiceNotice.textContent = "Préparation du modèle sur cet appareil…";
+   const model = await window.LanguageModel.create({...constraints, signal:controller.signal,
+    initialPrompts:[{role:"system",content:tag === "fr" ?
+     "Tu es RoboCare AI. Aide à comprendre l’interface et les états disponibles. Signale les données absentes. Aucune consigne clinique, de réparation ou de réglage." :
+     "You are RoboCare AI. Explain the workspace and available equipment status. Identify missing data. Give no clinical advice, repair instructions or device settings."}]});
+   if (closed || controller.signal.aborted) { model.destroy(); return; }
+   localModel?.destroy();
+   localModel = model;
+   localLanguage = tag;
+   modelMode.textContent = "Gemini Nano · sur cet appareil";
+   voiceNotice.textContent = "Modèle local prêt.";
+  } catch {
+   if (!closed && !controller.signal.aborted) voiceNotice.textContent = "Activation du modèle local impossible sur cet appareil.";
+  } finally { loadingModel = null; enableLocal.disabled = false; }
+ });
+ enableLocal.hidden = !window.LanguageModel?.create;
+ const clearLocal = () => {
+  loadingModel?.abort();
+  localModel?.destroy();
+  localModel = null;
+  modelMode.textContent = opts.configured ? "Modèle serveur" : "Modèle serveur indisponible";
+ };
+ language.addEventListener("change", clearLocal);
  const exchanges = [];
  let pending = false;
- const send = B("Envoyer", () => ask(input.value, true));
+ const send = B("Envoyer", () => ask(input.value));
  const composer = A(E("form", null, "assistant-composer"), input, send);
- composer.hidden = !opts.chat;
- composer.addEventListener("submit", event => { event.preventDefault(); ask(input.value, true); });
- const scope = E("p", "Sélectionnez un équipement.", "assistant-mode");
- const welcome = () => E("p", opts.chat ?
-  "Bonjour. Je peux expliquer les signaux du rejeu. Ne saisissez aucune donnée personnelle." :
-  "Bonjour. Choisissez une question guidée pour consulter le rejeu.", "assistant-welcome");
+ composer.hidden = false;
+ composer.addEventListener("submit", event => { event.preventDefault(); ask(input.value); });
+ const scope = E("p", "Assistance à votre espace de travail", "assistant-mode");
+ const welcome = () => E("p", "Bonjour. Comment puis-je vous aider dans RoboCare ?", "assistant-welcome");
  const resetConversation = () => {
   chatEpoch++;
   stopSpeech();
+  clearLocal();
   lastReply = null;
   voiceNotice.textContent = "";
   history.replaceChildren(welcome());
@@ -411,13 +442,11 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
   input.value = "";
   busyNote.textContent = "";
  };
- const tools = E("div", null, "assistant-prompts");
- for (const question of assistantQuestions) tools.append(B(question, () => ask(question, false)));
- async function ask(raw, freeForm) {
+ async function ask(raw) {
   const question = raw.trim();
-  if (!current || closed || pending || !question || (freeForm && !opts.chat)) return;
+  if (closed || pending || !question) return;
   const device = current, stamp = chatEpoch;
-  const point = device.events[device.events.length - 1].sequence;
+  const point = device?.events.at(-1)?.sequence ?? null;
   const responseLanguage = language.value;
   pending = true;
   send.disabled = true;
@@ -426,30 +455,31 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
   history.append(E("p", question, "assistant-question"));
   history.scrollTop = history.scrollHeight;
   try {
-   if (freeForm) {
-    const result = await opts.chat(device.id, point, question, exchanges.slice(-2), responseLanguage.slice(0, 2));
-    if (closed || stamp !== chatEpoch) return;
-    if (result.llm_status === "generated") {
-     history.append(E("p", result.text), E("small", result.llm_model + " · réponse générée à vérifier"));
-     lastReply = {text: result.text, language: responseLanguage};
-     exchanges.push({question, reply: result.text});
-     if (exchanges.length > 2) exchanges.shift();
-    } else {
-     history.append(E("p", "Le modèle est indisponible. Voici les faits calculés pour ce point."),
-      E("p", result.facts));
-    }
+   let result;
+   if (localModel && localLanguage === responseLanguage.slice(0, 2)) {
+    const equipment = device ? device.family + " · " + labels[device.status] : "ND";
+    const reply = await localModel.prompt(JSON.stringify({workspace:opts.roleLabel,
+     equipment, question}));
+    result = typeof reply === "string" && reply.trim() ?
+     {llm_status:"generated",text:reply.trim().slice(0, 1800),llm_model:"Gemini Nano sur l’appareil"} : {};
    } else {
-    const result = opts.ask ? await opts.ask(device.id, point, question) : previewAnswer(device, question);
-    if (closed || stamp !== chatEpoch) return;
-    history.append(E("p", result.text), E("small", (result.sources || []).join(" · ")));
-    lastReply = {text: result.text, language: "fr-FR"};
-    if (result.llm_status === "generated")
-     history.append(E("p", result.llm_explanation), E("small", result.llm_model + " · reformulation à vérifier"));
+    result = await opts.chat(device?.id ?? null, point, question, exchanges.slice(-2), responseLanguage.slice(0, 2));
+   }
+   if (closed || stamp !== chatEpoch) return;
+   if (result.llm_status === "generated") {
+    const source = A(E("details", null, "assistant-source"), E("summary", "À propos de la réponse"),
+     E("p", result.llm_model + " · génération à vérifier. Aucune action exécutée."));
+    history.append(E("p", result.text), source);
+    lastReply = {text: result.text, language: responseLanguage};
+    exchanges.push({question, reply: result.text});
+    if (exchanges.length > 2) exchanges.shift();
+   } else {
+    history.append(E("p", "Le moteur de conversation est indisponible sur ce service pour le moment."));
    }
    while (history.childElementCount > 30) history.firstChild.remove();
    history.scrollTop = history.scrollHeight;
   } catch {
-   if (!closed && stamp === chatEpoch) history.append(E("p", "Réponse indisponible. Réessayez ou choisissez une question guidée."));
+   if (!closed && stamp === chatEpoch) history.append(E("p", "Réponse indisponible. Réessayez dans quelques instants."));
   } finally {
    pending = false;
    send.disabled = false;
@@ -459,27 +489,60 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
  const heading = E("h3", "RoboCare AI");
  heading.id = "assistant-title";
  chat.setAttribute("aria-labelledby", heading.id);
- const header = A(E("div", null, "assistant-header"), heading,
-  E("span", opts.chat ? "Conversation avec le modèle local · simulation" :
-   "Mode guidé · aucun modèle connecté", "assistant-mode"));
+ const header = A(E("div", null, "assistant-header"), heading, modelMode);
  const reset = B("Effacer la conversation", resetConversation);
  reset.className = "assistant-reset";
  history.append(welcome());
- chat.append(header, B("Fermer", () => toggle(false)), scope, history, tools, composer, voiceControls, voiceNotice, busyNote, reset);
+ chat.append(header, B("Fermer", () => toggle(false)), scope, history, composer, voiceControls, enableLocal, voiceNotice, busyNote, reset);
 
+ document.body.append(chat, chatToggle);
+ return {
+  open() { toggle(true); },
+  setEquipment(device) {
+   current = device;
+   scope.textContent = device ? device.family + " · " + device.id + " · rejeu" : "Assistance à votre espace de travail";
+  },
+  dispose() {
+   closed = true;
+   chatEpoch++;
+   stopSpeech();
+   clearLocal();
+   chat.remove();
+   chatToggle.remove();
+  }
+ };
+};
+
+window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
+ let seq=0,selected=opts.deviceId||"",timer=null,busy=false,closed=false,epoch=0;
+ const picker=E("select");picker.id="equipment-monitor-select";picker.setAttribute("aria-label","Machine à surveiller");
+ const stage=E("div"),mediaRoot=E("div"),status=E("p","Gris — aucun flux consulté","muted");status.id="equipment-monitor-status";status.setAttribute("role","status");
+ stage.id="equipment-flow";mediaRoot.id="equipment-media";
+ const time = E("p", "Temps et latence : ND");
+ time.id = "equipment-monitor-time";
+ const next = B("Point suivant", tick);
+ function tick() {
+  if (!root.isConnected) { dispose(); return; }
+  if (busy || document.visibilityState === "hidden") return;
+  seq = (seq + 1) % 8;
+  load();
+ }
+ let lastMedia=null,clearMedia=()=>{};
+ const fleetStatus = new Map();
  const trace = E("div", null, "flow-trace");
  const timeline = E("div", null, "flow-timeline");
  const journal = A(E("details", null, "equipment-journal"), E("summary", "Journal technique du rejeu"), timeline);
  const audioScope = E("div", null, "equipment-audio");
  audioScope.hidden = true;
  const flowGrid = A(E("div", null, "equipment-console"), mediaRoot, stage, audioScope);
- const sourceNote = E("p", "Rejeu de huit points · télémétrie hospitalière non raccordée", "muted");
- const toolbar = A(E("div", null, "replay-controls"), picker, play, next, refresh);
+ const sourceNote = E("p", "Rejeu automatique · télémétrie hospitalière non raccordée", "muted");
+ const toolbar = A(E("div", null, "replay-controls"), picker, next);
  const health = A(E("div", null, "equipment-health"), status, time);
  const alerts = replayAlerts();
  const fleet = E("div", null, "equipment-fleet");
+ const fleetSummary = E("div", null, "fleet-summary");
  const fleetCards = new Map();
- const fleetPanel = A(E("details", null, "fleet-panel"), E("summary", "Grille des équipements du périmètre"), fleet);
+ const fleetPanel = A(E("details", null, "fleet-panel"), E("summary", "Grille des équipements du périmètre"), fleetSummary, fleet);
  function updateFleet(devices) {
   for (const [id, card] of fleetCards) {
    if (!devices.some(device => device.id === id)) { card.remove(); fleetCards.delete(id); }
@@ -500,14 +563,11 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
  picker.addEventListener("change", () => { selected = picker.value; load(); });
  root.replaceChildren(A(E("div", null, "equipment-page-heading"),
   E("h2", "Supervision des équipements"), sourceNote), toolbar, health, fleetPanel, flowGrid, alerts.view, journal);
- if (opts.ask || opts.assistant) document.body.append(chat, chatToggle);
  load();
+ if (!opts.static) timer = setInterval(tick, 3000);
  return dispose;
 
  function dispose() {
-  stopSpeech();
-  chat.remove();
-  chatToggle.remove();
   closed = true;
   epoch++;
   if (timer) clearInterval(timer);
@@ -519,13 +579,26 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
 
  function show(snapshot, rtt) {
   updateFleet(snapshot.devices);
+  fleetSummary.replaceChildren(...Object.entries({red:"Critiques",orange:"En vigilance",gray:"Sans données",green:"Normaux"})
+   .map(([state,label]) => E("span", label + " · " + (snapshot.counts[state] ?? 0))));
+  const changes = [];
+  for (const device of snapshot.devices) {
+   const last = device.events.at(-1);
+   const previous = fleetStatus.get(device.id);
+   if (previous && last.sequence > previous.sequence && device.status !== previous.status)
+    changes.push({device, last});
+   fleetStatus.set(device.id, {sequence:last.sequence, status:device.status});
+  }
+  const priority = {red:0, orange:1, gray:2, green:3};
+  changes.sort((a,b) => priority[a.device.status] - priority[b.device.status]);
+  if (changes.length) alerts.notify(changes[0].device, changes[0].last, true);
   if (!snapshot.devices.length) {
    stage.replaceChildren(E("p", "Aucun équipement dans ce périmètre."));
    clearMedia();
    mediaRoot.replaceChildren();
    audioScope.hidden = true;
    timeline.replaceChildren();
-   current = null;
+   opts.onDevice?.(null);
    lastMedia = null;
    return;
   }
@@ -540,16 +613,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
   picker.value = selected;
   const device = snapshot.devices.find(item => item.id === selected);
   const last = device.events[device.events.length - 1];
-  if (!current || current.id !== device.id) {
-   resetConversation();
-   alerts.reset();
-  } else {
-   const previous = current.events.at(-1);
-   if (last.sequence > previous.sequence && current.status !== device.status)
-    alerts.notify(device, last, !root.closest("[hidden], .page-inactive"));
-  }
-  current = device;
-  scope.textContent = device.family + " · " + device.id + " · point " + (last.sequence + 1) + " / 8";
+  opts.onDevice?.(device);
   status.textContent = labels[device.status] + " · " + device.family;
   status.dataset.health = device.status;
   const transport = opts.static ? "temps de calcul local" : "aller-retour HTTP mesuré";
@@ -605,11 +669,10 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
   } catch {
    if (!closed) {
     clearMedia();
-    current = null;
-    resetConversation();
-    scope.textContent = "Flux indisponible.";
+    opts.onDevice?.(null);
     alerts.reset();
     updateFleet([]);
+    fleetSummary.replaceChildren();
     status.textContent = "Gris — flux inaccessible";
     status.dataset.health = "gray";
     time.textContent = "Latence et fraîcheur : ND";
@@ -618,9 +681,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
     audioScope.hidden = true;
     timeline.replaceChildren();
     lastMedia = null;
-    if (timer) clearInterval(timer);
-    timer = null;
-    play.textContent = "Démarrer le rejeu";
+    fleetStatus.clear();
    }
   } finally { busy = false; }
  }

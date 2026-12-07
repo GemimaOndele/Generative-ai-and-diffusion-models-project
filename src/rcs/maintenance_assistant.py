@@ -1,7 +1,7 @@
 """Bounded, read-only maintenance assistant for the synthetic replay.
 No generative model, clinical recommendation, real forecast or equipment command.
 """
-from .equipment_monitor import TECHNICAL, replay
+from .equipment_monitor import TECHNICAL, replay, visible
 
 QUESTIONS = (
     "Quel est l'état du flux ?",
@@ -11,8 +11,9 @@ QUESTIONS = (
 )
 
 
-def answer(principal, equipment_id, step, question):
-    if principal.role not in TECHNICAL or not principal.active or principal.organisation != "DEMO" or "RAD" not in principal.services:
+def answer(principal, equipment_id, step, question, *, equipment_reader=False):
+    permitted_role = bool(visible(principal)) if equipment_reader else principal.role in TECHNICAL
+    if not permitted_role or not principal.active or principal.organisation != "DEMO" or "RAD" not in principal.services:
         raise PermissionError("operation denied")
     if not isinstance(equipment_id, str) or type(step) is not int or not 0 <= step < 8 or not isinstance(question, str) or not 1 <= len(question) <= 180:
         raise ValueError("invalid request")

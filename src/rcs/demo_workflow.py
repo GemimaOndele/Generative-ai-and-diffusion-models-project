@@ -59,6 +59,15 @@ def may_view_ticket_photo(principal, resource, author):
     return principal.role in {Role.TECHNICIAN, Role.MANAGER} and resource.kind in {"incident", "intervention"}
 
 
+def validate_quote_amount(action, amount):
+    if amount is not None and (action != "submit" or type(amount) is not int or not 1 <= amount <= 100_000_000):
+        raise ValueError("invalid quote amount")
+
+
+def may_view_quote(principal, resource):
+    return principal.role in {Role.FINANCE, Role.PROCUREMENT, Role.SUPPLIER} and allowed(principal, "view", resource)
+
+
 class DemoWorkflow:
     """Isolated in-memory synthetic data. Not persistent and not a clinical workflow."""
     def __init__(self):
@@ -70,6 +79,7 @@ class DemoWorkflow:
         self._events = []
         self._photos = {}
         self._observations = {}
+        self._quotes = {}
 
     def create_ticket(self, principal, photo=None, observation=None):
         with self._lock:
@@ -98,7 +108,8 @@ class DemoWorkflow:
                 raise PermissionError("operation denied")
             return entry[1]
 
-    def advance(self, principal: Principal, resource_id: str, action: str):
+    def advance(self, principal: Principal, resource_id: str, action: str, quote_cents=None):
+        validate_quote_amount(action, quote_cents)
         with self._lock:
             resource = self._resources.get(resource_id)
             if resource is None or not allowed(principal, action, resource):
@@ -111,6 +122,8 @@ class DemoWorkflow:
             event = Event(str(uuid4()), resource_id, principal.role.value, action,
                           resource.state, state, datetime.now(timezone.utc).isoformat())
             self._resources[resource_id] = updated
+            if quote_cents is not None:
+                self._quotes[resource_id] = quote_cents
             self._events.append(event)
             return event
 
@@ -133,7 +146,9 @@ class DemoWorkflow:
                                  **({"has_photo": True} if resource.resource_id in self._photos and
                                     may_view_ticket_photo(principal, resource, self._photos[resource.resource_id][0]) else {}),
                                  **({"has_observation": True} if resource.resource_id in self._observations and
-                                    may_view_ticket_photo(principal, resource, self._observations[resource.resource_id][0]) else {})})
+                                    may_view_ticket_photo(principal, resource, self._observations[resource.resource_id][0]) else {}),
+                                 **({"quote_cents": self._quotes[resource.resource_id]} if resource.resource_id in self._quotes and
+                                    may_view_quote(principal, resource) else {})})
             return rows
 
     def event_count(self):

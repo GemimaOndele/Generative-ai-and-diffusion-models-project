@@ -11,7 +11,7 @@ import json
 from uuid import uuid4
 
 from .access_policy import Principal, Resource, allowed
-from .demo_workflow import EDGES, Event, new_ticket, may_view_ticket_photo
+from .demo_workflow import EDGES, Event, new_ticket, may_view_ticket_photo, validate_quote_amount, may_view_quote
 
 
 SCHEMA_VERSION = "rcs-synthetic-workflow-v1"
@@ -77,6 +77,10 @@ class SQLiteDemoWorkflow:
                 resource_id TEXT PRIMARY KEY REFERENCES demo_resource(resource_id),
                 author TEXT NOT NULL, payload TEXT NOT NULL
             )""")
+            db.execute("""CREATE TABLE IF NOT EXISTS demo_quote_amount (
+                resource_id TEXT PRIMARY KEY REFERENCES demo_resource(resource_id),
+                euros_cents INTEGER NOT NULL CHECK(euros_cents BETWEEN 1 AND 100000000)
+            )""")
             db.commit()
         self.path.chmod(0o600)
 
@@ -139,7 +143,8 @@ class SQLiteDemoWorkflow:
                 raise PermissionError("operation denied")
             return row["png"]
 
-    def advance(self, principal: Principal, resource_id: str, action: str):
+    def advance(self, principal: Principal, resource_id: str, action: str, quote_cents=None):
+        validate_quote_amount(action, quote_cents)
         with self._connection() as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute("SELECT * FROM demo_resource WHERE resource_id=?", (resource_id,)).fetchone()
@@ -154,6 +159,8 @@ class SQLiteDemoWorkflow:
                           resource.state, state, datetime.now(timezone.utc).isoformat())
             db.execute("UPDATE demo_resource SET kind=?,state=? WHERE resource_id=?",
                        (kind, state, resource_id))
+            if quote_cents is not None:
+                db.execute("INSERT INTO demo_quote_amount VALUES (?,?)", (resource_id, quote_cents))
             db.execute("INSERT INTO demo_event VALUES (?,?,?,?,?,?,?)",
                        (event.trace_id, event.resource_id, event.role, event.action,
                         event.before, event.after, event.timestamp_utc))
@@ -166,6 +173,7 @@ class SQLiteDemoWorkflow:
                          db.execute("SELECT * FROM demo_resource ORDER BY resource_id")]
             authors = dict(db.execute("SELECT resource_id, author FROM demo_ticket_photo"))
             observations = dict(db.execute("SELECT resource_id, author FROM demo_ticket_observation"))
+            quotes = dict(db.execute("SELECT resource_id, euros_cents FROM demo_quote_amount"))
         result = []
         for resource in resources:
             actions = sorted(action for kind, action, state in EDGES
@@ -177,7 +185,9 @@ class SQLiteDemoWorkflow:
                                **({"has_photo": True} if resource.resource_id in authors and
                                   may_view_ticket_photo(principal, resource, authors[resource.resource_id]) else {}),
                                **({"has_observation": True} if resource.resource_id in observations and
-                                  may_view_ticket_photo(principal, resource, observations[resource.resource_id]) else {})})
+                                  may_view_ticket_photo(principal, resource, observations[resource.resource_id]) else {}),
+                               **({"quote_cents": quotes[resource.resource_id]} if resource.resource_id in quotes and
+                                  may_view_quote(principal, resource) else {})})
         return result
 
     def event_count(self):
