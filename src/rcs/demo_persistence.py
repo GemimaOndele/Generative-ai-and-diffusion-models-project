@@ -208,7 +208,6 @@ class SQLiteDemoWorkflow:
             if actions or allowed(principal, "view", resource):
                 result.append({"resource_id": resource.resource_id, "kind": resource.kind,
                                "state": resource.state, "actions": actions,
-                               "discussion": discussion_channel(principal, resource),
                                **({"has_photo": True} if resource.resource_id in authors and
                                   may_view_ticket_photo(principal, resource, authors[resource.resource_id]) else {}),
                                **({"has_observation": True} if resource.resource_id in observations and

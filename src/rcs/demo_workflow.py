@@ -179,7 +179,6 @@ class DemoWorkflow:
                 if actions or allowed(principal, "view", resource):
                     rows.append({"resource_id": resource.resource_id, "kind": resource.kind,
                                  "state": resource.state, "actions": actions,
-                                 "discussion": discussion_channel(principal, resource),
                                  **({"has_photo": True} if resource.resource_id in self._photos and
                                     may_view_ticket_photo(principal, resource, self._photos[resource.resource_id][0]) else {}),
                                  **({"has_observation": True} if resource.resource_id in self._observations and

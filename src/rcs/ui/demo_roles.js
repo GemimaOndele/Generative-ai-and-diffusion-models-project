@@ -245,9 +245,13 @@ el("new-ticket").addEventListener("click", async () => {
   }
 });
 let discussionEpoch=0;
+function showDiscussionFor(task){
+  if(["finance","procurement","supplier"].includes(currentRole))return ["replacement","quote","purchase"].includes(task.kind);
+  return Boolean(currentRole)&&currentRole!=="it_admin";
+}
 function updateDiscussions(tasks){
   const picker=el("discussion-dossier"),current=picker.value;
-  const available=tasks.filter(task=>task.discussion);
+  const available=tasks.filter(showDiscussionFor);
   picker.replaceChildren(...available.map(task=>{
     const option=document.createElement("option");option.value=task.resource_id;
     option.textContent=(stateLabels[task.state]||task.state)+" · "+task.resource_id;
@@ -304,7 +308,7 @@ async function refresh(g){
     const title=document.createElement("h3");title.textContent=kinds[task.kind]||"Dossier";
     const reference=document.createElement("small");reference.textContent="Réf. "+task.resource_id;card.append(title,reference);
     const state=document.createElement("p");state.textContent=(stateLabels[task.state]||task.state);card.append(state);
-    if(task.discussion){
+    if(showDiscussionFor(task)){
       const messages=document.createElement("button");messages.type="button";messages.className="secondary";
       messages.textContent="Messages du dossier";
       messages.addEventListener("click",()=>{
