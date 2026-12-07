@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import tarfile
 from threading import Lock, Thread
@@ -110,10 +111,17 @@ class HostedAssistant:
                           {"Content-Type": "application/json"})
         with self._opener.open(request, timeout=55) as response:
             payload = json.loads(response.read(16385))
-        answer = payload["choices"][0]["message"]["content"]
+        choice = payload["choices"][0]
+        answer = choice["message"]["content"]
         if not isinstance(answer, str) or not answer.strip() or payload["usage"]["completion_tokens"] < 1:
             raise ValueError("empty generation")
-        return answer.strip()[:720]
+        answer = answer.strip()[:720]
+        if choice.get("finish_reason") == "length" and answer[-1] not in ".!?":
+            sentences = re.split(r"(?<=[.!?])\s+", answer)
+            if len(sentences) > 1:
+                return " ".join(sentences[:-1])
+            return answer.rstrip(",;:«") + "…"
+        return answer
 
     def readiness(self):
         if self.state == "ready" and self.process.poll() is not None:
