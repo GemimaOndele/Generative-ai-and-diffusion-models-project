@@ -260,6 +260,10 @@ def run():
                     page.locator("#nav-monitor").click()
                     page.locator("#monitor").click()
                     expect(page.locator("#metrics")).to_contain_text("P95 API")
+                    expect(page.locator("#metrics .telemetry-charts figure")).to_have_count(4)
+                    expect(page.locator("#metrics .telemetry-charts")).to_contain_text("Distribution des latences")
+                    expect(page.locator("#metrics .telemetry-charts figure > svg")).to_have_count(4)
+                    expect(page.locator("#metrics .telemetry-charts polyline")).to_be_visible()
                     shot("05_monitoring")
                     moved=store.path.with_suffix(".offline")
                     store.path.rename(moved)
@@ -278,6 +282,7 @@ def run():
                     shot("07_reprise")
                     page.locator("#logout").click()
                     expect(page.locator("#traces")).to_be_empty()
+                    expect(page.locator("#metrics .telemetry-charts")).to_have_count(0)
                     expect(page.locator("#monitor")).to_be_disabled()
                     assert not errors, "browser errors"
                     assert store.event_count()==8

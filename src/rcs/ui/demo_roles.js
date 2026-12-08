@@ -6,6 +6,7 @@ let assistant=null;
 let currentRole=null;
 let focusedEquipment=null;
 let audioUrls=[];
+let metricsRequest=0;
 function clearAudio(){for(const url of audioUrls)URL.revokeObjectURL(url);audioUrls=[];el("audio-list").replaceChildren();}
 const el = id => document.getElementById(id);
 const roleNames = {clinical_staff:"Médecin",operator:"Manipulateur",midwife:"Sage-femme",biomedical_technician:"Technicien biomédical",biomedical_manager:"Responsable biomédical",finance:"Finance",procurement:"Achats",supplier:"Fournisseur",it_admin:"Administrateur IT"};
@@ -30,6 +31,7 @@ assistant?.setEquipment(id==="equipment-monitor"?focusedEquipment:null);
 for(const page of el("workspace").querySelectorAll(".workspace-content > section, .workspace-content > #data-panel"))page.classList.toggle("page-inactive",page.id!==id);
 el("session-panel").classList.remove("page-inactive");
 if(id==="messages-panel")loadDiscussion();
+if(id==="monitor-panel")showMetrics(generation);
 window.scrollTo({top:0,behavior:"instant"});}
 el("workspace").querySelector("nav").addEventListener("click",e=>{const a=e.target.closest("a");if(!a)return;e.preventDefault();navigateWorkspace(a.getAttribute("href").slice(1));});
 document.querySelector(".header-help").addEventListener("click",()=>{el("help-center").open=true;});
@@ -61,6 +63,13 @@ function dashboardChart(title, values, type, note, format=String) {
     if (label != null) node.textContent = label;
     svg.append(node);
   };
+  values = values.filter(([, value]) => typeof value === "number" && Number.isFinite(value) && value >= 0);
+  if (!values.length) {
+    const empty = document.createElement("p");
+    empty.textContent = "ND — aucune observation disponible.";
+    figure.append(heading, caption, empty);
+    return figure;
+  }
   const total = values.reduce((sum, [, value]) => sum + value, 0);
   const colorAt = index => chartColors[index % chartColors.length];
   if (type === "ring") {
@@ -75,6 +84,19 @@ function dashboardChart(title, values, type, note, format=String) {
       offset += segment;
     });
     shape("text", {x:120, y:84, "text-anchor":"middle", "font-size":28, fill:"currentColor"}, total);
+  } else if (type === "line") {
+    const scale = Math.max(1, ...values.map(([, value]) => value));
+    const x = i => 24 + i * 270 / Math.max(1, values.length - 1);
+    const y = v => 124 - v / scale * 100;
+    for (const fraction of [0, .5, 1]) {
+      const level = y(scale*fraction);
+      shape("line",{x1:24,x2:300,y1:level,y2:level,stroke:"#344754"});
+      shape("text",{x:22,y:level-3,"font-size":9,fill:"currentColor"},format(scale*fraction));
+    }
+    if(values.length>1)shape("polyline",{points:values.map(([,v],i)=>`${x(i)},${y(v)}`).join(" "),fill:"none",stroke:colorAt(0),"stroke-width":2.5,"stroke-linejoin":"round"});
+    values.forEach(([,v],i)=>shape("circle",{cx:x(i),cy:y(v),r:3,fill:colorAt(0)}));
+    shape("text",{x:24,y:146,"font-size":10,fill:"currentColor"},"1");
+    if(values.length>1)shape("text",{x:294,y:146,"text-anchor":"end","font-size":10,fill:"currentColor"},String(values.length));
   } else {
     const scale = Math.max(1, ...values.map(([, value]) => value));
     const step = 284 / Math.max(1, values.length);
@@ -100,7 +122,11 @@ function dashboardChart(title, values, type, note, format=String) {
     item.append(dot, document.createTextNode(label), value);
     legend.append(item);
   });
-  figure.append(heading, caption, svg, legend);
+  if(type === "line") {
+    const details=document.createElement("details"), summary=document.createElement("summary");
+    summary.textContent="Valeurs observées ("+values.length+")";
+    details.append(summary,legend);figure.append(heading,caption,svg,details);
+  } else figure.append(heading, caption, svg, legend);
   return figure;
 }
 function stateSeries(counts) {
@@ -120,6 +146,13 @@ function renderDistribution(dash, role) {
   } else {
     panel.append(dashboardChart("Charge de travail par état", entries, "bars", "Nombre de dossiers dans votre périmètre"));
   }
+  if (role === "it_admin" && Array.isArray(dash.transversal?.roles)) {
+    panel.append(dashboardChart("Dossiers visibles par métier", dash.transversal.roles.map(item => [roleNames[item.role]||item.role, Array.isArray(item.tasks)?item.tasks.length:null]), "bars", "Périmètres pouvant se recouper · ne pas additionner"));
+  }
+  const receipts=dash.team_alert_latency;
+  if (["it_admin","biomedical_manager"].includes(role) && receipts?.scope==="operator_supplied_receipts" && Number.isSafeInteger(receipts.events) && receipts.events>=0 && Number.isSafeInteger(receipts.received) && receipts.received>=0 && receipts.received<=receipts.events) {
+    panel.append(dashboardChart("Réception des alertes", [["Reçues",receipts.received],["Sans réception",receipts.events-receipts.received]], "ring", "Export autorisé · couverture, pas disponibilité du parc"));
+  }
   if (Object.keys(dash.purchase_amounts || {}).length) {
     panel.append(dashboardChart("Montants de devis suivis", stateSeries(dash.purchase_amounts), "bars",
       "Montants saisis dans les dossiers · hors paiements", cents=>euro.format(cents/100)));
@@ -127,7 +160,7 @@ function renderDistribution(dash, role) {
 }
 function showDashboard(dash,role){el("role-dashboard-title").textContent=roleDashboardTitles[role]||"Mon tableau de bord";el("role-kpis").replaceChildren(dashboardCard(dash.transversal?"Dossiers transverses":"Dossiers visibles",dash.transversal?Object.values(dash.transversal.ticket_states).reduce((sum,n)=>sum+n,0):dash.tasks_visible,"Périmètre du compte"),dashboardCard("Actions autorisées",dash.actions_available,"Droits serveur"));if(dash.transversal)el("role-kpis").append(dashboardCard("Métiers supervisés",dash.transversal.roles.length,"Consultation transverse"),dashboardCard("Événements métier",dash.transversal.workflow_events,"Journal serveur"));
  if (dash.equipment_count) el("role-kpis").append(dashboardCard("Parc visible",dash.equipment_count,"Équipements du périmètre"));
- const pendingIndicators={it_admin:["Disponibilité du parc","Budget mensuel","Coût par succès","Énergie locale (kWh)"],biomedical_manager:["Disponibilité du parc","MTTR","MTBF","Coût de maintenance"],biomedical_technician:["MTTR","MTBF","Temps d’inférence","Dérive du modèle"],clinical_staff:["Disponibilité clinique"],operator:["Disponibilité des équipements","Temps de prise en charge"],midwife:["Disponibilité maternité"],finance:["Budget mensuel (€)","Dépenses (€)","Prévision (€)","Écart budgétaire (€)"],procurement:["Commandes réelles","Délai de livraison","Coût de remplacement (€)"],supplier:["Commandes attribuées","Délai de livraison"]};
+ const pendingIndicators={it_admin:["Disponibilité du parc","Budget mensuel","Coût complet / PASS humain (€)","Énergie locale (kWh)","Empreinte carbone (kg CO₂e)","Latence d’inférence p95 (s)","Succès métier (PASS humains)","Couverture instrumentée"],biomedical_manager:["Disponibilité du parc","MTTR","MTBF","Coût de maintenance"],biomedical_technician:["MTTR","MTBF","Temps d’inférence","Dérive du modèle"],clinical_staff:["Disponibilité clinique"],operator:["Disponibilité des équipements","Temps de prise en charge"],midwife:["Disponibilité maternité"],finance:["Budget mensuel (€)","Dépenses (€)","Prévision (€)","Écart budgétaire (€)"],procurement:["Commandes réelles","Délai de livraison","Coût de remplacement (€)"],supplier:["Commandes attribuées","Délai de livraison"]};
  const receipts=dash.team_alert_latency;
  el("role-kpis").prepend(dashboardCard("Latence machine → réception par l’équipe",
    receipts?.p95_ms==null?"ND":receipts.p95_ms.toLocaleString("fr-FR")+" ms",
@@ -477,17 +510,34 @@ el("quality").addEventListener("click",async()=>{
 });
 
 async function showMetrics(g){
+  if(g!==generation||!token||!["it_admin","biomedical_manager"].includes(currentRole))return;
+  const ticket=++metricsRequest;
   try{
     const r=await request("/api/monitoring");
-    if(g!==generation)return;
+    if(g!==generation||ticket!==metricsRequest)return;
     const root=el("metrics");root.replaceChildren();const boundary=document.createElement("p");boundary.textContent="Mesures serveur · fenêtre de "+r.n+" requêtes, maximum "+r.window_max_requests+" · remise à zéro au redémarrage. Disponibilité sur une période : ND.";root.append(boundary);
     for(const [label,value] of [["Requêtes observées",r.n],["P50 API (ms)",r.p50_ms],["P95 API (ms)",r.p95_ms],["P99 API (ms)",r.p99_ms],["Erreurs serveur",r.server_errors],["Alerte readiness",r.readiness_alert_active?"ACTIVE":"Aucune"]]){
       const p=document.createElement("p");p.textContent=label+" : "+(value===null?"ND":value);root.append(p);
     }
+    const charts=document.createElement("div");charts.className="dash-distribution telemetry-charts";
+    const ms=value=>new Intl.NumberFormat("fr-FR",{maximumFractionDigits:3}).format(value)+" ms";
+    const recent=Array.isArray(r.recent_requests)?r.recent_requests.slice(-20):[];
+    const valid=recent.filter(row=>typeof row.duration_ms==="number"&&Number.isFinite(row.duration_ms)&&row.duration_ms>=0);
+    charts.append(
+      dashboardChart("Latences HTTP p50 / p95 / p99",[["P50",r.p50_ms],["P95",r.p95_ms],["P99",r.p99_ms]],"bars","Fenêtre serveur · API métier, hors inférence",ms),
+      dashboardChart("Latence des dernières requêtes",valid.map((row,i)=>["Requête "+(i+1),row.duration_ms]),"line","Jusqu’à 20 mesures HTTP observées, ordre de réception",ms),
+      dashboardChart("Répartition des statuts HTTP",Object.entries(r.statuses||{}),"ring","Codes de réponse · ne mesure pas la qualité métier")
+    );
+    const buckets=[["< 10 ms",0],["10–49,999 ms",0],["50–99,999 ms",0],["≥ 100 ms",0]];
+    valid.forEach(row=>buckets[row.duration_ms<10?0:row.duration_ms<50?1:row.duration_ms<100?2:3][1]++);
+    charts.append(dashboardChart("Distribution des latences",valid.length?buckets:[],"bars","Histogramme des dernières requêtes observées"));
+    root.append(charts);
     el("traces").textContent=JSON.stringify({alerts:r.alerts,recent_requests:r.recent_requests},null,2);
-  }catch(e){if(g===generation)el("metrics").textContent=e.message;}
+  }catch(e){if(g===generation&&ticket===metricsRequest){el("metrics").textContent=e.message;el("traces").textContent="";}}
 }
 el("monitor").addEventListener("click",()=>showMetrics(generation));
+// Read-only polling, scoped to the visible authorized page; stops on logout or navigation.
+setInterval(()=>{if(token&&document.visibilityState==="visible"&&navTrail[navPosition]==="monitor-panel"&&!el("monitor").disabled)showMetrics(generation);},15000);
 el("probe").addEventListener("click",async()=>{
   const g=generation;
   try{await request("/readyz");}catch(e){/* failure is recorded server-side */}

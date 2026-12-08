@@ -318,3 +318,10 @@ button.fleet-device[data-health="gray"], .replay-alert-latest[data-health="gray"
  .signed-in .assistant-launcher { bottom:4.15rem; }
  .signed-in .maintenance-chat { bottom:4.15rem; }
 }
+
+/* TP09: graphical telemetry reads the existing authorized API only. */
+#metrics > .telemetry-charts { grid-column:1/-1; min-width:0; margin:0; }
+#metrics .operation-chart > p { padding:0; background:transparent; border:0; font-weight:400; font-size:.8rem; }
+#metrics .operation-chart details { margin-top:.4rem; }
+.fleet-overview { margin:.75rem 0; }
+.fleet-overview .operation-chart { max-width:42rem; }

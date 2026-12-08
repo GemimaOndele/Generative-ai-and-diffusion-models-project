@@ -11,6 +11,27 @@ function graph(events){
  for(const v of [0,25,50,75,100]){const y=152-v*1.35;draw("line",{x1:40,y1:y,x2:610,y2:y,stroke:"currentColor",opacity:".17"});draw("text",{x:30,y:y+4,"text-anchor":"end","font-size":14,fill:"currentColor"},String(v))}
  let prev=null;events.forEach((e,i)=>{const x=40+i*570/7;draw("text",{x,y:169,"text-anchor":"middle","font-size":14,fill:"currentColor"},String(e.sequence+1));if(e.value==null){prev=null;return}const y=152-e.value*1.35;if(prev)draw("line",{x1:prev[0],y1:prev[1],x2:x,y2:y,stroke:"#66ada4","stroke-width":3});draw("circle",{cx:x,cy:y,r:4,fill:"#66ada4"});prev=[x,y]});return s;
 }
+function fleetDistribution(devices){
+ const figure=E("figure",null,"operation-chart fleet-distribution");
+ const caption=E("figcaption","État du parc — rejeu");
+ const note=E("p","Équipements visibles au dernier point simulé · aucune disponibilité réelle mesurée.");
+ const states=[["green","Normal","#65b99c"],["orange","Vigilance","#e9b86a"],["red","Critique","#d6868b"],["gray","Sans données","#8b9aaa"]];
+ figure.append(caption,note);
+ if(!devices.length){figure.append(E("p","ND — aucun équipement visible."));return figure;}
+ const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 320 155");svg.setAttribute("aria-hidden","true");
+ const draw=(tag,attrs,text)=>{const n=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,v));if(text!=null)n.textContent=text;svg.append(n);};
+ const legend=E("ul",null,"chart-legend");
+ states.forEach(([state,label,color],i)=>{
+  const count=devices.filter(d=>d.status===state).length,y=12+i*36;
+  draw("rect",{x:112,y,width:186,height:20,rx:4,fill:"#344754"});
+  if(count)draw("rect",{x:112,y,width:186*count/devices.length,height:20,rx:4,fill:color});
+  draw("text",{x:4,y:y+14,"font-size":11,fill:"currentColor"},label);
+  draw("text",{x:309,y:y+14,"font-size":11,"text-anchor":"end",fill:"currentColor"},String(count));
+  const li=E("li"),dot=document.createElementNS(ns,"svg");dot.setAttribute("viewBox","0 0 12 12");dot.setAttribute("aria-hidden","true");
+  const circle=document.createElementNS(ns,"circle");Object.entries({cx:6,cy:6,r:5,fill:color}).forEach(([k,v])=>circle.setAttribute(k,v));dot.append(circle);li.append(dot,document.createTextNode(label),E("strong",String(count)));legend.append(li);
+ });
+ figure.append(svg,legend);return figure;
+}
 function syntheticSound(index){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const ctx=new C();ctx.resume().then(()=>{const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type="sine";osc.frequency.value=180+index*25;gain.gain.setValueAtTime(.055,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.65);osc.connect(gain).connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+.7);osc.onended=()=>ctx.close()}).catch(()=>ctx.close())}
 function replayAlerts() {
  const patterns = {orange: [520, 620], red: [720, 880, 720, 880], gray: [260, 195], green: [350, 470]};
@@ -563,6 +584,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
  const alerts = replayAlerts();
  const fleet = E("div", null, "equipment-fleet");
  const fleetSummary = E("div", null, "fleet-summary");
+ const fleetOverview = E("div",null,"fleet-overview");
  const fleetCards = new Map();
  const fleetPanel = A(E("details", null, "fleet-panel"), E("summary", "Grille des équipements du périmètre"), fleetSummary, fleet);
  function updateFleet(devices) {
@@ -584,7 +606,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
  }
  picker.addEventListener("change", () => { selected = picker.value; load(); });
  root.replaceChildren(A(E("div", null, "equipment-page-heading"),
-  E("h2", "Supervision des équipements"), sourceNote), toolbar, health, fleetPanel, flowGrid, alerts.view, journal);
+  E("h2", "Supervision des équipements"), sourceNote), toolbar, health, fleetOverview, fleetPanel, flowGrid, alerts.view, journal);
  load();
  if (!opts.static) timer = setInterval(tick, 3000);
  return dispose;
@@ -601,6 +623,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
 
  function show(snapshot, rtt) {
   updateFleet(snapshot.devices);
+  fleetOverview.replaceChildren(fleetDistribution(snapshot.devices));
   fleetSummary.replaceChildren(...Object.entries({red:"Critiques",orange:"En vigilance",gray:"Sans données",green:"Normaux"})
    .map(([state,label]) => E("span", label + " · " + (snapshot.counts[state] ?? 0))));
   const changes = [];
@@ -695,6 +718,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
     alerts.reset();
     updateFleet([]);
     fleetSummary.replaceChildren();
+    fleetOverview.replaceChildren(fleetDistribution([]));
     status.textContent = "Gris — flux inaccessible";
     status.dataset.health = "gray";
     time.textContent = "Latence et fraîcheur : ND";
