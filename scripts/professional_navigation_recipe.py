@@ -20,6 +20,15 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
             browser=pw.chromium.launch(executable_path=os.environ.get('RCS_CHROMIUM_PATH') or None)
             page=browser.new_page(viewport={'width':1440,'height':1000});errors=[]
             page.on('pageerror',lambda e: errors.append(str(e)))
+            # Exercise the non-local recognition compatibility path with a synthetic
+            # transcript, without sending microphone data to any external service.
+            page.on('dialog', lambda dialog: dialog.accept())
+            page.add_init_script("""class TestRecognition {
+              start(){setTimeout(()=>{this.onresult?.({results:[[{transcript:'rechercher : scanner'}]]});this.onend?.();},50)}
+              stop(){this.onend?.()} abort(){}
+            }
+            Object.defineProperty(window,'SpeechRecognition',{value:TestRecognition,configurable:true});
+            """)
             print('browser started',flush=True)
             page.goto('http://127.0.0.1:8765/')
             print('login loaded',flush=True)
@@ -88,7 +97,8 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
             page.locator('.assistant-launcher').click();expect(page.locator('#maintenance-assistant')).to_be_visible()
             chat=page.locator('#maintenance-assistant')
             expect(chat.get_by_role('button',name='Utiliser l’IA de cet appareil')).to_have_count(0)
-            chat.get_by_role('textbox',name='Message à RoboCare AI').fill('rechercher : scanner')
+            chat.get_by_role('button',name='Dicter',exact=True).click()
+            expect(chat.get_by_role('textbox',name='Message à RoboCare AI')).to_have_value('rechercher : scanner')
             chat.get_by_role('button',name='Envoyer',exact=True).click()
             expect(chat.locator('.assistant-results')).to_contain_text('Recherche interne')
             page.locator('#logout').click();expect(page.locator('#workspace')).to_be_hidden();expect(page.locator('.assistant-launcher')).to_have_count(0)
