@@ -39,6 +39,16 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
             expect(page.locator('html')).to_have_attribute('data-theme','light')
             page.locator('#username').fill('admin');page.locator('#password').fill(DEMO_PASSWORD);page.locator('#password-login').click()
             print('login submitted',flush=True)
+            expect(page.locator('#profile-menu')).to_be_visible()
+            page.locator('#profile-menu > summary').click()
+            expect(page.locator('#profile-role')).to_have_text('Administrateur IT')
+            page.locator('#profile-avatar-choice').select_option('◆')
+            expect(page.locator('#profile-avatar')).to_have_text('◆')
+            page.locator('#profile-language').select_option('en-US')
+            expect(page.locator('#maintenance-assistant select[aria-label="Langue de RoboCare AI"]')).to_have_value('en-US')
+            page.locator('#profile-language').select_option('fr-FR')
+            page.locator('#profile-avatar-choice').select_option('')
+            page.locator('#profile-menu > summary').click()
             expect(page.locator('#dash-distribution figcaption').first).to_have_text('Répartition des dossiers')
             expect(page.locator('#dash-distribution figure')).to_have_count(6)
             expect(page.locator('#dash-distribution figure[data-chart-type="radar"]')).to_be_visible()
@@ -79,6 +89,10 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
             page.locator('.replay-sound-settings summary').click()
             sound = page.get_by_role('button',name='Couper le son',exact=True)
             expect(sound).to_have_attribute('aria-pressed','false')
+            expect(page.locator('.alert-sound-tests button')).to_have_count(4)
+            for state in ['green','orange','red','gray']:
+                expect(page.locator('.alert-sound-tests button[data-health="'+state+'"]')).to_be_visible()
+            expect(page.locator('.replay-alerts').get_by_role('button',name='Acquitter',exact=True)).to_be_visible()
             expect(page.locator('.maintenance-planning article')).to_have_count(5)
 
             expect(page.locator('.replay-alert-latest')).to_contain_text('vigilance simulée', timeout=26000)
@@ -192,7 +206,7 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
             page.screenshot(path=str(out/'stock-mobile.png'),full_page=True)
             assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
             assert not errors,errors
-            (out/'result.json').write_text(json.dumps({'status':'PASS','scope':'synthetic local Chromium','desktop':[1440,1000],'mobile':[390,844],'page_errors':errors,'checks':['single module','back navigation','admin accounts access','floating conversational interface','logout cleanup','finance has chat and purchasing charts, no admin or machine access','no mobile horizontal overflow','mobile photo from clinical role to operator and technician','documentary video with waveform','replay and documentary player remain independent','full-width sequential signal and latency plots; mobile reflow','fleet grid','automatic simulated alert transition with sound opt-in','admin account and session charts','dashboard views and coverage','server-only chat entry and authorized search']},indent=2),encoding='utf-8')
+            (out/'result.json').write_text(json.dumps({'status':'PASS','scope':'synthetic local Chromium','desktop':[1440,1000],'mobile':[390,844],'page_errors':errors,'checks':['single module','back navigation','admin accounts access','floating conversational interface','logout cleanup','finance has chat and purchasing charts, no admin or machine access','no mobile horizontal overflow','mobile photo from clinical role to operator and technician','documentary video with waveform','replay and documentary player remain independent','full-width sequential signal and latency plots; mobile reflow','fleet grid','automatic simulated alert transition, four distinguishable test controls, acknowledgement and local profile preferences','admin account and session charts','dashboard views and coverage','server-only chat entry and authorized search']},indent=2),encoding='utf-8')
             browser.close()
     finally:server.shutdown()
 
