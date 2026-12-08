@@ -34,3 +34,16 @@ Unité : une demande traitée correctement selon cette grille. PASS = tous les c
 Paramètres **proposés** avant gel : même budget de génération 60 tokens par appel, température 0 si supportée, même corpus, format de citation, matériel, délais et règles de budget ; versions/empreintes et droit des modèles à vérifier avec Elias. Les modèles historiques SmolLM2 et Qwen sont des candidats, pas des versions approuvées pour la prochaine campagne. H2 candidate : V2 non inférieure à mono-B sur le score métier, appels B réduits d'au moins 30 %, p95 au plus 1,2 × mono-B, énergie locale estimée au plus celle de mono-B sur même frontière ; chaque critère est séparé et ND si non observable. Aucune compensation d'une fuite de données par un bon score.
 
 Décision requise : Aminata vérifie la grille, Omar les unités/agrégats, Elias les modèles et le protocole, coordination consigne le SHA exact du corpus et la ratification **avant** exécution. Le manifeste reste pending, et le comparateur doit continuer de bloquer. Ne pas créer de gel rétroactif ni réutiliser les anciens scores. RCS-81 peut être relu sur ce dossier complet de préparation, mais clôture uniquement après ratification du workload et références.
+
+## Unités physiques et couverture — précision de revue Omar (08/12/2026)
+
+| Indicateur | Unité / règle d'agrégation |
+|---|---|
+| `latency_s`, `p95_s` | secondes (s) ; p95 au rang le plus proche, N observé et couverture indiqués ; conversion explicite si une source exprime des ms |
+| `variable_cost_eur`, `cost_per_success_eur` | EUR ; coût par PASS = somme des coûts complets alloués à la campagne / nombre de PASS humains ; les cas NM ne sont pas des PASS ; les coûts effectivement encourus pour les échecs restent dans le numérateur ; ND si couverture insuffisante ou zéro PASS |
+| Énergie locale | kWh ; préciser frontière, méthode et statut mesuré/estimé/ND |
+| Émissions | kg CO₂e ; préciser facteur, source et frontière ; pas de déduction des seuls prix API |
+| Tokens | nombres entiers par appel, entrée et sortie séparées ; agrégation par demande incluant appels/retries, ND si non exposés |
+| Succès métier | PASS, FAIL ou NM ; N prévu = 10 par stratégie ; afficher N évalué et couverture, ne pas convertir NM en FAIL ni exclure silencieusement les cas difficiles |
+
+Nomenclature alignée sur `experiments/results/rcs82_tp05_mesures.csv` (#50). Les valeurs historiques ne sont pas transférées au corpus prospectif. Aucune modification du workload, de la grille PASS/FAIL/NM, ni des hypothèses H2 ; aucune ratification ou exécution nouvelle. Omar a rendu un avis favorable sur les unités et agrégats sous réserve de cette précision ; Aminata et Elias doivent encore ratifier les cas et le protocole.
