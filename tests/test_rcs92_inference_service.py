@@ -9,6 +9,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+from pathlib import Path
 from unittest.mock import patch
 
 from tools.rcs92_inference_service import (
@@ -129,6 +130,27 @@ class TestRCS92Service(unittest.TestCase):
         self.assertEqual(response.status, "error")
         self.assertEqual(response.error_type, "IncompleteOrMismatchedLocalGeneration")
         self.assertEqual(request.call_args.args[2]["options"]["num_predict"], 64)
+
+    def test_smoke_probe_runs_http_contract_and_stores_metadata_only(self):
+        from scripts import tp08_smoke
+
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "smoke.json"
+            with patch.object(sys, "argv", [
+                "tp08_smoke", "--base-url", self.base, "--allow-live",
+                "--strategy", "mono_a", "--out", str(output),
+            ]):
+                self.assertEqual(tp08_smoke.main(), 0)
+            evidence_text = output.read_text(encoding="utf-8")
+            evidence = json.loads(evidence_text)
+            self.assertEqual(evidence["decision"], "A_TESTER")
+            self.assertEqual(evidence["inference"]["status"], "PASS")
+            self.assertEqual(evidence["inference"]["model_digest"], "sha256:" + "a" * 64)
+            self.assertFalse(evidence["prompt_stored"])
+            self.assertFalse(evidence["answer_stored"])
+            self.assertNotIn(FakeResult.answer, evidence_text)
+            self.assertNotIn("Pompe à perfusion", evidence_text)
+            self.assertIn("cpu_logical_count", evidence["hardware"])
 
     def test_free_text_payload_is_rejected_before_runtime(self):
         status, _ = self.request(
