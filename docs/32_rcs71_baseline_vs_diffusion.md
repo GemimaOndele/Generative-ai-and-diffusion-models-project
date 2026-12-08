@@ -17,7 +17,7 @@ agrégats : `j1_summary.csv`, configuration : `j1_config.json`, preuve de géné
 | Seeds | 0, 1, 2 (moyenne ± écart-type) ; z-score déterministe | variance d'entraînement |
 | Représentations | `raw` = 5 mesures ; `physics` = + ΔT, puissance, usure×couple | facteur testé séparément (connaissance métier explicite) |
 
-Modèles comparés (mêmes entrées, mêmes critères) :
+Modèles comparés (mêmes entrées, mêmes critères ; graines de scoring communes via `rcs.j1.protocol`) :
 
 - **B0-a** règle z-score : `max |z|` sur les variables numériques.
 - **B0-b** Isolation Forest (200 arbres).
@@ -61,7 +61,7 @@ Rappel par mode de panne (test, au seuil) — extrait :
 statistiques marginales proches du réel (ex. raw : couple 39,6 ± 8,9 N·m généré vs 39,7 ± 9,5 réel ; KS ≤ 0,07 sur les
 5 variables), avec une variance légèrement sous-estimée (rpm : σ 144 vs 167). Contrôle de copie : la distance médiane au
 plus proche voisin du train est 0,31 pour les générés vs 0,28 pour de vrais points held-out, et seulement **0,5 %** des
-générés sont plus proches du train que le 1er centile des vrais held-out (≈ 1 % attendu sans copie) → **aucun signal de copie détecté par ce contrôle exploratoire**, sans preuve générale d'absence de mémorisation.
+générés sont plus proches du train que le 1er centile des vrais held-out. **Indicateur purement descriptif** : les générés sont en moyenne plus éloignés du train que les vrais points (sous-dispersion), et une part inférieure à 1 % est précisément ce que produit un lissage ; la statistique ne distingue donc pas mémorisation et lissage. Aucune conclusion sur la copie n'est tirée ; il faudrait un seuil nul calibré sur des held-outs réels appariés ou un test de doublons.
 
 ## 4. Analyse
 
@@ -92,7 +92,9 @@ générés sont plus proches du train que le 1er centile des vrais held-out (≈
 
 ## 6. Les 10 cas historiques (`experiments/results/j1_cases_results.csv`)
 
-Seuils (quantile 95 % des normaux de validation) : B0a_zscore = 2.322, B0b_isolation_forest = 0.583, G1-A_ddpm_elbo_nt10 = 0.781, G1-B_ddpm_elbo_nt3 = 0.878.
+⚠ **Table historique à régénérer** (revue Elias du 27/11). Elle a été produite avec la graine de scoring 101 pour la validation **et** pour les cas, alors que le protocole à 3 seeds utilise `seed+100` (validation) et `seed+200` (test). Les seuils DDPM ci-dessous (G1-A = 0,781) ne sont donc pas ceux du protocole (G1-A seed 0 = 0,772), et cette table ne doit pas être lue comme « mêmes critères » que la section 2. Le code est corrigé (08/12) : les deux scripts passent par `rcs.j1.protocol.scoring_seeds`. Relancer `python src/run_j1_cases.py` (AI4I requis dans `data/raw/`) remplacera cette table ; statut des valeurs actuelles : **mesuré, protocole antérieur**.
+
+Seuils historiques (quantile 95 % des normaux de validation) : B0a_zscore = 2.322, B0b_isolation_forest = 0.583, G1-A_ddpm_elbo_nt10 = 0.781, G1-B_ddpm_elbo_nt3 = 0.878.
 
 | Cas | Catégorie | B0-a z-score | B0-b IForest | G1-A DDPM 10 pas | G1-B DDPM 3 pas |
 |---|---|---|---|---|---|
@@ -112,7 +114,7 @@ Seuils (quantile 95 % des normaux de validation) : B0a_zscore = 2.322, B0b_isola
 seules les pannes à valeurs extrêmes sont détectées (OSF par tous, PWF par la règle z-score). HDF, TWF et RNF, dont
 chaque mesure reste individuellement dans la plage normale, sont manquées par toutes les méthodes au seuil 5 % FPR.
 **Sur 10 cas, l'écart entre méthodes (7 vs 6/10) n'est pas interprétable** : la comparaison exploratoire plus informative est celle du test
-complet (2 000 observations, 3 seeds) où G1-A double le rappel d'IForest et dépasse le z-score (docs/32_rcs71_baseline_vs_diffusion.md).
+complet (2 000 observations, 3 seeds, section 2). Le rappel à 5 % FPR de G1-A y vaut 0,338 contre 0,098 pour IForest en `raw` (×3,4) et 0,324 contre 0,240 en `physics` (×1,35). Face au z-score, G1-A est devant en `raw` (0,338 contre 0,235) mais derrière en `physics` (0,324 contre 0,515).
 
 Commande : `python src/run_j1_cases.py` → `experiments/j1_diffusion/test_cases.jsonl` (définition des cas, règle de
 sélection déterministe, antériorité non attestée) et `experiments/results/j1_cases_results.csv` (format commun `case_id,strategy,metric,value,unit,
@@ -140,3 +142,12 @@ Le manifeste `experiments/j1_diffusion/case_inventory.json` identifie les 10 cas
 - les variantes G1-A à G1-D et leurs hyperparamètres sont fixés dans `experiments/results/j1_config.json` et identiques pour tous les cas.
 
 **Ce qui reste vrai** : l'**antériorité** du gel (commit de gel avant toute évaluation) ne peut pas être prouvée rétroactivement ; `freeze_commit` reste `null`. Pour une campagne confirmatoire : faire approuver ce fichier de cas en équipe, renseigner `freeze_commit`, puis relancer les commandes ci-dessus après ce commit.
+
+## 9. Suite de la revue d'Elias du 27/11 (08/12/2026)
+
+| Remarque | Correction |
+|---|---|
+| Graine 101 des 10 cas différente du protocole (`seed+100` / `seed+200`) | Scoring extrait dans `src/rcs/j1/protocol.py`, utilisé par les deux scripts ; tests d'égalité des seuils (`tests/test_rcs71_j1.py`). Table §6 signalée « à régénérer ». |
+| `j1_config.json` ne gardait qu'un `DDPMConfig(seed=0)` | Le code écrit `ddpm_per_seed` et `scoring_seeds_per_seed`, et chaque ligne DDPM de `j1_runs.jsonl` porte `ddpm_config` et `scoring_seeds`. Les fichiers versionnés ont été complétés a posteriori, sans relancer (configuration déterministe, métriques inchangées). |
+| Contrôle de copie conclusif | Présenté comme indicateur descriptif (§3, `memorisation_note`). |
+| Formule « ×2 » du rappel G1-A vs IForest et auto-citation | Deux chiffres par représentation (§6), auto-citation supprimée. |

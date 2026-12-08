@@ -98,7 +98,7 @@
         36.65
       ]
     ],
-    "memorisation_note": "part des g\u00e9n\u00e9r\u00e9s plus proches du train que le 1er centile des vrais held-out ; \u22480.01 attendu sans copie, >>0.01 sugg\u00e8re m\u00e9morisation"
+    "memorisation_note": "indicateur DESCRIPTIF : part des générés plus proches du train que le 1er centile des vrais held-out. Il ne distingue pas mémorisation et sous-dispersion (lissage) et ne permet aucune conclusion sur l'absence de copie sans seuil nul calibré ni test de doublons."
   },
   "physics": {
     "n_generated": 2000,
@@ -247,6 +247,6 @@
         7733.31
       ]
     ],
-    "memorisation_note": "part des g\u00e9n\u00e9r\u00e9s plus proches du train que le 1er centile des vrais held-out ; \u22480.01 attendu sans copie, >>0.01 sugg\u00e8re m\u00e9morisation"
+    "memorisation_note": "indicateur DESCRIPTIF : part des générés plus proches du train que le 1er centile des vrais held-out. Il ne distingue pas mémorisation et sous-dispersion (lissage) et ne permet aucune conclusion sur l'absence de copie sans seuil nul calibré ni test de doublons."
   }
 }

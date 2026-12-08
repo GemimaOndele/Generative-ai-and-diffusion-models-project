@@ -94,3 +94,48 @@ def test_reproduction_report_matches_committed_cases():
     case_sha = hashlib.sha256(raw.replace(b"\r\n", b"\n")).hexdigest()  # LF normalisé (Windows/Linux)
     assert rep["case_file_sha256"] == case_sha
     assert rep["max_abs_difference_quality_metrics"] == 0
+
+
+def test_cases_and_protocol_share_scoring_seeds_and_thresholds():
+    """Les 10 cas et le protocole 3 seeds utilisent les mêmes graines de scoring, donc les mêmes seuils."""
+    import importlib.util
+    root = Path(__file__).resolve().parents[1]
+    from rcs.j1 import protocol
+
+    assert protocol.scoring_seeds(0) == (100, 200)
+    for script in ("run_j1_cases.py", "run_j1_diffusion.py"):
+        src = (root / "src" / script).read_text(encoding="utf-8")
+        assert "from rcs.j1.protocol import" in src and "seed=101" not in src, script
+
+    spec = importlib.util.spec_from_file_location("run_j1_cases", root / "src" / "run_j1_cases.py")
+    cases = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cases)
+
+    x = _toy(800)
+    y = np.zeros(len(x), dtype=int)
+    ddpm = TabularDDPM(DDPMConfig(train_steps=200, seed=0)).fit(x)
+    fn_val, _ = cases.case_models(x, ddpm=ddpm)["G1-A_ddpm_elbo_nt10"]
+    thr_cases = threshold_at_fpr(fn_val(x[:200]), y[:200])
+    thr_protocol = protocol.diffusion_threshold(ddpm, x[:200], y[:200], 0, dict(method="elbo", n_t=10, k=4))
+    assert thr_cases == thr_protocol
+
+
+def test_config_records_effective_ddpm_config_per_seed():
+    import json
+    res = Path(__file__).resolve().parents[1] / "experiments" / "results"
+    cfg = json.loads((res / "j1_config.json").read_text(encoding="utf-8"))
+    assert sorted(cfg["ddpm_per_seed"]) == [str(s) for s in cfg["seeds"]]
+    assert all(c["seed"] == int(s) for s, c in cfg["ddpm_per_seed"].items())
+    runs = [json.loads(l) for l in (res / "j1_runs.jsonl").read_text(encoding="utf-8").splitlines()]
+    ddpm_runs = [r for r in runs if r["model"].startswith("G1-")]
+    assert ddpm_runs and all(r["ddpm_config"]["seed"] == r["seed"] for r in ddpm_runs)
+    assert all(r["scoring_seeds"] == {"val": r["seed"] + 100, "test": r["seed"] + 200} for r in ddpm_runs)
+
+
+def test_copy_indicator_is_descriptive_only():
+    import json
+    root = Path(__file__).resolve().parents[1]
+    gen = (root / "experiments" / "results" / "j1_generation.json").read_text(encoding="utf-8")
+    doc = (root / "docs" / "32_rcs71_baseline_vs_diffusion.md").read_text(encoding="utf-8")
+    assert "DESCRIPTIF" in gen and "aucun signal de copie" not in doc
+    assert "double le rappel" not in doc

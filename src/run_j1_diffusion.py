@@ -25,6 +25,7 @@ from rcs.j1.baselines import IForest, ZScoreRule  # noqa: E402
 from rcs.j1.data import AI4I_SHA256, NUMERIC, PHYSICS, load_ai4i, make_splits  # noqa: E402
 from rcs.j1.diffusion import DDPMConfig, TabularDDPM  # noqa: E402
 from rcs.j1.evaluate import evaluate, threshold_at_fpr  # noqa: E402
+from rcs.j1.protocol import diffusion_score, scoring_seeds  # noqa: E402
 
 # G1-A = configuration de référence ; chaque variante change UN seul facteur.
 DIFFUSION_VARIANTS = {
@@ -34,12 +35,6 @@ DIFFUSION_VARIANTS = {
     "G1-C_recon_t0=50": dict(method="recon", t0=50, k=4, nfe=None),     # ablation fonction de score
     "G1-D_recon_t0=50_ddim5": dict(method="recon", t0=50, k=4, nfe=5),  # ablation sampler (vs G1-C)
 }
-
-
-def diffusion_score(ddpm, x, seed, method, **kw):
-    if method == "elbo":
-        return ddpm.score_elbo(x, seed=seed, **kw)
-    return ddpm.score(x, seed=seed, **kw)
 
 
 def nfe_of(kw):
@@ -76,6 +71,11 @@ def main() -> None:
     save(all_runs, gens, seeds, args.quick, out)
 
 
+def ddpm_config(seed: int, quick: bool) -> DDPMConfig:
+    """Configuration DDPM effective d'un seed (écrite dans j1_config.json et dans chaque run DDPM)."""
+    return DDPMConfig(seed=seed, train_steps=600 if quick else 4000)
+
+
 def run_feature_set(df, fs, seeds, quick):
     sp = make_splits(df, fs)
     print(f"=== features={fs} ===")
@@ -108,12 +108,15 @@ def run_feature_set(df, fs, seeds, quick):
         s_test, dt = timed(ifo.score, sp.x_test)
         record(ifo.name, seed, s_val, s_test, fit_s, dt)
 
-        cfg = DDPMConfig(seed=seed, train_steps=600 if quick else 4000)
+        cfg = ddpm_config(seed, quick)
         ddpm, fit_s = timed(TabularDDPM(cfg, sp.n_numeric).fit, sp.x_train_normal)
+        val_seed, test_seed = scoring_seeds(seed)
         for vname, kw in DIFFUSION_VARIANTS.items():
-            s_val = diffusion_score(ddpm, sp.x_val, seed + 100, **kw)
-            s_test, dt = timed(diffusion_score, ddpm, sp.x_test, seed + 200, **kw)
-            record(vname, seed, s_val, s_test, fit_s, dt, {"nfe_per_sample": nfe_of(kw)})
+            s_val = diffusion_score(ddpm, sp.x_val, val_seed, **kw)
+            s_test, dt = timed(diffusion_score, ddpm, sp.x_test, test_seed, **kw)
+            record(vname, seed, s_val, s_test, fit_s, dt,
+                   {"nfe_per_sample": nfe_of(kw), "ddpm_config": dict(cfg.__dict__),
+                    "scoring_seeds": {"val": val_seed, "test": test_seed}})
 
         if seed == seeds[0]:
             gen_report = generation_check(ddpm, sp, seed)
@@ -134,12 +137,19 @@ def save(runs, gen_report, seeds, quick, out):
         "dataset": "AI4I 2020 (UCI, CC BY 4.0)", "sha256": AI4I_SHA256,
         "split": "stratifié 60/20/20, seed 42, entraînement sur normaux du train uniquement",
         "threshold_rule": "quantile 95% des scores normaux de validation (FPR cible 5%)",
-        "seeds": seeds, "ddpm": DDPMConfig(train_steps=600 if quick else 4000).__dict__,
+        "seeds": seeds,
+        "ddpm_per_seed": {str(s): ddpm_config(s, quick).__dict__ for s in seeds},
+        "scoring_seeds_per_seed": {str(s): dict(zip(("val", "test"), scoring_seeds(s))) for s in seeds},
         "feature_sets": {"raw": NUMERIC, "physics": NUMERIC + PHYSICS},
         "variants": DIFFUSION_VARIANTS, "hardware": platform.processor() or platform.machine(),
         "torch": torch.__version__, "python": platform.python_version(), "quick": quick,
     }, indent=2, default=str), encoding="utf-8")
     print(summary[["pr_auc_mean", "pr_auc_std", "recall_at_thr_mean", "f1_at_thr_mean"]])
+
+
+MEMORISATION_NOTE = ("indicateur DESCRIPTIF : part des générés plus proches du train que le 1er centile des vrais "
+                     "held-out. Il ne distingue pas mémorisation et sous-dispersion (lissage) et ne permet aucune "
+                     "conclusion sur l'absence de copie sans seuil nul calibré ni test de doublons.")
 
 
 def generation_check(ddpm: TabularDDPM, sp, seed: int) -> dict:
@@ -169,8 +179,7 @@ def generation_check(ddpm: TabularDDPM, sp, seed: int) -> dict:
     rep["nn_distance_real_holdout_median"] = float(np.median(d_ref))
     rep["share_generated_closer_than_1pct_holdout"] = float((d_gen < np.quantile(d_ref, 0.01)).mean())
     rep["examples_original_units"] = (gen[:5] * sp.std + sp.mean).round(2).tolist()
-    rep["memorisation_note"] = ("part des générés plus proches du train que le 1er centile des vrais held-out ; "
-                                "≈0.01 attendu sans copie, >>0.01 suggère mémorisation")
+    rep["memorisation_note"] = MEMORISATION_NOTE
     return rep
 
 

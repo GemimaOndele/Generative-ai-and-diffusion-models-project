@@ -3,6 +3,7 @@
 Les 10 cas sont tirés du TEST (split figé seed 42) par une règle déterministe ; le gel antérieur aux résultats n'est pas vérifié :
 4 normaux typiques, 1 normal « difficile » proche de la frontière HDF, 1 panne par mode (TWF, HDF, PWF, OSF, RNF).
 Seuils : quantile 95 % des normaux de validation (jamais le test). Représentation : `raw`.
+Graines de scoring : celles du protocole à 3 seeds (`rcs.j1.protocol.scoring_seeds`, seed 0 -> 100 / 200).
 
     python src/run_j1_cases.py
 Sorties : experiments/j1_diffusion/test_cases.jsonl (définition des cas) et experiments/results/j1_cases_results.csv
@@ -25,6 +26,7 @@ from rcs.j1.baselines import IForest, ZScoreRule  # noqa: E402
 from rcs.j1.data import FAILURE_MODES, SPLIT_SEED, load_ai4i  # noqa: E402
 from rcs.j1.diffusion import DDPMConfig, TabularDDPM  # noqa: E402
 from rcs.j1.evaluate import threshold_at_fpr  # noqa: E402
+from rcs.j1.protocol import diffusion_score, scoring_seeds  # noqa: E402
 from sklearn.model_selection import train_test_split  # noqa: E402
 import pandas as pd  # noqa: E402
 from rcs.j1.data import NUMERIC  # noqa: E402
@@ -45,6 +47,24 @@ def frozen_cases(df: pd.DataFrame, i_test: np.ndarray) -> list[dict]:
         r = t[t[m] == 1].iloc[0]
         cases.append({"id": f"J{k:02d}", "category": f"panne_{m}", "udi": int(r["UDI"]), "label": 1, "mode": m})
     return cases
+
+
+CASE_SEED = 0
+CASE_VARIANTS = {"G1-A_ddpm_elbo_nt10": dict(method="elbo", n_t=10, k=4),
+                 "G1-B_ddpm_elbo_nt3": dict(method="elbo", n_t=3, k=4)}
+
+
+def case_models(x_train_normal: np.ndarray, ddpm=None) -> dict:
+    """(score validation, score cas) par modèle ; la diffusion utilise les graines du protocole 3 seeds."""
+    ddpm = ddpm or TabularDDPM(DDPMConfig(seed=CASE_SEED)).fit(x_train_normal)
+    val_seed, test_seed = scoring_seeds(CASE_SEED)
+    zs = ZScoreRule()
+    ifo = IForest(CASE_SEED).fit(x_train_normal)
+    models = {"B0a_zscore": (zs.score, zs.score), "B0b_isolation_forest": (ifo.score, ifo.score)}
+    for name, kw in CASE_VARIANTS.items():
+        models[name] = ((lambda z, kw=kw: diffusion_score(ddpm, z, val_seed, **kw)),
+                        (lambda z, kw=kw: diffusion_score(ddpm, z, test_seed, **kw)))
+    return models
 
 
 def main() -> None:
@@ -70,19 +90,13 @@ def main() -> None:
             f.write(json.dumps(c_full, ensure_ascii=False) + "\n")
     x_cases = np.stack([x[df.index[df["UDI"] == c["udi"]][0]] for c in cases])
 
-    ddpm = TabularDDPM(DDPMConfig(seed=0)).fit(x[i_trn])
-    models = {
-        "B0a_zscore": (lambda z: ZScoreRule().score(z)),
-        "B0b_isolation_forest": IForest(0).fit(x[i_trn]).score,
-        "G1-A_ddpm_elbo_nt10": (lambda z: ddpm.score_elbo(z, n_t=10, k=4, seed=101)),
-        "G1-B_ddpm_elbo_nt3": (lambda z: ddpm.score_elbo(z, n_t=3, k=4, seed=101)),
-    }
     rows, alerts = [], {}
-    note = "AI4I raw, seed 0, seuil = q95 des normaux de validation ; substitut NON médical"
-    for name, fn in models.items():
-        thr = threshold_at_fpr(fn(x[i_val]), y[i_val])
+    models = case_models(x[i_trn])
+    note = "AI4I raw, seed 0, graines de scoring du protocole (val/test), seuil = q95 des normaux de validation ; substitut NON médical"
+    for name, (fn_val, fn_test) in models.items():
+        thr = threshold_at_fpr(fn_val(x[i_val]), y[i_val])
         t0 = time.perf_counter()
-        s = fn(x_cases)
+        s = fn_test(x_cases)
         dt = (time.perf_counter() - t0) * 1000
         for c, sc in zip(cases, s):
             alert = int(sc >= thr)
