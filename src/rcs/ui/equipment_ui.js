@@ -280,13 +280,13 @@ window.mountRoboCareChat=function(opts={}){
   option.value = tag;
   language.append(option);
  }
- language.value = "fr-FR";
+ language.value = "fr-FR";try{if(localStorage.getItem("rcs-ai-language")==="en-US")language.value="en-US";}catch{}
  const voiceNotice = E("p", "", "assistant-mode");
  voiceNotice.setAttribute("role", "status");
  let dictation=null,lastReply=null,speechPlaying=false,live=false,voiceEpoch=0;
  let browserSpeechApproved=false,recording=false,restartTimer=null,turnTimer=null,quietRestarts=0,stopRequested=false,baseText="";
  function permitBrowserSpeech(){if(browserSpeechApproved)return true;browserSpeechApproved=window.confirm("Le service vocal du navigateur peut traiter la voix ou le texte à distance. Ne communiquez aucune donnée patient, personnelle ou confidentielle. Autoriser pour cette session de démonstration ?");return browserSpeechApproved;}
- const rate=E("input");rate.type="range";rate.min=".85";rate.max="1.35";rate.step=".05";rate.value="1.1";rate.setAttribute("aria-label","Vitesse de lecture");
+ const rate=E("input");rate.type="range";rate.min=".85";rate.max="1.35";rate.step=".05";rate.value="1.1";try{const saved=localStorage.getItem("rcs-ai-rate");if(saved!==null&&Number.isFinite(Number(saved)))rate.value=String(Math.min(1.35,Math.max(.85,Number(saved))));}catch{}rate.addEventListener("input",()=>{try{localStorage.setItem("rcs-ai-rate",rate.value);}catch{}});rate.setAttribute("aria-label","Vitesse de lecture");
  const voiceChoice=E("select");voiceChoice.setAttribute("aria-label","Voix de lecture");
  function loadVoices(){const previous=voiceChoice.value;voiceChoice.replaceChildren();const auto=E("option","Voix automatique");auto.value="";voiceChoice.append(auto);for(const v of window.speechSynthesis?.getVoices()||[]){if(!v.lang.toLowerCase().startsWith(language.value.slice(0,2)))continue;const o=E("option",v.name+(v.localService?" · locale":""));o.value=v.voiceURI;voiceChoice.append(o);}if(Array.from(voiceChoice.options).some(o=>o.value===previous))voiceChoice.value=previous;}
  function speechVoice(synth,lang){const candidates=(synth?.getVoices()||[]).filter(v=>v.lang.toLowerCase().startsWith(lang.toLowerCase().slice(0,2)));return candidates.find(v=>v.voiceURI===voiceChoice.value)||candidates.find(v=>v.localService&&/natural|neural|premium|enhanced/i.test(v.name))||candidates.find(v=>v.localService)||candidates.find(v=>/natural|neural|premium|enhanced/i.test(v.name))||candidates[0]||null;}
@@ -347,7 +347,7 @@ window.mountRoboCareChat=function(opts={}){
  const serverLabel = opts.initialState === "starting" ? "Moteur serveur en démarrage" :
   opts.configured ? "Modèle serveur" : "Modèle serveur indisponible";
  const modelMode = E("span", serverLabel, "assistant-mode");
- language.addEventListener("change",()=>{stopSpeech();loadVoices();});
+ language.addEventListener("change",()=>{stopSpeech();loadVoices();try{localStorage.setItem("rcs-ai-language",language.value);}catch{}});
  const exchanges = [];
  let pending = false;
  const send = B("Envoyer", () => {if(recording||live)stopSpeech();ask(input.value);});
@@ -487,6 +487,7 @@ window.mountRoboCareChat=function(opts={}){
  document.body.append(chat, chatToggle);
  return {
   open() { toggle(true); },
+  setPreferences(lang,speed){if(["fr-FR","en-US"].includes(lang)&&lang!==language.value){stopSpeech();language.value=lang;loadVoices();}if(Number.isFinite(speed))rate.value=String(Math.min(1.35,Math.max(.85,speed)));},
   setEquipment(device) {
    current = device;
    scope.textContent = device ? device.family + " · " + device.id + " · rejeu" : "Assistance à votre espace de travail";
