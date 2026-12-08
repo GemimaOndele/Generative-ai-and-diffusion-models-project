@@ -131,6 +131,7 @@ def main() -> int:
             "model_digest": digest,
             "model_digests": digests,
             "latency_ms": result.get("latency_ms", elapsed),
+            "http_elapsed_ms": elapsed,
             "trace_id": result.get("trace_id"),
             "call_count": result.get("call_count"),
             "input_tokens": result.get("input_tokens"),
