@@ -522,7 +522,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
   try{
    const data=await opts.vigilance(id);
    if(closed||req!==researchRequest||id!==selected)return;
-   researchStatus.textContent=data.status==="available"?"Source FDA · recherche : "+data.query+" · "+new Date(data.checked_utc).toLocaleString("fr-FR"):"Source temporairement indisponible.";
+   researchStatus.textContent=data.status==="available"?"Source FDA · recherche : "+data.query+" · "+new Date(data.checked_utc).toLocaleString("fr-FR"):data.status==="no_results"?"Aucun résultat pour ce mot-clé FDA.":"Source temporairement indisponible.";
    const rows=E("div",null,"vigilance-counts");
    const translations={"Malfunction":"Dysfonctionnements","Injury":"Blessures signalées","Death":"Décès signalés","Other":"Autres événements","No answer provided":"Non renseigné"};
    for(const row of data.counts||[]){rows.append(A(E("article"),E("span",translations[row.label]||row.label),E("strong",row.count.toLocaleString("fr-FR"))));}
