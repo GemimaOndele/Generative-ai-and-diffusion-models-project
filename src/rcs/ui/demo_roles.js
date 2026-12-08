@@ -38,6 +38,9 @@ el("workspace").querySelector("nav").addEventListener("click",e=>{const a=e.targ
 document.querySelector(".header-help").addEventListener("click",()=>{el("help-center").open=true;});
 for(const [id,direction] of [["nav-back",-1],["nav-forward",1]])el(id).addEventListener("click",()=>{const next=navPosition+direction;if(next<0||next>=navTrail.length||!navAllowed(navTrail[next]))return;navPosition=next;navigateWorkspace(navTrail[next],false);});
 function dashboardCard(label,value,note){const a=document.createElement("article"),h=document.createElement("span"),v=document.createElement("strong"),n=document.createElement("small");const absent=value==null||value==="ND";h.textContent=label;v.textContent=absent?"Source à connecter":String(value);if(absent)a.dataset.coverage="missing";n.textContent=note;n.title=note;a.append(h,v,n);return a;}
+// Compact navigation icons, no external assets or tracking.
+const navPaths={"session-panel":"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2","role-dashboard":"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z","business-panel":"M3 7h18v14H3z M8 7V3h8v4 M3 13h18","messages-panel":"M3 4h18v13H9l-6 4z M7 9h10 M7 13h7","equipment-monitor":"M3 4h18v14H3z M8 22h8 M12 18v4 M5 11h4l2-4 3 8 2-4h3","maintenance-assistant":"M5 5h14v14H5z M12 1v4 M9 10h.1 M15 10h.1 M9 15h6","data-panel":"M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0 M4 6v12a8 3 0 1 0 16 0V6 M4 12a8 3 0 0 0 16 0","monitor-panel":"M3 12h4l3-7 4 14 3-7h4","account-panel":"M12 3l8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6z M9 12l2 2 4-5"};
+for(const link of el("workspace").querySelectorAll("aside nav a")){const path=navPaths[link.getAttribute("href").slice(1)];if(!path)continue;const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");svg.setAttribute("class","nav-symbol");const p=document.createElementNS(svg.namespaceURI,"path");p.setAttribute("d",path);svg.append(p);link.prepend(svg);}
 const stateLabels = {
   new:"Nouveau", reported:"Transmis au technicien", awaiting_triage:"À trier",
   qualified:"Qualifié", technically_validated:"Validé techniquement",
@@ -56,6 +59,7 @@ function dashboardChart(title, values, type, note, format=String) {
   heading.textContent = title;
   const caption = document.createElement("p");
   caption.textContent = note;
+  const info=document.createElement("details"),infoLabel=document.createElement("summary");info.className="chart-info";infoLabel.textContent="ⓘ Périmètre et méthode";info.append(infoLabel,caption);
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", type === "ring" ? "0 0 240 155" : "0 0 320 155");
   svg.setAttribute("aria-hidden", "true");
@@ -69,7 +73,7 @@ function dashboardChart(title, values, type, note, format=String) {
   if (!values.length) {
     const empty = document.createElement("p");
     empty.textContent = "Aucune observation disponible dans ce périmètre.";
-    figure.append(heading, caption, empty);
+    figure.append(heading, empty, info);
     return figure;
   }
   const total = values.reduce((sum, [, value]) => sum + value, 0);
@@ -78,7 +82,7 @@ function dashboardChart(title, values, type, note, format=String) {
     const pie=type==="pie";
     const circle = {cx:120, cy:76, r:pie?28:52, fill:"none", "stroke-width":pie?56:16, pathLength:100};
     if(pie)svg.setAttribute("viewBox","0 0 240 155");
-    shape("circle", {...circle, stroke:"#344754"});
+    shape("circle", {...circle, stroke:"#dce6ed"});
     let offset = 0;
     values.forEach(([, count], index) => {
       if (!count) return;
@@ -91,10 +95,10 @@ function dashboardChart(title, values, type, note, format=String) {
   } else if(type==="radar" || type==="triangle") {
     const center=[160,77],radius=59;
     const pos=(i,v)=>{const a=-Math.PI/2+2*Math.PI*i/values.length;return [center[0]+radius*v*Math.cos(a),center[1]+radius*v*Math.sin(a)];};
-    for(const level of [.25,.5,.75,1])shape("polygon",{points:values.map((_,i)=>pos(i,level).join(",")).join(" "),fill:"none",stroke:"#526575","stroke-width":1});
+    for(const level of [.25,.5,.75,1])shape("polygon",{points:values.map((_,i)=>pos(i,level).join(",")).join(" "),fill:"none",stroke:"#b7c8d4","stroke-width":1});
     values.forEach(([,v],i)=>{
       const outer=pos(i,1),label=pos(i,1.17);
-      shape("line",{x1:center[0],y1:center[1],x2:outer[0],y2:outer[1],stroke:"#526575"});
+      shape("line",{x1:center[0],y1:center[1],x2:outer[0],y2:outer[1],stroke:"#b7c8d4"});
       shape("text",{x:label[0],y:label[1]+3,"text-anchor":"middle","font-size":10,fill:"currentColor"},String(i+1));
     });
     shape("polygon",{points:values.map(([,v],i)=>pos(i,Math.min(v,100)/100).join(",")).join(" "),fill:colorAt(0),"fill-opacity":.23,stroke:colorAt(0),"stroke-width":2});
@@ -105,7 +109,7 @@ function dashboardChart(title, values, type, note, format=String) {
     const y = v => 124 - v / scale * 100;
     for (const fraction of [0, .5, 1]) {
       const level = y(scale*fraction);
-      shape("line",{x1:24,x2:300,y1:level,y2:level,stroke:"#344754"});
+      shape("line",{x1:24,x2:300,y1:level,y2:level,stroke:"#dce6ed"});
       shape("text",{x:22,y:level-3,"font-size":9,fill:"currentColor"},format(scale*fraction));
     }
     if(values.length>1)shape("polyline",{points:values.map(([,v],i)=>`${x(i)},${y(v)}`).join(" "),fill:"none",stroke:colorAt(0),"stroke-width":2.5,"stroke-linejoin":"round"});
@@ -115,7 +119,7 @@ function dashboardChart(title, values, type, note, format=String) {
   } else {
     const scale = Math.max(1, ...values.map(([, value]) => value));
     const step = 284 / Math.max(1, values.length);
-    for (const y of [28, 62, 96, 130]) shape("line", {x1:14,x2:306,y1:y,y2:y,stroke:"#344754"});
+    for (const y of [28, 62, 96, 130]) shape("line", {x1:14,x2:306,y1:y,y2:y,stroke:"#dce6ed"});
     values.forEach(([, count], index) => {
       const x = 20 + step * index, height = count / scale * 100, width = Math.max(1,Math.min(step - 10, 48));
       if (count) shape("rect", {x,y:130-height,width,height,rx:4,fill:colorAt(index)});
@@ -140,8 +144,8 @@ function dashboardChart(title, values, type, note, format=String) {
   if(type === "line") {
     const details=document.createElement("details"), summary=document.createElement("summary");
     summary.textContent="Valeurs observées ("+values.length+")";
-    details.append(summary,legend);figure.append(heading,caption,svg,details);
-  } else figure.append(heading, caption, svg, legend);
+    details.append(summary,legend);figure.append(heading,svg,details,info);
+  } else figure.append(heading, svg, legend,info);
   return figure;
 }
 function stateSeries(counts) {
