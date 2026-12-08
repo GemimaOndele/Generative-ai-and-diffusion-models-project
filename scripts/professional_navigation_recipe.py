@@ -94,6 +94,8 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
                 expect(page.locator('.alert-sound-tests button[data-health="'+state+'"]')).to_be_visible()
             expect(page.locator('.replay-alerts').get_by_role('button',name='Acquitter',exact=True)).to_be_visible()
             expect(page.locator('.maintenance-planning article')).to_have_count(5)
+            expect(page.locator('.forecast-cards article')).to_have_count(2)
+            expect(page.locator('.forecast-cards')).to_be_visible()
 
             expect(page.locator('.replay-alert-latest')).to_contain_text('vigilance simulée', timeout=26000)
             expect(video).to_have_js_property('paused', False)
