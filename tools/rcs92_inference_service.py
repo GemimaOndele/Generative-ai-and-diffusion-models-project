@@ -410,6 +410,7 @@ def make_handler(runtime_loader=load_runtime):
             }
             if selected_model is not None:
                 response["model_digest"] = selected_model.get("digest")
+                response["provider"] = selected_model.get("provider")
             if strategy == "v2":
                 response["model_digests"] = [runtime.model_a.get("digest"), runtime.model_b.get("digest")]
             if result.status == "ok":
