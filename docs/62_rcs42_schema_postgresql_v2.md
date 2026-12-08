@@ -6,8 +6,8 @@ Fichiers :
 
 | Fichier | Rôle |
 |---|---|
-| `sql/postgresql/v2/001_schema_v2.pg.sql` | DDL PostgreSQL 16 : 6 schémas, 31 tables, 4 types énumérés, 4 fonctions de garde |
-| `sql/postgresql/v2/001_smoke_test_v2.pg.sql` | Scénario fictif INC-001 (incubateur) de bout en bout, 14 refus attendus, contrôle de l'audit HITL |
+| `sql/postgresql/v2/001_schema_v2.pg.sql` | DDL PostgreSQL 16 : 6 schémas, 31 tables, 4 types énumérés, 12 fonctions (11 de trigger, 1 utilitaire) |
+| `sql/postgresql/v2/001_smoke_test_v2.pg.sql` | Parcours fictif INC-001 / RESP-001 de bout en bout, 33 refus vérifiés par SQLSTATE, contrôles de l'audit HITL |
 | `tests/test_rcs42_postgres_v2.py` | Contrôles statiques (tables, couleurs, gardes HITL, absence de secret) |
 | `.github/workflows/rcs42-postgres-v2.yml` | Chargement réel dans `postgres:16` et test de fumée |
 
@@ -33,18 +33,41 @@ Fichiers :
 
 ## 3. Garde-fous
 
-| Règle | Mise en œuvre | Vérifiée par le test de fumée |
+Chaque refus du test de fumée est vérifié par son **SQLSTATE** (23514 CHECK, 23505 UNIQUE, P0001 trigger) et, pour les triggers, par son code `RCS_*` dans le message. Une erreur d'une autre nature fait échouer le test : elle ne peut donc pas être comptée comme preuve d'un garde-fou. Total : 33 refus ciblés, plus 3 contrôles positifs.
+
+| Règle | Mise en œuvre | Test de fumée |
 |---|---|---|
-| Bronze immuable | triggers `objet_media_immuable`, `lot_import_immuable` | refus d'UPDATE et de DELETE |
-| Import idempotent | `bronze.lot_import.sha256 UNIQUE` | refus du doublon |
-| Rouge ⇒ bloquant, vert ⇒ non bloquant | CHECK sur `silver.etiquette`, `gold.etat_equipement`, `ref.scenario` | 2 refus |
-| Couleur non grise ⇒ analyse obligatoire | CHECK `etat = 'gris' OR analyse_id IS NOT NULL` | 1 refus |
-| Décision humaine (HITL) tracée | trigger `decision_tracee` → `gold.audit`, mise à jour de `gold.alerte.statut` | audit présent, statut inchangé pour `escalader` |
-| Décisions, états et audit en ajout seul | triggers `*_append_only` | 3 refus |
-| Pas d'auto-approbation d'achat | CHECK `approuve_par <> demandeur_id` | 1 refus |
-| Demande cohérente | pièce ⇒ `piece_id`, équipement ⇒ `famille_id`, approuvée ⇒ approbateur | 2 refus |
-| Coût qualifié | `montant_eur` obligatoire sauf si `statut = 'ND'` | 1 refus |
-| Fenêtre datée ou ordonnée | CHECK `debut_utc` ou `index_sequence` | 1 refus |
+| Rouge ⇒ bloquant, vert ⇒ non bloquant | CHECK sur `silver.etiquette`, `gold.etat_equipement`, `ref.scenario` | 3 refus (23514) |
+| Gris ⇔ aucune analyse | CHECK `(etat = 'gris') = (analyse_id IS NULL)` sur `gold.etat_equipement` : un état coloré exige une analyse, un état gris n'en porte jamais | 2 refus (23514) |
+| Bronze immuable | triggers UPDATE/DELETE et **TRUNCATE** sur `bronze.lot_import`, `bronze.objet_media` | 3 refus |
+| Import idempotent ; fenêtre datée ou ordonnée | `lot_import.sha256 UNIQUE` ; CHECK `debut_utc` ou `index_sequence` | 2 refus |
+| Même équipement de bout en bout | triggers `observation_meme_equipement` (canal ↔ fenêtre), `etat_meme_equipement` (analyse → observation → canal), `intervention_controlee` (alerte → état) | 3 refus `RCS_EQUIPEMENT_INCOHERENT` |
+| Alerte seulement sur anomalie | trigger `alerte_sur_anomalie` : état orange ou rouge, création au statut `ouverte` | 1 refus |
+| Parcours de décision HITL | `decision_controlee` (rôle, alerte encore ouverte), `decision_tracee` (audit, statut), `alerte_statut_controle` (aucun changement de statut à la main) | 5 refus + 2 contrôles positifs |
+| Intervention sur alerte validée (RG8) | `intervention_controlee` | 1 refus `RCS_ALERTE_NON_VALIDEE` |
+| Décisions, états et audit en ajout seul | triggers `*_append_only` et `*_no_truncate` | 4 refus `RCS_APPEND_ONLY` |
+| Achats : rôles, pas d'auto-approbation, commande sur demande approuvée | CHECK `approuve_par <> demandeur_id`, `demande_controlee`, `commande_controlee` | 6 refus |
+| Montant ND ⇔ absent | CHECK `(statut = 'ND') = (montant_eur IS NULL)` sur `gold.cout` et `achats.commande` | 3 refus (23514) |
+
+### Parcours de décision
+
+1. Une alerte naît `ouverte` d'un état orange ou rouge.
+2. `surveiller` ou `escalader` : `biomedical_technician` ou `biomedical_manager`. L'alerte **reste ouverte** et la décision est tracée.
+3. `valider` ou `rejeter` : `biomedical_manager` uniquement. Le statut passe à `validee` ou `rejetee` par le trigger, et toute décision ultérieure est refusée (`RCS_DECISION_TERMINEE`).
+4. Une intervention liée à une alerte exige `validee` et le même équipement. Une intervention préventive reste possible sans alerte.
+5. `close` est possible uniquement depuis `validee` ou `rejetee`, et la clôture est tracée dans `gold.audit`.
+
+### Rôles : correspondance avec le MVP (#53)
+
+`ref.utilisateur.role` reprend **exactement** les 9 codes de `src/rcs/access_policy.py` (#53). Le schéma n'accorde aucun droit supplémentaire : il ne fait que refuser ce que la politique du MVP ne permet pas.
+
+| Rôle MVP | Droits SQL v2 |
+|---|---|
+| `biomedical_technician` | surveiller / escalader ; demande d'achat |
+| `biomedical_manager` | valider / rejeter, surveiller / escalader ; demande et approbation d'achat |
+| `finance` | approbation d'achat |
+| `procurement` | demande d'achat ; la commande est un contrôle applicatif, car l'acteur de `achats.commande` n'est pas stocké |
+| `clinical_staff`, `operator`, `midwife`, `supplier`, `it_admin` | aucune décision ni demande en SQL |
 
 ## 4. Correspondance avec le schéma v1 (11 tables)
 
@@ -63,8 +86,17 @@ Fichiers :
 
 ## 5. Preuve et limites
 
-- **Mesuré** (08/12/2026, PostgreSQL 16.15 local, base vide) : `psql -v ON_ERROR_STOP=1 -f sql/postgresql/v2/001_schema_v2.pg.sql -f sql/postgresql/v2/001_smoke_test_v2.pg.sql` affiche « OK : 14 refus attendus obtenus » et « OK : décision tracée dans gold.audit » ; 31 tables. Même contrôle dans la CI.
-- Données du test **entièrement fictives** (INC-001, SYN-01). Aucune donnée patient, aucun secret.
-- Volumétrie, performances et coût de stockage : **ND** (aucun jeu réaliste chargé).
-- Le script n'est pas rejouable sur une base existante (types et schémas créés sans `IF NOT EXISTS`) : une migration versionnée sera écrite après validation.
-- Points à trancher en équipe : reprise des tables d'expérimentation, activation de pgvector, partitionnement de `silver.mesure` par période, et MCD v2 dans JMerise (RCS-41).
+- **Mesuré** (08/12/2026, PostgreSQL 16.15 local, base vide) : `psql -v ON_ERROR_STOP=1 -f sql/postgresql/v2/001_schema_v2.pg.sql -f sql/postgresql/v2/001_smoke_test_v2.pg.sql` affiche « OK : parcours escalade -> validation -> intervention, 2 décisions tracées », « OK : 33 refus attendus obtenus, chacun avec son SQLSTATE et son code » et « OK : clôture après validation tracée ». Le schéma compte 31 tables, et la CI refait le même contrôle.
+- Données du test **entièrement fictives** (INC-001, RESP-001, SYN-01). Aucune donnée patient, aucun secret, aucun accès réel ni commande vers une machine.
+- Volumétrie, performances et coût de stockage : **ND**, faute de jeu réaliste chargé.
+- Le script n'est pas rejouable sur une base existante : les types et schémas sont créés sans `IF NOT EXISTS`. Une migration versionnée sera écrite après validation.
+- **Statut : cible expérimentale.** Pas de migration du MVP, et aucune prétention de sécurité de production.
+
+## 6. Limites de sécurité, privilèges et rétention
+
+- Les triggers sont des **garde-fous de cohérence**, pas une sécurité. Le propriétaire des tables ou un superutilisateur peut les désactiver (`ALTER TABLE … DISABLE TRIGGER`). Le paramètre de session `rcs.decision_id`, qui autorise le changement de statut d'une alerte par le trigger de décision, peut aussi être positionné par un client SQL. La garantie réelle repose sur les privilèges :
+  - un rôle propriétaire distinct sert aux migrations ;
+  - l'application se connecte avec un rôle **sans propriété** : `REVOKE ALL ON ALL TABLES IN SCHEMA … FROM PUBLIC`, puis `GRANT SELECT, INSERT` sur `gold.decision`, `gold.etat_equipement`, `gold.audit` et `bronze.*`, sans `UPDATE`, `DELETE` ni `TRUNCATE`.
+- L'habilitation fine (qui commande, qui livre) reste **applicative** (#53, `access_policy.py`). Le SQL ne double que les règles qui portent sur des colonnes présentes en base.
+- **Rétention** : `rag.segment.texte`, `rag.question.texte`, `rag.reponse.texte`, `bronze.objet_media.meta` et `silver.observation.meta` peuvent contenir du texte libre. Ils ne doivent recevoir ni PHI/PII ni contenu hospitalier brut non autorisé. Une durée de conservation et une purge (hors Bronze, qui est immuable : on supprime par lot entier après décision tracée) restent **à définir** avec Aminata.
+- À trancher en équipe : reprise des tables d'expérimentation, pgvector, partitionnement de `silver.mesure`, MCD v2 dans JMerise.

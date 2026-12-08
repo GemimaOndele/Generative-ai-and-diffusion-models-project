@@ -25,13 +25,16 @@ def test_colours_and_medallion_are_distinct_notions():
     sql = SCHEMA.read_text(encoding="utf-8")
     assert "ENUM ('vert', 'orange', 'rouge', 'gris')" in sql
     assert "CHECK (etat <> 'rouge' OR bloquant)" in sql      # rouge = bloquant
-    assert "CHECK (etat = 'gris' OR analyse_id IS NOT NULL)" in sql
+    assert "CHECK ((etat = 'gris') = (analyse_id IS NULL))" in sql
+    assert sql.count("CHECK (NOT (etat = 'vert' AND bloquant))") == 3   # étiquette, scénario, état
 
 
 def test_hitl_audit_and_append_only_guards():
     sql = SCHEMA.read_text(encoding="utf-8")
     for needle in ("CREATE TABLE gold.audit", "decision_append_only", "etat_equipement_append_only",
-                   "audit_append_only", "decision_tracee", "objet_media_immuable", "lot_import_immuable",
+                   "audit_append_only", "decision_tracee", "decision_controlee", "alerte_statut_controle",
+                   "intervention_controlee", "observation_meme_equipement", "etat_meme_equipement",
+                   "commande_controlee", "audit_no_truncate", "objet_media_immuable", "lot_import_immuable",
                    "approuve_par <> demandeur_id"):
         assert needle in sql, needle
 
@@ -49,3 +52,15 @@ def test_doc_lists_every_table_and_qualifies_status():
     for table in _tables(SCHEMA.read_text(encoding="utf-8")):
         assert f"`{table}`" in doc, table
     assert "proposition" in doc.lower() and "ND" in doc
+
+
+def test_roles_match_the_nine_mvp_roles():
+    sql = SCHEMA.read_text(encoding="utf-8")
+    for role in ("clinical_staff", "operator", "midwife", "biomedical_technician", "biomedical_manager",
+                 "finance", "procurement", "supplier", "it_admin"):
+        assert f"'{role}'" in sql, role
+
+
+def test_smoke_refusals_are_checked_by_sqlstate():
+    smoke = SMOKE.read_text(encoding="utf-8")
+    assert "RETURNED_SQLSTATE" in smoke and "WHEN OTHERS THEN ok := TRUE" not in smoke

@@ -67,7 +67,9 @@ CREATE TABLE ref.source_donnees (                        -- = catalogue Excel, o
 CREATE TABLE ref.utilisateur (
     id              TEXT PRIMARY KEY,
     pseudonyme      TEXT NOT NULL,
-    role            TEXT NOT NULL CHECK (role IN ('technicien', 'responsable_biomedical', 'acheteur', 'admin'))
+    -- Codes identiques aux 9 rôles du MVP (#53, src/rcs/access_policy.py.Role) ; aucun droit étendu ici.
+    role            TEXT NOT NULL CHECK (role IN ('clinical_staff', 'operator', 'midwife', 'biomedical_technician',
+                                                  'biomedical_manager', 'finance', 'procurement', 'supplier', 'it_admin'))
 );
 
 CREATE TABLE ref.scenario (                              -- catalogue SC-V1, SC-O2, SC-R3...
@@ -201,7 +203,8 @@ CREATE TABLE gold.etat_equipement (                      -- historique de couleu
     motif           TEXT NOT NULL,
     depuis_utc      TIMESTAMPTZ NOT NULL DEFAULT now(),
     CHECK (etat <> 'rouge' OR bloquant),
-    CHECK (etat = 'gris' OR analyse_id IS NOT NULL)      -- gris = absence de donnée, pas d'analyse
+    CHECK (NOT (etat = 'vert' AND bloquant)),
+    CHECK ((etat = 'gris') = (analyse_id IS NULL))       -- gris = absence de donnée, donc jamais d'analyse
 );
 CREATE INDEX idx_etat_equipement ON gold.etat_equipement (equipement_id, depuis_utc DESC);
 
@@ -247,7 +250,7 @@ CREATE TABLE gold.cout (
     categorie       TEXT NOT NULL,                       -- piece, main_oeuvre, immobilisation, calcul_ia...
     montant_eur     NUMERIC(12,2),
     statut          ref.statut_chiffre NOT NULL,
-    CHECK (statut = 'ND' OR montant_eur IS NOT NULL)
+    CHECK ((statut = 'ND') = (montant_eur IS NULL))      -- ND si et seulement si montant absent
 );
 
 -- ---------------------------------------------------------------- rag : assistant technicien (J2)
@@ -329,16 +332,20 @@ CREATE TABLE achats.commande (
     fournisseur_id  TEXT NOT NULL REFERENCES achats.fournisseur(id),
     montant_eur     NUMERIC(12,2),
     statut_montant  ref.statut_chiffre NOT NULL,
+    CHECK ((statut_montant = 'ND') = (montant_eur IS NULL)),
     commandee_le    TIMESTAMPTZ NOT NULL DEFAULT now(),
     recue_le        TIMESTAMPTZ
 );
 
 -- ---------------------------------------------------------------- audit et traçabilité HITL
 -- Règle globale : toute décision opérationnelle est humaine et tracée dans audit.
+-- Ces triggers sont des garde-fous de cohérence, PAS une sécurité de production : le propriétaire des tables
+-- ou un superutilisateur peut les désactiver. L'application doit se connecter avec un rôle sans propriété
+-- (voir docs/62 §6).
 CREATE TABLE gold.audit (
     id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     acteur          TEXT NOT NULL,                       -- utilisateur ou rôle technique (pas de PII)
-    evenement       TEXT NOT NULL,                       -- ex. decision.insert, etat.insert
+    evenement       TEXT NOT NULL,                       -- ex. decision.insert, alerte.statut
     cible           TEXT NOT NULL,                       -- table:id
     detail          JSONB NOT NULL DEFAULT '{}'::jsonb,
     horodatage      TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -346,7 +353,7 @@ CREATE TABLE gold.audit (
 
 CREATE FUNCTION gold.interdire_modification() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-    RAISE EXCEPTION '% est append-only : ajouter une nouvelle ligne', TG_TABLE_NAME;
+    RAISE EXCEPTION 'RCS_APPEND_ONLY: % est en ajout seul', TG_TABLE_NAME;
 END $$;
 CREATE TRIGGER decision_append_only BEFORE UPDATE OR DELETE ON gold.decision
     FOR EACH ROW EXECUTE FUNCTION gold.interdire_modification();
@@ -354,15 +361,97 @@ CREATE TRIGGER etat_equipement_append_only BEFORE UPDATE OR DELETE ON gold.etat_
     FOR EACH ROW EXECUTE FUNCTION gold.interdire_modification();
 CREATE TRIGGER audit_append_only BEFORE UPDATE OR DELETE ON gold.audit
     FOR EACH ROW EXECUTE FUNCTION gold.interdire_modification();
+-- TRUNCATE contourne les triggers de ligne : on le refuse aussi.
+CREATE TRIGGER decision_no_truncate BEFORE TRUNCATE ON gold.decision
+    FOR EACH STATEMENT EXECUTE FUNCTION gold.interdire_modification();
+CREATE TRIGGER etat_equipement_no_truncate BEFORE TRUNCATE ON gold.etat_equipement
+    FOR EACH STATEMENT EXECUTE FUNCTION gold.interdire_modification();
+CREATE TRIGGER audit_no_truncate BEFORE TRUNCATE ON gold.audit
+    FOR EACH STATEMENT EXECUTE FUNCTION gold.interdire_modification();
+CREATE TRIGGER objet_media_no_truncate BEFORE TRUNCATE ON bronze.objet_media
+    FOR EACH STATEMENT EXECUTE FUNCTION bronze.interdire_modification();
+CREATE TRIGGER lot_import_no_truncate BEFORE TRUNCATE ON bronze.lot_import
+    FOR EACH STATEMENT EXECUTE FUNCTION bronze.interdire_modification();
 
--- Une décision humaine met à jour le statut de l'alerte et laisse une trace d'audit.
+-- ---------------------------------------------------------------- cohérence inter-équipement
+-- Une FK simple ne garantit pas que deux références désignent le même équipement : on le vérifie ici.
+CREATE FUNCTION silver.observation_meme_equipement() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NEW.fenetre_id IS NOT NULL AND
+       (SELECT equipement_id FROM ref.canal WHERE id = NEW.canal_id)
+       IS DISTINCT FROM (SELECT equipement_id FROM silver.fenetre WHERE id = NEW.fenetre_id) THEN
+        RAISE EXCEPTION 'RCS_EQUIPEMENT_INCOHERENT: canal et fenêtre de deux équipements';
+    END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER observation_meme_equipement BEFORE INSERT OR UPDATE ON silver.observation
+    FOR EACH ROW EXECUTE FUNCTION silver.observation_meme_equipement();
+
+CREATE FUNCTION gold.equipement_de_analyse(p_analyse BIGINT) RETURNS TEXT LANGUAGE sql STABLE AS $$
+    SELECT c.equipement_id FROM gold.analyse a
+      JOIN silver.observation o ON o.id = a.observation_id
+      JOIN ref.canal c ON c.id = o.canal_id
+     WHERE a.id = p_analyse
+$$;
+
+CREATE FUNCTION gold.etat_meme_equipement() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NEW.analyse_id IS NOT NULL AND gold.equipement_de_analyse(NEW.analyse_id) IS DISTINCT FROM NEW.equipement_id THEN
+        RAISE EXCEPTION 'RCS_EQUIPEMENT_INCOHERENT: analyse d''un autre équipement';
+    END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER etat_meme_equipement BEFORE INSERT ON gold.etat_equipement
+    FOR EACH ROW EXECUTE FUNCTION gold.etat_meme_equipement();
+
+-- Une alerte ne naît que d'un état orange ou rouge.
+CREATE FUNCTION gold.alerte_sur_anomalie() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF (SELECT etat FROM gold.etat_equipement WHERE id = NEW.etat_id) NOT IN ('orange', 'rouge') THEN
+        RAISE EXCEPTION 'RCS_ALERTE_SANS_ANOMALIE: alerte sur un état vert ou gris';
+    END IF;
+    IF NEW.statut <> 'ouverte' THEN
+        RAISE EXCEPTION 'RCS_STATUT_ALERTE: une alerte est créée ouverte';
+    END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER alerte_sur_anomalie BEFORE INSERT ON gold.alerte
+    FOR EACH ROW EXECUTE FUNCTION gold.alerte_sur_anomalie();
+
+-- ---------------------------------------------------------------- parcours de décision (HITL)
+-- Parcours : alerte ouverte -> (surveiller | escalader, l'alerte reste ouverte)* -> valider | rejeter (terminal)
+--            -> intervention possible seulement sur alerte validée (RG8) -> close.
+-- Rôles (alignés MVP #53) : biomedical_technician qualifie (surveiller, escalader) ;
+-- biomedical_manager valide ou rejette, et peut aussi surveiller ou escalader.
+CREATE FUNCTION gold.controler_decision() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE r TEXT; s TEXT;
+BEGIN
+    SELECT role INTO r FROM ref.utilisateur WHERE id = NEW.decide_par;
+    SELECT statut INTO s FROM gold.alerte WHERE id = NEW.alerte_id FOR UPDATE;
+    IF s <> 'ouverte' THEN
+        RAISE EXCEPTION 'RCS_DECISION_TERMINEE: alerte % déjà %', NEW.alerte_id, s;
+    END IF;
+    IF NEW.choix IN ('valider', 'rejeter') AND r <> 'biomedical_manager' THEN
+        RAISE EXCEPTION 'RCS_ROLE_NON_HABILITE: % ne peut pas %', r, NEW.choix;
+    END IF;
+    IF NEW.choix IN ('surveiller', 'escalader') AND r NOT IN ('biomedical_technician', 'biomedical_manager') THEN
+        RAISE EXCEPTION 'RCS_ROLE_NON_HABILITE: % ne peut pas %', r, NEW.choix;
+    END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER decision_controlee BEFORE INSERT ON gold.decision
+    FOR EACH ROW EXECUTE FUNCTION gold.controler_decision();
+
+-- Une décision terminale met à jour le statut de l'alerte ; toute décision laisse une trace d'audit.
 CREATE FUNCTION gold.tracer_decision() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-    UPDATE gold.alerte
-       SET statut = CASE NEW.choix WHEN 'valider' THEN 'validee'
-                                   WHEN 'rejeter' THEN 'rejetee'
-                                   ELSE statut END
-     WHERE id = NEW.alerte_id;
+    IF NEW.choix IN ('valider', 'rejeter') THEN
+        PERFORM set_config('rcs.decision_id', NEW.id::text, true);
+        UPDATE gold.alerte
+           SET statut = CASE NEW.choix WHEN 'valider' THEN 'validee' ELSE 'rejetee' END
+         WHERE id = NEW.alerte_id;
+        PERFORM set_config('rcs.decision_id', '', true);
+    END IF;
     INSERT INTO gold.audit (acteur, evenement, cible, detail)
     VALUES (NEW.decide_par, 'decision.insert', 'alerte:' || NEW.alerte_id,
             jsonb_build_object('decision_id', NEW.id, 'choix', NEW.choix));
@@ -370,5 +459,79 @@ BEGIN
 END $$;
 CREATE TRIGGER decision_tracee AFTER INSERT ON gold.decision
     FOR EACH ROW EXECUTE FUNCTION gold.tracer_decision();
+
+-- Le statut d'une alerte ne change jamais à la main : validee/rejetee viennent d'une décision,
+-- close n'est possible qu'après validee ou rejetee.
+CREATE FUNCTION gold.controler_statut_alerte() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NEW.etat_id IS DISTINCT FROM OLD.etat_id THEN
+        RAISE EXCEPTION 'RCS_STATUT_ALERTE: etat_id non modifiable';
+    END IF;
+    IF NEW.statut = OLD.statut THEN
+        RETURN NEW;
+    END IF;
+    IF NEW.statut IN ('validee', 'rejetee') AND OLD.statut = 'ouverte'
+       AND coalesce(current_setting('rcs.decision_id', true), '') <> '' THEN
+        RETURN NEW;
+    END IF;
+    IF NEW.statut = 'close' AND OLD.statut IN ('validee', 'rejetee') THEN
+        INSERT INTO gold.audit (acteur, evenement, cible, detail)
+        VALUES (current_user, 'alerte.close', 'alerte:' || NEW.id, jsonb_build_object('depuis', OLD.statut));
+        RETURN NEW;
+    END IF;
+    RAISE EXCEPTION 'RCS_STATUT_ALERTE: % -> % sans décision', OLD.statut, NEW.statut;
+END $$;
+CREATE TRIGGER alerte_statut_controle BEFORE UPDATE ON gold.alerte
+    FOR EACH ROW EXECUTE FUNCTION gold.controler_statut_alerte();
+
+-- RG8 : une intervention corrective ou de remplacement liée à une alerte exige une alerte validée
+-- et le même équipement.
+CREATE FUNCTION gold.controler_intervention() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE s TEXT; e TEXT;
+BEGIN
+    IF NEW.alerte_id IS NULL THEN
+        RETURN NEW;
+    END IF;
+    SELECT a.statut, ee.equipement_id INTO s, e
+      FROM gold.alerte a JOIN gold.etat_equipement ee ON ee.id = a.etat_id
+     WHERE a.id = NEW.alerte_id;
+    IF e IS DISTINCT FROM NEW.equipement_id THEN
+        RAISE EXCEPTION 'RCS_EQUIPEMENT_INCOHERENT: intervention et alerte sur deux équipements';
+    END IF;
+    IF TG_OP = 'INSERT' AND s <> 'validee' THEN
+        RAISE EXCEPTION 'RCS_ALERTE_NON_VALIDEE: alerte % est %', NEW.alerte_id, s;
+    END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER intervention_controlee BEFORE INSERT OR UPDATE ON gold.intervention
+    FOR EACH ROW EXECUTE FUNCTION gold.controler_intervention();
+
+-- ---------------------------------------------------------------- achats (simulé)
+-- Demande : demandeur technicien, responsable ou achats ; approbateur responsable biomédical ou finance.
+-- Commande : uniquement sur demande approuvée, par un rôle achats (contrôle applicatif : l'acteur n'est pas en base).
+CREATE FUNCTION achats.controler_demande() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF (SELECT role FROM ref.utilisateur WHERE id = NEW.demandeur_id)
+       NOT IN ('biomedical_technician', 'biomedical_manager', 'procurement') THEN
+        RAISE EXCEPTION 'RCS_ROLE_NON_HABILITE: demandeur';
+    END IF;
+    IF NEW.approuve_par IS NOT NULL AND (SELECT role FROM ref.utilisateur WHERE id = NEW.approuve_par)
+       NOT IN ('biomedical_manager', 'finance') THEN
+        RAISE EXCEPTION 'RCS_ROLE_NON_HABILITE: approbateur';
+    END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER demande_controlee BEFORE INSERT OR UPDATE ON achats.demande
+    FOR EACH ROW EXECUTE FUNCTION achats.controler_demande();
+
+CREATE FUNCTION achats.controler_commande() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF (SELECT statut FROM achats.demande WHERE id = NEW.demande_id) NOT IN ('approuvee', 'commandee', 'recue') THEN
+        RAISE EXCEPTION 'RCS_DEMANDE_NON_APPROUVEE: demande %', NEW.demande_id;
+    END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER commande_controlee BEFORE INSERT ON achats.commande
+    FOR EACH ROW EXECUTE FUNCTION achats.controler_commande();
 
 COMMIT;
