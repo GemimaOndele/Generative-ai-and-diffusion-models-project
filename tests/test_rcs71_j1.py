@@ -38,7 +38,7 @@ def test_mode_recall_uses_only_positive_failures_in_denominator():
 def test_ddpm_trains_scores_and_samples_deterministically():
     x = _toy()
     m = TabularDDPM(DDPMConfig(train_steps=450, seed=0)).fit(x)
-    s1 = m.score_elbo(x[:50], seed=1)
+    s1 = m.score_denoising_mse(x[:50], seed=1)
     s2 = m.score_elbo(x[:50], seed=1)
     assert s1.shape == (50,) and np.allclose(s1, s2)
     assert m.score(x[:20], t0=10, k=2, nfe=3).shape == (20,)
@@ -71,7 +71,7 @@ def test_results_csv_common_schema_and_ten_cases():
     assert list(r[0].keys()) == ["case_id", "strategy", "metric", "value", "unit", "evidence_status", "notes"]
     assert len({x["case_id"] for x in r}) == 10
     assert {x["evidence_status"] for x in r} == {"mesuré"}
-    assert {"B0a_zscore", "G1-A_ddpm_elbo_nt10"} <= {x["strategy"] for x in r}
+    assert {"B0a_zscore", "G1-A_ddpm_denoising_mse_nt10"} <= {x["strategy"] for x in r}
 
 
 def test_historical_case_inventory_is_not_a_freeze_claim():
@@ -126,7 +126,7 @@ def test_cases_and_protocol_share_scoring_seeds_and_thresholds():
     ddpm = TabularDDPM(DDPMConfig(train_steps=200, seed=0)).fit(x)
     fn_val, _ = cases.case_models(x, ddpm=ddpm)["G1-A_ddpm_elbo_nt10"]
     thr_cases = threshold_at_fpr(fn_val(x[:200]), y[:200])
-    thr_protocol = protocol.diffusion_threshold(ddpm, x[:200], y[:200], 0, dict(method="elbo", n_t=10, k=4))
+    thr_protocol = protocol.diffusion_threshold(ddpm, x[:200], y[:200], 0, dict(method="denoising_mse", n_t=10, k=4))
     assert thr_cases == thr_protocol
 
 
