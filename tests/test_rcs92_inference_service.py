@@ -1,8 +1,11 @@
 """Tests HTTP RCS-92 : aucune sortie réseau distante ni inférence réelle."""
 import json
 import os
+import sys
+import tempfile
 import threading
 import unittest
+import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -13,6 +16,7 @@ from tools.rcs92_inference_service import (
     Runtime,
     build_server,
     local_base_url,
+    _local_opener,
     load_runtime,
 )
 
@@ -53,8 +57,8 @@ class TestRCS92Service(unittest.TestCase):
         self.orchestrator = FakeOrchestrator()
         self.runtime = Runtime(
             self.orchestrator,
-            {"model": "model-A", "version": "v1", "provider": "test"},
-            {"model": "model-B", "version": "v2", "provider": "test"},
+            {"model": "model-A", "version": "v1", "provider": "test", "digest": "sha256:" + "a" * 64},
+            {"model": "model-B", "version": "v2", "provider": "test", "digest": "sha256:" + "b" * 64},
         )
         self.server = build_server(port=0, runtime_loader=lambda: self.runtime)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
@@ -97,6 +101,34 @@ class TestRCS92Service(unittest.TestCase):
         self.assertEqual(body["trace_id"], "trace-test-001")
         self.assertEqual(self.orchestrator.last_case.case_id, "T01")
         self.assertIn("Pompe à perfusion", self.orchestrator.last_case.input)
+        self.assertEqual(body["model_digest"], "sha256:" + "a" * 64)
+
+    def test_local_opener_ignores_environment_proxy_configuration(self):
+        handlers = [handler for handler in _local_opener().handlers
+                    if isinstance(handler, urllib.request.ProxyHandler)]
+        self.assertEqual(len(handlers), 1)
+        self.assertEqual(handlers[0].proxies, {})
+
+    def test_model_digest_is_rechecked_after_generation(self):
+        checks = iter((True, False))
+        self.runtime.readiness_check = lambda: next(checks)
+        status, body = self.request(
+            "/v1/generate", {"case_id": "T01", "strategy": "mono_a"},
+            {"Content-Type": "application/json"},
+        )
+        self.assertEqual(status, 503)
+        self.assertEqual(body["reason"], "model_identity_changed_during_generation")
+        self.assertNotIn("answer", body)
+
+    def test_ollama_response_model_and_token_count_are_verified(self):
+        client = OllamaLocalClient("model-A", "http://127.0.0.1:11434")
+        with patch("tools.rcs92_inference_service._http_json", return_value={
+            "model": "other-model", "response": "ok", "done": True, "eval_count": 2,
+        }) as request:
+            response = client.generate("synthetic", timeout_s=1, max_output_tokens=500)
+        self.assertEqual(response.status, "error")
+        self.assertEqual(response.error_type, "IncompleteOrMismatchedLocalGeneration")
+        self.assertEqual(request.call_args.args[2]["options"]["num_predict"], 64)
 
     def test_free_text_payload_is_rejected_before_runtime(self):
         status, _ = self.request(
@@ -179,10 +211,12 @@ class TestRCS92Service(unittest.TestCase):
             "RCS92_MODEL_A_VERSION": "version-a",
             "RCS92_MODEL_A_DIGEST": "a" * 64,
             "RCS92_MODEL_A_LICENSE": "license-a",
+            "RCS92_MODEL_A_RIGHTS_VERIFIED": "1",
             "RCS92_MODEL_B": "model-b:latest",
             "RCS92_MODEL_B_VERSION": "version-b",
             "RCS92_MODEL_B_DIGEST": "b" * 64,
             "RCS92_MODEL_B_LICENSE": "license-b",
+            "RCS92_MODEL_B_RIGHTS_VERIFIED": "1",
             "TP04_ALLOW_PAID_CALLS": "0",
         }
         with patch.dict(os.environ, env, clear=True):
@@ -191,6 +225,26 @@ class TestRCS92Service(unittest.TestCase):
         self.assertEqual(runtime.orchestrator.policy.max_output_tokens_per_call, 64)
         self.assertEqual(runtime.model_a["provider"], "ollama-local")
         self.assertEqual(runtime.model_b["provider"], "ollama-local")
+
+    def test_runtime_requires_explicit_model_rights_verification(self):
+        env = {
+            "RCS92_LIVE_INFERENCE_ENABLED": "1",
+            "RCS92_DATA_AUTHORIZED": "1",
+            "RCS92_OLLAMA_URL": "http://127.0.0.1:11434",
+            "RCS92_MODEL_A": "model-a:latest",
+            "RCS92_MODEL_A_VERSION": "version-a",
+            "RCS92_MODEL_A_DIGEST": "a" * 64,
+            "RCS92_MODEL_A_LICENSE": "license-a",
+            "RCS92_MODEL_A_RIGHTS_VERIFIED": "0",
+            "RCS92_MODEL_B": "model-b:latest",
+            "RCS92_MODEL_B_VERSION": "version-b",
+            "RCS92_MODEL_B_DIGEST": "b" * 64,
+            "RCS92_MODEL_B_LICENSE": "license-b",
+            "RCS92_MODEL_B_RIGHTS_VERIFIED": "1",
+        }
+        with patch.dict(os.environ, env, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "model_usage_rights_not_verified"):
+                load_runtime()
 
     def test_backend_url_must_be_strict_loopback(self):
         for url in (
