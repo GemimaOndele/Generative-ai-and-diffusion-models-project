@@ -112,6 +112,9 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.call(path,Role.CLINICAL,dict(data,comment="not allowed"))[0],400)
         self.assertEqual(self.call(path,Role.CLINICAL,data),(201,{"recorded":True,"training_approved":False}))
         self.assertEqual(self.call(path,Role.CLINICAL,data)[0],404)
+        self.assertEqual(self.call("/api/dashboard",Role.ADMIN)[1]["assistant_feedback_summary"],
+                         {"test-model":{"helpful":1,"unhelpful":0}})
+        self.assertNotIn("assistant_feedback_summary",self.call("/api/dashboard",Role.CLINICAL)[1])
 
     def test_role_dashboards_and_machine_replay(self):
         for role in Role:
