@@ -29,6 +29,12 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
             expect(page.locator('#dash-distribution figure')).to_have_count(6)
             expect(page.locator('#dash-distribution figure[data-chart-type="radar"]')).to_be_visible()
             expect(page.locator('#dash-distribution')).to_contain_text('Dossiers visibles par métier')
+            page.locator('#dashboard-views').get_by_role('button',name='Indicateurs',exact=True).click()
+            expect(page.locator('#role-kpis')).to_be_visible();expect(page.locator('#dash-distribution')).to_be_hidden()
+            page.locator('#dashboard-views').get_by_role('button',name='Analyses graphiques').click()
+            expect(page.locator('#role-kpis')).to_be_hidden();expect(page.locator('#dash-distribution')).to_be_visible()
+            page.locator('#dashboard-views').get_by_role('button',name='Vue d’ensemble').click()
+            expect(page.locator('.dashboard-coverage summary')).to_be_visible()
             expect(page.locator('#role-dashboard')).to_be_visible();expect(page.locator('#business-panel')).to_be_hidden()
             page.locator('#nav-admin').click();expect(page.locator('#account-panel')).to_be_visible();expect(page.locator('#role-dashboard')).to_be_hidden()
             expect(page.locator('#session-metrics figure')).to_have_count(2)
@@ -42,8 +48,9 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
             media = page.locator('#equipment-media')
             signal = page.locator('#equipment-flow')
             expect(signal).to_contain_text('Indice simulé')
-            assert media.bounding_box()['x'] < signal.bounding_box()['x']
-            assert abs(media.bounding_box()['y'] - signal.bounding_box()['y']) < 3
+            assert signal.bounding_box()['y'] < media.bounding_box()['y']
+            expect(signal.locator('svg.chart')).to_have_count(2)
+            expect(signal.get_by_role('img',name='Délai de réception simulé (ms)')).to_be_visible()
             page.get_by_role('button',name='Activer la forme d’onde').click()
             expect(page.locator('.equipment-audio')).to_contain_text('Amplitude de la piste documentaire')
             video.evaluate('player => player.play()')
@@ -79,6 +86,11 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
             page.locator('#nav-assistant').click();expect(page.locator('#maintenance-assistant')).to_be_visible()
             page.locator('#maintenance-assistant').get_by_role('button',name='Fermer',exact=True).click();expect(page.locator('#maintenance-assistant')).to_be_hidden()
             page.locator('.assistant-launcher').click();expect(page.locator('#maintenance-assistant')).to_be_visible()
+            chat=page.locator('#maintenance-assistant')
+            expect(chat.get_by_role('button',name='Utiliser l’IA de cet appareil')).to_have_count(0)
+            chat.get_by_role('textbox',name='Message à RoboCare AI').fill('rechercher : scanner')
+            chat.get_by_role('button',name='Envoyer',exact=True).click()
+            expect(chat.locator('.assistant-results')).to_contain_text('Recherche interne')
             page.locator('#logout').click();expect(page.locator('#workspace')).to_be_hidden();expect(page.locator('.assistant-launcher')).to_have_count(0)
             page.set_viewport_size({'width':390,'height':844})
             page.locator('#username').fill('finance');page.locator('#password').fill(DEMO_PASSWORD);page.locator('#password-login').click()
@@ -128,7 +140,7 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
             page.get_by_role('button', name='Voir la photo du signalement').click()
             expect(page.locator('.ticket-attachment')).to_have_js_property('naturalWidth', 1)
             assert not errors,errors
-            (out/'result.json').write_text(json.dumps({'status':'PASS','scope':'synthetic local Chromium','desktop':[1440,1000],'mobile':[390,844],'page_errors':errors,'checks':['single module','back navigation','admin accounts access','floating conversational interface','logout cleanup','finance has chat and purchasing charts, no admin or machine access','no mobile horizontal overflow','mobile photo from clinical role to operator and technician','documentary video with waveform','replay and documentary player remain independent','desktop columns and mobile reflow','fleet grid','automatic simulated alert transition with sound opt-in','admin account and session charts']},indent=2),encoding='utf-8')
+            (out/'result.json').write_text(json.dumps({'status':'PASS','scope':'synthetic local Chromium','desktop':[1440,1000],'mobile':[390,844],'page_errors':errors,'checks':['single module','back navigation','admin accounts access','floating conversational interface','logout cleanup','finance has chat and purchasing charts, no admin or machine access','no mobile horizontal overflow','mobile photo from clinical role to operator and technician','documentary video with waveform','replay and documentary player remain independent','full-width sequential signal and latency plots; mobile reflow','fleet grid','automatic simulated alert transition with sound opt-in','admin account and session charts','dashboard views and coverage','server-only chat entry and authorized search']},indent=2),encoding='utf-8')
             browser.close()
     finally:server.shutdown()
 
