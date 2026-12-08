@@ -329,3 +329,24 @@ button.fleet-device[data-health="gray"], .replay-alert-latest[data-health="gray"
 /* Role dashboard: responsive, accessible chart legends; no external chart dependency. */
 #dash-distribution .operation-chart { min-width:0; }
 #dash-distribution .operation-chart[data-chart-type="radar"] svg, #dash-distribution .operation-chart[data-chart-type="triangle"] svg { max-height:190px; }
+
+/* Workspace product refinement: predictable spacing, clear metrics, accessible controls. */
+.signed-in main { max-width:1600px; }
+.signed-in .workspace-content > section { border-radius:16px; }
+#role-dashboard > h2 { font-size:clamp(1.35rem,2.4vw,2rem); letter-spacing:-.025em; margin:0 0 1rem; }
+.role-kpis { grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr)); gap:12px; }
+.role-kpis article { min-width:0; align-content:start; padding:16px; border-radius:12px; }
+.role-kpis article strong { font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.role-kpis article[data-coverage="missing"] { border-color:#8a7047; background:#28251f; }
+.role-kpis article[data-coverage="missing"] strong { color:#f0cc91; font-size:1.04rem; }
+#dash-distribution { grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:12px; }
+.operation-chart { padding:1.15rem; }
+.operation-chart figcaption { line-height:1.4; }
+.maintenance-chat { width:min(600px,calc(100vw - 32px)); max-height:min(760px,calc(100dvh - 100px)); border-radius:18px; }
+.maintenance-chat-log { max-height:40vh; }
+.assistant-feedback,.assistant-results { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; padding:.55rem; border:1px solid var(--surface-line); border-radius:8px; }
+.assistant-feedback span { flex-basis:100%; font-size:.8rem; }
+.assistant-results { display:grid; }
+.assistant-results > div { border-top:1px solid var(--surface-line); padding:.4rem 0; }
+.assistant-voix button[aria-pressed="true"] { outline:2px solid #65c5bc; }
+@media(max-width:600px){.role-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}.role-kpis article{padding:.75rem;}.maintenance-chat{max-height:calc(100dvh - 145px);}}
