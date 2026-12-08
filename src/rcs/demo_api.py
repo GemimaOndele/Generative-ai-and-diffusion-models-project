@@ -548,6 +548,19 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                     machine_count = re.fullmatch(r"combien (?:de |d')?(?:machines|equipements)(?: (?:sont visibles|ai-je|dans mon parc|dans mon espace|sont accessibles))?", intent)
                     task_count = re.fullmatch(r"combien de (?:dossiers|tickets)(?: (?:sont visibles|ai-je|dans mon espace|sont accessibles))?", intent)
                     summary = intent in {"mes indicateurs", "resume mes indicateurs", "affiche mes indicateurs", "bilan de mon espace", "mon tableau de bord"}
+                    stock_query = intent in {"etat du stock", "resume le stock", "resume du stock", "quelles pieces manquent", "quels articles manquent", "besoins de reapprovisionnement", "stock bas"}
+                    if stock_query:
+                        _, safe = prepare_conversation(*args)
+                        data_stock = inventory.snapshot(principal)
+                        low = [x for x in data_stock["items"] if x["quantity"] is not None and x["quantity"] <= x["minimum"]]
+                        if data.get("language","fr") == "en":
+                            message = f"{len(low)} demo items at or below their reorder threshold. No real supplier or payment."
+                        else:
+                            message = f"{len(low)} référence(s) au seuil ou en dessous. "
+                            message += "; ".join(f"{x['sku']}: {x['quantity']} en stock, besoin estimé {x['reorder_quantity']}" for x in low)
+                            message += ". Stock fictif, aucun achat exécuté."
+                        result = dict(safe, llm_status="tool_result", llm_model="Outils métier RoboCare", text=message, workspace_action="open_inventory")
+                        return reply("200 OK", attach_feedback(result, auth_key, principal))
                     if machine_count or task_count or summary:
                         _, safe = prepare_conversation(*args)
                         tasks = workflow.task_view(principal)
