@@ -530,3 +530,28 @@ body:not(.signed-in) #session-panel{background:#fff;box-shadow:0 16px 48px #1f53
 #equipment-flow .chart-info{margin-top:8px}
 .assistant-voice-settings>div{grid-template-columns:auto minmax(0,1fr)}
 .assistant-source{font-size:.75rem;color:#536b7d}.assistant-source summary{font-size:.75rem}
+
+/* Brand and user-controlled theme. */
+.brandbar .brandmark{width:50px;height:50px;min-width:50px;border-radius:13px}.brandbar strong{font-size:clamp(17px,2.1vw,25px)}
+.theme-toggle{margin:0;min-height:36px;background:var(--surface-panel);color:var(--text-primary);border:1px solid var(--surface-line);white-space:nowrap;font-size:.78rem}
+.theme-toggle:hover:not(:disabled){background:var(--surface-active);color:var(--text-primary)}
+body:not(.signed-in) main{grid-template-columns:minmax(0,1.15fr) minmax(310px,440px);gap:clamp(20px,5vw,76px);max-width:1380px;align-items:center;padding:clamp(20px,5vw,80px);margin:auto}
+body:not(.signed-in) .hero{display:flex;flex-direction:column;align-items:start;gap:14px;padding:24px;color:#fff;background:linear-gradient(120deg,#0b354de8,#0b354da8);border:1px solid #ffffff3b;border-radius:20px;box-shadow:0 12px 40px #10233435}
+body:not(.signed-in) .hero-facts{background:#15384c80;border-color:#a6d7dc88}
+body:not(.signed-in) .login-scene video{opacity:.63;filter:saturate(.85) brightness(.78)}
+body:not(.signed-in) .login-scene img{opacity:.22}
+body:not(.signed-in) .hero h1{max-width:16ch}
+html[data-theme=dark] body{--surface-base:#111d29;--surface-panel:#192735;--surface-inset:#142330;--surface-active:#263b49;--surface-line:#3b4e5e;--text-primary:#eef5f8;--text-secondary:#b6c8d6;--accent:#8bd8d4;--rcs-muted:#b6c8d6;--rcs-line:#3b4e5e;color-scheme:dark;background:var(--surface-base);color:var(--text-primary)}
+html[data-theme=dark] :is(.brandbar,.signed-in .workspace aside,.signed-in #session-panel,section,article,.operation-chart,#dash-distribution .operation-chart,#role-kpis article,body[data-role=it_admin] #role-kpis article,.maintenance-chat,.documentary-video,.documentary-photo,.trace-chart-card,#equipment-media,#equipment-flow,.equipment-audio .audio-instrument,.biomedical-video-card,#tasks article,.dashboard-coverage,body:not(.signed-in) #session-panel){background:var(--surface-panel);color:var(--text-primary);border-color:var(--surface-line)}
+html[data-theme=dark] :is(h1,h2,h3,h4,.brandbar strong,.login-brand,.operation-chart figcaption,#dash-distribution .operation-chart figcaption,#role-kpis article>span,#role-kpis article>strong,.trace-value,.chart-legend strong,.documentary-video h4,.workspace-history span){color:var(--text-primary)}
+html[data-theme=dark] :is(.muted,.brandbar small,.nav-help summary,.media-credits p,.chart-info p,.kpi-info small,.assistant-mode,.assistant-voice-settings,.signed-in .workspace aside .muted){color:var(--text-secondary)}
+html[data-theme=dark] :is(a,summary,.kpi-info>summary,.chart-info summary,.media-credits summary){color:var(--accent)}
+html[data-theme=dark] :is(input,select,textarea,body:not(.signed-in) #password-form input,body:not(.signed-in) #registration input,#ticket-report textarea,#discussion-text,.maintenance-chat-log,#equipment-flow .flow-trace,#dashboard-views,#result,#traces,.fleet-summary span){background:var(--surface-inset);color:var(--text-primary);border-color:var(--surface-line)}
+html[data-theme=dark] :is(.signed-in .workspace aside nav a,#dashboard-views button,.workspace-history button,.assistant-prompts button,.assistant-reset,.theme-toggle,.header-help){color:var(--text-primary);background:var(--surface-active);border-color:var(--surface-line)}
+html[data-theme=dark] :is(.signed-in .workspace aside nav a[aria-current],#dashboard-views button[aria-pressed=true]){background:#194b56;color:#c5f8ef;border-color:#43868d}
+html[data-theme=dark] .maintenance-chat-log p{background:var(--surface-panel);color:var(--text-primary);border-color:var(--surface-line)}
+html[data-theme=dark] .maintenance-chat-log .assistant-question{background:#255363;color:#fff}
+html[data-theme=dark] .dashboard-coverage summary{color:#f4cd8b}
+html[data-theme=dark] .signed-in .notice{background:#382e20;color:#f5d399;border-color:#94743a}
+html[data-theme=dark] body:not(.signed-in){background:#111d29}
+@media(max-width:780px){body:not(.signed-in) main{grid-template-columns:minmax(0,1fr);padding:16px;gap:16px}body:not(.signed-in) .hero{padding:18px;max-width:440px;width:100%}body:not(.signed-in) .hero h1{font-size:25px}body:not(.signed-in) .hero-facts{display:none}.brandbar .brandmark{width:40px;height:40px;min-width:40px}.theme-toggle{font-size:.7rem;padding:5px 8px}.environment{display:none}}
