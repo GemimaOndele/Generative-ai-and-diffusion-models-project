@@ -465,9 +465,9 @@ window.mountRoboCareChat=function(opts={}){
     result = result.llm_status === "pending" ? await opts.poll(result.job_id) : await submit();
    }
    if (closed || stamp !== chatEpoch) return;
-   if (result.llm_status === "generated") {
+   if (["generated","tool_result"].includes(result.llm_status)) {
     const source = A(E("details", null, "assistant-source"), E("summary", "À propos de la réponse"),
-     E("p", result.llm_model + " · génération à vérifier. Aucune action exécutée."));
+     E("p", result.llm_model + (result.llm_status==="tool_result"?" · calcul serveur à partir des données autorisées.":" · génération à vérifier.")+" Aucune modification exécutée."));
     history.append(E("p", result.text), source);
     if(result.feedback_receipt&&opts.feedback){
      const group=E("div",null,"assistant-feedback"),notice=E("span","Votre avis sur cette réponse ?");
@@ -513,7 +513,7 @@ window.mountRoboCareChat=function(opts={}){
  const header = A(E("div", null, "assistant-header"), heading, modelMode);
  const reset = B("Effacer la conversation", resetConversation);
  const search=B("Rechercher",()=>{stopLive();input.value="rechercher : ";input.focus();});
- const tools=A(E("div",null,"assistant-prompts"),search,B("Mes dossiers",()=>ask("Ouvre mes dossiers")),B("Mes indicateurs",()=>ask("Ouvre le tableau de bord")));
+ const tools=A(E("div",null,"assistant-prompts"),search,B("Mes dossiers",()=>ask("Ouvre mes dossiers")),B("Mes indicateurs",()=>ask("Mes indicateurs")));
  reset.className = "assistant-reset";
  history.append(welcome());
  chat.append(header, B("Fermer", () => toggle(false)), scope, history, tools, composer, voiceControls, voiceSettings, voiceNotice, busyNote, reset);
