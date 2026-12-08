@@ -527,7 +527,16 @@ async function openSession(candidate,username,password){
     el("nav-monitor").hidden=el("monitor-panel").hidden;
     const dash=await request("/api/dashboard");if(g!==generation)return;
     currentRole=me.role;
-    const destinations={open_cases:"business-panel",open_fleet:"equipment-monitor",open_dashboard:"role-dashboard",open_messages:"messages-panel",draft_incident:"business-panel"};
+    const destinations={open_cases:"business-panel",open_fleet:"equipment-monitor",open_dashboard:"role-dashboard",open_messages:"messages-panel",open_data:"data-panel",open_monitor:"monitor-panel",open_accounts:"account-panel",draft_incident:"business-panel"};
+    const tourSteps=[
+      ["open_dashboard","Tableau de bord : retrouvez vos indicateurs et analyses."],
+      ["open_fleet","Parc biomédical : suivez les signaux, les alertes et les documents des équipements accessibles."],
+      ["open_cases","Dossiers : signalements, interventions, achats et validations selon votre métier."],
+      ["open_messages","Messagerie : échanges rattachés aux dossiers autorisés."],
+      ["open_data","Données : qualité, provenance et jeux de recherche."],
+      ["open_monitor","Observabilité : latences et journal technique."],
+      ["open_accounts","Administration : comptes, invitations et sessions."]
+    ];
     assistant=mountRoboCareChat({configured:dash.assistant_chat_configured, initialState:dash.assistant_state,
       roleLabel:roleNames[me.role],
       chat:(equipment_id,step,question,previous,language)=>request("/api/assistant/chat",{equipment_id,step,question,previous,language}),
@@ -541,11 +550,14 @@ async function openSession(candidate,username,password){
         else el("status").textContent="Un brouillon existe déjà. Il a été conservé.";
         el("ticket-description").focus();
       }:null,
+      resolveAction:name=>{const n=name.replace(/[’']/g," ").trim();if(/^(?:tableau de bord|dashboard)$/.test(n))return "open_dashboard";if(/^(?:parc|machines|equipements|supervision)$/.test(n))return "open_fleet";if(/^(?:dossiers|achats|commandes|interventions|stock)$/.test(n))return "open_cases";if(/^(?:messagerie|messages)$/.test(n))return "open_messages";if(/^(?:donnees|catalogue|datasets)$/.test(n))return "open_data";if(/^(?:monitoring|journal|observabilite)$/.test(n))return "open_monitor";if(/^(?:comptes|utilisateurs|administration)$/.test(n))return "open_accounts";return null;},
+      tour:()=>tourSteps.filter(([action])=>navAllowed(destinations[action])).map(([action,text])=>({action,text})),
       act:action=>{
-        if(g!==generation||!Object.hasOwn(destinations,action)||!navAllowed(destinations[action]))return;
-        if(action==="draft_incident"&&el("ticket-report").hidden)return;
+        if(g!==generation||!Object.hasOwn(destinations,action)||!navAllowed(destinations[action]))return false;
+        if(action==="draft_incident"&&el("ticket-report").hidden)return false;
         navigateWorkspace(destinations[action]);
         if(action==="draft_incident")el("ticket-description").focus();
+        return true;
       }});
     el("nav-assistant").hidden=false;
     const equipAllowed=!!dash.equipment_count;
