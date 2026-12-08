@@ -230,6 +230,16 @@ class SQLiteDemoWorkflow:
                        (receipt, role, model, rating, timestamp))
             db.commit()
 
+    def assistant_feedback_summary(self):
+        """Aggregate stored ratings without exposing feedback receipts."""
+        with self._connection() as db:
+            rows = db.execute("SELECT model, rating, COUNT(*) FROM demo_assistant_feedback GROUP BY model, rating").fetchall()
+        models = {}
+        for model, rating, count in rows:
+            if rating in ("helpful", "unhelpful"):
+                models.setdefault(model, {"helpful": 0, "unhelpful": 0})[rating] = count
+        return models
+
     def event_count(self):
         with self._connection() as db:
             return db.execute("SELECT COUNT(*) FROM demo_event").fetchone()[0]
