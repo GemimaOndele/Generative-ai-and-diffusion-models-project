@@ -39,7 +39,7 @@ def test_ddpm_trains_scores_and_samples_deterministically():
     x = _toy()
     m = TabularDDPM(DDPMConfig(train_steps=450, seed=0)).fit(x)
     s1 = m.score_denoising_mse(x[:50], seed=1)
-    s2 = m.score_elbo(x[:50], seed=1)
+    s2 = m.score_denoising_mse(x[:50], seed=1)
     assert s1.shape == (50,) and np.allclose(s1, s2)
     assert m.score(x[:20], t0=10, k=2, nfe=3).shape == (20,)
     assert m.sample(x[:10, 5:]).shape == (10, 5)
@@ -51,7 +51,7 @@ def test_ddpm_flags_obvious_outliers():
     m = TabularDDPM(DDPMConfig(train_steps=800, seed=0)).fit(x)
     out = x[:50].copy()
     out[:, :5] += 6.0
-    assert m.score_elbo(out).mean() > m.score_elbo(x[:50]).mean()
+    assert m.score_denoising_mse(out).mean() > m.score_denoising_mse(x[:50]).mean()
 
 
 def test_threshold_is_computed_on_validation_normals_only():
@@ -124,7 +124,7 @@ def test_cases_and_protocol_share_scoring_seeds_and_thresholds():
     x = _toy(800)
     y = np.zeros(len(x), dtype=int)
     ddpm = TabularDDPM(DDPMConfig(train_steps=200, seed=0)).fit(x)
-    fn_val, _ = cases.case_models(x, ddpm=ddpm)["G1-A_ddpm_elbo_nt10"]
+    fn_val, _ = cases.case_models(x, ddpm=ddpm)["G1-A_ddpm_denoising_mse_nt10"]
     thr_cases = threshold_at_fpr(fn_val(x[:200]), y[:200])
     thr_protocol = protocol.diffusion_threshold(ddpm, x[:200], y[:200], 0, dict(method="denoising_mse", n_t=10, k=4))
     assert thr_cases == thr_protocol
