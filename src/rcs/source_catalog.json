@@ -21,9 +21,9 @@
     "id": "S01",
     "name": "openFDA MAUDE",
     "modality": "Signalements documentaires",
-    "status": "Référencé, ingestion non attestée",
-    "volume": "ND",
-    "rights": "Droits et contenu à auditer",
+    "status": "Connecteur agrégé ajouté · disponibilité à vérifier",
+    "volume": "Comptages publics par famille et type d'événement",
+    "rights": "Agrégats uniquement · pas de récits patients · pas de taux de panne",
     "url": "https://open.fda.gov/apis/device/event/"
   },
   {
@@ -311,5 +311,14 @@
     "volume": "11,723 s",
     "rights": "CC BY 4.0 · 驭龙飞车手 ; pertinence biomédicale non satisfaite",
     "url": "https://commons.wikimedia.org/wiki/File:Video_of_non-powered_turbine_ventilator.webm"
+  },
+  {
+    "id": "CAND-RWTH-VENT",
+    "name": "RWTH Aachen — Simulated Patient Monitoring and Ventilation Dataset",
+    "modality": "Séries temporelles sur banc biomédical",
+    "status": "Source publique identifiée · import non réalisé",
+    "volume": "160 fichiers JSONL · environ 2,5 millions d’événements",
+    "rights": "CC0 selon la notice · mesures sur mannequin, pas de patients réels",
+    "url": "https://publications.rwth-aachen.de/record/1038619/"
   }
 ]
