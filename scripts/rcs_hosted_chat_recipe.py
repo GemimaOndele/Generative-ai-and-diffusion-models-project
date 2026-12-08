@@ -56,6 +56,9 @@ def verify(engine):
             sleep(0.35)
         assert answer["llm_status"] == "generated" and answer["text"].strip(), answer
         assert answer["actions"] == []
+        feedback = {"receipt": answer["feedback_receipt"], "rating": "helpful"}
+        assert request(app, "/api/assistant/feedback", clinician, feedback)[0] == 201
+        assert request(app, "/api/assistant/feedback", clinician, feedback)[0] == 404
         if followup:
             assert answer["workspace_action"] == "open_cases"
         result.append({"generated": True, "latency_ms": answer["llm_latency_ms"],
