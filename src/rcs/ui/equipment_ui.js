@@ -434,6 +434,7 @@ window.mountRoboCareChat=function(opts={}){
    if (["generated","tool_result"].includes(result.llm_status)) {
     const source = A(E("details", null, "assistant-source"), E("summary", "À propos de la réponse"),
      E("p", result.llm_model + (result.llm_status==="tool_result"?" · calcul serveur à partir des données autorisées.":" · génération à vérifier.")+" Aucune modification exécutée."));
+    for(const doc of result.sources||[]){if(typeof doc.document==="string"&&typeof doc.section==="string")source.append(E("p",doc.document+" · "+doc.section));}
     history.append(E("p", result.text), source);
     if(result.feedback_receipt&&opts.feedback){
      const group=E("div",null,"assistant-feedback"),notice=E("span","Votre avis sur cette réponse ?");
