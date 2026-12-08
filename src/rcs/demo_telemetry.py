@@ -10,7 +10,7 @@ from math import ceil
 from threading import RLock
 
 PATHS = frozenset({"/api/me", "/api/tasks", "/api/advance", "/api/quality",
-                   "/healthz", "/readyz"})
+                   "/healthz", "/readyz", "/api/dashboard", "/api/assistant/chat", "/api/assistant/search", "/api/assistant/feedback"})
 WINDOW = 100
 
 def utc_now():
