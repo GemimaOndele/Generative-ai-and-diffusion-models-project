@@ -22,7 +22,7 @@ Modèles comparés (mêmes entrées, mêmes critères ; graines de scoring commu
 - **B0-a** règle z-score : `max |z|` sur les variables numériques.
 - **B0-b** Isolation Forest (200 arbres).
 - **G1 DDPM tabulaire conditionnel** (MLP 3×128, T = 100, β linéaire 1e-4→0,02, 4 000 itérations Adam, conditionné sur le type L/M/H), entraîné sur les normaux. Variantes (UN facteur changé à la fois) :
-  - **G1-A** score « ELBO » : erreur de débruitage ‖ε − ε_θ(x_t, t)‖² moyennée sur 10 pas × 4 bruits (40 NFE) — référence ;
+  - **G1-A** score de MSE de débruitage : erreur de débruitage ‖ε − ε_θ(x_t, t)‖² moyennée sur 10 pas × 4 bruits (40 NFE) — référence ;
   - **G1-B** = G1-A avec 3 pas (12 NFE) — ablation coût/latence ;
   - **G1-C** score par reconstruction : bruitage à t0 = 50 puis débruitage ancestral (204 NFE) — ablation fonction de score ;
   - **G1-D** = G1-C avec échantillonneur DDIM 5 pas (20 NFE) — ablation sampler.
@@ -33,14 +33,14 @@ Modèles comparés (mêmes entrées, mêmes critères ; graines de scoring commu
 |---|---|---|---|---|---|---|---|
 | raw | B0-a z-score | 0,152 | 0,813 | 0,235 | 0,055 | 0,168 | 0,02 |
 | raw | B0-b Isolation Forest | 0,069 ± 0,002 | 0,737 | 0,098 | 0,060 | 0,070 | 31 |
-| raw | **G1-A DDPM ELBO 10 pas** | **0,236 ± 0,028** | 0,773 | **0,338 ± 0,029** | 0,046 | **0,257** | 111 |
-| raw | G1-B ELBO 3 pas | 0,113 ± 0,045 | 0,693 | 0,226 | 0,051 | 0,167 | 39 |
+| raw | **G1-A DDPM MSE de débruitage 10 pas** | **0,236 ± 0,028** | 0,773 | **0,338 ± 0,029** | 0,046 | **0,257** | 111 |
+| raw | G1-B MSE de débruitage 3 pas | 0,113 ± 0,045 | 0,693 | 0,226 | 0,051 | 0,167 | 39 |
 | raw | G1-C reconstruction t0=50 | 0,047 ± 0,003 | 0,566 | 0,078 | 0,058 | 0,058 | 590 |
 | raw | G1-D reconstruction DDIM 5 | 0,047 ± 0,012 | 0,535 | 0,088 | 0,059 | 0,063 | 83 |
 | physics | **B0-a z-score** | **0,249** | **0,883** | **0,515** | 0,061 | **0,318** | 0,18 |
 | physics | B0-b Isolation Forest | 0,133 ± 0,022 | 0,835 | 0,240 | 0,056 | 0,169 | 75 |
-| physics | G1-A DDPM ELBO 10 pas | 0,181 ± 0,018 | 0,760 | 0,324 ± 0,015 | 0,052 | 0,231 | 169 |
-| physics | G1-B ELBO 3 pas | 0,117 ± 0,030 | 0,689 | 0,216 | 0,044 | 0,177 | 51 |
+| physics | G1-A DDPM MSE de débruitage 10 pas | 0,181 ± 0,018 | 0,760 | 0,324 ± 0,015 | 0,052 | 0,231 | 169 |
+| physics | G1-B MSE de débruitage 3 pas | 0,117 ± 0,030 | 0,689 | 0,216 | 0,044 | 0,177 | 51 |
 | physics | G1-C reconstruction t0=50 | 0,045 ± 0,004 | 0,545 | 0,083 | 0,052 | 0,065 | 819 |
 | physics | G1-D reconstruction DDIM 5 | 0,051 ± 0,009 | 0,550 | 0,093 | 0,048 | 0,076 | 89 |
 
@@ -65,7 +65,7 @@ générés sont plus proches du train que le 1er centile des vrais held-out. **I
 
 ## 4. Analyse
 
-1. **Résultat exploratoire favorable sur raw** : sur les mesures brutes, la diffusion (score ELBO) dépasse les deux baselines non génératives :
+1. **Résultat exploratoire favorable sur raw** : sur les mesures brutes, la diffusion (score de MSE de débruitage) dépasse les deux baselines non génératives :
    PR-AUC 0,236 vs 0,152 (z-score) et 0,069 (Isolation Forest), rappel 0,34 vs 0,24 à FPR ≈ 5 %. Elle détecte des modes
    que la règle rate (OSF 0,45 vs 0,15 ; TWF 0,19 vs 0).
 2. **Échec / limite** : avec les variables physiques dérivées, une simple règle z-score devient la meilleure méthode
@@ -94,7 +94,7 @@ générés sont plus proches du train que le 1er centile des vrais held-out. **I
 
 ⚠ **Table historique à régénérer** (revue Elias du 27/11). Elle a été produite avec la graine de scoring 101 pour la validation **et** pour les cas, alors que le protocole à 3 seeds utilise `seed+100` (validation) et `seed+200` (test). Les seuils DDPM ci-dessous (G1-A = 0,781) ne sont donc pas ceux du protocole (G1-A seed 0 = 0,772), et cette table ne doit pas être lue comme « mêmes critères » que la section 2. Le code est corrigé (08/12) : les deux scripts passent par `rcs.j1.protocol.scoring_seeds`. Relancer `python src/run_j1_cases.py` (AI4I requis dans `data/raw/`) remplacera cette table ; statut des valeurs actuelles : **mesuré, protocole antérieur**.
 
-Seuils historiques (quantile 95 % des normaux de validation) : B0a_zscore = 2.322, B0b_isolation_forest = 0.583, G1-A_ddpm_elbo_nt10 = 0.781, G1-B_ddpm_elbo_nt3 = 0.878.
+Seuils historiques (quantile 95 % des normaux de validation) : B0a_zscore = 2.322, B0b_isolation_forest = 0.583, G1-A_ddpm_denoising_mse_nt10 = 0.781, G1-B_ddpm_denoising_mse_nt3 = 0.878.
 
 | Cas | Catégorie | B0-a z-score | B0-b IForest | G1-A DDPM 10 pas | G1-B DDPM 3 pas |
 |---|---|---|---|---|---|
