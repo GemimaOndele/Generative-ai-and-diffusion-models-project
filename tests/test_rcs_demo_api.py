@@ -133,6 +133,18 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.call(path,Role.ADMIN,{"query":" "})[0],400)
         self.assertEqual(self.call(path,Role.ADMIN)[0],405)
 
+    def test_agent_stock_summary(self):
+        path="/api/assistant/chat"
+        body={"equipment_id":None,"step":None,"question":"Quelles pièces manquent ?","previous":[]}
+        self.assertEqual(self.call(path,Role.CLINICAL,body)[0],403)
+        code, result=self.call(path,Role.PROCUREMENT,body)
+        self.assertEqual(code,200)
+        self.assertEqual(result["llm_status"],"tool_result")
+        self.assertEqual(result["workspace_action"],"open_inventory")
+        self.assertIn("P-001: 8 en stock",result["text"])
+        self.assertIn("aucun achat exécuté",result["text"])
+        self.assertEqual(self.call("/api/inventory",Role.PROCUREMENT)[1]["requests"],[])
+
     def test_agent_verified_counts(self):
         path = "/api/assistant/chat"
         body = {"equipment_id":None,"step":None,"question":"Combien de machines ?","previous":[]}
