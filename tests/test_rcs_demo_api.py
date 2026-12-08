@@ -160,7 +160,7 @@ class APITests(unittest.TestCase):
 
     def test_assistant_feedback_receipt_scope(self):
         from unittest.mock import patch
-        response={"llm_status":"generated","llm_model":"test-model","text":"Réponse fictive","actions":[]}
+        response={"llm_status":"generated","llm_model":"test-model","text":"Réponse fictive","actions":[],"llm_latency_ms":123.0}
         body={"equipment_id":None,"step":None,"question":"Bonjour","previous":[]}
         with patch("rcs.demo_api.converse",return_value=response):
             code, result=self.call("/api/assistant/chat",Role.CLINICAL,body)
@@ -176,6 +176,12 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.call("/api/dashboard",Role.ADMIN)[1]["assistant_feedback_summary"],
                          {"test-model":{"helpful":1,"unhelpful":0}})
         self.assertNotIn("assistant_feedback_summary",self.call("/api/dashboard",Role.CLINICAL)[1])
+        ai=self.call("/api/monitoring",Role.ADMIN)[1]["assistant"]
+        self.assertEqual(ai["measured_generations"],1)
+        self.assertEqual(ai["p95_ms"],123.0)
+        self.assertEqual(ai["models"],{"test-model":1})
+        self.assertNotIn("Réponse fictive",json.dumps(ai))
+        self.assertEqual(self.call("/api/monitoring",Role.CLINICAL)[0],403)
 
     def test_role_dashboards_and_machine_replay(self):
         for role in Role:
