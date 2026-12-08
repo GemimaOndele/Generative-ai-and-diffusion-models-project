@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 import tempfile
 from urllib.request import Request, urlopen
-from zipfile import ZipFile
+from zipfile import ZipFile, BadZipFile
 from datetime import datetime, timezone
 from rcs.public_vigilance import QUERIES, vigilance
 
@@ -71,7 +71,7 @@ def main():
     if args.rwth:
         try:
             evidence["rwth"]=rwth()
-        except (OSError,ValueError,RuntimeError,EOFError) as exc:
+        except (OSError,ValueError,RuntimeError,EOFError,BadZipFile) as exc:
             evidence["rwth"]={"status":"unavailable","error_type":type(exc).__name__,"source":URL}
     args.out.parent.mkdir(parents=True,exist_ok=True)
     args.out.write_text(json.dumps(evidence,ensure_ascii=False,indent=2),encoding="utf-8")
