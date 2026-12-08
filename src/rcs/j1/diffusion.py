@@ -146,8 +146,10 @@ class TabularDDPM:
 
     @torch.no_grad()
     def score_denoising_mse(self, x: np.ndarray, n_t: int = 10, k: int = 4, seed: int = 123) -> np.ndarray:
-        """Score de MSE de débruitage : erreur de prédiction du bruit ||ε - ε_θ(x_t, t)||² moyennée sur une grille
-        de t et k bruits (moyenne non pondérée sur les pas et tirages ; ce score n'est pas un ELBO ni une vraisemblance."""
+        """MSE de prédiction du bruit moyennée sur une grille de pas t et k tirages.
+        
+        Moyenne non pondérée : ce score n'est ni un ELBO complet ni une vraisemblance.
+        """
         g = torch.Generator().manual_seed(seed)
         data = torch.tensor(x, dtype=torch.float32)
         x0, cond = data[:, :self.n], data[:, self.n:]
