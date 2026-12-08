@@ -321,7 +321,8 @@ CREATE TABLE achats.demande (
     quantite        INTEGER NOT NULL CHECK (quantite > 0),
     statut          TEXT NOT NULL DEFAULT 'soumise' CHECK (statut IN ('soumise', 'approuvee', 'refusee', 'commandee', 'recue')),
     approuve_par    TEXT REFERENCES ref.utilisateur(id),
-    CHECK ((objet = 'piece' AND piece_id IS NOT NULL) OR (objet = 'equipement' AND famille_id IS NOT NULL)),
+    CHECK ((objet = 'piece' AND piece_id IS NOT NULL AND famille_id IS NULL)          -- pièce OU équipement, exclusif
+        OR (objet = 'equipement' AND famille_id IS NOT NULL AND piece_id IS NULL)),
     CHECK (statut IN ('soumise', 'refusee') OR approuve_par IS NOT NULL),
     CHECK (approuve_par IS NULL OR approuve_par <> demandeur_id)   -- pas d'auto-approbation
 );
@@ -340,8 +341,8 @@ CREATE TABLE achats.commande (
 -- ---------------------------------------------------------------- audit et traçabilité HITL
 -- Règle globale : toute décision opérationnelle est humaine et tracée dans audit.
 -- Ces triggers sont des garde-fous de cohérence, PAS une sécurité de production : le propriétaire des tables
--- ou un superutilisateur peut les désactiver. L'application doit se connecter avec un rôle sans propriété
--- (voir docs/62 §6).
+-- ou un superutilisateur peut les désactiver. L'application se connecte avec le rôle rcs_app sans propriété
+-- (002_roles_v2.pg.sql, docs/62 §6).
 CREATE TABLE gold.audit (
     id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     acteur          TEXT NOT NULL,                       -- utilisateur ou rôle technique (pas de PII)
@@ -446,11 +447,9 @@ CREATE TRIGGER decision_controlee BEFORE INSERT ON gold.decision
 CREATE FUNCTION gold.tracer_decision() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     IF NEW.choix IN ('valider', 'rejeter') THEN
-        PERFORM set_config('rcs.decision_id', NEW.id::text, true);
         UPDATE gold.alerte
            SET statut = CASE NEW.choix WHEN 'valider' THEN 'validee' ELSE 'rejetee' END
          WHERE id = NEW.alerte_id;
-        PERFORM set_config('rcs.decision_id', '', true);
     END IF;
     INSERT INTO gold.audit (acteur, evenement, cible, detail)
     VALUES (NEW.decide_par, 'decision.insert', 'alerte:' || NEW.alerte_id,
@@ -470,8 +469,11 @@ BEGIN
     IF NEW.statut = OLD.statut THEN
         RETURN NEW;
     END IF;
-    IF NEW.statut IN ('validee', 'rejetee') AND OLD.statut = 'ouverte'
-       AND coalesce(current_setting('rcs.decision_id', true), '') <> '' THEN
+    -- validee/rejetee seulement si une décision correspondante existe (insérée par un rôle habilité).
+    IF OLD.statut = 'ouverte' AND NEW.statut IN ('validee', 'rejetee') AND EXISTS (
+           SELECT 1 FROM gold.decision d
+            WHERE d.alerte_id = NEW.id
+              AND d.choix = CASE NEW.statut WHEN 'validee' THEN 'valider' ELSE 'rejeter' END) THEN
         RETURN NEW;
     END IF;
     IF NEW.statut = 'close' AND OLD.statut IN ('validee', 'rejetee') THEN
@@ -489,6 +491,10 @@ CREATE TRIGGER alerte_statut_controle BEFORE UPDATE ON gold.alerte
 CREATE FUNCTION gold.controler_intervention() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE s TEXT; e TEXT;
 BEGIN
+    IF TG_OP = 'UPDATE' AND (NEW.alerte_id IS DISTINCT FROM OLD.alerte_id
+                             OR NEW.equipement_id IS DISTINCT FROM OLD.equipement_id) THEN
+        RAISE EXCEPTION 'RCS_INTERVENTION_FIGEE: alerte et équipement non modifiables après création';
+    END IF;
     IF NEW.alerte_id IS NULL THEN
         RETURN NEW;
     END IF;
@@ -498,7 +504,7 @@ BEGIN
     IF e IS DISTINCT FROM NEW.equipement_id THEN
         RAISE EXCEPTION 'RCS_EQUIPEMENT_INCOHERENT: intervention et alerte sur deux équipements';
     END IF;
-    IF TG_OP = 'INSERT' AND s <> 'validee' THEN
+    IF TG_OP = 'INSERT' AND s IS DISTINCT FROM 'validee' THEN
         RAISE EXCEPTION 'RCS_ALERTE_NON_VALIDEE: alerte % est %', NEW.alerte_id, s;
     END IF;
     RETURN NEW;

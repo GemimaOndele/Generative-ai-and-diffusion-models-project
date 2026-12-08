@@ -104,11 +104,25 @@ INSERT INTO refus (requete, sqlstate_attendu, code_attendu) VALUES
 -- Les cas suivants nécessitent une nouvelle alerte ouverte : le rôle non habilité et l'intervention sur alerte non validée.
 INSERT INTO gold.etat_equipement (equipement_id, etat, bloquant, analyse_id, motif) VALUES ('INC-001', 'orange', FALSE, 1, 'Dérive légère');  -- état 4
 INSERT INTO gold.alerte (etat_id) VALUES (4);                                                                                                 -- alerte 2 ouverte
+INSERT INTO gold.etat_equipement (equipement_id, etat, bloquant, analyse_id, motif) VALUES ('INC-001', 'orange', FALSE, 1, 'Faux positif');   -- état 5
+INSERT INTO gold.alerte (etat_id) VALUES (5);                                                                                                 -- alerte 3
+INSERT INTO gold.decision (alerte_id, decide_par, choix, motif) VALUES (3, 'resp-1', 'rejeter', 'Faux positif confirmé');                       -- alerte 3 rejetee
+INSERT INTO achats.piece VALUES ('P-1', 'INCUBATEUR', 'Résistance chauffante', 0);
 INSERT INTO refus (requete, sqlstate_attendu, code_attendu) VALUES
   ($q$INSERT INTO gold.decision (alerte_id, decide_par, choix, motif) VALUES (2, 'tech-1', 'valider', 'hors rôle')$q$, 'P0001', 'RCS_ROLE_NON_HABILITE'),
   ($q$INSERT INTO gold.decision (alerte_id, decide_par, choix, motif) VALUES (2, 'cli-1', 'escalader', 'hors rôle')$q$, 'P0001', 'RCS_ROLE_NON_HABILITE'),
   ($q$INSERT INTO gold.intervention (alerte_id, equipement_id, responsable_id, type, statut) VALUES (2, 'INC-001', 'tech-1', 'corrective', 'planifiee')$q$, 'P0001', 'RCS_ALERTE_NON_VALIDEE'),
-  ($q$UPDATE gold.alerte SET statut = 'validee' WHERE id = 2$q$, 'P0001', 'RCS_STATUT_ALERTE');
+  ($q$UPDATE gold.alerte SET statut = 'validee' WHERE id = 2$q$, 'P0001', 'RCS_STATUT_ALERTE'),
+  ($q$UPDATE gold.alerte SET statut = 'rejetee' WHERE id = 2$q$, 'P0001', 'RCS_STATUT_ALERTE'),
+  ($q$SELECT set_config('rcs.decision_id', '1', false); UPDATE gold.alerte SET statut = 'validee' WHERE id = 2$q$, 'P0001', 'RCS_STATUT_ALERTE'),
+  -- RG8 sur UPDATE (revue Elias) : une intervention valide ne peut pas être rattachée à une alerte ouverte ou rejetée
+  ($q$UPDATE gold.intervention SET alerte_id = 2 WHERE id = 1$q$, 'P0001', 'RCS_INTERVENTION_FIGEE'),
+  ($q$UPDATE gold.intervention SET alerte_id = 3 WHERE id = 1$q$, 'P0001', 'RCS_INTERVENTION_FIGEE'),
+  ($q$UPDATE gold.intervention SET equipement_id = 'RESP-001' WHERE id = 1$q$, 'P0001', 'RCS_INTERVENTION_FIGEE'),
+  ($q$INSERT INTO gold.intervention (alerte_id, equipement_id, responsable_id, type, statut) VALUES (3, 'INC-001', 'tech-1', 'corrective', 'planifiee')$q$, 'P0001', 'RCS_ALERTE_NON_VALIDEE'),
+  -- demande exclusive pièce OU équipement
+  ($q$INSERT INTO achats.demande (demandeur_id, objet, piece_id, famille_id, quantite, statut) VALUES ('tech-1', 'piece', 'P-1', 'INCUBATEUR', 1, 'soumise')$q$, '23514', NULL),
+  ($q$INSERT INTO achats.demande (demandeur_id, objet, piece_id, famille_id, quantite, statut) VALUES ('tech-1', 'equipement', 'P-1', 'INCUBATEUR', 1, 'soumise')$q$, '23514', NULL);
 
 DO $$
 DECLARE c RECORD; etat TEXT; msg TEXT; ok INT := 0;
@@ -131,7 +145,9 @@ BEGIN
   RAISE NOTICE 'OK : % refus attendus obtenus, chacun avec son SQLSTATE et son code', ok;
 END $$;
 
--- Clôture autorisée après validation, et tracée.
+-- Contrôles positifs : suivi d'intervention, demande de pièce, clôture après validation (tracée).
+UPDATE gold.intervention SET statut = 'terminee', compte_rendu = 'Incubateur remplacé (fictif)' WHERE id = 1;
+INSERT INTO achats.demande (demandeur_id, objet, piece_id, quantite, statut) VALUES ('tech-1', 'piece', 'P-1', 1, 'soumise');
 UPDATE gold.alerte SET statut = 'close' WHERE id = 1;
 DO $$
 BEGIN

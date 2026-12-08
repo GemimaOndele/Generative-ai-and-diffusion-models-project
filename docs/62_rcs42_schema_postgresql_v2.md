@@ -7,7 +7,9 @@ Fichiers :
 | Fichier | Rôle |
 |---|---|
 | `sql/postgresql/v2/001_schema_v2.pg.sql` | DDL PostgreSQL 16 : 6 schémas, 31 tables, 4 types énumérés, 12 fonctions (11 de trigger, 1 utilitaire) |
-| `sql/postgresql/v2/001_smoke_test_v2.pg.sql` | Parcours fictif INC-001 / RESP-001 de bout en bout, 33 refus vérifiés par SQLSTATE, contrôles de l'audit HITL |
+| `sql/postgresql/v2/001_smoke_test_v2.pg.sql` | Parcours fictif INC-001 / RESP-001 de bout en bout, 41 refus vérifiés par SQLSTATE, contrôles de l'audit HITL |
+| `sql/postgresql/v2/002_roles_v2.pg.sql` | Rôle applicatif `rcs_app` sans propriété : SELECT/INSERT, UPDATE limité aux colonnes de suivi, aucun UPDATE/DELETE/TRUNCATE sur bronze, décisions, états et audit |
+| `sql/postgresql/v2/002_privileges_test_v2.pg.sql` | 9 refus attendus sous `rcs_app` (42501 ou garde RCS_*) et parcours de décision fonctionnel |
 | `tests/test_rcs42_postgres_v2.py` | Contrôles statiques (tables, couleurs, gardes HITL, absence de secret) |
 | `.github/workflows/rcs42-postgres-v2.yml` | Chargement réel dans `postgres:16` et test de fumée |
 
@@ -33,7 +35,7 @@ Fichiers :
 
 ## 3. Garde-fous
 
-Chaque refus du test de fumée est vérifié par son **SQLSTATE** (23514 CHECK, 23505 UNIQUE, P0001 trigger) et, pour les triggers, par son code `RCS_*` dans le message. Une erreur d'une autre nature fait échouer le test : elle ne peut donc pas être comptée comme preuve d'un garde-fou. Total : 33 refus ciblés, plus 3 contrôles positifs.
+Chaque refus du test de fumée est vérifié par son **SQLSTATE** (23514 CHECK, 23505 UNIQUE, P0001 trigger) et, pour les triggers, par son code `RCS_*` dans le message. Une erreur d'une autre nature fait échouer le test : elle ne peut donc pas être comptée comme preuve d'un garde-fou. Total : 41 refus ciblés, plus des contrôles positifs (parcours, suivi d'intervention, demande de pièce, clôture).
 
 | Règle | Mise en œuvre | Test de fumée |
 |---|---|---|
@@ -43,10 +45,10 @@ Chaque refus du test de fumée est vérifié par son **SQLSTATE** (23514 CHECK, 
 | Import idempotent ; fenêtre datée ou ordonnée | `lot_import.sha256 UNIQUE` ; CHECK `debut_utc` ou `index_sequence` | 2 refus |
 | Même équipement de bout en bout | triggers `observation_meme_equipement` (canal ↔ fenêtre), `etat_meme_equipement` (analyse → observation → canal), `intervention_controlee` (alerte → état) | 3 refus `RCS_EQUIPEMENT_INCOHERENT` |
 | Alerte seulement sur anomalie | trigger `alerte_sur_anomalie` : état orange ou rouge, création au statut `ouverte` | 1 refus |
-| Parcours de décision HITL | `decision_controlee` (rôle, alerte encore ouverte), `decision_tracee` (audit, statut), `alerte_statut_controle` (aucun changement de statut à la main) | 5 refus + 2 contrôles positifs |
-| Intervention sur alerte validée (RG8) | `intervention_controlee` | 1 refus `RCS_ALERTE_NON_VALIDEE` |
+| Parcours de décision HITL | `decision_controlee` (rôle, alerte encore ouverte), `decision_tracee` (audit, statut), `alerte_statut_controle` : `validee`/`rejetee` exigent une décision `valider`/`rejeter` existante, sans aucun paramètre de session | 7 refus + 2 contrôles positifs |
+| Intervention sur alerte validée (RG8) | `intervention_controlee` : alerte validée à la création, puis `alerte_id` et `equipement_id` **figés** à la mise à jour | 2 refus `RCS_ALERTE_NON_VALIDEE` (ouverte, rejetée), 3 refus `RCS_INTERVENTION_FIGEE` |
 | Décisions, états et audit en ajout seul | triggers `*_append_only` et `*_no_truncate` | 4 refus `RCS_APPEND_ONLY` |
-| Achats : rôles, pas d'auto-approbation, commande sur demande approuvée | CHECK `approuve_par <> demandeur_id`, `demande_controlee`, `commande_controlee` | 6 refus |
+| Achats : rôles, pas d'auto-approbation, commande sur demande approuvée, objet exclusif | CHECK `approuve_par <> demandeur_id`, CHECK pièce **xor** équipement, `demande_controlee`, `commande_controlee` | 8 refus |
 | Montant ND ⇔ absent | CHECK `(statut = 'ND') = (montant_eur IS NULL)` sur `gold.cout` et `achats.commande` | 3 refus (23514) |
 
 ### Parcours de décision
@@ -54,7 +56,7 @@ Chaque refus du test de fumée est vérifié par son **SQLSTATE** (23514 CHECK, 
 1. Une alerte naît `ouverte` d'un état orange ou rouge.
 2. `surveiller` ou `escalader` : `biomedical_technician` ou `biomedical_manager`. L'alerte **reste ouverte** et la décision est tracée.
 3. `valider` ou `rejeter` : `biomedical_manager` uniquement. Le statut passe à `validee` ou `rejetee` par le trigger, et toute décision ultérieure est refusée (`RCS_DECISION_TERMINEE`).
-4. Une intervention liée à une alerte exige `validee` et le même équipement. Une intervention préventive reste possible sans alerte.
+4. Une intervention liée à une alerte exige `validee` et le même équipement. Son alerte et son équipement ne changent plus ensuite ; seul le suivi (statut, date, compte rendu) évolue. Une intervention préventive reste possible sans alerte.
 5. `close` est possible uniquement depuis `validee` ou `rejetee`, et la clôture est tracée dans `gold.audit`.
 
 ### Rôles : correspondance avec le MVP (#53)
@@ -86,7 +88,7 @@ Chaque refus du test de fumée est vérifié par son **SQLSTATE** (23514 CHECK, 
 
 ## 5. Preuve et limites
 
-- **Mesuré** (08/12/2026, PostgreSQL 16.15 local, base vide) : `psql -v ON_ERROR_STOP=1 -f sql/postgresql/v2/001_schema_v2.pg.sql -f sql/postgresql/v2/001_smoke_test_v2.pg.sql` affiche « OK : parcours escalade -> validation -> intervention, 2 décisions tracées », « OK : 33 refus attendus obtenus, chacun avec son SQLSTATE et son code » et « OK : clôture après validation tracée ». Le schéma compte 31 tables, et la CI refait le même contrôle.
+- **Mesuré** (08/12/2026, PostgreSQL 16.15 local, base vide) : `psql -v ON_ERROR_STOP=1 -f sql/postgresql/v2/001_schema_v2.pg.sql -f sql/postgresql/v2/001_smoke_test_v2.pg.sql` affiche « OK : parcours escalade -> validation -> intervention, 2 décisions tracées », « OK : 41 refus attendus obtenus, chacun avec son SQLSTATE et son code » et « OK : clôture après validation tracée », puis `002_roles_v2` (deux fois) et `002_privileges_test_v2` affichent « OK : 9 refus de privilège ou de garde obtenus pour rcs_app ». Le schéma compte 31 tables, et la CI refait le même contrôle.
 - Données du test **entièrement fictives** (INC-001, RESP-001, SYN-01). Aucune donnée patient, aucun secret, aucun accès réel ni commande vers une machine.
 - Volumétrie, performances et coût de stockage : **ND**, faute de jeu réaliste chargé.
 - Le script n'est pas rejouable sur une base existante : les types et schémas sont créés sans `IF NOT EXISTS`. Une migration versionnée sera écrite après validation.
@@ -94,9 +96,9 @@ Chaque refus du test de fumée est vérifié par son **SQLSTATE** (23514 CHECK, 
 
 ## 6. Limites de sécurité, privilèges et rétention
 
-- Les triggers sont des **garde-fous de cohérence**, pas une sécurité. Le propriétaire des tables ou un superutilisateur peut les désactiver (`ALTER TABLE … DISABLE TRIGGER`). Le paramètre de session `rcs.decision_id`, qui autorise le changement de statut d'une alerte par le trigger de décision, peut aussi être positionné par un client SQL. La garantie réelle repose sur les privilèges :
-  - un rôle propriétaire distinct sert aux migrations ;
-  - l'application se connecte avec un rôle **sans propriété** : `REVOKE ALL ON ALL TABLES IN SCHEMA … FROM PUBLIC`, puis `GRANT SELECT, INSERT` sur `gold.decision`, `gold.etat_equipement`, `gold.audit` et `bronze.*`, sans `UPDATE`, `DELETE` ni `TRUNCATE`.
+- Les triggers sont des **garde-fous de cohérence**. Ils ne protègent pas contre le propriétaire des tables ni contre un superutilisateur (`ALTER TABLE … DISABLE TRIGGER`). Le statut d'une alerte ne dépend d'aucun paramètre de session : passer à `validee` ou `rejetee` exige une décision correspondante en base, insérée par un rôle habilité.
+- Le durcissement est **livré et testé** dans `002_roles_v2.pg.sql` et `002_privileges_test_v2.pg.sql`. L'application se connecte avec un rôle membre de `rcs_app`, sans propriété. Ce rôle a SELECT et INSERT partout, et UPDATE uniquement sur les colonnes de suivi. Sous `rcs_app`, UPDATE/DELETE/TRUNCATE sur décisions, audit, états et bronze, `DISABLE TRIGGER` et la modification de `alerte_id` sont refusés (42501). Les migrations restent faites par le rôle propriétaire.
+- Ce n'est pas une sécurité de production : il manque l'authentification, la RLS par site, le chiffrement et la sauvegarde. La cible reste **expérimentale**.
 - L'habilitation fine (qui commande, qui livre) reste **applicative** (#53, `access_policy.py`). Le SQL ne double que les règles qui portent sur des colonnes présentes en base.
 - **Rétention** : `rag.segment.texte`, `rag.question.texte`, `rag.reponse.texte`, `bronze.objet_media.meta` et `silver.observation.meta` peuvent contenir du texte libre. Ils ne doivent recevoir ni PHI/PII ni contenu hospitalier brut non autorisé. Une durée de conservation et une purge (hors Bronze, qui est immuable : on supprime par lot entier après décision tracée) restent **à définir** avec Aminata.
 - À trancher en équipe : reprise des tables d'expérimentation, pgvector, partitionnement de `silver.mesure`, MCD v2 dans JMerise.

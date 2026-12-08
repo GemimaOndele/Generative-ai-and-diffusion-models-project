@@ -33,8 +33,13 @@ jobs:
           python -m pytest -q tests/test_rcs42_postgres_v2.py
       - name: Créer le schéma v2 dans une base vide
         run: psql -v ON_ERROR_STOP=1 -q -f sql/postgresql/v2/001_schema_v2.pg.sql
-      - name: Test de fumée (parcours HITL, 33 refus par SQLSTATE)
+      - name: Test de fumée (parcours HITL, 41 refus par SQLSTATE)
         run: psql -v ON_ERROR_STOP=1 -q -f sql/postgresql/v2/001_smoke_test_v2.pg.sql
+      - name: Rôle applicatif rcs_app (privilèges, deux fois pour l'idempotence)
+        run: |
+          psql -v ON_ERROR_STOP=1 -q -f sql/postgresql/v2/002_roles_v2.pg.sql
+          psql -v ON_ERROR_STOP=1 -q -f sql/postgresql/v2/002_roles_v2.pg.sql
+          psql -v ON_ERROR_STOP=1 -q -f sql/postgresql/v2/002_privileges_test_v2.pg.sql
       - name: Vérifier les 31 tables réparties dans 6 schémas
         run: |
           n=$(psql -tAc "select count(*) from information_schema.tables where table_type='BASE TABLE' and table_schema in ('ref','bronze','silver','gold','rag','achats')")
