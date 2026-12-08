@@ -9,6 +9,15 @@ let audioUrls=[];
 let metricsRequest=0;
 function clearAudio(){for(const url of audioUrls)URL.revokeObjectURL(url);audioUrls=[];el("audio-list").replaceChildren();}
 const el = id => document.getElementById(id);
+let profileInitials="RC";
+function readPreference(key,fallback){try{return localStorage.getItem(key)??fallback;}catch{return fallback;}}
+function storePreference(key,value){try{localStorage.setItem(key,value);}catch{}}
+function refreshProfilePreferences(){const avatar=readPreference("rcs-avatar","");el("profile-avatar-choice").value=["✚","⚙","◆"].includes(avatar)?avatar:"";el("profile-avatar").textContent=el("profile-avatar-choice").value||profileInitials;el("profile-language").value=readPreference("rcs-ai-language","fr-FR")==="en-US"?"en-US":"fr-FR";const speed=Number(readPreference("rcs-ai-rate","1.1"));el("profile-speed").value=String(Number.isFinite(speed)?Math.min(1.35,Math.max(.85,speed)):1.1);el("profile-speed-value").textContent=Number(el("profile-speed").value).toFixed(2).replace(".",",")+"×";}
+el("profile-avatar-choice").addEventListener("change",()=>{storePreference("rcs-avatar",el("profile-avatar-choice").value);refreshProfilePreferences();});
+el("profile-language").addEventListener("change",()=>{storePreference("rcs-ai-language",el("profile-language").value);assistant?.setPreferences(el("profile-language").value,Number(el("profile-speed").value));});
+el("profile-speed").addEventListener("input",()=>{storePreference("rcs-ai-rate",el("profile-speed").value);el("profile-speed-value").textContent=Number(el("profile-speed").value).toFixed(2).replace(".",",")+"×";assistant?.setPreferences(el("profile-language").value,Number(el("profile-speed").value));});
+el("profile-menu").addEventListener("toggle",()=>{if(el("profile-menu").open)refreshProfilePreferences();});
+el("profile-session").addEventListener("click",()=>{el("profile-menu").open=false;navigateWorkspace("session-panel");});
 function applyTheme(theme){document.documentElement.dataset.theme=theme;const dark=theme==="dark";const b=el("theme-toggle");b.textContent=dark?"☀ Clair":"☾ Sombre";b.setAttribute("aria-label",dark?"Activer le thème clair":"Activer le thème sombre");b.setAttribute("aria-pressed",String(dark));document.querySelector('meta[name="theme-color"]').content=dark?"#111d29":"#f3f6fa";}
 let savedTheme="light";try{savedTheme=localStorage.getItem("rcs-theme")==="dark"?"dark":"light";}catch{}
 applyTheme(savedTheme);el("theme-toggle").addEventListener("click",()=>{const theme=document.documentElement.dataset.theme==="dark"?"light":"dark";applyTheme(theme);try{localStorage.setItem("rcs-theme",theme);}catch{}});
@@ -235,7 +244,7 @@ function clearSession(){
  clearAttachmentUrls();
  el("dash-distribution").replaceChildren();
  navTrail=[];navPosition=-1;document.querySelectorAll(".page-inactive").forEach(page=>page.classList.remove("page-inactive"));syncNavigation();el("role-kpis").replaceChildren();el("role-shortcuts").replaceChildren();document.body.removeAttribute("data-role");
- el("profile-avatar").hidden=true;el("profile-avatar").textContent="";el("nav-assistant").hidden=true;
+ el("profile-menu").open=false;el("profile-menu").hidden=true;el("profile-role").textContent="";profileInitials="RC";el("profile-avatar").hidden=true;el("profile-avatar").textContent="";el("nav-assistant").hidden=true;
  if(stopEquipment){stopEquipment();stopEquipment=null;}el("equipment-monitor").replaceChildren();el("equipment-monitor").hidden=true;el("nav-equipment").hidden=true;
   document.body.classList.remove("signed-in");el("login-fields").hidden=false;el("logout").hidden=true;el("session-title").textContent="Connexion";el("password").value="";el("register-password").value="";el("register-username").value="";
   el("biomedical-library").replaceChildren();clearVideo();clearAudio();el("real-audio").disabled=true;
@@ -546,7 +555,7 @@ async function openSession(candidate,username,password){
     token=opened.session_token;
     const me=await request("/api/me");
     if(g!==generation)return;
-    el("identity").textContent=roleNames[me.role]||me.role;el("profile-avatar").textContent=(username||roleNames[me.role]||"RC").slice(0,2).toUpperCase();el("profile-avatar").hidden=false;
+    el("identity").textContent=roleNames[me.role]||me.role;profileInitials=(username||roleNames[me.role]||"RC").slice(0,2).toUpperCase();el("profile-role").textContent=roleNames[me.role]||me.role;refreshProfilePreferences();el("profile-menu").hidden=false;el("profile-avatar").hidden=false;
     el("role-description").textContent=roleDescriptions[me.role]||"";
     const taskTitles = {
       biomedical_technician: "Maintenance et interventions",
