@@ -374,6 +374,8 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             result={"role":principal.role.value,"focus":ROLE_FOCUS[principal.role],"tasks_visible":len(tasks),"actions_available":sum(len(t["actions"]) for t in tasks),"scope":"synthetic_demo_only"}
             result["ticket_states"] = dict(Counter(task["state"] for task in tasks))
             result["assistant_chat_configured"] = hosted_assistant is not None or configured_models() is not None
+            if principal.role == Role.ADMIN:
+                result["assistant_feedback_summary"] = workflow.assistant_feedback_summary()
             if hosted_assistant is not None:
                 result["assistant_state"] = hosted_assistant.readiness()
             if pilot_receipts_path and principal.role in {Role.ADMIN, Role.MANAGER}:
@@ -507,7 +509,15 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 args = (principal, data["equipment_id"], data["step"], data["question"],
                         data["previous"], data.get("language", "fr"))
                 if hosted_assistant is not None:
-                    conversation, fallback = prepare_conversation(*args)
+                    tasks = workflow.task_view(principal)
+                    kinds = Counter(t["kind"] for t in tasks)
+                    task_counts = ", ".join(f"{kind}: {count}" for kind, count in sorted(kinds.items()))
+                    context = (f"Dossiers de démonstration visibles: {len(tasks)}; "
+                               f"avec action autorisée: {sum(bool(t['actions']) for t in tasks)}; "
+                               f"catégories: {task_counts or 'aucune'}; "
+                               f"équipements visibles: {len(visible(principal))}. "
+                               "Ces chiffres concernent uniquement le périmètre du compte.")
+                    conversation, fallback = prepare_conversation(*args, workspace_facts=context)
                     result = hosted_assistant.submit(auth_key, conversation, fallback)
                 else:
                     result = converse(*args)
