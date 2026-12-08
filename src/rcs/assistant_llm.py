@@ -78,7 +78,7 @@ def prepare_conversation(principal, equipment_id, step, question, previous, lang
     """Build model input from validated account scope and conversational text."""
     if language not in ("fr", "en"):
         raise ValueError("invalid language")
-    if not isinstance(question, str) or not 1 <= len(question.strip()) <= 240 or len(question) > 240:
+    if not isinstance(question, str) or not 1 <= len(question.strip()) <= 600 or len(question) > 600:
         raise ValueError("invalid question")
     if not isinstance(previous, list) or len(previous) > 2:
         raise ValueError("invalid history")
@@ -87,7 +87,7 @@ def prepare_conversation(principal, equipment_id, step, question, previous, lang
         if not isinstance(exchange, dict) or set(exchange) != {"question", "reply"}:
             raise ValueError("invalid history")
         user_text, reply = exchange["question"], exchange["reply"]
-        if not isinstance(user_text, str) or not 1 <= len(user_text) <= 240 or not isinstance(reply, str) or not 1 <= len(reply) <= 720:
+        if not isinstance(user_text, str) or not 1 <= len(user_text) <= 600 or not isinstance(reply, str) or not 1 <= len(reply) <= 720:
             raise ValueError("invalid history")
         messages.extend([{"role": "user", "content": user_text}, {"role": "assistant", "content": reply}])
     # Resolve the selected equipment's access scope before any model request.
