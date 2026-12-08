@@ -547,6 +547,14 @@ window.mountRoboCareChat=function(opts={}){
     const source = A(E("details", null, "assistant-source"), E("summary", "À propos de la réponse"),
      E("p", result.llm_model + " · génération à vérifier. Aucune action exécutée."));
     history.append(E("p", result.text), source);
+    if(result.feedback_receipt&&opts.feedback){
+     const group=E("div",null,"assistant-feedback"),notice=E("span","Votre avis sur cette réponse ?");
+     const buttons=["helpful","unhelpful"].map((rating,i)=>B(i?"👎 À améliorer":"👍 Utile",async()=>{
+      buttons.forEach(b=>b.disabled=true);
+      try{await opts.feedback(result.feedback_receipt,rating);if(!closed&&stamp===chatEpoch)notice.textContent="Avis enregistré pour évaluation. Aucun entraînement automatique.";}
+      catch{if(!closed&&stamp===chatEpoch){notice.textContent="Avis non enregistré. Réessayez.";buttons.forEach(b=>b.disabled=false);}}
+     }));group.append(notice,...buttons);history.append(group);
+    }
     lastReply = {text: result.text, language: responseLanguage};
     modelMode.textContent = result.llm_model;
     exchanges.push({question, reply: result.text.slice(0, 720)});
