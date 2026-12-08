@@ -97,6 +97,19 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.call(path,Role.ADMIN,{"query":" "})[0],400)
         self.assertEqual(self.call(path,Role.ADMIN)[0],405)
 
+    def test_agent_verified_counts(self):
+        path = "/api/assistant/chat"
+        body = {"equipment_id":None,"step":None,"question":"Combien de machines ?","previous":[]}
+        self.assertEqual(self.call(path,body=body)[0],401)
+        code, result = self.call(path,Role.TECHNICIAN,body)
+        self.assertEqual((code,result["llm_status"]),(200,"tool_result"))
+        self.assertIn("8 équipement",result["text"])
+        self.assertEqual(result["workspace_action"],"open_fleet")
+        code, result = self.call(path,Role.FINANCE,body)
+        self.assertEqual((code,result["llm_status"]),(200,"tool_result"))
+        self.assertIn("0 équipement",result["text"])
+        self.assertNotEqual(result.get("workspace_action"),"open_fleet")
+
     def test_assistant_feedback_receipt_scope(self):
         from unittest.mock import patch
         response={"llm_status":"generated","llm_model":"test-model","text":"Réponse fictive","actions":[]}
