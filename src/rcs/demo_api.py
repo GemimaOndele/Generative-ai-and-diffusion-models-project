@@ -433,6 +433,14 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if result is None:
                 return reply("404 Not Found", {"error": "job_not_found"})
             return reply("200 OK", attach_feedback(result, auth_key, principal))
+        if path.startswith("/api/equipment/vigilance/"):
+            if method != "GET":
+                return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+            ident = path.rsplit("/", 1)[-1]
+            if ident not in {row[0] for row in visible(principal)}:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            from .public_vigilance import vigilance
+            return reply("200 OK", vigilance(ident))
         if path == "/api/assistant/search":
             if principal.organisation != "DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden", {"error":"operation_denied"})
