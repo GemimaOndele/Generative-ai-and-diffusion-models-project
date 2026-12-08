@@ -29,16 +29,16 @@ from rcs.j1.protocol import diffusion_score, scoring_seeds  # noqa: E402
 
 # G1-A = configuration de référence ; chaque variante change UN seul facteur.
 DIFFUSION_VARIANTS = {
-    # score « ELBO » : erreur de débruitage moyennée sur n_t pas de temps x k bruits
-    "G1-A_elbo_nt10": dict(method="elbo", n_t=10, k=4),                 # référence
-    "G1-B_elbo_nt3": dict(method="elbo", n_t=3, k=4),                   # ablation NFE (latence)
+    # score MSE de débruitage : erreur de prédiction du bruit moyennée sur n_t pas de temps x k bruits
+    "G1-A_denoising_mse_nt10": dict(method="denoising_mse", n_t=10, k=4),                 # référence
+    "G1-B_denoising_mse_nt3": dict(method="denoising_mse", n_t=3, k=4),                   # ablation NFE (latence)
     "G1-C_recon_t0=50": dict(method="recon", t0=50, k=4, nfe=None),     # ablation fonction de score
     "G1-D_recon_t0=50_ddim5": dict(method="recon", t0=50, k=4, nfe=5),  # ablation sampler (vs G1-C)
 }
 
 
 def nfe_of(kw):
-    if kw["method"] == "elbo":
+    if kw["method"] == "denoising_mse":
         return kw["n_t"] * kw["k"]
     return (kw["nfe"] or kw["t0"] + 1) * kw["k"]
 
