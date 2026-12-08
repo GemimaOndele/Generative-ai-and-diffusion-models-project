@@ -41,25 +41,36 @@ function unlockAlertAudio(){const Audio=window.AudioContext||window.webkitAudioC
 document.addEventListener("pointerdown",unlockAlertAudio,{passive:true});
 document.addEventListener("keydown",unlockAlertAudio);
 function replayAlerts(){
- const patterns={orange:[520,660],red:[720,880,720,880],gray:[280,220],green:[350,470]};
+ // Distinct product notifications, not IEC medical alarms or emergency sirens.
+ const patterns={green:[[440,560,.18],[660,880,.24]],orange:[[560,620,.23],[560,620,.23],[680,740,.32]],red:[[820,540,.36],[540,820,.36],[820,540,.36],[540,820,.36]],gray:[[420,310,.42],[300,220,.42]]};
+ const waveforms={green:"sine",orange:"triangle",red:"triangle",gray:"triangle"};
+ const names={green:"Retour normal",orange:"Vigilance",red:"Critique",gray:"Données insuffisantes"};
  const volume=E("input");volume.id="replay-alert-volume";volume.type="range";volume.min="0";volume.max="100";volume.value="80";
+ try{const saved=localStorage.getItem("rcs-alert-volume");if(saved!==null&&Number.isFinite(Number(saved)))volume.value=String(Math.min(100,Math.max(0,Number(saved))));}catch{}
+ volume.addEventListener("input",()=>{try{localStorage.setItem("rcs-alert-volume",volume.value);}catch{}});
  const label=E("label","Volume des alertes");label.htmlFor=volume.id;
- let muted=false,lastTone=0;
+ let muted=false,lastTone=0,lastPriority=4,activeNodes=[],disposed=false;
+ const priority={red:0,orange:1,gray:2,green:3};
  const notice=E("p","Aucun changement d’état sur ce rejeu.","replay-alert-latest");notice.setAttribute("role","status");
- const message=E("p","Audio automatique après autorisation du navigateur.","muted");
- const button=B("Couper le son",()=>{muted=!muted;button.textContent=muted?"Rétablir le son":"Couper le son";button.setAttribute("aria-pressed",String(muted));});
+ const message=E("p","Sons de démonstration · volume réglable.","muted");
+ function silence(){for(const node of activeNodes){try{node.stop();node.disconnect();}catch{}}activeNodes=[];}
+ const button=B("Couper le son",()=>{muted=!muted;if(muted)silence();button.textContent=muted?"Rétablir le son":"Couper le son";button.setAttribute("aria-pressed",String(muted));});
  button.setAttribute("aria-pressed","false");
- const test=B("Tester le volume",()=>{unlockAlertAudio();setTimeout(()=>signal("orange",true),100);});
- function signal(state,force=false){if(muted&&!force)return;if(document.visibilityState==="hidden"||!alertAudio||alertAudio.state!=="running"){message.textContent="Audio bloqué par le navigateur ; l’alerte visuelle reste disponible.";return;}
- const level=Number(volume.value)/100;if(!level)return;if(!force&&Date.now()-lastTone<2500)return;lastTone=Date.now();
- const start=alertAudio.currentTime+.03;
- (patterns[state]||[]).forEach((frequency,index)=>{const at=start+index*.24,osc=alertAudio.createOscillator(),gain=alertAudio.createGain();osc.type="sine";osc.frequency.value=frequency;gain.gain.setValueAtTime(.001,at);gain.gain.exponentialRampToValueAtTime(Math.max(.002,level*(state==="red"?.42:.32)),at+.035);gain.gain.exponentialRampToValueAtTime(.001,at+.19);osc.connect(gain).connect(alertAudio.destination);osc.start(at);osc.stop(at+.20);osc.onended=()=>{osc.disconnect();gain.disconnect();};});
- message.textContent="Son émis · alerte de simulation.";
+ const ack=B("Acquitter",()=>{silence();ack.disabled=true;message.textContent="Alerte acquittée. L’état de la machine reste inchangé.";});ack.disabled=true;
+ function signal(state,force=false){if(disposed||muted&&!force)return;if(document.visibilityState==="hidden"||!alertAudio||alertAudio.state!=="running"){message.textContent="Audio bloqué par le navigateur ; l’alerte visuelle reste disponible.";return;}
+ const level=Number(volume.value)/100;if(!level)return;if(!force&&Date.now()-lastTone<2500&&priority[state]>=lastPriority)return;
+ silence();lastTone=Date.now();lastPriority=priority[state];let at=alertAudio.currentTime+.04;
+ for(const [from,to,duration] of patterns[state]||[]){const osc=alertAudio.createOscillator(),gain=alertAudio.createGain();osc.type=waveforms[state];osc.frequency.setValueAtTime(from,at);osc.frequency.linearRampToValueAtTime(to,at+duration*.8);
+ const peak=Math.max(.002,level*(state==="red"?.65:state==="green"?.34:.53));
+ gain.gain.setValueAtTime(.001,at);gain.gain.exponentialRampToValueAtTime(peak,at+.035);gain.gain.setValueAtTime(peak*.8,at+duration*.7);gain.gain.exponentialRampToValueAtTime(.001,at+duration);
+ osc.connect(gain);gain.connect(alertAudio.destination);osc.start(at);osc.stop(at+duration+.01);activeNodes.push(osc);osc.onended=()=>{osc.disconnect();gain.disconnect();activeNodes=activeNodes.filter(n=>n!==osc);};at+=duration+.13;}
+ message.textContent=(force?"Essai sonore : ":"Son émis : ")+names[state]+". Simulation uniquement.";
  }
- const settings=A(E("details",null,"replay-sound-settings"),E("summary","ⓘ Son et volume"),button,test,message,A(E("div",null,"replay-volume"),label,volume));
- return {view:A(E("div",null,"replay-alerts"),E("h3","Alertes automatiques"),notice,settings),
- notify(device,row,visible){notice.textContent=device.family+" · "+labels[device.status]+" · point "+(row.sequence+1);notice.dataset.health=device.status;notice.classList.remove("replay-alert-pulse");requestAnimationFrame(()=>{if(notice.isConnected)notice.classList.add("replay-alert-pulse");});if(visible&&device.status!=="green")signal(device.status);},
- reset(){notice.textContent="Aucun changement d’état sur ce rejeu.";delete notice.dataset.health;},close(){muted=true;}};
+ const tests=E("div",null,"alert-sound-tests");for(const state of ["green","orange","red","gray"]){const test=B("Tester "+names[state].toLowerCase(),()=>{unlockAlertAudio();setTimeout(()=>signal(state,true),100);});test.dataset.health=state;tests.append(test);}
+ const settings=A(E("details",null,"replay-sound-settings"),E("summary","ⓘ Son et volume"),button,tests,message,A(E("div",null,"replay-volume"),label,volume));
+ return {view:A(E("div",null,"replay-alerts"),E("h3","Alertes automatiques"),notice,ack,settings),
+ notify(device,row,visible){notice.textContent=device.family+" · "+labels[device.status]+" · point "+(row.sequence+1);notice.dataset.health=device.status;ack.disabled=false;notice.classList.remove("replay-alert-pulse");requestAnimationFrame(()=>{if(notice.isConnected)notice.classList.add("replay-alert-pulse");});if(visible)signal(device.status);},
+ reset(){silence();ack.disabled=true;lastPriority=4;lastTone=0;notice.textContent="Aucun changement d’état sur ce rejeu.";delete notice.dataset.health;},close(){disposed=true;muted=true;silence();}};
 }
 
 function externalLink(label, href) {
