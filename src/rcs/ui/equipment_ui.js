@@ -637,10 +637,13 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
   const chart = graph(device.events);
   chart.setAttribute("aria-label", "Indice synthétique du rejeu " + device.id);
   trace.replaceChildren(A(E("div",null,"trace-chart-card"),E("h4","Indice simulé · 0 à 100"),value,chart),A(E("div",null,"trace-chart-card"),E("h4","Délai de réception simulé (ms)"),E("strong",last.simulated_latency_ms==null?"Signal absent":last.simulated_latency_ms+" ms","trace-value"),graph(device.events,"simulated_latency_ms")));
-  const recent=device.events.slice(-4);
-  const known=recent.every(e=>Number.isFinite(e.value));
-  const slope=known&&recent.length>=2?(recent.at(-1).value-recent[0].value)/(recent.length-1):null;
-  const estimate=last.value!==null&&slope!==null?Math.round(Math.max(0,Math.min(100,last.value+slope*2))):null;
+  const forecasts=device.forecast||[];
+  const projection=forecasts.find(f=>f.horizon_points===2);
+  const slope=projection?.slope_per_point??null;
+  const estimate=projection?.index??null;
+  const futureState={green:"Normal",orange:"Vigilance",red:"Critique",gray:"Indéterminé"};
+  const future=E("div",null,"maintenance-planning forecast-cards");
+  for(const f of forecasts){const card=A(E("article"),E("span","Projection +"+f.horizon_points+" point(s)"),E("strong",f.index===null?"Signal insuffisant":f.index+" / 100"),E("span",futureState[f.state]||"Indéterminé"));card.dataset.forecastState=f.state;future.append(card);}
   const planning=E("div",null,"maintenance-planning");
   const plan=[
    ["Préventif",device.status==="green"?"Suivi courant":"Revue à planifier"],
@@ -650,7 +653,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
    ["Recommandation",device.status==="red"?"Transmettre au biomédical":device.status==="orange"?"Planifier une revue":device.status==="gray"?"Vérifier la disponibilité des données":"Continuer le suivi"]
   ];
   for(const [name,value,note] of plan){const card=A(E("article"),E("span",name),E("strong",value));if(note)card.append(A(E("details"),E("summary","ⓘ Méthode"),E("p",note)));planning.append(card);}
-  stage.replaceChildren(tags, trace, E("h3","Maintenance · aide à la décision simulée"),planning,A(E("details",null,"chart-info"),E("summary","ⓘ Événement et périmètre"),E("p","Dernier événement simulé · "+last.log),E("p","Aucun diagnostic ou réglage automatique. Prévision de panne réelle non validée.")));
+  stage.replaceChildren(tags, trace, E("h3","Maintenance · aide à la décision simulée"),planning,E("h4","Risque futur · projection du rejeu uniquement"),future,A(E("details",null,"chart-info"),E("summary","ⓘ Événement et périmètre"),E("p","Dernier événement simulé · "+last.log),E("p","Aucun diagnostic ou réglage automatique. Prévision de panne réelle non validée.")));
   const header = E("tr");
   for (const label of ["Point", "Émis (UTC)", "Reçu (UTC)", "Délai simulé (ms)", "Indice", "État simulé"]) {
    const th = E("th", label);
