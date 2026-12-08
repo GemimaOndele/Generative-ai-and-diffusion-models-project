@@ -589,6 +589,14 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                         result = dict(safe, llm_status="tool_result", llm_model="Outils métier RoboCare", text=message,
                                       workspace_action="open_fleet" if machine_count and equipment else "open_cases" if task_count else "open_dashboard")
                         return reply("200 OK", attach_feedback(result, auth_key, principal))
+                # Curated equipment questions use the same validated server replay as
+                # the dashboard. No LLM queue, no generated maintenance instructions.
+                from .maintenance_assistant import QUESTIONS, answer
+                if data["equipment_id"] is not None and data.get("language","fr") == "fr" and isinstance(question,str) and question.strip() in QUESTIONS:
+                    _, safe = prepare_conversation(*args)
+                    observed = answer(principal, data["equipment_id"], data["step"], question.strip(), equipment_reader=True)
+                    result = {**safe, **observed, "llm_status":"tool_result", "llm_model":"Calcul serveur RoboCare"}
+                    return reply("200 OK", attach_feedback(result, auth_key, principal))
                 from .assistant_documents import retrieve
                 document = retrieve(data["question"], data.get("language","fr"))
                 if document is not None:
