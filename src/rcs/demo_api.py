@@ -443,7 +443,6 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 query = data.get("query")
                 if set(data) != {"query"} or not isinstance(query, str) or not 1 <= len(query.strip()) <= 120 or len(query)>120:
                     raise ValueError()
-                import unicodedata
                 def normalized(value):
                     return "".join(c for c in unicodedata.normalize("NFKD", value.casefold()) if not unicodedata.combining(c))
                 words = normalized(query.strip()).split()
