@@ -438,6 +438,18 @@ class APITests(unittest.TestCase):
             self.app=validator(make_app(identities,ai4i_csv=p))
             self.assertEqual(self.call("/api/ai4i",Role.ADMIN)[0],503)
         self.assertEqual(self.call("/api/ai4i",Role.SUPPLIER)[0],403)
+    def test_quality_status_scope(self):
+        path="/api/quality/status"
+        self.assertEqual(self.call(path)[0],401)
+        self.assertEqual(self.call(path,Role.CLINICAL)[0],403)
+        self.assertEqual(self.call(path,Role.TECHNICIAN,{"query":"bad"})[0],405)
+        code, result=self.call(path,Role.TECHNICIAN)
+        self.assertEqual(code,200)
+        self.assertEqual(len(result["sources"]),2)
+        self.assertTrue(all(x["state"]=="not_connected" for x in result["sources"]))
+        self.assertFalse(result["live_medical_connected"])
+        self.assertFalse(result["training_approved"])
+
     def test_scope_and_minimal_quality(self):
         self.assertEqual(self.call("/api/tasks",token="wrong-service")[1]["tasks"],[])
         self.assertEqual(self.call("/api/quality",token="wrong-service")[0],403)

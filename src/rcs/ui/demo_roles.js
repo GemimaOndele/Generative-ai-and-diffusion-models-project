@@ -32,6 +32,7 @@ for(const page of el("workspace").querySelectorAll(".workspace-content > section
 el("session-panel").classList.remove("page-inactive");
 if(id==="messages-panel")loadDiscussion();
 if(id==="monitor-panel")showMetrics(generation);
+if(id==="data-panel")showSourceQuality(generation);
 window.scrollTo({top:0,behavior:"instant"});}
 el("workspace").querySelector("nav").addEventListener("click",e=>{const a=e.target.closest("a");if(!a)return;e.preventDefault();navigateWorkspace(a.getAttribute("href").slice(1));});
 document.querySelector(".header-help").addEventListener("click",()=>{el("help-center").open=true;});
@@ -213,7 +214,7 @@ function clearSession(){
   document.body.classList.remove("signed-in");el("login-fields").hidden=false;el("logout").hidden=true;el("session-title").textContent="Connexion";el("password").value="";el("register-password").value="";el("register-username").value="";
   el("biomedical-library").replaceChildren();clearVideo();clearAudio();el("real-audio").disabled=true;
   generation++;el("workspace").hidden=true;el("role-description").textContent="";el("registered-list").replaceChildren();el("account-requests").replaceChildren();el("invite-code").value="";el("invite-output").hidden=true;el("invite-status").textContent="";el("invitation").value="";el("new-credential").value="";el("credential-panel").hidden=true;el("registration-status").textContent="";el("account-panel").hidden=true;el("account-list").replaceChildren();el("account-status").textContent="";el("session-metrics").textContent="";el("session-log").textContent="";token="";el("token").value="";el("identity").textContent="Non connecté";
-  el("tasks").replaceChildren();el("status").textContent="";el("result").textContent="";el("quality").disabled=true;el("monitor").disabled=true;el("probe").disabled=true;el("metrics").replaceChildren();el("traces").textContent="";el("multimodal").disabled=true;el("lake-status").textContent="Gris — données non consultées";el("lake-metrics").replaceChildren();el("lake-proof").textContent="";el("sources").disabled=true;el("sources-table").replaceChildren();el("ai4i").disabled=true;el("ai4i-metrics").textContent="";el("ai4i-table").replaceChildren();el("ai4i-proof").textContent="";
+  el("tasks").replaceChildren();el("status").textContent="";el("result").textContent="";el("quality").disabled=true;sourceQualityRequest++;el("source-quality-status").replaceChildren();el("source-quality-chart").replaceChildren();el("source-quality-time").textContent="Contrôle à lancer.";el("monitor").disabled=true;el("probe").disabled=true;el("metrics").replaceChildren();el("traces").textContent="";el("multimodal").disabled=true;el("lake-status").textContent="Gris — données non consultées";el("lake-metrics").replaceChildren();el("lake-proof").textContent="";el("sources").disabled=true;el("sources-table").replaceChildren();el("ai4i").disabled=true;el("ai4i-metrics").textContent="";el("ai4i-table").replaceChildren();el("ai4i-proof").textContent="";
 }
 let ticketPhotoUrl;
 let ticketPhotoFile;
@@ -542,6 +543,36 @@ async function openSession(candidate,username,password){
 el("login").addEventListener("click",()=>openSession(el("token").value.trim(),null,null));
 el("password-form").addEventListener("submit",e=>{e.preventDefault();openSession(null,el("username").value.trim(),el("password").value)});
 el("logout").addEventListener("click",()=>{const old=token;clearSession();if(old)request("/api/session",null,old,"DELETE").catch(()=>{});});
+let sourceQualityRequest=0;
+async function showSourceQuality(g){
+ if(g!==generation||!token||el("quality").disabled)return;
+ const seq=++sourceQualityRequest;
+ try{
+  const result=await request("/api/quality/status");
+  if(g!==generation||seq!==sourceQualityRequest)return;
+  const root=el("source-quality-status");
+  root.replaceChildren();
+  const states={verified:"Intégrité vérifiée",rejected:"Source refusée",not_connected:"À connecter"};
+  const counts={verified:0,rejected:0,not_connected:0};
+  for(const item of result.sources||[]){
+   if(!Object.hasOwn(states,item.state))continue;
+   counts[item.state]++;
+   const card=dashboardCard(item.source,states[item.state],item.count==null?"Aucun volume accepté":item.count.toLocaleString("fr-FR")+" objets ou lignes vérifiés");
+   if(item.state!=="verified")card.dataset.coverage="missing";
+   root.append(card);
+  }
+  el("source-quality-chart").replaceChildren(dashboardChart("Couverture des sources",Object.entries(counts).map(([k,v])=>[states[k],v]),"ring","Contrôle des sources de démonstration configurées"));
+  el("source-quality-time").textContent="Dernier contrôle : "+new Date(result.checked_utc).toLocaleString("fr-FR")+" · Flux hospitalier non raccordé.";
+ }catch{
+  if(g===generation&&seq===sourceQualityRequest){
+   el("source-quality-status").replaceChildren();
+   el("source-quality-chart").replaceChildren();
+   el("source-quality-time").textContent="Contrôle temporairement indisponible.";
+  }
+ }
+}
+el("source-quality-refresh").addEventListener("click",()=>showSourceQuality(generation));
+setInterval(()=>{if(token&&document.visibilityState==="visible"&&navTrail[navPosition]==="data-panel")showSourceQuality(generation);},60000);
 el("quality").addEventListener("click",async()=>{
   const g=generation;
   try{const r=await request("/api/quality");if(g===generation)el("result").textContent=JSON.stringify(r,null,2);}
