@@ -226,6 +226,8 @@ class APITests(unittest.TestCase):
             self.assertGreaterEqual(r["server_processing_ms"],0)
             for device in r["devices"]:
                 self.assertEqual(len(device["events"]),8)
+                self.assertEqual([f["horizon_points"] for f in device["forecast"]],[1,2])
+                self.assertTrue(all(f["clinical_failure_probability"] is None for f in device["forecast"]))
                 self.assertEqual(device["real_sensor_status"],"ND")
                 if device["id"]=="SIM-005":
                     self.assertEqual(device["status"],"gray")
