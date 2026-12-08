@@ -10,6 +10,7 @@ except ModuleNotFoundError as exc:
         raise
     raise unittest.SkipTest('Suite RCS-71 exécutée par sa CI dédiée') from exc
 import numpy as np
+import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
@@ -23,6 +24,15 @@ def _toy(n=600, seed=0):
     x = rng.normal(size=(n, 5))
     cond = np.eye(3)[rng.integers(0, 3, n)]
     return np.hstack([x, cond])
+
+
+def test_mode_recall_uses_only_positive_failures_in_denominator():
+    scores = np.array([0.9, 0.1, 0.99, 0.01])
+    labels = np.array([1, 1, 0, 0])
+    modes = pd.DataFrame({"TWF": [1, 1, 1, 0]})
+    result = evaluate(scores, labels, 0.5, modes)
+    assert result["recall_TWF"] == 0.5
+    assert result["n_TWF"] == 2
 
 
 def test_ddpm_trains_scores_and_samples_deterministically():
