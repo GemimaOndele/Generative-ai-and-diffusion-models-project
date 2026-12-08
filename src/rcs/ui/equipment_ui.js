@@ -5,11 +5,12 @@ const E=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.tex
 const A=(n,...x)=>{n.append(...x);return n};
 const B=(text,fn)=>{const b=E("button",text,"secondary");b.type="button";b.addEventListener("click",fn);return b};
 const labels={green:"Vert — normal simulé",orange:"Orange — vigilance simulée",red:"Rouge — critique simulé",gray:"Gris — donnée absente"};
-function graph(events){
- const ns="http://www.w3.org/2000/svg",s=document.createElementNS(ns,"svg");s.setAttribute("viewBox","0 0 640 180");s.setAttribute("role","img");s.setAttribute("aria-label","Flux par machine — indice synthétique");s.classList.add("chart");
+function graph(events, metric="value"){
+ const ns="http://www.w3.org/2000/svg",s=document.createElementNS(ns,"svg");s.setAttribute("viewBox","0 0 640 180");s.setAttribute("role","img");s.setAttribute("aria-label",metric==="value"?"Flux par machine — indice synthétique":"Délai de réception simulé (ms)");s.classList.add("chart");
  const draw=(tag,attrs,text)=>{const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(text)n.textContent=text;s.append(n)};
- for(const v of [0,25,50,75,100]){const y=152-v*1.35;draw("line",{x1:40,y1:y,x2:610,y2:y,stroke:"currentColor",opacity:".17"});draw("text",{x:30,y:y+4,"text-anchor":"end","font-size":14,fill:"currentColor"},String(v))}
- let prev=null;events.forEach((e,i)=>{const x=40+i*570/7;draw("text",{x,y:169,"text-anchor":"middle","font-size":14,fill:"currentColor"},String(e.sequence+1));if(e.value==null){prev=null;return}const y=152-e.value*1.35;if(prev)draw("line",{x1:prev[0],y1:prev[1],x2:x,y2:y,stroke:"#66ada4","stroke-width":3});draw("circle",{cx:x,cy:y,r:4,fill:"#66ada4"});prev=[x,y]});return s;
+ const scale=metric==="value"?100:Math.max(4,Math.ceil(Math.max(0,...events.map(e=>Number(e[metric])||0))/4)*4);
+ for(const v of [0,scale/4,scale/2,3*scale/4,scale]){const y=152-v/scale*135;draw("line",{x1:40,y1:y,x2:610,y2:y,stroke:"currentColor",opacity:".17"});draw("text",{x:30,y:y+4,"text-anchor":"end","font-size":14,fill:"currentColor"},String(v))}
+ let prev=null;events.forEach((e,i)=>{const x=40+i*570/7;draw("text",{x,y:169,"text-anchor":"middle","font-size":14,fill:"currentColor"},String(e.sequence+1));if(e[metric]==null){prev=null;return}const y=152-e[metric]/scale*135;if(prev)draw("line",{x1:prev[0],y1:prev[1],x2:x,y2:y,stroke:"#66ada4","stroke-width":3});draw("circle",{cx:x,cy:y,r:4,fill:"#66ada4"});prev=[x,y]});return s;
 }
 function fleetDistribution(devices){
  const figure=E("figure",null,"operation-chart fleet-distribution");
@@ -17,7 +18,7 @@ function fleetDistribution(devices){
  const note=E("p","Équipements visibles au dernier point simulé · aucune disponibilité réelle mesurée.");
  const states=[["green","Normal","#65b99c"],["orange","Vigilance","#e9b86a"],["red","Critique","#d6868b"],["gray","Sans données","#8b9aaa"]];
  figure.append(caption,note);
- if(!devices.length){figure.append(E("p","ND — aucun équipement visible."));return figure;}
+ if(!devices.length){figure.append(E("p","Aucun équipement dans ce périmètre."));return figure;}
  const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 320 155");svg.setAttribute("aria-hidden","true");
  const draw=(tag,attrs,text)=>{const n=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,v));if(text!=null)n.textContent=text;svg.append(n);};
  const legend=E("ul",null,"chart-legend");
@@ -330,6 +331,9 @@ window.mountRoboCareChat=function(opts={}){
  const voiceNotice = E("p", "", "assistant-mode");
  voiceNotice.setAttribute("role", "status");
  let dictation = null, lastReply = null, speechPlaying = false, live=false, voiceEpoch=0;
+ let browserSpeechApproved=false;
+ function permitBrowserSpeech(){if(browserSpeechApproved)return true;browserSpeechApproved=window.confirm("Le service vocal du navigateur peut traiter la voix ou le texte à distance. Ne communiquez aucune donnée patient, personnelle ou confidentielle. Autoriser pour cette session de démonstration ?");return browserSpeechApproved;}
+ function speechVoice(synth,lang){const voices=synth?.getVoices()||[];const prefix=lang.toLowerCase().slice(0,2);return voices.find(v=>v.localService&&v.lang.toLowerCase().startsWith(prefix))||null;}
  const setVoiceButton=()=>{voice.textContent=live?"◼ Arrêter la conversation":"◉ Conversation vocale";voice.setAttribute("aria-pressed",String(live));};
  function stopLive(){
   live=false;voiceEpoch++;setVoiceButton();
@@ -345,10 +349,10 @@ window.mountRoboCareChat=function(opts={}){
  voice.setAttribute("aria-pressed","false");
  function speakReply(reply,onDone){
   const synth=window.speechSynthesis,Voice=window.SpeechSynthesisUtterance;
-  const localVoice=synth?.getVoices().find(v=>v.localService&&v.lang.toLowerCase().startsWith(reply.language.toLowerCase().slice(0,2)));
-  if(!Voice||!localVoice){voiceNotice.textContent="Voix locale indisponible. Réponse accessible à l’écran.";return false;}
+  const localVoice=speechVoice(synth,reply.language);
+  if(!Voice||!synth||(!localVoice&&!permitBrowserSpeech())){voiceNotice.textContent="Lecture vocale indisponible ou non autorisée. Réponse accessible à l’écran.";return false;}
   if(speechPlaying)synth.cancel();
-  const reading=new Voice(reply.text);reading.voice=localVoice;reading.lang=reply.language;
+  const reading=new Voice(reply.text);if(localVoice)reading.voice=localVoice;reading.lang=reply.language;
   reading.onend=()=>{speechPlaying=false;onDone?.();};
   reading.onerror=()=>{speechPlaying=false;stopLive();voiceNotice.textContent="Lecture interrompue.";};
   speechPlaying=true;synth.speak(reading);return true;
@@ -357,30 +361,14 @@ window.mountRoboCareChat=function(opts={}){
   stopLive();
   dictation?.abort();
   dictation = null;
-  record.textContent = "Dicter";
+  record.textContent = "🎙 Dicter";
   if (speechPlaying) window.speechSynthesis?.cancel();
   speechPlaying = false;
  }
  const listen = B("Lire la réponse", () => {
-  const speech = window.speechSynthesis;
-  const Voice = window.SpeechSynthesisUtterance;
-  if (!lastReply || !speech || !Voice) {
-   voiceNotice.textContent = "Aucune réponse à lire ou lecture indisponible.";
-   return;
-  }
-  const voice = speech.getVoices().find(entry => entry.localService &&
-   entry.lang.toLowerCase().startsWith(lastReply.language.toLowerCase().slice(0, 2)));
-  if (!voice) {
-   voiceNotice.textContent = "Aucune voix locale disponible pour cette langue.";
-   return;
-  }
-  if (speechPlaying) speech.cancel();
-  const reading = new Voice(lastReply.text);
-  reading.voice = voice;
-  reading.lang = lastReply.language;
-  reading.onend = reading.onerror = () => { speechPlaying = false; };
-  speechPlaying = true;
-  speech.speak(reading);
+  if(!lastReply){voiceNotice.textContent="Aucune réponse à lire.";return;}
+  speakReply(lastReply);
+
  });
  const record = B("Dicter", async () => {
   if(live)stopLive();
@@ -391,42 +379,47 @@ window.mountRoboCareChat=function(opts={}){
   if(closed||pending||dictation||record.disabled)return;
   const cycle=voiceEpoch;
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!Recognition || !("processLocally" in Recognition.prototype) || !Recognition.available) {
-   stopLive();voiceNotice.textContent = "Reconnaissance locale indisponible sur ce navigateur. Saisissez votre message au clavier.";
+  if (!Recognition) {
+   stopLive();voiceNotice.textContent = "Ce navigateur ne prend pas en charge la dictée. Essayez Chrome ou Edge, ou utilisez le clavier.";
    return;
   }
   const stamp = chatEpoch;
   const lang = language.value;
   record.disabled = true;
   try {
-   const available = await Recognition.available({langs:[lang],processLocally:true});
+   let local=false;
+   if ("processLocally" in Recognition.prototype && typeof Recognition.available==="function") {
+    try{local=(await Recognition.available({langs:[lang],processLocally:true}))==="available";}catch{}
+   }
    if (closed || stamp !== chatEpoch || cycle!==voiceEpoch || chat.classList.contains("chat-collapsed") || (conversation&&!live)) return;
-   if (available !== "available") {
-    stopLive();voiceNotice.textContent = "Pack de reconnaissance locale indisponible pour cette langue.";
+   if (!local && !permitBrowserSpeech()) {
+    stopLive();voiceNotice.textContent = "Dictée non autorisée. Le clavier reste disponible.";
     return;
    }
    const recognizer = new Recognition();
-   recognizer.processLocally = true;
+   if("processLocally" in recognizer)recognizer.processLocally=local;
+   recognizer.interimResults=true;
+   recognizer.continuous=false;
    recognizer.lang = lang;
    let captured="";
    recognizer.onresult = event => {
-    if (!closed && stamp === chatEpoch && cycle===voiceEpoch && dictation === recognizer){captured=event.results[0][0].transcript.slice(0,input.maxLength);input.value=captured;}
+    if (!closed && stamp === chatEpoch && cycle===voiceEpoch && dictation === recognizer){captured=Array.from(event.results).map(row=>row[0].transcript).join(" ").slice(0,input.maxLength);input.value=captured;}
    };
-   recognizer.onerror = () => {
+   recognizer.onerror = event => {
     if (!closed && stamp === chatEpoch && dictation === recognizer)
-     {stopLive();voiceNotice.textContent = "Dictée interrompue. Vérifiez le microphone ou utilisez le clavier.";}
+     {stopLive();record.textContent="🎙 Dicter";voiceNotice.textContent = event.error==="not-allowed"||event.error==="service-not-allowed"?"Microphone ou reconnaissance refusé : vérifiez les permissions du navigateur.":event.error==="no-speech"?"Aucune parole détectée. Relancez la dictée.":"Dictée interrompue ("+event.error+"). Réessayez ou utilisez le clavier.";}
    };
    recognizer.onend = () => {
     if (dictation !== recognizer) return;
     dictation = null;
-    record.textContent = "Dicter";
+    record.textContent = "🎙 Dicter";
     if(conversation&&live&&cycle===voiceEpoch){if(captured.trim())ask(captured);else{stopLive();voiceNotice.textContent="Aucune parole reconnue. Relancez la conversation.";}}
     else if(input.value)voiceNotice.textContent="Relisez le texte avant de l’envoyer.";
    };
    dictation = recognizer;
    recognizer.start();
    record.textContent = "Arrêter la dictée";
-   voiceNotice.textContent = conversation?"Conversation : écoute locale en cours.":"Dictée locale en cours.";
+   voiceNotice.textContent = (conversation?"Conversation : écoute en cours":"Dictée en cours")+(local?" · locale.":" · service vocal du navigateur autorisé.");
   } catch {
    dictation = null;
    stopLive();voiceNotice.textContent = "Le navigateur n’a pas autorisé la dictée locale.";
@@ -440,44 +433,7 @@ window.mountRoboCareChat=function(opts={}){
  const serverLabel = opts.initialState === "starting" ? "Moteur serveur en démarrage" :
   opts.configured ? "Modèle serveur" : "Modèle serveur indisponible";
  const modelMode = E("span", serverLabel, "assistant-mode");
- let localModel = null, localLanguage = null, loadingModel = null;
- const enableLocal = B("Utiliser l’IA de cet appareil", async () => {
-  if (closed || loadingModel) return;
-  const tag = language.value.slice(0, 2);
-  const expected = [{type:"text", languages:[tag]}];
-  const controller = new AbortController();
-  loadingModel = controller;
-  enableLocal.disabled = true;
-  try {
-   const constraints = {expectedInputs:expected, expectedOutputs:expected};
-   if (await window.LanguageModel.availability(constraints) === "unavailable") {
-    voiceNotice.textContent = "Le modèle local est indisponible sur cet appareil ou dans cette langue.";
-    return;
-   }
-   if (closed || controller.signal.aborted) return;
-   voiceNotice.textContent = "Préparation du modèle sur cet appareil…";
-   const model = await window.LanguageModel.create({...constraints, signal:controller.signal,
-    initialPrompts:[{role:"system",content:tag === "fr" ?
-     "Tu es RoboCare AI. Aide à comprendre l’interface et les états disponibles. Signale les données absentes. Aucune consigne clinique, de réparation ou de réglage." :
-     "You are RoboCare AI. Explain the workspace and available equipment status. Identify missing data. Give no clinical advice, repair instructions or device settings."}]});
-   if (closed || controller.signal.aborted) { model.destroy(); return; }
-   localModel?.destroy();
-   localModel = model;
-   localLanguage = tag;
-   modelMode.textContent = "Gemini Nano · sur cet appareil";
-   voiceNotice.textContent = "Modèle local prêt.";
-  } catch {
-   if (!closed && !controller.signal.aborted) voiceNotice.textContent = "Activation du modèle local impossible sur cet appareil.";
-  } finally { loadingModel = null; enableLocal.disabled = false; }
- });
- enableLocal.hidden = !window.LanguageModel?.create;
- const clearLocal = () => {
-  loadingModel?.abort();
-  localModel?.destroy();
-  localModel = null;
-  modelMode.textContent = serverLabel;
- };
- language.addEventListener("change", ()=>{stopSpeech();clearLocal();});
+ language.addEventListener("change", stopSpeech);
  const exchanges = [];
  let pending = false;
  const send = B("Envoyer", () => {if(live)stopLive();ask(input.value);});
@@ -489,7 +445,6 @@ window.mountRoboCareChat=function(opts={}){
  const resetConversation = () => {
   chatEpoch++;
   stopSpeech();
-  clearLocal();
   lastReply = null;
   voiceNotice.textContent = "";
   history.replaceChildren(welcome());
@@ -535,22 +490,14 @@ window.mountRoboCareChat=function(opts={}){
     preview.append(B("Préparer le formulaire",()=>{if(!closed&&stamp===chatEpoch){opts.draftIncident(description);toggle(false);}}));
     history.append(preview);return;
    }
-   if (localModel && localLanguage === responseLanguage.slice(0, 2)) {
-    const equipment = device ? device.family + " · " + labels[device.status] : "ND";
-    const reply = await localModel.prompt(JSON.stringify({workspace:opts.roleLabel,
-     equipment, question}));
-    result = typeof reply === "string" && reply.trim() ?
-     {llm_status:"generated",text:reply.trim().slice(0, 1800),llm_model:"Gemini Nano sur l’appareil"} : {};
-   } else {
-    const submit = () => opts.chat(device?.id ?? null, point, question, exchanges.slice(-2), responseLanguage.slice(0, 2));
-    result = await submit();
-    const deadline = Date.now() + 70000;
-    while ((result.llm_status === "starting" || result.llm_status === "pending") && Date.now() < deadline) {
-     busyNote.textContent = result.llm_status === "starting" ? "Démarrage du moteur…" : "RoboCare AI rédige…";
-     await new Promise(resolve => setTimeout(resolve, 1400));
-     if (closed || stamp !== chatEpoch) return;
-     result = result.llm_status === "pending" ? await opts.poll(result.job_id) : await submit();
-    }
+   const submit = () => opts.chat(device?.id ?? null, point, question, exchanges.slice(-2), responseLanguage.slice(0, 2));
+   result = await submit();
+   const deadline = Date.now() + 85000;
+   while (["starting","pending","busy"].includes(result.llm_status) && Date.now() < deadline) {
+    busyNote.textContent = result.llm_status === "starting" ? "Démarrage du moteur serveur…" : result.llm_status === "busy" ? "Moteur occupé, nouvelle tentative…" : "RoboCare AI rédige…";
+    await new Promise(resolve => setTimeout(resolve, result.llm_status==="busy"?2500:1400));
+    if (closed || stamp !== chatEpoch) return;
+    result = result.llm_status === "pending" ? await opts.poll(result.job_id) : await submit();
    }
    if (closed || stamp !== chatEpoch) return;
    if (result.llm_status === "generated") {
@@ -588,7 +535,7 @@ window.mountRoboCareChat=function(opts={}){
    history.scrollTop = history.scrollHeight;
   } catch {
    if (!closed && stamp === chatEpoch) stopLive();
-   if (!closed && stamp === chatEpoch) history.append(E("p", "Réponse indisponible. Réessayez dans quelques instants."));
+   if (!closed && stamp === chatEpoch) {history.append(E("p", "Réponse indisponible. Votre message est conservé ; réessayez."));input.value=question;}
   } finally {
    pending = false;
    send.disabled = false;
@@ -601,10 +548,10 @@ window.mountRoboCareChat=function(opts={}){
  const header = A(E("div", null, "assistant-header"), heading, modelMode);
  const reset = B("Effacer la conversation", resetConversation);
  const search=B("Rechercher",()=>{stopLive();input.value="rechercher : ";input.focus();});
- const tools=A(E("div",null,"assistant-prompts"),search);
+ const tools=A(E("div",null,"assistant-prompts"),search,B("Mes dossiers",()=>ask("Ouvre mes dossiers")),B("Mes indicateurs",()=>ask("Ouvre le tableau de bord")));
  reset.className = "assistant-reset";
  history.append(welcome());
- chat.append(header, B("Fermer", () => toggle(false)), scope, history, tools, composer, voiceControls, enableLocal, voiceNotice, busyNote, reset);
+ chat.append(header, B("Fermer", () => toggle(false)), scope, history, tools, composer, voiceControls, voiceNotice, busyNote, reset);
 
  document.body.append(chat, chatToggle);
  return {
@@ -617,8 +564,7 @@ window.mountRoboCareChat=function(opts={}){
    closed = true;
    chatEpoch++;
    stopSpeech();
-   clearLocal();
-   chat.remove();
+    chat.remove();
    chatToggle.remove();
   }
  };
@@ -730,15 +676,15 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
   status.textContent = labels[device.status] + " · " + device.family;
   status.dataset.health = device.status;
   const transport = opts.static ? "temps de calcul local" : "aller-retour HTTP mesuré";
-  time.textContent = transport + " : " + rtt.toFixed(1) + " ms · latence capteur réelle : ND";
+  time.textContent = transport + " : " + rtt.toFixed(1) + " ms · capteur réel non raccordé";
   const tags = A(E("div", null, "instrument-heading"), E("h3", "Signal séquentiel"),
    E("span", "Point " + (last.sequence + 1) + " / 8", "muted"));
-  const value = E("strong", last.value == null ? "ND" : last.value + " / 100", "trace-value");
+  const value = E("strong", last.value == null ? "Signal absent" : last.value + " / 100", "trace-value");
   const chart = graph(device.events);
   chart.setAttribute("aria-label", "Indice synthétique du rejeu " + device.id);
-  trace.replaceChildren(value, E("span", "Indice simulé", "muted"), chart);
+  trace.replaceChildren(value, E("span", "Indice simulé · 0 à 100", "muted"), chart, E("h4","Délai séquentiel de réception (ms) · simulation"), graph(device.events,"simulated_latency_ms"));
   stage.replaceChildren(tags, trace, E("p", "Dernier événement simulé · " + last.log, "flow-note"),
-   E("p", "Prévision de panne à plusieurs jours ou mois : ND", "flow-note"));
+   E("p", "Prévision de panne réelle : modèle non validé", "flow-note"));
   const header = E("tr");
   for (const label of ["Point", "Émis (UTC)", "Reçu (UTC)", "Délai simulé (ms)", "Indice", "État simulé"]) {
    const th = E("th", label);
