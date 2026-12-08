@@ -386,6 +386,18 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 for entry in result["transversal"]["roles"]:
                     for task in entry["tasks"]:
                         task.pop("quote_cents", None)
+            # Aggregate the same authorized task projection as this dashboard.
+            profile = {}
+            rows = (task for entry in result["transversal"]["roles"] for task in entry["tasks"]) if principal.role == Role.ADMIN else iter(tasks)
+            for task in rows:
+                row = profile.setdefault(task["resource_id"], {"kind": task["kind"], "actionable": False})
+                row["actionable"] = row["actionable"] or bool(task["actions"])
+            result["task_profile"] = {
+                "scope": "distinct_transversal" if principal.role == Role.ADMIN else "account_visible",
+                "total": len(profile),
+                "kinds": dict(Counter(row["kind"] for row in profile.values())),
+                "actionable": sum(row["actionable"] for row in profile.values()),
+            }
             return reply("200 OK",result)
         if path.startswith("/api/equipment/replay/"):
             if method!="GET":

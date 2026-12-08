@@ -50,6 +50,7 @@ const euro = new Intl.NumberFormat("fr-FR", {style:"currency", currency:"EUR"});
 function dashboardChart(title, values, type, note, format=String) {
   const figure = document.createElement("figure");
   figure.className = "operation-chart";
+  figure.dataset.chartType=type;
   const heading = document.createElement("figcaption");
   heading.textContent = title;
   const caption = document.createElement("p");
@@ -72,8 +73,10 @@ function dashboardChart(title, values, type, note, format=String) {
   }
   const total = values.reduce((sum, [, value]) => sum + value, 0);
   const colorAt = index => chartColors[index % chartColors.length];
-  if (type === "ring") {
-    const circle = {cx:120, cy:76, r:52, fill:"none", "stroke-width":16, pathLength:100};
+  if (type === "ring" || type === "pie") {
+    const pie=type==="pie";
+    const circle = {cx:120, cy:76, r:pie?28:52, fill:"none", "stroke-width":pie?56:16, pathLength:100};
+    if(pie)svg.setAttribute("viewBox","0 0 240 155");
     shape("circle", {...circle, stroke:"#344754"});
     let offset = 0;
     values.forEach(([, count], index) => {
@@ -83,7 +86,18 @@ function dashboardChart(title, values, type, note, format=String) {
         "stroke-dashoffset":-offset, transform:"rotate(-90 120 76)"});
       offset += segment;
     });
-    shape("text", {x:120, y:84, "text-anchor":"middle", "font-size":28, fill:"currentColor"}, total);
+    if(!pie||total===0)shape("text", {x:120, y:84, "text-anchor":"middle", "font-size":28, fill:"currentColor"}, total);
+  } else if(type==="radar" || type==="triangle") {
+    const center=[160,77],radius=59;
+    const pos=(i,v)=>{const a=-Math.PI/2+2*Math.PI*i/values.length;return [center[0]+radius*v*Math.cos(a),center[1]+radius*v*Math.sin(a)];};
+    for(const level of [.25,.5,.75,1])shape("polygon",{points:values.map((_,i)=>pos(i,level).join(",")).join(" "),fill:"none",stroke:"#526575","stroke-width":1});
+    values.forEach(([,v],i)=>{
+      const outer=pos(i,1),label=pos(i,1.17);
+      shape("line",{x1:center[0],y1:center[1],x2:outer[0],y2:outer[1],stroke:"#526575"});
+      shape("text",{x:label[0],y:label[1]+3,"text-anchor":"middle","font-size":10,fill:"currentColor"},String(i+1));
+    });
+    shape("polygon",{points:values.map(([,v],i)=>pos(i,Math.min(v,100)/100).join(",")).join(" "),fill:colorAt(0),"fill-opacity":.23,stroke:colorAt(0),"stroke-width":2});
+    values.forEach(([,v],i)=>{const [cx,cy]=pos(i,Math.min(v,100)/100);shape("circle",{cx,cy,r:3,fill:colorAt(i)});});
   } else if (type === "line") {
     const scale = Math.max(1, ...values.map(([, value]) => value));
     const x = i => 24 + i * 270 / Math.max(1, values.length - 1);
@@ -102,7 +116,7 @@ function dashboardChart(title, values, type, note, format=String) {
     const step = 284 / Math.max(1, values.length);
     for (const y of [28, 62, 96, 130]) shape("line", {x1:14,x2:306,y1:y,y2:y,stroke:"#344754"});
     values.forEach(([, count], index) => {
-      const x = 20 + step * index, height = count / scale * 100, width = Math.min(step - 10, 48);
+      const x = 20 + step * index, height = count / scale * 100, width = Math.max(1,Math.min(step - 10, 48));
       if (count) shape("rect", {x,y:130-height,width,height,rx:4,fill:colorAt(index)});
       if (format === String) shape("text", {x:x+width/2,y:122-height,"text-anchor":"middle","font-size":12,fill:"currentColor"}, count);
     });
@@ -153,6 +167,22 @@ function renderDistribution(dash, role) {
   if (["it_admin","biomedical_manager"].includes(role) && receipts?.scope==="operator_supplied_receipts" && Number.isSafeInteger(receipts.events) && receipts.events>=0 && Number.isSafeInteger(receipts.received) && receipts.received>=0 && receipts.received<=receipts.events) {
     panel.append(dashboardChart("Réception des alertes", [["Reçues",receipts.received],["Sans réception",receipts.events-receipts.received]], "ring", "Export autorisé · couverture, pas disponibilité du parc"));
   }
+  // Common profile; the API supplies only authorized counts.
+  const profile=dash.task_profile;
+  const n=profile?.total;
+  const valid=Number.isSafeInteger(n)&&n>=0&&Number.isSafeInteger(profile.actionable)&&profile.actionable>=0&&profile.actionable<=n&&profile.kinds&&Object.values(profile.kinds).every(v=>Number.isSafeInteger(v)&&v>=0)&&Object.values(profile.kinds).reduce((a,b)=>a+b,0)===n;
+  const kindLabels={incoming:"Signalements",incident:"Incidents",intervention:"Interventions",replacement:"Remplacements",budget:"Budgets",quote:"Devis",purchase:"Commandes"};
+  const k=valid?profile.kinds:{};
+  const kinds=valid?Object.entries(k).map(([name,value])=>[kindLabels[name]||name,value]):[];
+  panel.append(dashboardChart("Types de dossiers",valid&&n===0?[["Aucun dossier",0]]:kinds,"pie","Répartition de votre périmètre · dossiers distincts"));
+  const pct=v=>Math.round(v/n*1000)/10;
+  const purchases=(k.replacement||0)+(k.budget||0)+(k.quote||0)+(k.purchase||0);
+  const scope=role==="it_admin"?"Vue transverse · action possible dans au moins un métier":"Périmètre du compte · action permise";
+  const percent=v=>v.toLocaleString("fr-FR")+" %";
+  const axes=valid&&n>0?[["1 · Avec action",pct(profile.actionable)],["2 · Signalements",pct(k.incoming||0)],["3 · Incidents",pct(k.incident||0)],["4 · Interventions",pct(k.intervention||0)],["5 · Achats et devis",pct(purchases)]]:[];
+  panel.append(dashboardChart("Profil d’activité — radar",axes,"radar",scope+" · part des dossiers, pas une note de qualité",percent));
+  const triangle=valid&&n>0?[["1 · Avec action",pct(profile.actionable)],["2 · Maintenance",pct((k.incoming||0)+(k.incident||0)+(k.intervention||0))],["3 · Achats et devis",pct(purchases)]]:[];
+  panel.append(dashboardChart("Profil métier — triangle",triangle,"triangle","Axes indépendants de 0 à 100 % · pas un score clinique",percent));
   if (Object.keys(dash.purchase_amounts || {}).length) {
     panel.append(dashboardChart("Montants de devis suivis", stateSeries(dash.purchase_amounts), "bars",
       "Montants saisis dans les dossiers · hors paiements", cents=>euro.format(cents/100)));

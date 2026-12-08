@@ -325,3 +325,7 @@ button.fleet-device[data-health="gray"], .replay-alert-latest[data-health="gray"
 #metrics .operation-chart details { margin-top:.4rem; }
 .fleet-overview { margin:.75rem 0; }
 .fleet-overview .operation-chart { max-width:42rem; }
+
+/* Role dashboard: responsive, accessible chart legends; no external chart dependency. */
+#dash-distribution .operation-chart { min-width:0; }
+#dash-distribution .operation-chart[data-chart-type="radar"] svg, #dash-distribution .operation-chart[data-chart-type="triangle"] svg { max-height:190px; }

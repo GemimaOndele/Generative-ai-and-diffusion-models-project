@@ -91,6 +91,15 @@ class APITests(unittest.TestCase):
             self.assertEqual(code,200)
             self.assertEqual(d["role"],role.value)
             self.assertEqual("transversal" in d,role==Role.ADMIN)
+            profile=d["task_profile"]
+            self.assertEqual(sum(profile["kinds"].values()),profile["total"])
+            self.assertTrue(0 <= profile["actionable"] <= profile["total"])
+            if role!=Role.ADMIN:
+                self.assertEqual(profile["total"],d["tasks_visible"])
+                self.assertEqual(profile["scope"],"account_visible")
+            else:
+                self.assertEqual(profile["scope"],"distinct_transversal")
+                self.assertEqual(profile["total"],sum(d["transversal"]["ticket_states"].values()))
             if role==Role.ADMIN:
                 self.assertEqual(len(d["transversal"]["roles"]),9)
                 self.assertFalse(d["transversal"]["business_approval"])
