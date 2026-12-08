@@ -28,13 +28,13 @@
     ]
   },
   "variants": {
-    "G1-A_elbo_nt10": {
-      "method": "elbo",
+    "G1-A_denoising_mse_nt10": {
+      "method": "denoising_mse",
       "n_t": 10,
       "k": 4
     },
-    "G1-B_elbo_nt3": {
-      "method": "elbo",
+    "G1-B_denoising_mse_nt3": {
+      "method": "denoising_mse",
       "n_t": 3,
       "k": 4
     },
