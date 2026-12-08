@@ -1,6 +1,6 @@
-"""Small, reviewed documentation retrieval index for the preview.
+"""Small, curated documentation retrieval index for the preview.
 
-Extractive answers are bounded to approved project design text, never to
+Extractive answers are bounded to curated project design text, never to
 unverified vendor procedures or user uploads. This is a lexical retrieval
 baseline for future RAG, not a medical model or trained vector index.
 """
@@ -42,5 +42,5 @@ def retrieve(question, language="fr"):
         if any(alias in normalized for alias in doc["aliases"]):
             return {"text":doc["en" if language=="en" else "fr"],
                     "sources":[{"document":doc["source"],"section":doc["section"]}],
-                    "scope":"project_documentation_only","method":"reviewed_lexical_retrieval"}
+                    "scope":"project_documentation_only","method":"curated_lexical_retrieval"}
     return None
