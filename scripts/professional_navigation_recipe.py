@@ -23,9 +23,10 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
             # Exercise the non-local recognition compatibility path with a synthetic
             # transcript, without sending microphone data to any external service.
             page.on('dialog', lambda dialog: dialog.accept())
-            page.add_init_script("""class TestRecognition {
-              start(){setTimeout(()=>{this.onresult?.({results:[[{transcript:'rechercher : scanner'}]]});this.onend?.();},50)}
-              stop(){this.onend?.()} abort(){}
+            page.add_init_script("""let recognitionStarts=0;
+            class TestRecognition {
+              start(){this.timer=setTimeout(()=>{recognitionStarts++;this.onresult?.({results:[[{transcript:recognitionStarts===1?'rechercher :':'scanner'}]]});if(recognitionStarts===1)this.onend?.();},50)}
+              stop(){clearTimeout(this.timer);this.onend?.()} abort(){clearTimeout(this.timer)}
             }
             Object.defineProperty(window,'SpeechRecognition',{value:TestRecognition,configurable:true});
             """)
@@ -99,6 +100,9 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
             expect(chat.get_by_role('button',name='Utiliser l’IA de cet appareil')).to_have_count(0)
             chat.get_by_role('button',name='Dicter',exact=True).click()
             expect(chat.get_by_role('textbox',name='Message à RoboCare AI')).to_have_value('rechercher : scanner')
+            chat.get_by_role('button',name='Terminer la dictée',exact=True).click()
+            expect(chat.get_by_role('textbox',name='Message à RoboCare AI')).to_have_value('rechercher : scanner')
+            expect(chat.get_by_role('button',name='Dicter',exact=True)).to_be_visible()
             chat.get_by_role('button',name='Envoyer',exact=True).click()
             expect(chat.locator('.assistant-results')).to_contain_text('Recherche interne')
             page.locator('#logout').click();expect(page.locator('#workspace')).to_be_hidden();expect(page.locator('.assistant-launcher')).to_have_count(0)
