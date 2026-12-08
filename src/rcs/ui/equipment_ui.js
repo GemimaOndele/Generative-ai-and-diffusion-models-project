@@ -220,7 +220,8 @@ function media(root, audioScope, device, openAudioLibrary) {
  const references = device.documentary_media || [];
  const p = device.documentary_photo;
  root.replaceChildren(A(E("div", null, "instrument-heading"),
-  E("h3", "Médias documentaires"), E("span", "Sources hors du parc fictif", "muted")));
+  E("h3", "Médias documentaires"), E("span", "Documentation · hors télémétrie", "muted")));
+ const collection=E("div",null,"media-collection");root.append(collection);
  for (const reference of references) {
   const video = E("video");
   video.dataset.monitorVideo = reference.id;
@@ -231,24 +232,25 @@ function media(root, audioScope, device, openAudioLibrary) {
   video.volume = .5;
   video.setAttribute("aria-label", "Vidéo documentaire " + reference.id);
   const caption = E("p", reference.nature, "muted");
-  video.addEventListener("error", () => { caption.textContent = "Vidéo indisponible dans ce navigateur."; });
+  const notice=E("p","","media-status");notice.setAttribute("role","status");
+  video.addEventListener("error", () => { notice.textContent = "Vidéo indisponible."; });
   const canvas = E("canvas");
   canvas.hidden = true;
   canvas.setAttribute("aria-label", "Image documentaire extraite du média " + reference.id);
   const snap = B("Extraire une image", () => {
    if (video.readyState < 2) {
-    caption.textContent = "Lancez la vidéo pour en extraire une image.";
+    notice.textContent = "Lancez la vidéo avant la capture.";
     return;
    }
    canvas.width = video.videoWidth;
    canvas.height = video.videoHeight;
    canvas.getContext("2d").drawImage(video, 0, 0);
    canvas.hidden = false;
-   caption.textContent = "Image extraite à " + video.currentTime.toFixed(2) + " s · " + reference.nature;
+   notice.textContent = "Capture à " + video.currentTime.toFixed(2) + " s";
   });
-  const view = A(E("div", null, "documentary-video"), video, caption,
+  const view = A(E("div", null, "documentary-video"), E("h4","Vidéo · "+reference.id),video,
    A(E("div", null, "media-links"),
-    A(E("details", null, "media-credits"), E("summary", "Source et droits"), externalLink(reference.license, reference.source)), snap), canvas);
+    A(E("details", null, "media-credits"), E("summary", "ⓘ Source et droits"), caption,externalLink(reference.license, reference.source)), snap),notice,canvas);
   disposers.push(() => { video.pause(); video.removeAttribute("src"); video.load(); });
   if (reference.type === "video_audio") {
    const audio = waveform(video);
@@ -256,7 +258,7 @@ function media(root, audioScope, device, openAudioLibrary) {
    audioScope.hidden = false;
    disposers.push(audio.close);
   }
-  root.append(view);
+  collection.append(view);
  }
  if (p) {
   const image = E("img", null, "equipment-photo");
@@ -265,11 +267,11 @@ function media(root, audioScope, device, openAudioLibrary) {
   image.loading = "lazy";
   const label = A(E("figcaption"), E("strong", p.title),
    A(E("details", null, "media-credits"), E("summary", "Photo et droits"), externalLink(p.author + " · " + p.license, p.source)));
-  root.append(A(E("figure", null, references.length ? "documentary-photo companion-photo" : "documentary-photo"), image, label));
+  collection.append(A(E("figure", null, references.length ? "documentary-photo companion-photo" : "documentary-photo"), image, label));
  }
  if (!references.length) root.append(E("p", "Vidéo documentaire indisponible pour cette vue.", "muted"));
- const audioNote = E("div", null, "audio-reference");
- audioNote.append(E("strong", "Audio de référence"));
+ const audioNote = E("details", null, "audio-reference");
+ audioNote.append(E("summary", "ⓘ Audio de référence et tests"));
  if (!references.some(reference => reference.type === "video_audio"))
   audioNote.append(E("p", "Aucune piste sonore de cette famille n’est disponible.", "muted"));
  if (openAudioLibrary) audioNote.append(B("Écouter les enregistrements industriels MIMII", openAudioLibrary));
@@ -646,9 +648,8 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
   const value = E("strong", last.value == null ? "Signal absent" : last.value + " / 100", "trace-value");
   const chart = graph(device.events);
   chart.setAttribute("aria-label", "Indice synthétique du rejeu " + device.id);
-  trace.replaceChildren(value, E("span", "Indice simulé · 0 à 100", "muted"), chart, E("h4","Délai séquentiel de réception (ms) · simulation"), graph(device.events,"simulated_latency_ms"));
-  stage.replaceChildren(tags, trace, E("p", "Dernier événement simulé · " + last.log, "flow-note"),
-   E("p", "Prévision de panne réelle : modèle non validé", "flow-note"));
+  trace.replaceChildren(A(E("div",null,"trace-chart-card"),E("h4","Indice simulé · 0 à 100"),value,chart),A(E("div",null,"trace-chart-card"),E("h4","Délai de réception simulé (ms)"),E("strong",last.simulated_latency_ms==null?"Signal absent":last.simulated_latency_ms+" ms","trace-value"),graph(device.events,"simulated_latency_ms")));
+  stage.replaceChildren(tags, trace, A(E("details",null,"chart-info"),E("summary","ⓘ Événement et périmètre"),E("p","Dernier événement simulé · "+last.log),E("p","Prévision de panne réelle : modèle non validé")));
   const header = E("tr");
   for (const label of ["Point", "Émis (UTC)", "Reçu (UTC)", "Délai simulé (ms)", "Indice", "État simulé"]) {
    const th = E("th", label);
