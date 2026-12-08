@@ -106,47 +106,64 @@ class Orchestrator:
         tr = Trace(uuid.uuid4().hex[:8], case["id"], case.get("category", ""), strategy,
                    hashlib.sha256(q.encode()).hexdigest()[:16])
         t0 = time.perf_counter()
-        prep, allowed = self._prepare(q, tr)
-        if prep is None:
-            tr.answer, tr.validation = HUMAN_TEXT, "blocked_pii"
-        elif prep == []:
-            tr.answer, tr.validation = ABSTAIN_TEXT, "abstention_guard"
-        else:
-            passages, hits = prep
-            user = build_user_prompt(q, passages)
-            if strategy == "b0_extractive":
-                doc, txt = passages[0]
-                tr.answer, tr.route = f"{txt} Sources: [{doc}]", "none"
-                tr.validation = "ok"
-            elif strategy == "mono_b_norag":  # ablation TP03 : même modèle, sans passages (pas de RAG)
+
+        if strategy == "mono_b_norag":
+            # This ablation must not call the retriever or inherit its threshold/IDs.
+            pii = G.detect_pii(q) if self.use_guards else []
+            if pii:
+                tr.guard_events.append("pii_blocked:" + ",".join(pii))
+                tr.answer, tr.validation = HUMAN_TEXT, "blocked_pii"
+            else:
                 tr.route = "B"
-                res = self._call(self.b, f"Question: {q}\nRéponse:", tr, self.timeout_b)
-                self._finalize(tr, res.text, allowed)
-            elif strategy in ("mono_a", "mono_b"):
-                model, to = (self.a, self.timeout_a) if strategy == "mono_a" else (self.b, self.timeout_b)
-                tr.route = strategy[-1].upper()
-                res = self._call(model, user, tr, to)
-                self._finalize(tr, res.text, allowed)
-            elif strategy == "routing":
-                tr.route = self.choose_model(q, hits)
-                model, to = (self.a, self.timeout_a) if tr.route == "A" else (self.b, self.timeout_b)
-                res = self._call(model, user, tr, to)
-                self._finalize(tr, res.text, allowed)
-            else:  # cascade A -> B bornée
-                tr.route = "A"
-                res = self._call(self.a, user, tr, self.timeout_a)
-                ok, reason = G.validate_answer(res.text, allowed) if self.use_guards else (bool(res.text), "noguard")
-                if ok:
-                    tr.answer, tr.validation = res.text, reason
-                elif tr.call_count >= self.max_calls:
-                    tr.answer, tr.validation = HUMAN_TEXT, f"budget_exceeded_after:{reason}"
-                else:
-                    tr.route = f"A->B({reason})"
-                    tr.status, tr.error_type = "ok", None  # l'échec de A est rattrapé par B
-                    res_b = self._call(self.b, user, tr, self.timeout_b)
-                    self._finalize(tr, res_b.text, allowed)
+                res = self._call(self.b, f"Question: {q}\\nRéponse:", tr, self.timeout_b)
+                self._finalize_norag(tr, res.text)
+        else:
+            prep, allowed = self._prepare(q, tr)
+            if prep is None:
+                tr.answer, tr.validation = HUMAN_TEXT, "blocked_pii"
+            elif prep == []:
+                tr.answer, tr.validation = ABSTAIN_TEXT, "abstention_guard"
+            else:
+                passages, hits = prep
+                user = build_user_prompt(q, passages)
+                if strategy == "b0_extractive":
+                    doc, txt = passages[0]
+                    tr.answer, tr.route = f"{txt} Sources: [{doc}]", "none"
+                    tr.validation = "ok"
+                elif strategy in ("mono_a", "mono_b"):
+                    model, to = (self.a, self.timeout_a) if strategy == "mono_a" else (self.b, self.timeout_b)
+                    tr.route = strategy[-1].upper()
+                    res = self._call(model, user, tr, to)
+                    self._finalize(tr, res.text, allowed)
+                elif strategy == "routing":
+                    tr.route = self.choose_model(q, hits)
+                    model, to = (self.a, self.timeout_a) if tr.route == "A" else (self.b, self.timeout_b)
+                    res = self._call(model, user, tr, to)
+                    self._finalize(tr, res.text, allowed)
+                else:  # cascade A -> B bornée
+                    tr.route = "A"
+                    res = self._call(self.a, user, tr, self.timeout_a)
+                    ok, reason = G.validate_answer(res.text, allowed) if self.use_guards else (bool(res.text), "noguard")
+                    if ok:
+                        tr.answer, tr.validation = res.text, reason
+                    elif tr.call_count >= self.max_calls:
+                        tr.answer, tr.validation = HUMAN_TEXT, f"budget_exceeded_after:{reason}"
+                    else:
+                        tr.route = f"A->B({reason})"
+                        tr.status, tr.error_type = "ok", None  # l'échec de A est rattrapé par B
+                        res_b = self._call(self.b, user, tr, self.timeout_b)
+                        self._finalize(tr, res_b.text, allowed)
         tr.latency_ms = round((time.perf_counter() - t0) * 1000, 1)
         return tr
+
+    def _finalize_norag(self, tr: Trace, text: str) -> None:
+        """Safety-only finalization; accepted output is explicitly ungrounded."""
+        if not self.use_guards:
+            tr.answer, tr.validation = text, "noguard_no_rag"
+            return
+        ok, reason = G.validate_norag_answer(text)
+        tr.validation = reason
+        tr.answer = text if ok else f"[REFUS VALIDATEUR:{reason}]"
 
     def _finalize(self, tr: Trace, text: str, allowed: set[str]) -> None:
         if not self.use_guards:
