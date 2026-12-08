@@ -785,6 +785,27 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             except (OSError, ValueError, UnicodeError):
                 return reply("503 Service Unavailable", {"error":"snapshot_unavailable","status":"unknown"})
             return reply("200 OK", result)
+        if path == "/api/quality/status":
+            if principal.role not in {Role.TECHNICIAN, Role.MANAGER} or principal.organisation != "DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            if method != "GET":
+                return reply("405 Method Not Allowed", {"error":"read_only"})
+            sources = []
+            for name, configured, reader, count_key, scope in (
+                ("AI4I 2020", ai4i_csv, read_ai4i_snapshot, "rows", "industrial_synthetic_non_medical"),
+                ("Bronze/Silver/Gold", lake_dir, read_multimodal_snapshot, "objects", "synthetic_only"),
+            ):
+                row = {"source":name,"scope":scope,"state":"not_connected","count":None}
+                if configured is not None:
+                    try:
+                        validated = reader(configured)
+                        row.update(state="verified",count=validated[count_key])
+                    except (OSError,ValueError,TypeError,UnicodeError,KeyError):
+                        row["state"] = "rejected"
+                sources.append(row)
+            return reply("200 OK", {"checked_utc":datetime.now(timezone.utc).isoformat(),
+                                   "sources":sources,"live_medical_connected":False,
+                                   "training_approved":False})
         if method == "GET" and path == "/api/quality":
             if principal.role not in {Role.TECHNICIAN, Role.MANAGER} or principal.organisation != "DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden", {"error":"operation_denied"})
