@@ -85,6 +85,42 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.call("/api/login",body={"username":"manip-demo","password":"LocalTest2026!x"})[0],401)
         self.assertEqual(self.call("/api/session",token=admin,REQUEST_METHOD="DELETE")[0],200)
         self.assertEqual(self.call("/api/me",token=admin)[0],401)
+    def test_inventory_permissions_and_transaction(self):
+        path = "/api/inventory"
+        self.assertEqual(self.call(path)[0],401)
+        self.assertEqual(self.call(path,Role.SUPPLIER)[0],403)
+        self.assertEqual(self.call(path,Role.CLINICAL)[0],403)
+        before=self.call(path,Role.PROCUREMENT)[1]
+        qty=next(i["quantity"] for i in before["items"] if i["sku"]=="P-001")
+        cart={"lines":[{"sku":"P-001","quantity":3}]}
+        create=path+"/requisitions"
+        self.assertEqual(self.call(create,Role.FINANCE,cart)[0],403)
+        self.assertEqual(self.call(create,Role.PROCUREMENT,{"lines":[{"sku":"P-001","quantity":3,"unit_cents":1}]})[0],400)
+        code, result=self.call(create,Role.PROCUREMENT,cart)
+        self.assertEqual(code,201)
+        self.assertEqual(result["total_cents"],10500)
+        self.assertEqual(result["payment"],"not_connected")
+        def act(role,action):
+            return self.call(path+"/advance",role,{"id":result["id"],"action":action})
+        self.assertEqual(act(Role.PROCUREMENT,"order")[0],400)
+        self.assertEqual(act(Role.PROCUREMENT,"approve")[0],403)
+        self.assertEqual(act(Role.FINANCE,"approve")[0],200)
+        self.assertEqual(act(Role.PROCUREMENT,"order")[0],200)
+        self.assertEqual(act(Role.PROCUREMENT,"receive")[0],200)
+        self.assertEqual(act(Role.PROCUREMENT,"receive")[0],400)
+        after=self.call(path,Role.ADMIN)[1]
+        self.assertEqual(next(i["quantity"] for i in after["items"] if i["sku"]=="P-001"),qty+3)
+        self.assertEqual(len(after["events"]),4)
+
+    def test_public_vigilance_access(self):
+        from unittest.mock import patch
+        path="/api/equipment/vigilance/SIM-001"
+        self.assertEqual(self.call(path)[0],401)
+        with patch("rcs.public_vigilance.vigilance",return_value={"status":"available","counts":[{"label":"Malfunction","count":42}]}) as lookup:
+            self.assertEqual(self.call(path,Role.CLINICAL)[0],403)
+            self.assertEqual(self.call(path,Role.TECHNICIAN)[0],200)
+            lookup.assert_called_once_with("SIM-001")
+
     def test_agent_search_scope(self):
         path="/api/assistant/search"
         self.assertEqual(self.call(path,body={"query":"scanner"})[0],401)
