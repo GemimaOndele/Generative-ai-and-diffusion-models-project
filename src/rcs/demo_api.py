@@ -413,6 +413,36 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if result is None:
                 return reply("404 Not Found", {"error": "job_not_found"})
             return reply("200 OK", result)
+        if path == "/api/assistant/search":
+            if principal.organisation != "DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            if method != "POST":
+                return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+            try:
+                data = json_body(2048)
+                query = data.get("query")
+                if set(data) != {"query"} or not isinstance(query, str) or not 1 <= len(query.strip()) <= 120 or len(query)>120:
+                    raise ValueError()
+                import unicodedata
+                def normalized(value):
+                    return "".join(c for c in unicodedata.normalize("NFKD", value.casefold()) if not unicodedata.combining(c))
+                words = normalized(query.strip()).split()
+                def matches(*values):
+                    haystack = normalized(" ".join(values))
+                    return all(word in haystack for word in words)
+                names = {"incoming":"signalement", "incident":"incident", "intervention":"intervention",
+                         "replacement":"remplacement achat", "budget":"budget", "quote":"devis", "purchase":"commande achat"}
+                found = [{"kind":"dossier","id":t["resource_id"],"label":names.get(t["kind"],t["kind"]),
+                          "state":t["state"],"destination":"open_cases"}
+                         for t in workflow.task_view(principal)
+                         if matches(t["resource_id"], t["kind"], names.get(t["kind"],""), t["state"])]
+                found += [{"kind":"equipment","id":ident,"label":family,"state":service,"destination":"open_fleet"}
+                          for ident,family,service,_ in visible(principal) if matches(ident,family,service)]
+            except (TypeError, ValueError, UnicodeError):
+                return reply("400 Bad Request", {"error":"invalid_request"})
+            except (sqlite3.Error, OSError):
+                return reply("503 Service Unavailable", {"error":"workflow_unavailable"})
+            return reply("200 OK", {"scope":"authorized_synthetic_workspace","results":found[:20],"truncated":len(found)>20})
         if path == "/api/assistant/chat":
             if principal.organisation != "DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden", {"error":"operation_denied"})
