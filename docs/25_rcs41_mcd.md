@@ -2,7 +2,7 @@
 
 Pilote : Omar · binôme : Gémima · relecteur : Elias. Le MLD et le SQL sont livrés par RCS-42.
 
-✅ **MCD saisi dans JMerise (24/11)** : `docs/jmerise/RCS41_MCD_RoboCare.mcd` (fichier JMerise 0.6.3) et son export `docs/jmerise/RCS41_MCD_RoboCare.png`. Il reste l'assainissement éventuel de l'export, la génération effective du MLD et la **relecture métier** (Elias) avant de clore le ticket.
+✅ **MCD saisi dans JMerise (24/11), codes internes assainis et MLD généré (05/12)** : `docs/jmerise/RCS41_MCD_RoboCare.mcd`, ouvert et exporté avec l'application JMerise 0.6.3 (version étudiante ; le format sérialisé du fichier porte la version interne `0.5.B`), et son export `docs/jmerise/RCS41_MCD_RoboCare.png`. MLD généré et comparaison au SQL : section 8 de [`25b_rcs41_mld_vs_sql.md`](25b_rcs41_mld_vs_sql.md). Il reste la **relecture métier** (Elias) avant de clore le ticket.
 
 ![MCD RoboCare Sentinel — export JMerise](jmerise/RCS41_MCD_RoboCare.png)
 
@@ -54,7 +54,7 @@ AUDIT est volontairement non relié par clé étrangère (journal append-only, l
 
 
 ## Alignement SQL canonique (#19)
-Le champ documentaire `EXPERIMENT_RUN.commit_sha` reprend le nom SQL canonique. La revue Ayoub du 26/11 rapporte sa présence dans le binaire et le PNG. Cela ne valide pas les codes internes, le SQL embarqué ou les cardinalités sérialisées signalés par Elias le 27/11. Omar doit ouvrir et assainir le MCD si nécessaire dans JMerise, régénérer le MLD puis comparer au SQL ; Elias doit valider visuellement la V1.
+Le champ documentaire `EXPERIMENT_RUN.commit_sha` reprend le nom SQL canonique ; il est déjà aligné dans le binaire `.mcd` et dans le PNG (contrôlé par `tests/test_rcs41_mcd.py`). Les codes internes hérités du modèle d'exemple (`CLIENT`, `PASSER PAR`, `NUM`) ont été renommés le 05/12 et les 22 cardinalités relevées dans le fichier (section 8.2 de 25b). Le binaire conserve en cache le script SQL de démonstration du modèle d'exemple JMerise (`CLIENT`, `COMMANDE`, `DEPOT`) : ce texte n'appartient à aucun objet du MCD, il est écrasé à la prochaine conversion et n'a pas été utilisé. Elias doit valider visuellement la V1.
 Alerte et observation liée doivent partager l'équipement ; décision terminale avec acteur et date ; clé métrique (run_id, nom, split non nul). RG10 : 0..n en SQL ; 1..n à la clôture est une cible non implémentée (aucun statut de run). RG7 : rôle habilité contrôlé côté application, pas par la FK SQL. RG8 : alerte validée contrôlée côté application, pas par la FK SQL ; intervention manuelle sans alerte non exposée par l'API RCS-50. RG6 : le score >= seuil est une règle métier non imposée par le DDL. Audit append-only par convention, non garanti en SQL.
 
 ```mermaid
@@ -69,8 +69,10 @@ erDiagram
  ALERTE o|--o{ INTERVENTION : ouvre
  UTILISATEUR ||--o{ INTERVENTION : responsable
  EQUIPEMENT ||--o{ INTERVENTION : cible
- EXPERIMENT_RUN ||--o{ EXPERIMENT_METRIC : evalue
+ EXPERIMENT_RUN ||--|{ EXPERIMENT_METRIC : evalue
 ```
+
+Note : `||--|{` traduit RG10 (1..n métriques par run). Le SQL accepte encore 0 métrique tant qu'un run n'est pas clos (aucun statut de run en v1) ; cette réserve d'implémentation ne change pas la cardinalité conceptuelle.
 
 Diagramme Mermaid de lecture rapide ; la référence est l'export JMerise ci-dessus. Les types JMerise reprennent ceux du schéma SQL de la PR #19 (TEXT → VARCHAR borné, REAL → DECIMAL, INTEGER 0/1 → BOOLEAN au niveau conceptuel).
 
@@ -78,12 +80,12 @@ Diagramme Mermaid de lecture rapide ; la référence est l'export JMerise ci-des
 
 | Fichier | Contenu |
 |---|---|
-| `docs/jmerise/RCS41_MCD_RoboCare.mcd` | MCD JMerise 0.6.3 : 11 entités, 11 associations, 22 liens et cardinalités, règles de gestion RG1 à RG10 (avec RG6b et RG7b) dans les propriétés du MCD |
+| `docs/jmerise/RCS41_MCD_RoboCare.mcd` | MCD ouvert/exporté avec JMerise 0.6.3 (version interne du format : `0.5.B`) : 11 entités, 11 associations, 22 liens et cardinalités, règles de gestion RG1 à RG10 (avec RG6b et RG7b) dans les propriétés du MCD |
 | `docs/jmerise/RCS41_MCD_RoboCare.png` | Export image du MCD complet depuis JMerise |
 
-Ouvrir : JMerise → Fichier → Ouvrir → `docs/jmerise/RCS41_MCD_RoboCare.mcd`. La génération effective du MLD depuis cet export reste à démontrer : vérifier les codes internes, cardinalités sérialisées et SQL de démonstration résiduel, puis comparer l'export au SQL de la PR #19.
+Ouvrir : JMerise → Fichier → Ouvrir → `docs/jmerise/RCS41_MCD_RoboCare.mcd`. Le 05/12, « Vérifier le MCD » répond « le MCD est Correct », puis la conversion (F9) produit le MLD exporté dans `docs/jmerise/RCS41_MLD_RoboCare.png` (et ses deux captures complémentaires).
 
-MLD dérivé et comparaison au SQL canonique : [`25b_rcs41_mld_vs_sql.md`](25b_rcs41_mld_vs_sql.md). La présence de `commit_sha` est rapportée par la revue du 26/11 ; les autres réserves JMerise restent ouvertes. La table de correspondance des noms accentués/ASCII et les écarts entre SQLite et PostgreSQL figurent dans ce même document.
+MLD dérivé et comparaison au SQL canonique : [`25b_rcs41_mld_vs_sql.md`](25b_rcs41_mld_vs_sql.md). La section 8 confronte le MLD réellement généré par JMerise à cette grille et aux schémas SQLite et PostgreSQL (11 tables, 11 FK identiques). La table de correspondance des noms accentués/ASCII et les écarts entre SQLite et PostgreSQL figurent dans ce même document.
 
 ## Périmètre v1 et évolution v2
 
