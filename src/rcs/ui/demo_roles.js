@@ -552,6 +552,7 @@ async function openSession(candidate,username,password){
     el("equipment-monitor").hidden=!equipAllowed;el("nav-equipment").hidden=!equipAllowed;
     const technical=["it_admin","biomedical_manager","biomedical_technician"].includes(me.role);
     if(equipAllowed)stopEquipment=mountEquipmentMonitor(el("equipment-monitor"),step=>request("/api/equipment/replay/"+step),{
+      vigilance:ident=>request("/api/equipment/vigilance/"+ident),
       onDevice:device=>{focusedEquipment=device;if(navTrail[navPosition]==="equipment-monitor")assistant?.setEquipment(device);},
       openAudioLibrary:technical?()=>{
         navigateWorkspace("data-panel");
