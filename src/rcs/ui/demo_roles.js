@@ -507,6 +507,7 @@ async function openSession(candidate,username,password){
       chat:(equipment_id,step,question,previous,language)=>request("/api/assistant/chat",{equipment_id,step,question,previous,language}),
       poll:id=>request("/api/assistant/jobs/"+id),
       search:query=>request("/api/assistant/search",{query}),
+      feedback:(receipt,rating)=>request("/api/assistant/feedback",{receipt,rating}),
       act:action=>{
         if(g!==generation||!Object.hasOwn(destinations,action)||!navAllowed(destinations[action]))return;
         if(action==="draft_incident"&&el("ticket-report").hidden)return;
