@@ -86,3 +86,10 @@ source la plus récente en cas de version ; relancer les 4 stratégies sur un je
 ## Revue du 24/11 — limites et confidentialité
 
 Les résultats historiques restent exploratoires : notation automatique par règles, énergie locale estimée, aucun gel collectif ni succès métier attesté. Le fichier candidat a été renommé pour ne pas remplacer le gabarit partagé ; T10 utilise désormais une adresse sous .invalid. Cette modification n'est pas un rejeu du benchmark ; ne pas attribuer les résultats historiques à la nouvelle version. Les traces publiées sont limitées à des métadonnées structurées, sans réponses ni questions ni empreinte de question. Les anciens commits doivent encore faire l'objet d'un contrôle de confidentialité. L'usage live est bloqué dans ce socle parallèle jusqu'à intégration des garde-fous de #30, approbation du budget et des droits. DOC08 est un fixture adversarial synthétique, ses instructions sont du contenu non fiable, jamais des consignes d'exécution.
+
+
+## Correction du chemin mono-B no-RAG — 08/12/2026
+
+La stratégie `mono_b_norag` est maintenant séparée du chemin RAG : elle ne lance aucun retrieval, n'applique pas le seuil de pertinence documentaire et ne reçoit aucun identifiant de source autorisée. Le contrôle PII de la question reste exécuté avant l'appel B. La validation de sortie dédiée refuse les citations documentaires puisqu'aucun passage n'a été fourni ; une réponse non vide sans citation est conservée uniquement avec le statut `no_rag_unverified` (non sourcée, non validée au regard du contrat RAG). Les réponses avec citation sont refusées comme `citation_without_retrieval`.
+
+Les tests ajoutés vérifient que l'appel B se produit même lorsque le retriever renverrait zéro résultat, que le retriever n'est jamais appelé, que les citations de documents invisibles sont refusées et que le blocage PII demeure actif. Cette correction est une correction du code et du contrat de l'ablation ; **les tableaux historiques ci-dessus ne sont pas recalculés par cette modification** et restent exploratoires. Une nouvelle campagne devra être exécutée sur protocole gelé avant toute conclusion comparative.
