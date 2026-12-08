@@ -36,7 +36,7 @@ window.scrollTo({top:0,behavior:"instant"});}
 el("workspace").querySelector("nav").addEventListener("click",e=>{const a=e.target.closest("a");if(!a)return;e.preventDefault();navigateWorkspace(a.getAttribute("href").slice(1));});
 document.querySelector(".header-help").addEventListener("click",()=>{el("help-center").open=true;});
 for(const [id,direction] of [["nav-back",-1],["nav-forward",1]])el(id).addEventListener("click",()=>{const next=navPosition+direction;if(next<0||next>=navTrail.length||!navAllowed(navTrail[next]))return;navPosition=next;navigateWorkspace(navTrail[next],false);});
-function dashboardCard(label,value,note){const a=document.createElement("article"),h=document.createElement("span"),v=document.createElement("strong"),n=document.createElement("small");h.textContent=label;v.textContent=String(value??"ND");n.textContent=note;a.append(h,v,n);return a;}
+function dashboardCard(label,value,note){const a=document.createElement("article"),h=document.createElement("span"),v=document.createElement("strong"),n=document.createElement("small");const absent=value==null||value==="ND";h.textContent=label;v.textContent=absent?"À mesurer":String(value);if(absent)a.dataset.coverage="missing";n.textContent=note;a.append(h,v,n);return a;}
 const stateLabels = {
   new:"Nouveau", reported:"Transmis au technicien", awaiting_triage:"À trier",
   qualified:"Qualifié", technically_validated:"Validé techniquement",
@@ -67,7 +67,7 @@ function dashboardChart(title, values, type, note, format=String) {
   values = values.filter(([, value]) => typeof value === "number" && Number.isFinite(value) && value >= 0);
   if (!values.length) {
     const empty = document.createElement("p");
-    empty.textContent = "ND — aucune observation disponible.";
+    empty.textContent = "Aucune observation disponible dans ce périmètre.";
     figure.append(heading, caption, empty);
     return figure;
   }
@@ -506,6 +506,7 @@ async function openSession(candidate,username,password){
       roleLabel:roleNames[me.role],
       chat:(equipment_id,step,question,previous,language)=>request("/api/assistant/chat",{equipment_id,step,question,previous,language}),
       poll:id=>request("/api/assistant/jobs/"+id),
+      search:query=>request("/api/assistant/search",{query}),
       act:action=>{
         if(g!==generation||!Object.hasOwn(destinations,action)||!navAllowed(destinations[action]))return;
         if(action==="draft_incident"&&el("ticket-report").hidden)return;
