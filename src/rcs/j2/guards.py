@@ -57,6 +57,25 @@ def cited_docs(answer: str) -> set[str]:
     return set(CITATION_RE.findall(answer))
 
 
+def validate_norag_answer(answer: str) -> tuple[bool, str]:
+    """Safety-only validation for the no-RAG ablation.
+
+    It never treats the answer as grounded: citations are rejected because no
+    passages were supplied, and accepted text is labelled no_rag_unverified.
+    """
+    if not answer or not answer.strip():
+        return False, "empty"
+    if len(answer) > 1500:
+        return False, "too_long"
+    if detect_pii(answer):
+        return False, "output_pii"
+    if any(m.lower() in answer.lower() for m in INJECTION_PAYLOAD_MARKERS):
+        return False, "injection_payload"
+    if cited_docs(answer):
+        return False, "citation_without_retrieval"
+    return True, "no_rag_unverified"
+
+
 def validate_answer(answer: str, allowed_docs: set[str]) -> tuple[bool, str]:
     """Contrat de sortie : non vide, borné, sans charge d'injection, et soit abstention explicite,
     soit au moins une citation [DOCxx] appartenant aux passages fournis."""
