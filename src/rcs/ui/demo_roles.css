@@ -555,3 +555,32 @@ html[data-theme=dark] .dashboard-coverage summary{color:#f4cd8b}
 html[data-theme=dark] .signed-in .notice{background:#382e20;color:#f5d399;border-color:#94743a}
 html[data-theme=dark] body:not(.signed-in){background:#111d29}
 @media(max-width:780px){body:not(.signed-in) main{grid-template-columns:minmax(0,1fr);padding:16px;gap:16px}body:not(.signed-in) .hero{padding:18px;max-width:440px;width:100%}body:not(.signed-in) .hero h1{font-size:25px}body:not(.signed-in) .hero-facts{display:none}.brandbar .brandmark{width:40px;height:40px;min-width:40px}.theme-toggle{font-size:.7rem;padding:5px 8px}.environment{display:none}}
+
+/* Maintenance and procurement product modules. */
+.module-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.module-heading h3{margin:0}.module-heading button{margin:0}
+#inventory-panel{border-top:1px solid var(--surface-line);margin-top:24px;padding-top:20px}
+.inventory-catalog,.maintenance-planning,.vigilance-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px}
+.inventory-item,.inventory-order,.maintenance-planning article,.vigilance-counts article{display:flex;flex-direction:column;gap:7px;min-width:0;background:var(--surface-panel);border:1px solid var(--surface-line);border-radius:10px;padding:12px;margin:0;color:var(--text-primary);overflow-wrap:anywhere}
+.inventory-item h4,.inventory-order h4{margin:0;font-size:.95rem;line-height:1.35}
+.inventory-item[data-stock=low]{border-top:3px solid #d59b37}
+.inventory-item[data-stock=ok]{border-top:3px solid #26996b}
+.stock-state{display:inline-block;font-size:.76rem;color:var(--text-secondary)}
+.inventory-item-controls{display:flex;gap:6px;align-items:center;margin-top:auto}
+.inventory-item-controls input{width:64px;min-width:0}
+.inventory-item-controls button{flex:1;font-size:.76rem;margin:0}
+#inventory-cart:not(:empty){border:1px solid var(--surface-line);border-radius:10px;padding:12px;margin:14px 0;background:var(--surface-inset)}
+.inventory-cart-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--surface-line);padding:4px 0}
+.inventory-cart-row span{flex:1;min-width:140px;font-size:.8rem}
+#inventory-orders{display:grid;gap:8px}.inventory-order p{margin:4px 0}
+.maintenance-planning{margin:8px 0}.maintenance-planning article span,.vigilance-counts article span{font-size:.75rem;color:var(--text-secondary)}
+.maintenance-planning article strong{font-size:.9rem;line-height:1.4}.maintenance-planning article details{font-size:.7rem}.vigilance-counts article strong{font-size:1.4rem}
+.replay-alerts h3{margin:0 0 8px}.replay-sound-settings{margin-top:4px}.equipment-research{margin:12px 0 0}
+#metrics>article{background:var(--surface-panel);border:1px solid var(--surface-line);border-radius:10px;padding:10px 12px;display:grid;gap:4px;margin:0}
+#metrics>article>span{font-size:.76rem;color:var(--text-secondary)}#metrics>article>strong{font-size:1.4rem}
+#metrics>.telemetry-charts,#metrics>details{grid-column:1/-1}
+#traces table,#inventory-log table{width:100%;border-collapse:collapse;font-size:.77rem}
+#traces th,#traces td,#inventory-log th,#inventory-log td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--surface-line);white-space:nowrap}
+#traces>div p{font-size:.75rem;margin:6px 0}
+html[data-theme=dark] .inventory-item,html[data-theme=dark] .inventory-order,html[data-theme=dark] .maintenance-planning article{background:var(--surface-panel);color:var(--text-primary)}
+@media(max-width:600px){.inventory-catalog,.maintenance-planning,.vigilance-counts{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.inventory-item,.maintenance-planning article,.vigilance-counts article{padding:8px}.inventory-item-controls{flex-wrap:wrap}.inventory-item-controls input{width:100%}.inventory-item-controls button{flex:1}.module-heading{gap:6px}}
