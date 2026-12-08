@@ -316,8 +316,9 @@ window.mountRoboCareChat=function(opts={}){
  history.setAttribute("role", "log");
  history.setAttribute("aria-label", "Conversation RoboCare AI");
  history.setAttribute("aria-live", "polite");
- const input = E("input");
- input.maxLength = 240;
+ const input = E("textarea");
+ input.rows=2;
+ input.maxLength = 600;
  input.placeholder = "Écrivez votre message";
  input.setAttribute("aria-label", "Message à RoboCare AI");
  const language = E("select");
@@ -330,117 +331,77 @@ window.mountRoboCareChat=function(opts={}){
  language.value = "fr-FR";
  const voiceNotice = E("p", "", "assistant-mode");
  voiceNotice.setAttribute("role", "status");
- let dictation = null, lastReply = null, speechPlaying = false, live=false, voiceEpoch=0;
- let browserSpeechApproved=false;
+ let dictation=null,lastReply=null,speechPlaying=false,live=false,voiceEpoch=0;
+ let browserSpeechApproved=false,recording=false,restartTimer=null,turnTimer=null,quietRestarts=0,stopRequested=false,baseText="";
  function permitBrowserSpeech(){if(browserSpeechApproved)return true;browserSpeechApproved=window.confirm("Le service vocal du navigateur peut traiter la voix ou le texte à distance. Ne communiquez aucune donnée patient, personnelle ou confidentielle. Autoriser pour cette session de démonstration ?");return browserSpeechApproved;}
- function speechVoice(synth,lang){const voices=synth?.getVoices()||[];const prefix=lang.toLowerCase().slice(0,2);return voices.find(v=>v.localService&&v.lang.toLowerCase().startsWith(prefix))||null;}
- const setVoiceButton=()=>{voice.textContent=live?"◼ Arrêter la conversation":"◉ Conversation vocale";voice.setAttribute("aria-pressed",String(live));};
- function stopLive(){
-  live=false;voiceEpoch++;setVoiceButton();
-  if(dictation){const r=dictation;dictation=null;r.abort();}
-  if(speechPlaying)window.speechSynthesis?.cancel();
-  speechPlaying=false;
-  record.textContent="🎙 Dicter";
- }
- const voice=B("◉ Conversation vocale",async()=>{
-  if(live){stopLive();voiceNotice.textContent="Conversation vocale arrêtée.";return;}
-  if(pending||dictation||record.disabled)return;
-  live=true;voiceEpoch++;setVoiceButton();await beginRecognition(true);
- });
+ const rate=E("input");rate.type="range";rate.min=".85";rate.max="1.35";rate.step=".05";rate.value="1.1";rate.setAttribute("aria-label","Vitesse de lecture");
+ const voiceChoice=E("select");voiceChoice.setAttribute("aria-label","Voix de lecture");
+ function loadVoices(){const previous=voiceChoice.value;voiceChoice.replaceChildren();const auto=E("option","Voix automatique");auto.value="";voiceChoice.append(auto);for(const v of window.speechSynthesis?.getVoices()||[]){if(!v.lang.toLowerCase().startsWith(language.value.slice(0,2)))continue;const o=E("option",v.name+(v.localService?" · locale":""));o.value=v.voiceURI;voiceChoice.append(o);}if(Array.from(voiceChoice.options).some(o=>o.value===previous))voiceChoice.value=previous;}
+ function speechVoice(synth,lang){const candidates=(synth?.getVoices()||[]).filter(v=>v.lang.toLowerCase().startsWith(lang.toLowerCase().slice(0,2)));return candidates.find(v=>v.voiceURI===voiceChoice.value)||candidates.find(v=>v.localService&&/natural|neural|premium|enhanced/i.test(v.name))||candidates.find(v=>v.localService)||candidates.find(v=>/natural|neural|premium|enhanced/i.test(v.name))||candidates[0]||null;}
+ function syncSpeech(){voice.textContent=live?"◼ Arrêter la conversation":"◉ Conversation vocale";voice.setAttribute("aria-pressed",String(live));record.textContent=recording&&!live?"■ Terminer la dictée":"🎙 Dicter";record.setAttribute("aria-label",recording&&!live?"Terminer la dictée":"Dicter");record.setAttribute("aria-pressed",String(recording&&!live));finishTurn.hidden=!live||!recording;}
+ function clearSpeechTimers(){clearTimeout(restartTimer);clearTimeout(turnTimer);restartTimer=turnTimer=null;}
+ function stopSpeech(){voiceEpoch++;clearSpeechTimers();live=false;recording=false;stopRequested=false;if(dictation){const r=dictation;dictation=null;try{r.abort();}catch{}}if(speechPlaying)window.speechSynthesis?.cancel();speechPlaying=false;syncSpeech();}
+ function stopLive(){stopSpeech();}
+ function finishRecording(){if(!recording)return;stopRequested=true;clearSpeechTimers();if(dictation){try{dictation.stop();return;}catch{dictation=null;}}completeRecording();}
+ function completeRecording(){const conversational=live;recording=false;stopRequested=false;syncSpeech();if(conversational){const text=input.value.trim();if(text&&text.length<=600)ask(text);else{stopSpeech();voiceNotice.textContent=text?"Message trop long : scindez-le en plusieurs parties.":"Aucune parole reconnue."}}else voiceNotice.textContent="Dictée terminée. Relisez puis envoyez.";}
+ const voice=B("◉ Conversation vocale",()=>{if(live){stopSpeech();voiceNotice.textContent="Conversation arrêtée.";return;}if(pending)return;stopSpeech();live=true;startRecording(true);});
  voice.setAttribute("aria-pressed","false");
- function speakReply(reply,onDone){
-  const synth=window.speechSynthesis,Voice=window.SpeechSynthesisUtterance;
-  const localVoice=speechVoice(synth,reply.language);
-  if(!Voice||!synth||(!localVoice&&!permitBrowserSpeech())){voiceNotice.textContent="Lecture vocale indisponible ou non autorisée. Réponse accessible à l’écran.";return false;}
-  if(speechPlaying)synth.cancel();
-  const reading=new Voice(reply.text);if(localVoice)reading.voice=localVoice;reading.lang=reply.language;
-  reading.onend=()=>{speechPlaying=false;onDone?.();};
-  reading.onerror=()=>{speechPlaying=false;stopLive();voiceNotice.textContent="Lecture interrompue.";};
-  speechPlaying=true;synth.speak(reading);return true;
- }
- function stopSpeech() {
-  stopLive();
-  dictation?.abort();
-  dictation = null;
-  record.textContent = "🎙 Dicter";
-  if (speechPlaying) window.speechSynthesis?.cancel();
-  speechPlaying = false;
- }
- const listen = B("Lire la réponse", () => {
-  if(!lastReply){voiceNotice.textContent="Aucune réponse à lire.";return;}
-  speakReply(lastReply);
-
- });
- const record = B("Dicter", async () => {
-  if(live)stopLive();
-  if(dictation){dictation.stop();return;}
-  await beginRecognition(false);
- });
+ const finishTurn=B("Terminer le tour",finishRecording);finishTurn.hidden=true;
+ const record=B("Dicter",()=>{if(recording&&!live){finishRecording();return;}if(pending)return;stopSpeech();startRecording(false);});
+ record.setAttribute("aria-label","Dicter");record.setAttribute("aria-pressed","false");record.textContent="🎙 Dicter";
+ function speakReply(reply,onDone){const synth=window.speechSynthesis,Voice=window.SpeechSynthesisUtterance;const selected=speechVoice(synth,reply.language);if(!Voice||!synth||((!selected||!selected.localService)&&!permitBrowserSpeech())){voiceNotice.textContent="Lecture vocale indisponible ou non autorisée. Réponse accessible à l’écran.";return false;}if(speechPlaying)synth.cancel();const reading=new Voice(reply.text);if(selected)reading.voice=selected;reading.lang=reply.language;reading.rate=Number(rate.value);reading.pitch=1;reading.volume=1;reading.onend=()=>{speechPlaying=false;onDone?.();};reading.onerror=()=>{speechPlaying=false;stopSpeech();voiceNotice.textContent="Lecture interrompue.";};speechPlaying=true;synth.speak(reading);return true;}
+ const listen=B("Lire la réponse",()=>{if(!lastReply){voiceNotice.textContent="Aucune réponse à lire.";return;}speakReply(lastReply);});
+ function startRecording(conversation){if(closed||pending)return;recording=true;stopRequested=false;quietRestarts=0;baseText=conversation?"":input.value.trim();if(conversation)input.value="";syncSpeech();beginRecognition(conversation);}
  async function beginRecognition(conversation){
-  if(closed||pending||dictation||record.disabled)return;
-  const cycle=voiceEpoch;
-  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!Recognition) {
-   stopLive();voiceNotice.textContent = "Ce navigateur ne prend pas en charge la dictée. Essayez Chrome ou Edge, ou utilisez le clavier.";
-   return;
-  }
-  const stamp = chatEpoch;
-  const lang = language.value;
-  record.disabled = true;
-  try {
-   let local=false;
-   if ("processLocally" in Recognition.prototype && typeof Recognition.available==="function") {
-    try{local=(await Recognition.available({langs:[lang],processLocally:true}))==="available";}catch{}
-   }
-   if (closed || stamp !== chatEpoch || cycle!==voiceEpoch || chat.classList.contains("chat-collapsed") || (conversation&&!live)) return;
-   if (!local && !permitBrowserSpeech()) {
-    stopLive();voiceNotice.textContent = "Dictée non autorisée. Le clavier reste disponible.";
-    return;
-   }
-   const recognizer = new Recognition();
-   if("processLocally" in recognizer)recognizer.processLocally=local;
-   recognizer.interimResults=true;
-   recognizer.continuous=false;
-   recognizer.lang = lang;
-   let captured="";
-   recognizer.onresult = event => {
-    if (!closed && stamp === chatEpoch && cycle===voiceEpoch && dictation === recognizer){captured=Array.from(event.results).map(row=>row[0].transcript).join(" ").slice(0,input.maxLength);input.value=captured;}
+  if(closed||!recording||dictation||stopRequested)return;
+  const cycle=voiceEpoch,stamp=chatEpoch,lang=language.value,Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!Recognition){stopSpeech();voiceNotice.textContent="Dictée non prise en charge par ce navigateur. Essayez Chrome ou Edge, ou utilisez le clavier.";return;}
+  try{
+   let local=false;if("processLocally" in Recognition.prototype&&typeof Recognition.available==="function"){try{local=(await Recognition.available({langs:[lang],processLocally:true}))==="available";}catch{}}
+   if(closed||stamp!==chatEpoch||cycle!==voiceEpoch||!recording||stopRequested||chat.classList.contains("chat-collapsed"))return;
+   if(!local&&!permitBrowserSpeech()){stopSpeech();voiceNotice.textContent="Dictée non autorisée.";return;}
+   const recognizer=new Recognition();if("processLocally" in recognizer)recognizer.processLocally=local;
+   recognizer.lang=lang;recognizer.interimResults=true;recognizer.continuous=true;let segment="",hadResult=false;
+   recognizer.onresult=event=>{
+    if(closed||stamp!==chatEpoch||cycle!==voiceEpoch||dictation!==recognizer)return;
+    segment=Array.from(event.results).map(row=>row[0].transcript).join(" ").trim();hadResult=!!segment;quietRestarts=0;
+    input.value=[baseText,segment].filter(Boolean).join(" ");
+    if(input.value.length>input.maxLength)voiceNotice.textContent="Message long : terminez la dictée puis scindez le texte en messages de 600 caractères maximum.";
+    clearTimeout(turnTimer);
+    if(conversation&&segment)turnTimer=setTimeout(()=>{if(recording&&live&&cycle===voiceEpoch)finishRecording();},3500);
    };
-   recognizer.onerror = event => {
-    if (!closed && stamp === chatEpoch && dictation === recognizer)
-     {stopLive();record.textContent="🎙 Dicter";voiceNotice.textContent = event.error==="not-allowed"||event.error==="service-not-allowed"?"Microphone ou reconnaissance refusé : vérifiez les permissions du navigateur.":event.error==="no-speech"?"Aucune parole détectée. Relancez la dictée.":"Dictée interrompue ("+event.error+"). Réessayez ou utilisez le clavier.";}
+   recognizer.onerror=event=>{
+    if(closed||stamp!==chatEpoch||cycle!==voiceEpoch||dictation!==recognizer)return;
+    if(event.error==="no-speech")return;
+    stopSpeech();voiceNotice.textContent=event.error==="not-allowed"||event.error==="service-not-allowed"?"Microphone refusé : vérifiez les permissions.":"Dictée interrompue ("+event.error+"). Le texte reste dans le champ.";
    };
-   recognizer.onend = () => {
-    if (dictation !== recognizer) return;
-    dictation = null;
-    record.textContent = "🎙 Dicter";
-    if(conversation&&live&&cycle===voiceEpoch){if(captured.trim())ask(captured);else{stopLive();voiceNotice.textContent="Aucune parole reconnue. Relancez la conversation.";}}
-    else if(input.value)voiceNotice.textContent="Relisez le texte avant de l’envoyer.";
+   recognizer.onend=()=>{
+    if(dictation!==recognizer||cycle!==voiceEpoch)return;dictation=null;baseText=[baseText,segment].filter(Boolean).join(" ");input.value=baseText;
+    if(stopRequested){completeRecording();return;}
+    if(!recording)return;
+    if(!hadResult&&++quietRestarts>4){recording=false;live=false;syncSpeech();voiceNotice.textContent="Microphone inactif. Le texte est conservé ; relancez la dictée.";return;}
+    if(conversation&&segment){clearTimeout(turnTimer);turnTimer=setTimeout(()=>{if(recording&&live&&cycle===voiceEpoch)finishRecording();},3500);}
+    voiceNotice.textContent=conversation?"Conversation · écoute":"Dictée active · terminez quand vous le souhaitez";
+    restartTimer=setTimeout(()=>{if(recording&&cycle===voiceEpoch)beginRecognition(conversation);},250);
    };
-   dictation = recognizer;
-   recognizer.start();
-   record.textContent = "Arrêter la dictée";
-   voiceNotice.textContent = (conversation?"Conversation : écoute en cours":"Dictée en cours")+(local?" · locale.":" · service vocal du navigateur autorisé.");
-  } catch {
-   dictation = null;
-   stopLive();voiceNotice.textContent = "Le navigateur n’a pas autorisé la dictée locale.";
-  } finally { record.disabled = false; }
+   dictation=recognizer;recognizer.start();voiceNotice.textContent=conversation?"Conversation · écoute en cours":"Dictée active · terminez quand vous le souhaitez";
+  }catch{dictation=null;stopSpeech();voiceNotice.textContent="Le navigateur n’a pas autorisé la dictée. Le texte est conservé.";}
  }
- record.hidden = false;
- record.setAttribute("aria-label","Dicter");record.textContent="🎙 Dicter";
- const voiceControls = A(E("div", null, "assistant-voix"), language, record, voice, listen);
+ const voiceControls=A(E("div",null,"assistant-voix"),record,voice,finishTurn,listen);
+ const voiceSettings=A(E("details",null,"assistant-voice-settings"),E("summary","ⓘ Langue, voix et vitesse"),A(E("div"),E("span","Langue"),language,E("span","Voix"),voiceChoice,E("span","Vitesse"),rate));
+ loadVoices();window.speechSynthesis?.addEventListener?.("voiceschanged",loadVoices);
  const busyNote = E("p", "", "assistant-mode");
  busyNote.setAttribute("role", "status");
  const serverLabel = opts.initialState === "starting" ? "Moteur serveur en démarrage" :
   opts.configured ? "Modèle serveur" : "Modèle serveur indisponible";
  const modelMode = E("span", serverLabel, "assistant-mode");
- language.addEventListener("change", stopSpeech);
+ language.addEventListener("change",()=>{stopSpeech();loadVoices();});
  const exchanges = [];
  let pending = false;
- const send = B("Envoyer", () => {if(live)stopLive();ask(input.value);});
+ const send = B("Envoyer", () => {if(recording||live)stopSpeech();ask(input.value);});
  const composer = A(E("form", null, "assistant-composer"), input, send);
  composer.hidden = false;
- composer.addEventListener("submit", event => { event.preventDefault(); if(live)stopLive();ask(input.value); });
+ composer.addEventListener("submit", event => { event.preventDefault(); if(recording||live)stopSpeech();ask(input.value); });
  const scope = E("p", "Assistance à votre espace de travail", "assistant-mode");
  const welcome = () => E("p", "Bonjour. Demandez une explication ou tapez « rechercher : scanner » pour explorer votre espace autorisé.", "assistant-welcome");
  const resetConversation = () => {
@@ -456,6 +417,7 @@ window.mountRoboCareChat=function(opts={}){
  async function ask(raw) {
   const question = raw.trim();
   if (closed || pending || !question) return;
+  if(question.length>600){voiceNotice.textContent="Scindez ce message en parties de 600 caractères maximum. Votre texte est conservé.";return;}
   const device = current, stamp = chatEpoch;
   const point = device?.events.at(-1)?.sequence ?? null;
   const responseLanguage = language.value;
@@ -517,7 +479,7 @@ window.mountRoboCareChat=function(opts={}){
     modelMode.textContent = result.llm_model;
     exchanges.push({question, reply: result.text.slice(0, 720)});
     if (exchanges.length > 2) exchanges.shift();
-    if(live){const cycle=voiceEpoch;if(!speakReply(lastReply,()=>{if(live&&cycle===voiceEpoch)beginRecognition(true);}))stopLive();}
+    if(live){const cycle=voiceEpoch;if(!speakReply(lastReply,()=>{if(live&&cycle===voiceEpoch)startRecording(true);}))stopLive();}
    } else {
     const text = result.llm_status === "busy" ? "Une génération est déjà en cours. Tu peux renvoyer ton message dans quelques instants." :
      result.llm_status === "starting" || result.llm_status === "pending" ? "Le délai de réponse a été dépassé." :
@@ -552,7 +514,7 @@ window.mountRoboCareChat=function(opts={}){
  const tools=A(E("div",null,"assistant-prompts"),search,B("Mes dossiers",()=>ask("Ouvre mes dossiers")),B("Mes indicateurs",()=>ask("Ouvre le tableau de bord")));
  reset.className = "assistant-reset";
  history.append(welcome());
- chat.append(header, B("Fermer", () => toggle(false)), scope, history, tools, composer, voiceControls, voiceNotice, busyNote, reset);
+ chat.append(header, B("Fermer", () => toggle(false)), scope, history, tools, composer, voiceControls, voiceSettings, voiceNotice, busyNote, reset);
 
  document.body.append(chat, chatToggle);
  return {
@@ -565,7 +527,8 @@ window.mountRoboCareChat=function(opts={}){
    closed = true;
    chatEpoch++;
    stopSpeech();
-    chat.remove();
+   window.speechSynthesis?.removeEventListener?.("voiceschanged",loadVoices);
+   chat.remove();
    chatToggle.remove();
   }
  };
