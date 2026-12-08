@@ -26,8 +26,8 @@ def answer(principal, equipment_id, step, question, *, equipment_reader=False):
         return dict(base, abstention=True, text="Question hors périmètre. Sélectionnez une question de démonstration ; aucune saisie libre n'est conservée.", next_index=None)
     events = device["events"]
     latest = events[-1]["value"]
-    tail = [e["value"] for e in events[-3:]]
-    projected = None if len(tail) != 3 or any(v is None for v in tail) else round(max(0, min(100, tail[-1] + (tail[-1] - tail[0]) / 2)), 1)
+    projection = next(f for f in device["forecast"] if f["horizon_points"] == 1)
+    projected = None if projection["index"] is None else round(projection["index"], 1)
     status = device["status"]
     recommendations = {
         "gray": "Vérifier la disponibilité et la provenance des données avec le technicien ; ne pas conclure à un état normal.",
