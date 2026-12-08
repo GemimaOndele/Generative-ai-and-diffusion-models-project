@@ -66,7 +66,7 @@ def run():
                     expect(page.locator("#role-dashboard-title")).to_have_text("Console administrateur — supervision globale")
                     expect(page.locator("#role-kpis > article").filter(has_text="Dossiers transverses")).to_be_visible()
                     expect(page.locator("#role-kpis > article").filter(has_text="Avis sur l’IA")).to_be_visible()
-                    expect(page.locator(".dashboard-coverage summary")).to_be_visible()
+                    expect(page.locator(".dashboard-coverage > summary")).to_be_visible()
                     assert page.locator("#role-kpis > article").count() >= 5
                     expect(page.locator("#dash-distribution figure")).to_have_count(6)
                     page.locator("#role-shortcuts").get_by_role("button",name="Machines : images, vidéos, sons et flux").click()
