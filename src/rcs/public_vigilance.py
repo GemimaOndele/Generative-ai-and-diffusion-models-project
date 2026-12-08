@@ -53,6 +53,12 @@ def vigilance(device_id):
         with _lock:
             _cache[device_id] = (monotonic(), result)
         return dict(result,cached=False)
+    except HTTPError as exc:
+        if exc.code == 404:
+            return {"status":"no_results","counts":[],"source":SOURCE,"query":term,"scope":"public_aggregate_not_local",
+                    "checked_utc":datetime.now(timezone.utc).isoformat(),"limitation":LIMITATION}
+        return {"status":"unavailable","counts":[],"source":SOURCE,"query":term,"scope":"public_aggregate_not_local",
+                "checked_utc":datetime.now(timezone.utc).isoformat(),"limitation":LIMITATION}
     except (OSError,ValueError,TypeError,KeyError):
         return {"status":"unavailable","counts":[],"source":SOURCE,"query":term,"scope":"public_aggregate_not_local",
                 "checked_utc":datetime.now(timezone.utc).isoformat(),"limitation":LIMITATION}
