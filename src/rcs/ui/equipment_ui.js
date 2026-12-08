@@ -525,6 +525,16 @@ window.mountRoboCareChat=function(opts={}){
     if(!data.results?.length)items.append(E("p","Aucun résultat dans votre espace."));
     history.append(items);stopLive();return;
    }
+   const draftCommand=question.match(/^(?:créer|creer|préparer|preparer) (?:un )?signalement\s*[:：]\s*(.+)$/i);
+   if(draftCommand){
+    stopLive();
+    if(!opts.draftIncident){history.append(E("p","Votre rôle ne permet pas de créer un signalement."));return;}
+    const description=draftCommand[1].trim().slice(0,240);
+    const preview=E("div",null,"assistant-results");
+    preview.append(E("strong","Signalement de démonstration à vérifier"),E("p",description),E("p","Aucune création automatique. Ne saisir aucune donnée personnelle ou patient."));
+    preview.append(B("Préparer le formulaire",()=>{if(!closed&&stamp===chatEpoch){opts.draftIncident(description);toggle(false);}}));
+    history.append(preview);return;
+   }
    if (localModel && localLanguage === responseLanguage.slice(0, 2)) {
     const equipment = device ? device.family + " · " + labels[device.status] : "ND";
     const reply = await localModel.prompt(JSON.stringify({workspace:opts.roleLabel,

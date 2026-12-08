@@ -508,6 +508,13 @@ async function openSession(candidate,username,password){
       poll:id=>request("/api/assistant/jobs/"+id),
       search:query=>request("/api/assistant/search",{query}),
       feedback:(receipt,rating)=>request("/api/assistant/feedback",{receipt,rating}),
+      draftIncident:["clinical_staff","operator","midwife"].includes(me.role)?description=>{
+        if(g!==generation||!navAllowed("business-panel")||el("ticket-report").hidden)return;
+        navigateWorkspace("business-panel");
+        if(!el("ticket-description").value.trim())el("ticket-description").value=description;
+        else el("status").textContent="Un brouillon existe déjà. Il a été conservé.";
+        el("ticket-description").focus();
+      }:null,
       act:action=>{
         if(g!==generation||!Object.hasOwn(destinations,action)||!navAllowed(destinations[action]))return;
         if(action==="draft_incident"&&el("ticket-report").hidden)return;
