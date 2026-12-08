@@ -287,6 +287,10 @@ window.mountRoboCareChat=function(opts={}){
  let browserSpeechApproved=false,recording=false,restartTimer=null,turnTimer=null,quietRestarts=0,stopRequested=false,baseText="";
  function permitBrowserSpeech(){if(browserSpeechApproved)return true;browserSpeechApproved=window.confirm("Le service vocal du navigateur peut traiter la voix ou le texte à distance. Ne communiquez aucune donnée patient, personnelle ou confidentielle. Autoriser pour cette session de démonstration ?");return browserSpeechApproved;}
  const rate=E("input");rate.type="range";rate.min=".85";rate.max="1.35";rate.step=".05";rate.value="1.1";try{const saved=localStorage.getItem("rcs-ai-rate");if(saved!==null&&Number.isFinite(Number(saved)))rate.value=String(Math.min(1.35,Math.max(.85,Number(saved))));}catch{}rate.addEventListener("input",()=>{try{localStorage.setItem("rcs-ai-rate",rate.value);}catch{}});rate.setAttribute("aria-label","Vitesse de lecture");
+ const turnPause=E("select");turnPause.setAttribute("aria-label","Pause avant réponse automatique");
+ for(const [ms,label] of [["1200","Rapide · 1,2 s"],["2000","Équilibrée · 2 s"],["3500","Longue · 3,5 s"]]){const option=E("option",label);option.value=ms;turnPause.append(option);}
+ turnPause.value="2000";try{const saved=localStorage.getItem("rcs-turn-pause");if(["1200","2000","3500"].includes(saved))turnPause.value=saved;}catch{}
+ turnPause.addEventListener("change",()=>{try{localStorage.setItem("rcs-turn-pause",turnPause.value);}catch{}});
  const voiceChoice=E("select");voiceChoice.setAttribute("aria-label","Voix de lecture");
  function loadVoices(){const previous=voiceChoice.value;voiceChoice.replaceChildren();const auto=E("option","Voix automatique");auto.value="";voiceChoice.append(auto);for(const v of window.speechSynthesis?.getVoices()||[]){if(!v.lang.toLowerCase().startsWith(language.value.slice(0,2)))continue;const o=E("option",v.name+(v.localService?" · locale":""));o.value=v.voiceURI;voiceChoice.append(o);}if(Array.from(voiceChoice.options).some(o=>o.value===previous))voiceChoice.value=previous;}
  function speechVoice(synth,lang){const candidates=(synth?.getVoices()||[]).filter(v=>v.lang.toLowerCase().startsWith(lang.toLowerCase().slice(0,2)));return candidates.find(v=>v.voiceURI===voiceChoice.value)||candidates.find(v=>v.localService&&/natural|neural|premium|enhanced/i.test(v.name))||candidates.find(v=>v.localService)||candidates.find(v=>/natural|neural|premium|enhanced/i.test(v.name))||candidates[0]||null;}
@@ -320,7 +324,7 @@ window.mountRoboCareChat=function(opts={}){
     input.value=[baseText,segment].filter(Boolean).join(" ");
     if(input.value.length>input.maxLength)voiceNotice.textContent="Message long : terminez la dictée puis scindez le texte en messages de 600 caractères maximum.";
     clearTimeout(turnTimer);
-    if(conversation&&segment)turnTimer=setTimeout(()=>{if(recording&&live&&cycle===voiceEpoch)finishRecording();},3500);
+    if(conversation&&segment)turnTimer=setTimeout(()=>{if(recording&&live&&cycle===voiceEpoch)finishRecording();},Number(turnPause.value));
    };
    recognizer.onerror=event=>{
     if(closed||stamp!==chatEpoch||cycle!==voiceEpoch||dictation!==recognizer)return;
@@ -332,7 +336,7 @@ window.mountRoboCareChat=function(opts={}){
     if(stopRequested){completeRecording();return;}
     if(!recording)return;
     if(!hadResult&&++quietRestarts>4){recording=false;live=false;syncSpeech();voiceNotice.textContent="Microphone inactif. Le texte est conservé ; relancez la dictée.";return;}
-    if(conversation&&segment){clearTimeout(turnTimer);turnTimer=setTimeout(()=>{if(recording&&live&&cycle===voiceEpoch)finishRecording();},3500);}
+    if(conversation&&segment){clearTimeout(turnTimer);turnTimer=setTimeout(()=>{if(recording&&live&&cycle===voiceEpoch)finishRecording();},Number(turnPause.value));}
     voiceNotice.textContent=conversation?"Conversation · écoute":"Dictée active · terminez quand vous le souhaitez";
     restartTimer=setTimeout(()=>{if(recording&&cycle===voiceEpoch)beginRecognition(conversation);},250);
    };
@@ -340,8 +344,9 @@ window.mountRoboCareChat=function(opts={}){
   }catch{dictation=null;stopSpeech();voiceNotice.textContent="Le navigateur n’a pas autorisé la dictée. Le texte est conservé.";}
  }
  const voiceControls=A(E("div",null,"assistant-voix"),record,voice,finishTurn,listen);
- const voiceSettings=A(E("details",null,"assistant-voice-settings"),E("summary","ⓘ Langue, voix et vitesse"),A(E("div"),E("span","Langue"),language,E("span","Voix"),voiceChoice,E("span","Vitesse"),rate));
+ const voiceSettings=A(E("details",null,"assistant-voice-settings"),E("summary","ⓘ Langue, voix et vitesse"),A(E("div"),E("span","Langue"),language,E("span","Voix"),voiceChoice,E("span","Vitesse"),rate,E("span","Fin de tour"),turnPause));
  loadVoices();window.speechSynthesis?.addEventListener?.("voiceschanged",loadVoices);
+ const turnLatency=E("p","","assistant-mode");turnLatency.setAttribute("aria-label","Délai du dernier tour");
  const busyNote = E("p", "", "assistant-mode");
  busyNote.setAttribute("role", "status");
  const serverLabel = opts.initialState === "starting" ? "Moteur serveur en démarrage" :
@@ -364,13 +369,14 @@ window.mountRoboCareChat=function(opts={}){
   history.replaceChildren(welcome());
   exchanges.length = 0;
   input.value = "";
-  busyNote.textContent = "";
+  busyNote.textContent = "";turnLatency.textContent="";
  };
  async function ask(raw) {
   const question = raw.trim();
   if (closed || pending || !question) return;
   if(question.length>600){voiceNotice.textContent="Scindez ce message en parties de 600 caractères maximum. Votre texte est conservé.";return;}
-  const device = current, stamp = chatEpoch;
+  const device = current, stamp = chatEpoch, sentAt=performance.now();
+  turnLatency.textContent="";
   const point = device?.events.at(-1)?.sequence ?? null;
   const responseLanguage = language.value;
   pending = true;
@@ -471,7 +477,7 @@ window.mountRoboCareChat=function(opts={}){
   } finally {
    pending = false;
    send.disabled = false;
-   if (stamp === chatEpoch) busyNote.textContent = "";
+   if (!closed && stamp === chatEpoch){busyNote.textContent="";turnLatency.textContent="Dernier tour : "+((performance.now()-sentAt)/1000).toFixed(2).replace(".",",")+" s (envoi → résultat à l’écran).";}
   }
  }
  const heading = E("h3", "RoboCare AI");
@@ -483,7 +489,7 @@ window.mountRoboCareChat=function(opts={}){
  const tools=A(E("div",null,"assistant-prompts"),search,B("Mes dossiers",()=>ask("Ouvre mes dossiers")),B("Mes indicateurs",()=>ask("Mes indicateurs")),B("Visite guidée",()=>ask("Présente-moi l’application")));
  reset.className = "assistant-reset";
  history.append(welcome());
- chat.append(header, B("Fermer", () => toggle(false)), scope, history, tools, composer, voiceControls, voiceSettings, voiceNotice, busyNote, reset);
+ chat.append(header, B("Fermer", () => toggle(false)), scope, history, tools, composer, voiceControls, voiceSettings, voiceNotice, busyNote, turnLatency, reset);
 
  document.body.append(chat, chatToggle);
  return {
