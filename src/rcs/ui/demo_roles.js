@@ -36,7 +36,7 @@ for(const page of el("workspace").querySelectorAll(".workspace-content > section
 el("session-panel").classList.remove("page-inactive");
 if(id==="messages-panel")loadDiscussion();
 if(id==="monitor-panel")showMetrics(generation);
-if(id==="business-panel"&&!el("inventory-panel").hidden)showInventory(generation);
+if(id==="inventory-panel")showInventory(generation);
 if(id==="data-panel")showSourceQuality(generation);
 window.scrollTo({top:0,behavior:"instant"});}
 el("workspace").querySelector("nav").addEventListener("click",e=>{const a=e.target.closest("a");if(!a)return;e.preventDefault();navigateWorkspace(a.getAttribute("href").slice(1));});
@@ -44,7 +44,7 @@ document.querySelector(".header-help").addEventListener("click",()=>{el("help-ce
 for(const [id,direction] of [["nav-back",-1],["nav-forward",1]])el(id).addEventListener("click",()=>{const next=navPosition+direction;if(next<0||next>=navTrail.length||!navAllowed(navTrail[next]))return;navPosition=next;navigateWorkspace(navTrail[next],false);});
 function dashboardCard(label,value,note){const a=document.createElement("article"),h=document.createElement("span"),v=document.createElement("strong"),info=document.createElement("details"),trigger=document.createElement("summary"),n=document.createElement("small");const absent=value==null||value==="ND";h.textContent=label;v.textContent=absent?"Source à connecter":String(value);if(absent)a.dataset.coverage="missing";info.className="kpi-info";trigger.textContent="ⓘ Détails";trigger.setAttribute("aria-label","Détails : "+label);n.textContent=note;info.append(trigger,n);a.append(h,v,info);return a;}
 // Compact navigation icons, no external assets or tracking.
-const navPaths={"session-panel":"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2","role-dashboard":"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z","business-panel":"M3 7h18v14H3z M8 7V3h8v4 M3 13h18","messages-panel":"M3 4h18v13H9l-6 4z M7 9h10 M7 13h7","equipment-monitor":"M3 4h18v14H3z M8 22h8 M12 18v4 M5 11h4l2-4 3 8 2-4h3","maintenance-assistant":"M5 5h14v14H5z M12 1v4 M9 10h.1 M15 10h.1 M9 15h6","data-panel":"M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0 M4 6v12a8 3 0 1 0 16 0V6 M4 12a8 3 0 0 0 16 0","monitor-panel":"M3 12h4l3-7 4 14 3-7h4","account-panel":"M12 3l8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6z M9 12l2 2 4-5"};
+const navPaths={"inventory-panel":"M3 4h2l2 12h13l2-9H6 M9 21h.1 M18 21h.1","session-panel":"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2","role-dashboard":"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z","business-panel":"M3 7h18v14H3z M8 7V3h8v4 M3 13h18","messages-panel":"M3 4h18v13H9l-6 4z M7 9h10 M7 13h7","equipment-monitor":"M3 4h18v14H3z M8 22h8 M12 18v4 M5 11h4l2-4 3 8 2-4h3","maintenance-assistant":"M5 5h14v14H5z M12 1v4 M9 10h.1 M15 10h.1 M9 15h6","data-panel":"M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0 M4 6v12a8 3 0 1 0 16 0V6 M4 12a8 3 0 0 0 16 0","monitor-panel":"M3 12h4l3-7 4 14 3-7h4","account-panel":"M12 3l8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6z M9 12l2 2 4-5"};
 for(const link of el("workspace").querySelectorAll("aside nav a")){const path=navPaths[link.getAttribute("href").slice(1)];if(!path)continue;const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");svg.setAttribute("class","nav-symbol");const p=document.createElementNS(svg.namespaceURI,"path");p.setAttribute("d",path);svg.append(p);link.prepend(svg);}
 const stateLabels = {
   new:"Nouveau", reported:"Transmis au technicien", awaiting_triage:"À trier",
@@ -226,7 +226,7 @@ function initDashboard(dash,role){showDashboard(dash,role);
  let tabs=el("dashboard-views");if(!tabs){tabs=document.createElement("nav");tabs.id="dashboard-views";tabs.className="dashboard-views";tabs.setAttribute("aria-label","Vues du tableau de bord");el("role-dashboard-title").after(tabs);}
  tabs.replaceChildren();const setView=(view)=>{el("role-kpis").hidden=view==="charts";el("dash-distribution").hidden=view==="kpis";el("role-shortcuts").hidden=view!=="overview";for(const b of tabs.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.view===view));};
  for(const [view,label] of [["overview","Vue d’ensemble"],["kpis","Indicateurs"],["charts","Analyses graphiques"]]){const b=document.createElement("button");b.type="button";b.dataset.view=view;b.textContent=label;b.addEventListener("click",()=>setView(view));tabs.append(b);}setView("overview");
- const root=el("role-shortcuts");root.replaceChildren();for(const [id,label] of [["equipment-monitor","Machines : images, vidéos, sons et flux"],["maintenance-assistant","Assistant maintenance"],["business-panel",role==="finance"?"Budgets et validations":role==="procurement"||role==="supplier"?"Achats et devis":"Dossiers et interventions"],["account-panel","Comptes et sessions"],["data-panel","Bibliothèque multimodale"],["monitor-panel","Latences et traces"]]){if(!navAllowed(id))continue;const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",()=>navigateWorkspace(id));root.append(b);}navTrail=["role-dashboard"];navPosition=0;navigateWorkspace("role-dashboard",false);}
+ const root=el("role-shortcuts");root.replaceChildren();for(const [id,label] of [["equipment-monitor","Machines : images, vidéos, sons et flux"],["maintenance-assistant","Assistant maintenance"],["business-panel",role==="finance"?"Budgets et validations":role==="procurement"||role==="supplier"?"Achats et devis":"Dossiers et interventions"],["inventory-panel","Stock et achats"],["account-panel","Comptes et sessions"],["data-panel","Bibliothèque multimodale"],["monitor-panel","Latences et traces"]]){if(!navAllowed(id))continue;const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",()=>navigateWorkspace(id));root.append(b);}navTrail=["role-dashboard"];navPosition=0;navigateWorkspace("role-dashboard",false);}
 function clearSession(){
  assistant?.dispose(); assistant=null; currentRole=null; focusedEquipment=null;
  updateDiscussions([]);
@@ -240,7 +240,7 @@ function clearSession(){
   document.body.classList.remove("signed-in");el("login-fields").hidden=false;el("logout").hidden=true;el("session-title").textContent="Connexion";el("password").value="";el("register-password").value="";el("register-username").value="";
   el("biomedical-library").replaceChildren();clearVideo();clearAudio();el("real-audio").disabled=true;
   generation++;el("workspace").hidden=true;el("role-description").textContent="";el("registered-list").replaceChildren();el("account-requests").replaceChildren();el("invite-code").value="";el("invite-output").hidden=true;el("invite-status").textContent="";el("invitation").value="";el("new-credential").value="";el("credential-panel").hidden=true;el("registration-status").textContent="";el("account-panel").hidden=true;el("account-list").replaceChildren();el("account-status").textContent="";el("session-metrics").textContent="";el("session-log").textContent="";token="";el("token").value="";el("identity").textContent="Non connecté";
-  inventoryRequest++;inventoryCart.clear();el("inventory-panel").hidden=true;for(const id of ["inventory-kpis","inventory-catalog","inventory-cart","inventory-orders","inventory-log","inventory-status"])el(id).replaceChildren();
+  inventoryRequest++;inventoryCart.clear();el("inventory-panel").hidden=true;el("nav-inventory").hidden=true;for(const id of ["inventory-kpis","inventory-catalog","inventory-cart","inventory-orders","inventory-log","inventory-status"])el(id).replaceChildren();
   el("tasks").replaceChildren();el("status").textContent="";el("result").textContent="";el("quality").disabled=true;sourceQualityRequest++;el("source-quality-status").replaceChildren();el("source-quality-chart").replaceChildren();el("source-quality-time").textContent="Contrôle à lancer.";el("monitor").disabled=true;el("probe").disabled=true;el("metrics").replaceChildren();el("traces").textContent="";el("multimodal").disabled=true;el("lake-status").textContent="Gris — données non consultées";el("lake-metrics").replaceChildren();el("lake-proof").textContent="";el("sources").disabled=true;el("sources-table").replaceChildren();el("ai4i").disabled=true;el("ai4i-metrics").textContent="";el("ai4i-table").replaceChildren();el("ai4i-proof").textContent="";
 }
 let ticketPhotoUrl;
@@ -575,12 +575,12 @@ async function openSession(candidate,username,password){
     el("nav-monitor").hidden=el("monitor-panel").hidden;
     const dash=await request("/api/dashboard");if(g!==generation)return;
     currentRole=me.role;
-    el("inventory-panel").hidden=!["it_admin","biomedical_manager","biomedical_technician","finance","procurement"].includes(me.role);
-    const destinations={open_cases:"business-panel",open_fleet:"equipment-monitor",open_dashboard:"role-dashboard",open_messages:"messages-panel",open_data:"data-panel",open_monitor:"monitor-panel",open_accounts:"account-panel",draft_incident:"business-panel"};
+    el("inventory-panel").hidden=!["it_admin","biomedical_manager","biomedical_technician","finance","procurement"].includes(me.role);el("nav-inventory").hidden=el("inventory-panel").hidden;
+    const destinations={open_inventory:"inventory-panel",open_cases:"business-panel",open_fleet:"equipment-monitor",open_dashboard:"role-dashboard",open_messages:"messages-panel",open_data:"data-panel",open_monitor:"monitor-panel",open_accounts:"account-panel",draft_incident:"business-panel"};
     const tourSteps=[
       ["open_dashboard","Tableau de bord : retrouvez vos indicateurs et analyses."],
       ["open_fleet","Parc biomédical : suivez les signaux, les alertes et les documents des équipements accessibles."],
-      ["open_cases","Dossiers : signalements, interventions, achats et validations selon votre métier."],
+      ["open_cases","Dossiers : signalements et interventions selon votre métier."],["open_inventory","Stock et achats : disponibilité, panier, validation financière, commande et réception."],
       ["open_messages","Messagerie : échanges rattachés aux dossiers autorisés."],
       ["open_data","Données : qualité, provenance et jeux de recherche."],
       ["open_monitor","Observabilité : latences et journal technique."],
@@ -599,7 +599,7 @@ async function openSession(candidate,username,password){
         else el("status").textContent="Un brouillon existe déjà. Il a été conservé.";
         el("ticket-description").focus();
       }:null,
-      resolveAction:name=>{const n=name.replace(/[’']/g," ").trim();if(/^(?:tableau de bord|dashboard)$/.test(n))return "open_dashboard";if(/^(?:parc|machines|equipements|supervision)$/.test(n))return "open_fleet";if(/^(?:dossiers|achats|commandes|interventions|stock)$/.test(n))return "open_cases";if(/^(?:messagerie|messages)$/.test(n))return "open_messages";if(/^(?:donnees|catalogue|datasets)$/.test(n))return "open_data";if(/^(?:monitoring|journal|observabilite)$/.test(n))return "open_monitor";if(/^(?:comptes|utilisateurs|administration)$/.test(n))return "open_accounts";return null;},
+      resolveAction:name=>{const n=name.replace(/[’']/g," ").trim();if(/^(?:tableau de bord|dashboard)$/.test(n))return "open_dashboard";if(/^(?:parc|machines|equipements|supervision)$/.test(n))return "open_fleet";if(/^(?:achats|commandes|stock)$/.test(n))return "open_inventory";if(/^(?:dossiers|interventions)$/.test(n))return "open_cases";if(/^(?:messagerie|messages)$/.test(n))return "open_messages";if(/^(?:donnees|catalogue|datasets)$/.test(n))return "open_data";if(/^(?:monitoring|journal|observabilite)$/.test(n))return "open_monitor";if(/^(?:comptes|utilisateurs|administration)$/.test(n))return "open_accounts";return null;},
       tour:()=>tourSteps.filter(([action])=>navAllowed(destinations[action])).map(([action,text])=>({action,text})),
       act:action=>{
         if(g!==generation||!Object.hasOwn(destinations,action)||!navAllowed(destinations[action]))return false;
