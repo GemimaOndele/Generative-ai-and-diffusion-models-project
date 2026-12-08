@@ -485,7 +485,7 @@ window.mountRoboCareChat=function(opts={}){
  composer.hidden = false;
  composer.addEventListener("submit", event => { event.preventDefault(); if(live)stopLive();ask(input.value); });
  const scope = E("p", "Assistance à votre espace de travail", "assistant-mode");
- const welcome = () => E("p", "Bonjour. Comment puis-je vous aider dans RoboCare ?", "assistant-welcome");
+ const welcome = () => E("p", "Bonjour. Demandez une explication ou tapez « rechercher : scanner » pour explorer votre espace autorisé.", "assistant-welcome");
  const resetConversation = () => {
   chatEpoch++;
   stopSpeech();
@@ -511,6 +511,20 @@ window.mountRoboCareChat=function(opts={}){
   history.scrollTop = history.scrollHeight;
   try {
    let result;
+   const searchCommand=question.match(/^(?:rechercher?|cherche|search)(?:\s*[:：])?\s+(.+)$/i);
+   if(searchCommand&&opts.search){
+    const data=await opts.search(searchCommand[1].slice(0,120));
+    if(closed||stamp!==chatEpoch)return;
+    const items=E("div",null,"assistant-results");
+    items.append(E("strong","Recherche interne · périmètre autorisé"));
+    for(const row of data.results||[]){
+     const entry=E("div");entry.append(E("p",row.label+" · "+row.id+" · "+row.state));
+     if(opts.act)entry.append(B(row.kind==="equipment"?"Consulter le parc":"Consulter les dossiers",()=>{toggle(false);opts.act(row.destination);}));
+     items.append(entry);
+    }
+    if(!data.results?.length)items.append(E("p","Aucun résultat dans votre espace."));
+    history.append(items);stopLive();return;
+   }
    if (localModel && localLanguage === responseLanguage.slice(0, 2)) {
     const equipment = device ? device.family + " · " + labels[device.status] : "ND";
     const reply = await localModel.prompt(JSON.stringify({workspace:opts.roleLabel,
@@ -568,9 +582,11 @@ window.mountRoboCareChat=function(opts={}){
  chat.setAttribute("aria-labelledby", heading.id);
  const header = A(E("div", null, "assistant-header"), heading, modelMode);
  const reset = B("Effacer la conversation", resetConversation);
+ const search=B("Rechercher",()=>{stopLive();input.value="rechercher : ";input.focus();});
+ const tools=A(E("div",null,"assistant-prompts"),search);
  reset.className = "assistant-reset";
  history.append(welcome());
- chat.append(header, B("Fermer", () => toggle(false)), scope, history, composer, voiceControls, enableLocal, voiceNotice, busyNote, reset);
+ chat.append(header, B("Fermer", () => toggle(false)), scope, history, tools, composer, voiceControls, enableLocal, voiceNotice, busyNote, reset);
 
  document.body.append(chat, chatToggle);
  return {
