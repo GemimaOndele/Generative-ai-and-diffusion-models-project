@@ -340,6 +340,7 @@ window.mountRoboCareChat=function(opts={}){
   if(dictation){const r=dictation;dictation=null;r.abort();}
   if(speechPlaying)window.speechSynthesis?.cancel();
   speechPlaying=false;
+  record.textContent="🎙 Dicter";
  }
  const voice=B("◉ Conversation vocale",async()=>{
   if(live){stopLive();voiceNotice.textContent="Conversation vocale arrêtée.";return;}
@@ -466,7 +467,7 @@ window.mountRoboCareChat=function(opts={}){
   history.scrollTop = history.scrollHeight;
   try {
    let result;
-   const searchCommand=question.match(/^(?:rechercher?|cherche|search)(?:\s*[:：])?\s+(.+)$/i);
+   const searchCommand=question.match(/^(?:(?:peux-tu|pouvez-vous)\s+)?(?:rechercher?|cherche|trouve[r]?|search|find)(?:\s*[:：])?\s+(.+?)\s*[?]?$/i);
    if(searchCommand&&opts.search){
     const data=await opts.search(searchCommand[1].slice(0,120));
     if(closed||stamp!==chatEpoch)return;
@@ -508,7 +509,7 @@ window.mountRoboCareChat=function(opts={}){
      const group=E("div",null,"assistant-feedback"),notice=E("span","Votre avis sur cette réponse ?");
      const buttons=["helpful","unhelpful"].map((rating,i)=>B(i?"👎 À améliorer":"👍 Utile",async()=>{
       buttons.forEach(b=>b.disabled=true);
-      try{await opts.feedback(result.feedback_receipt,rating);if(!closed&&stamp===chatEpoch)notice.textContent="Avis enregistré pour évaluation. Aucun entraînement automatique.";}
+      try{await opts.feedback(result.feedback_receipt,rating);if(!closed&&stamp===chatEpoch){notice.textContent="Avis enregistré pour évaluation. Aucun entraînement automatique.";if(rating==="unhelpful"){history.append(E("p","Précisez ce qui doit être corrigé : RoboCare AI pourra tenir compte de votre précision dans cet échange."));input.focus();}}}
       catch{if(!closed&&stamp===chatEpoch){notice.textContent="Avis non enregistré. Réessayez.";buttons.forEach(b=>b.disabled=false);}}
      }));group.append(notice,...buttons);history.append(group);
     }
