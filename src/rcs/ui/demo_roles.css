@@ -584,3 +584,8 @@ html[data-theme=dark] body:not(.signed-in){background:#111d29}
 #traces>div p{font-size:.75rem;margin:6px 0}
 html[data-theme=dark] .inventory-item,html[data-theme=dark] .inventory-order,html[data-theme=dark] .maintenance-planning article{background:var(--surface-panel);color:var(--text-primary)}
 @media(max-width:600px){.inventory-catalog,.maintenance-planning,.vigilance-counts{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.inventory-item,.maintenance-planning article,.vigilance-counts article{padding:8px}.inventory-item-controls{flex-wrap:wrap}.inventory-item-controls input{width:100%}.inventory-item-controls button{flex:1}.module-heading{gap:6px}}
+
+.brandmark img{display:block;width:100%;height:100%;object-fit:contain;border-radius:inherit}.brandbar .brandmark,.login-brand .brandmark{background:transparent;border:none}
+.login-brand .brandmark{width:54px;height:54px;min-width:54px}.brandbar strong{font-weight:750}
+#role-kpis article>span,.inventory-kpis article>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#inventory-panel{margin-top:0;border-top:1px solid var(--surface-line)}
