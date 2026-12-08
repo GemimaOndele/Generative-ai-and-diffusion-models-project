@@ -444,7 +444,7 @@ window.mountRoboCareChat=function(opts={}){
     history.append(E("p", text));
     input.value = question;stopLive();
    }
-   const actionLabels = {open_cases:"Ouvrir les dossiers",open_fleet:"Ouvrir le parc",open_dashboard:"Ouvrir le tableau de bord",open_messages:"Ouvrir la messagerie",draft_incident:"Ouvrir un brouillon"};
+   const actionLabels = {open_inventory:"Ouvrir le stock",open_cases:"Ouvrir les dossiers",open_fleet:"Ouvrir le parc",open_dashboard:"Ouvrir le tableau de bord",open_messages:"Ouvrir la messagerie",draft_incident:"Ouvrir un brouillon"};
    if (opts.act && Object.hasOwn(actionLabels, result.workspace_action)) {
     history.append(B(actionLabels[result.workspace_action], () => {
      toggle(false);
@@ -624,9 +624,9 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
   const chart = graph(device.events);
   chart.setAttribute("aria-label", "Indice synthétique du rejeu " + device.id);
   trace.replaceChildren(A(E("div",null,"trace-chart-card"),E("h4","Indice simulé · 0 à 100"),value,chart),A(E("div",null,"trace-chart-card"),E("h4","Délai de réception simulé (ms)"),E("strong",last.simulated_latency_ms==null?"Signal absent":last.simulated_latency_ms+" ms","trace-value"),graph(device.events,"simulated_latency_ms")));
-  const known=device.events.filter(e=>Number.isFinite(e.value));
-  const recent=known.slice(-4);
-  const slope=recent.length>=2?(recent.at(-1).value-recent[0].value)/(recent.length-1):null;
+  const recent=device.events.slice(-4);
+  const known=recent.every(e=>Number.isFinite(e.value));
+  const slope=known&&recent.length>=2?(recent.at(-1).value-recent[0].value)/(recent.length-1):null;
   const estimate=last.value!==null&&slope!==null?Math.round(Math.max(0,Math.min(100,last.value+slope*2))):null;
   const planning=E("div",null,"maintenance-planning");
   const plan=[
