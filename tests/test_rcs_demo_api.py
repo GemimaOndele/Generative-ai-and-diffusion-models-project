@@ -133,6 +133,21 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.call(path,Role.ADMIN,{"query":" "})[0],400)
         self.assertEqual(self.call(path,Role.ADMIN)[0],405)
 
+    def test_project_document_retrieval(self):
+        path="/api/assistant/chat"
+        body={"equipment_id":None,"step":None,"question":"Quelle architecture de stockage pour le projet ?","previous":[]}
+        self.assertEqual(self.call(path,body=body)[0],401)
+        code, result=self.call(path,Role.TECHNICIAN,body)
+        self.assertEqual(code,200)
+        self.assertEqual(result["llm_status"],"tool_result")
+        self.assertEqual(result["scope"],"project_documentation_only")
+        self.assertIn("PostgreSQL/JSONB",result["text"])
+        self.assertEqual(result["sources"][0]["document"],"docs/60_rcs43_multimodal_storage_hosting.md")
+        self.assertEqual(result["actions"],[])
+        from rcs.assistant_documents import retrieve
+        self.assertIsNone(retrieve("Comment réparer un respirateur ?"))
+        self.assertIsNone(retrieve("Quelle est la probabilité de panne de SIM-001 ?"))
+
     def test_agent_stock_summary(self):
         path="/api/assistant/chat"
         body={"equipment_id":None,"step":None,"question":"Quelles pièces manquent ?","previous":[]}
