@@ -25,6 +25,7 @@ from .demo_workflow import DemoWorkflow
 from .ticket_photo import PHOTO_BODY_LIMIT, normalize_ticket_photo
 from .demo_persistence import SQLiteDemoWorkflow
 from .demo_telemetry import DemoTelemetry
+from .inventory_demo import Inventory
 from .data_preflight import inspect_batch
 from .ingestion import SOURCE_AI4I
 from . import multimodal_demo
@@ -90,6 +91,7 @@ def read_multimodal_snapshot(root):
 def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=None, demo_password_login=False,
              private_preview_passwords=None, hosted_assistant=None, pilot_receipts_path=None):
     workflow = workflow if workflow is not None else DemoWorkflow()
+    inventory = Inventory(workflow.path.with_name('rcs_inventory_demo.sqlite') if isinstance(workflow, SQLiteDemoWorkflow) else None)
     identities = dict(identities)
     # This directory is deliberately limited to server-issued synthetic accounts.
     # No token, digest, or untrusted identity is returned by the admin endpoints.
@@ -366,6 +368,28 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
         principal = identities.get(identity_key)
         if principal is None or principal.active is not True or identity_key in suspended:
             return reply("401 Unauthorized", {"error":"authentication_required"})
+        if path in {"/api/inventory", "/api/inventory/requisitions", "/api/inventory/advance"}:
+            try:
+                if path == "/api/inventory" and method == "GET":
+                    return reply("200 OK", inventory.snapshot(principal))
+                if method != "POST" or path == "/api/inventory":
+                    return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+                data = json_body(4096)
+                if path == "/api/inventory/requisitions":
+                    if not isinstance(data, dict) or set(data)!={"lines"}:
+                        raise ValueError("invalid cart")
+                    return reply("201 Created", inventory.submit(principal, data["lines"]))
+                if not isinstance(data, dict) or set(data)!={"id","action"}:
+                    raise ValueError("invalid action")
+                return reply("200 OK", inventory.advance(principal, data["id"], data["action"]))
+            except PermissionError:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            except (ValueError,TypeError,UnicodeError):
+                return reply("400 Bad Request", {"error":"invalid_request"})
+            except OverflowError:
+                return reply("409 Conflict", {"error":"request_limit"})
+            except (sqlite3.Error,OSError):
+                return reply("503 Service Unavailable", {"error":"inventory_unavailable"})
         if path == "/api/dashboard":
             if method!="GET":
                 return reply("405 Method Not Allowed",{"error":"read_only"})
