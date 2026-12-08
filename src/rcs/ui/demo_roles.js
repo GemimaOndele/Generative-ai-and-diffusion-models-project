@@ -688,6 +688,8 @@ async function showMetrics(g){
     const buckets=[["< 10 ms",0],["10–49,999 ms",0],["50–99,999 ms",0],["≥ 100 ms",0]];
     valid.forEach(row=>buckets[row.duration_ms<10?0:row.duration_ms<50?1:row.duration_ms<100?2:3][1]++);
     charts.append(dashboardChart("Distribution des latences",valid.length?buckets:[],"bars","Histogramme des dernières requêtes observées"));
+    const ai=r.assistant;
+    if(ai){for(const [label,value] of [["Générations IA",ai.statuses.generated||0],["Réponses outils",ai.statuses.tool_result||0],["Réponses indisponibles",ai.statuses.unavailable||0],["P95 génération (ms)",ai.p95_ms]])root.append(dashboardCard(label,value,"Réponses observées sur l’instance, fenêtre glissante de 100 résultats ; aucune énergie estimée."));}
     root.append(charts,boundary);
     const table=document.createElement("table"),head=table.createTHead().insertRow();
     for(const label of ["Heure","Route","HTTP","Durée"]){const th=document.createElement("th");th.textContent=label;head.append(th);}
