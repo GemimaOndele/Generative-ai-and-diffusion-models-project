@@ -50,8 +50,8 @@ def frozen_cases(df: pd.DataFrame, i_test: np.ndarray) -> list[dict]:
 
 
 CASE_SEED = 0
-CASE_VARIANTS = {"G1-A_ddpm_elbo_nt10": dict(method="elbo", n_t=10, k=4),
-                 "G1-B_ddpm_elbo_nt3": dict(method="elbo", n_t=3, k=4)}
+CASE_VARIANTS = {"G1-A_ddpm_denoising_mse_nt10": dict(method="denoising_mse", n_t=10, k=4),
+                 "G1-B_ddpm_denoising_mse_nt3": dict(method="denoising_mse", n_t=3, k=4)}
 
 
 def case_models(x_train_normal: np.ndarray, ddpm=None) -> dict:
