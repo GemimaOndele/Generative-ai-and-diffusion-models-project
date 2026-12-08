@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 page.goto(url+"/?utm_source=chatgpt.com")
                 expect(page.locator("h1")).to_have_text("Bienvenue sur RoboCare Sentinel")
                 assert page.url==url+"/"
-                expect(page.locator(".card")).to_have_css("background-color","rgb(27, 38, 48)")
+                expect(page.locator(".card")).to_have_css("background-color","rgb(255, 255, 255)")
                 page.locator("#key").fill("incorrect")
                 page.get_by_role("button",name="Ouvrir la plateforme").click()
                 expect(page.get_by_role("alert")).to_contain_text("Clé non reconnue")
