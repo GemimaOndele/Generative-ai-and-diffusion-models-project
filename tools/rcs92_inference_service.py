@@ -13,7 +13,7 @@ import os
 import time
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable
@@ -61,7 +61,8 @@ def local_base_url(value: str) -> str:
         port = 11434
     if not 1 <= port <= 65535:
         raise ValueError("invalid_backend_port")
-    return f"http://{parsed.hostname}:{port}"
+    # Avoid DNS/hosts-file ambiguity: localhost is normalized to the IPv4 loopback literal.
+    return f"http://127.0.0.1:{port}"
 
 
 def _local_opener():
@@ -121,12 +122,22 @@ class Runtime:
     model_a: dict[str, str]
     model_b: dict[str, str]
     readiness_check: Callable[[], bool] = lambda: True
+    ready_cache_seconds: float = 2.0
+    _ready_checked_at: float = field(default=0.0, init=False, repr=False)
+    _ready_value: bool = field(default=False, init=False, repr=False)
 
-    def is_ready(self) -> bool:
+    def is_ready(self, *, force: bool = False) -> bool:
+        now = time.monotonic()
+        if (not force and self._ready_checked_at
+                and now - self._ready_checked_at < self.ready_cache_seconds):
+            return self._ready_value
         try:
-            return self.readiness_check() is True
+            value = self.readiness_check() is True
         except Exception:
-            return False
+            value = False
+        self._ready_checked_at = now
+        self._ready_value = value
+        return value
 
 
 class OllamaLocalClient:
@@ -250,6 +261,12 @@ def load_runtime() -> Runtime:
 
 def make_handler(runtime_loader=load_runtime):
     fixtures = load_fixtures()
+    # Construct the orchestrator once at process startup, not per HTTP request.
+    # If configuration is absent, restart the service after authorized configuration.
+    try:
+        runtime = runtime_loader()
+    except Exception:
+        runtime = None
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "RCS92/2.0"
@@ -316,12 +333,10 @@ def make_handler(runtime_loader=load_runtime):
             except ValueError:
                 return False
 
-        def _runtime(self):
-            try:
-                runtime = runtime_loader()
-            except Exception:
+        def _runtime(self, *, force_ready: bool = False):
+            if runtime is None:
                 return None
-            return runtime if runtime.is_ready() else None
+            return runtime if runtime.is_ready(force=force_ready) else None
 
         def do_GET(self) -> None:
             if not self._origin_allowed():
@@ -330,7 +345,7 @@ def make_handler(runtime_loader=load_runtime):
             if path == "/healthz":
                 return self._json(200, {"status": "ok", "service": "rcs92"})
             if path == "/readyz":
-                runtime = self._runtime()
+                runtime = self._runtime(force_ready=True)
                 if runtime is None:
                     return self._json(503, {
                         "status": "not_ready", "reason": "local_model_unavailable",
@@ -390,7 +405,7 @@ def make_handler(runtime_loader=load_runtime):
                 return self._json(502, {"status": "error", "reason": "inference_execution_failed"})
             elapsed_ms = round((time.perf_counter() - started) * 1000, 3)
             # Recheck exact model digests after generation; a tag change invalidates the response.
-            if not runtime.is_ready():
+            if not runtime.is_ready(force=True):
                 return self._json(503, {
                     "status": "not_ready", "reason": "model_identity_changed_during_generation",
                     "inference_mode": "NO_GO",
