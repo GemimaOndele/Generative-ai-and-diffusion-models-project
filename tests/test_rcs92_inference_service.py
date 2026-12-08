@@ -120,10 +120,13 @@ class TestRCS92Service(unittest.TestCase):
         self.assertEqual(len(calls), 2)
 
     def test_local_opener_ignores_environment_proxy_configuration(self):
-        handlers = [handler for handler in _local_opener().handlers
-                    if isinstance(handler, urllib.request.ProxyHandler)]
-        self.assertEqual(len(handlers), 1)
-        self.assertEqual(handlers[0].proxies, {})
+        with patch("tools.rcs92_inference_service.urllib.request.build_opener",
+                   wraps=urllib.request.build_opener) as builder:
+            _local_opener()
+        proxy_handlers = [handler for handler in builder.call_args.args
+                          if isinstance(handler, urllib.request.ProxyHandler)]
+        self.assertEqual(len(proxy_handlers), 1)
+        self.assertEqual(proxy_handlers[0].proxies, {})
 
     def test_model_digest_is_rechecked_after_generation(self):
         checks = iter((True, False))
