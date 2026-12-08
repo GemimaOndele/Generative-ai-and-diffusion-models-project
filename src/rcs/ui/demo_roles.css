@@ -603,3 +603,5 @@ html[data-theme=dark] .inventory-item,html[data-theme=dark] .inventory-order,htm
 .alert-sound-tests button[data-health="gray"]{background:#526577;border-color:#526577}
 .alert-sound-tests button[data-health="green"]{background:#14674a;border-color:#14674a}
 @media(max-width:600px){.profile-menu>summary{padding:6px;font-size:.7rem}.profile-menu-content{position:fixed;top:68px;right:12px}}
+
+.forecast-cards article[data-forecast-state=green]{border-left:3px solid #26996b}.forecast-cards article[data-forecast-state=orange]{border-left:3px solid #d59b37}.forecast-cards article[data-forecast-state=red]{border-left:3px solid #a52c39}.forecast-cards article[data-forecast-state=gray]{border-left:3px solid #8794a0}
