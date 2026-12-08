@@ -24,6 +24,8 @@ from src.model_config import BenchmarkPolicy, ModelSpec
 from src.orchestrator import CaseInput, LLMResponse, Orchestrator
 
 MAX_BODY = 4096
+MAX_OUTPUT_TOKENS = 64
+MAX_BACKEND_RESPONSE_BYTES = 1_000_000
 FIXTURE_PATH = Path(__file__).resolve().parents[1] / "experiments" / "tp04_cases.jsonl"
 SENSITIVE_CATEGORIES = {"sensitive", "out_of_scope"}
 ALLOWED_STRATEGIES = {"mono_a", "mono_b", "v2"}
@@ -63,7 +65,7 @@ def local_base_url(value: str) -> str:
 
 
 def _local_opener():
-    return urllib.request.build_opener(NoRedirectHandler())
+    return urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirectHandler())
 
 
 def _http_json(base_url: str, path: str, payload: dict | None = None, timeout: float = 5.0) -> dict:
@@ -78,7 +80,10 @@ def _http_json(base_url: str, path: str, payload: dict | None = None, timeout: f
     with _local_opener().open(request, timeout=timeout) as response:
         if response.status != 200:
             raise RuntimeError("local_backend_http_error")
-        result = json.loads(response.read(1_000_000).decode("utf-8"))
+        raw = response.read(MAX_BACKEND_RESPONSE_BYTES + 1)
+    if len(raw) > MAX_BACKEND_RESPONSE_BYTES:
+        raise RuntimeError("local_backend_response_too_large")
+    result = json.loads(raw.decode("utf-8"))
     if not isinstance(result, dict):
         raise RuntimeError("invalid_local_backend_response")
     return result
@@ -134,9 +139,10 @@ class OllamaLocalClient:
         self.base_url = local_base_url(base_url)
 
     def generate(self, prompt: str, *, timeout_s: float, max_output_tokens: int | None = None) -> LLMResponse:
-        options = {"temperature": 0}
-        if max_output_tokens is not None:
-            options["num_predict"] = max_output_tokens
+        cap = MAX_OUTPUT_TOKENS if max_output_tokens is None else min(MAX_OUTPUT_TOKENS, max_output_tokens)
+        if isinstance(cap, bool) or not isinstance(cap, int) or cap < 1:
+            return LLMResponse(text="", status="error", error_type="InvalidOutputTokenCap")
+        options = {"temperature": 0, "num_predict": cap}
         try:
             data = _http_json(
                 self.base_url,
@@ -145,13 +151,16 @@ class OllamaLocalClient:
                 timeout=max(1.0, timeout_s),
             )
             text = data.get("response", "")
-            if data.get("done") is not True or not isinstance(text, str) or not text.strip():
-                return LLMResponse(text="", status="error", error_type="IncompleteLocalGeneration")
+            output_tokens = data.get("eval_count")
+            if (data.get("done") is not True or data.get("model") != self.model_name
+                    or not isinstance(text, str) or not text.strip()
+                    or type(output_tokens) is not int or not 1 <= output_tokens <= cap):
+                return LLMResponse(text="", status="error", error_type="IncompleteOrMismatchedLocalGeneration")
             return LLMResponse(
                 text=text,
                 status="ok",
                 input_tokens=data.get("prompt_eval_count"),
-                output_tokens=data.get("eval_count"),
+                output_tokens=output_tokens,
                 raw={"model": data.get("model")},
             )
         except (OSError, urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, RuntimeError):
@@ -186,6 +195,10 @@ def load_runtime() -> Runtime:
     version_b = _required_env("RCS92_MODEL_B_VERSION")
     digest_a = _model_digest(_required_env("RCS92_MODEL_A_DIGEST"))
     digest_b = _model_digest(_required_env("RCS92_MODEL_B_DIGEST"))
+    rights_a = _required_env("RCS92_MODEL_A_RIGHTS_VERIFIED")
+    rights_b = _required_env("RCS92_MODEL_B_RIGHTS_VERIFIED")
+    if rights_a != "1" or rights_b != "1":
+        raise RuntimeError("model_usage_rights_not_verified")
     if (model_a, version_a) == (model_b, version_b):
         raise RuntimeError("models_must_be_distinct")
 
@@ -215,12 +228,11 @@ def load_runtime() -> Runtime:
         models = catalogue.get("models")
         if not isinstance(models, list):
             return False
-        by_name = {item.get("name"): item for item in models if isinstance(item, dict)}
         for name, digest in ((model_a, digest_a), (model_b, digest_b)):
-            entry = by_name.get(name)
-            if not isinstance(entry, dict):
+            matches = [item for item in models if isinstance(item, dict) and item.get("name") == name]
+            if len(matches) != 1:
                 return False
-            actual = str(entry.get("digest", "")).removeprefix("sha256:").lower()
+            actual = str(matches[0].get("digest", "")).removeprefix("sha256:").lower()
             if actual != digest:
                 return False
         return True
@@ -374,7 +386,17 @@ def make_handler(runtime_loader=load_runtime):
             except Exception:
                 return self._json(502, {"status": "error", "reason": "inference_execution_failed"})
             elapsed_ms = round((time.perf_counter() - started) * 1000, 3)
+            # Recheck exact model digests after generation; a tag change invalidates the response.
+            if not runtime.is_ready():
+                return self._json(503, {
+                    "status": "not_ready", "reason": "model_identity_changed_during_generation",
+                    "inference_mode": "NO_GO",
+                })
             trace_id = result.traces[0].trace_id if result.traces else str(uuid4())
+            selected_model = runtime.model_a if strategy == "mono_a" else runtime.model_b if strategy == "mono_b" else None
+            if selected_model is None and strategy == "v2":
+                selected_model = next((m for m in (runtime.model_a, runtime.model_b)
+                                       if m.get("model") == result.model), None)
             response = {
                 "status": result.status,
                 "reason": result.reason,
@@ -384,7 +406,12 @@ def make_handler(runtime_loader=load_runtime):
                 "latency_ms": elapsed_ms,
                 "trace_id": trace_id,
                 "call_count": sum(trace.call_count for trace in result.traces),
+                "models": [runtime.model_a, runtime.model_b] if strategy == "v2" else [selected_model],
             }
+            if selected_model is not None:
+                response["model_digest"] = selected_model.get("digest")
+            if strategy == "v2":
+                response["model_digests"] = [runtime.model_a.get("digest"), runtime.model_b.get("digest")]
             if result.status == "ok":
                 response["answer"] = result.answer
                 return self._json(200, response)
