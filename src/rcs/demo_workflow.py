@@ -194,6 +194,15 @@ class DemoWorkflow:
                 raise OverflowError('feedback limit or duplicate')
             self._assistant_feedback[receipt] = (role, model, rating, timestamp)
 
+    def assistant_feedback_summary(self):
+        """Aggregate ratings only; no prompts, identifiers or patient data."""
+        with self._lock:
+            models = {}
+            for _, model, rating, _ in self._assistant_feedback.values():
+                row = models.setdefault(model, {"helpful": 0, "unhelpful": 0})
+                row[rating] += 1
+            return models
+
     def event_count(self):
         """Aggregate for local test/diagnostic only; not a public endpoint."""
         with self._lock:
