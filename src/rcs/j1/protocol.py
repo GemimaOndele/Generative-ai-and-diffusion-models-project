@@ -19,8 +19,8 @@ def scoring_seeds(seed: int) -> tuple[int, int]:
 
 
 def diffusion_score(ddpm, x, seed, method, **kw):
-    if method == "elbo":
-        return ddpm.score_elbo(x, seed=seed, **kw)
+    if method == "denoising_mse":
+        return ddpm.score_denoising_mse(x, seed=seed, **kw)
     return ddpm.score(x, seed=seed, **kw)
 
 
