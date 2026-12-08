@@ -558,6 +558,25 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
  const audioScope = E("div", null, "equipment-audio");
  audioScope.hidden = true;
  const flowGrid = A(E("div", null, "equipment-console"), mediaRoot, stage, audioScope);
+ const research=E("section",null,"equipment-research"),researchBody=E("div"),researchStatus=E("p","Choisir une machine et consulter la source publique.","muted");
+ let researchRequest=0;
+ const researchButton=B("Consulter les signalements FDA",async()=>{
+  const id=selected,req=++researchRequest;
+  researchButton.disabled=true;researchStatus.textContent="Consultation de la source publique…";researchBody.replaceChildren();
+  try{
+   const data=await opts.vigilance(id);
+   if(closed||req!==researchRequest||id!==selected)return;
+   researchStatus.textContent=data.status==="available"?"Source FDA · recherche : "+data.query+" · "+new Date(data.checked_utc).toLocaleString("fr-FR"):"Source temporairement indisponible.";
+   const rows=E("div",null,"vigilance-counts");
+   const translations={"Malfunction":"Dysfonctionnements","Injury":"Blessures signalées","Death":"Décès signalés","Other":"Autres événements","No answer provided":"Non renseigné"};
+   for(const row of data.counts||[]){rows.append(A(E("article"),E("span",translations[row.label]||row.label),E("strong",row.count.toLocaleString("fr-FR"))));}
+   const link=E("a","Source et méthode");link.href="https://open.fda.gov/apis/device/event/";link.target="_blank";link.rel="noopener noreferrer";
+   researchBody.append(rows,A(E("details"),E("summary","ⓘ Périmètre et limites"),E("p",data.limitation),link));
+  }catch{if(req===researchRequest)researchStatus.textContent="Source temporairement indisponible.";}
+  finally{if(req===researchRequest)researchButton.disabled=false;}
+ });
+ research.append(E("h3","Veille biomédicale"),E("p","Signalements réels · source publique FDA · hors parc local","muted"),researchButton,researchStatus,researchBody);
+ research.hidden=!opts.vigilance;
  const sourceNote = E("p", "Rejeu automatique · télémétrie hospitalière non raccordée", "muted");
  const toolbar = A(E("div", null, "replay-controls"), picker, next);
  const health = A(E("div", null, "equipment-health"), status, time);
@@ -586,7 +605,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
  }
  picker.addEventListener("change", () => { selected = picker.value; load(); });
  root.replaceChildren(A(E("div", null, "equipment-page-heading"),
-  E("h2", "Supervision des équipements"), sourceNote), toolbar, health, fleetOverview, fleetPanel, flowGrid, alerts.view, journal);
+  E("h2", "Supervision des équipements"), sourceNote), toolbar, health, fleetOverview, fleetPanel, flowGrid, alerts.view, journal, research);
  load();
  if (!opts.static) timer = setInterval(tick, 3000);
  return dispose;
@@ -677,6 +696,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
   }
   timeline.replaceChildren(A(E("div", null, "tablewrap"), A(E("table"), A(E("thead"), header), body)));
   if (lastMedia !== selected) {
+   researchRequest++;researchButton.disabled=false;researchBody.replaceChildren();researchStatus.textContent="Consulter les signalements de cette famille d’équipement.";
    clearMedia();
    clearMedia = media(mediaRoot, audioScope, device, opts.openAudioLibrary);
    lastMedia = selected;
