@@ -589,6 +589,13 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                         result = dict(safe, llm_status="tool_result", llm_model="Outils métier RoboCare", text=message,
                                       workspace_action="open_fleet" if machine_count and equipment else "open_cases" if task_count else "open_dashboard")
                         return reply("200 OK", attach_feedback(result, auth_key, principal))
+                from .assistant_documents import retrieve
+                document = retrieve(data["question"], data.get("language","fr"))
+                if document is not None:
+                    _, safe = prepare_conversation(*args)
+                    result = dict(safe, **document) if not set(safe).intersection(document) else {**safe, **document}
+                    result.update(llm_status="tool_result", llm_model="Documentation RoboCare")
+                    return reply("200 OK", attach_feedback(result, auth_key, principal))
                 if hosted_assistant is not None:
                     tasks = workflow.task_view(principal)
                     kinds = Counter(t["kind"] for t in tasks)
