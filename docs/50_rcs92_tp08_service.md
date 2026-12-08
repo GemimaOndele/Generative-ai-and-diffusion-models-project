@@ -90,3 +90,37 @@ Sans validation RCS-91, backend Ollama opérationnel et génération réelle, le
 ## État
 
 Le contrat et ses tests sont renforcés sur \`dev/genai-diffusion-llm\`. La CI complète, la revue indépendante et l'inférence réelle restent à obtenir. Aucune dépense, aucun déploiement public, aucune preuve live et aucun GO ne sont revendiqués.
+
+
+## Durcissement et smoke reproductible — 08/12/2026
+
+Le service conserve une seule implémentation canonique : `tools/rcs92_inference_service.py`, branchée sur l'orchestrateur A/B/V2 et les fixtures synthétiques versionnées.
+
+Contrôles supplémentaires :
+- Le client HTTP Ollama ignore explicitement les variables de proxy de l'environnement (`ProxyHandler({})`) et refuse les redirections.
+- La réponse backend est plafonnée à 1 Mo.
+- L'adaptateur exige que le modèle renvoyé corresponde exactement au modèle configuré, que la génération soit terminée et que le nombre de tokens de sortie soit un entier compris entre 1 et 64.
+- Les droits d'usage A et B doivent être attestés explicitement par `RCS92_MODEL_A_RIGHTS_VERIFIED=1` et `RCS92_MODEL_B_RIGHTS_VERIFIED=1` ; une simple chaîne de licence ne suffit pas.
+- Les digests exacts A/B sont revérifiés après la génération. Si l'identité change pendant l'appel, le résultat n'est pas renvoyé et le service répond NO-GO.
+- Le smoke ne transmet qu'un identifiant de fixture (`T01`) et une stratégie ; il n'accepte ni prompt libre ni contenu client. Le JSON ne conserve ni prompt ni réponse, uniquement les métadonnées et la preuve de résultat.
+
+### Commandes
+
+Contrat et tests sans modèle réel :
+
+```bash
+python -m pip install -r requirements-rcs92.txt
+python -m unittest discover -s tests -p "test_rcs92_inference_service.py" -v
+python -m compileall -q src tools tests scripts
+python scripts/tp08_smoke.py --out evidence/smoke.json
+```
+
+Le dernier smoke sans `--allow-live` ne prouve que la disponibilité/readiness ; il ne doit pas être interprété comme une inférence.
+
+Après validation collective RCS-91, des droits/licences, de la topologie et des modèles A/B sur la machine autorisée uniquement :
+
+```bash
+python scripts/tp08_smoke.py --allow-live --strategy mono_a --out evidence/smoke.json
+```
+
+Le smoke live doit retourner `decision=A_TESTER` et `inference.status=PASS`. Toute indisponibilité, différence de digest, génération incomplète ou métadonnée manquante conserve le NO-GO. Le test HTTP bout-en-bout avec orchestrateur simulé valide le contrat et la minimisation de preuve, mais ne remplace jamais cette exécution Ollama réelle.
