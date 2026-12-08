@@ -25,6 +25,16 @@ WEIGHTS = (
 MODEL = "LFM2-350M (CPU)"
 
 
+def process_cpu_ms(pid):
+    """Linux process user+system CPU time, not energy or host-wide usage."""
+    try:
+        raw = Path(f'/proc/{pid}/stat').read_text(encoding='ascii')
+        fields = raw.rsplit(')', 1)[1].split()
+        return (int(fields[11]) + int(fields[12])) * 1000 / os.sysconf('SC_CLK_TCK')
+    except (OSError, ValueError, TypeError, IndexError, AttributeError):
+        return None
+
+
 def download(spec, destination):
     url, size, expected = spec
     digest = hashlib.sha256()
@@ -146,12 +156,16 @@ class HostedAssistant:
 
     def _run(self, ident, owner, messages, result):
         started = monotonic()
+        pid = getattr(self.process, 'pid', None)
+        cpu_before = process_cpu_ms(pid) if pid is not None else None
         try:
             # Keep one recent exchange within the tiny model's context.
             prompt = [messages[0], *messages[1:-1][-2:], messages[-1]]
             answer = self.generate(prompt)
+            cpu_after = process_cpu_ms(pid) if pid is not None else None
+            cpu_delta = round(cpu_after - cpu_before, 1) if cpu_before is not None and cpu_after is not None and cpu_after >= cpu_before else None
             result = dict(result, llm_status="generated", llm_model=MODEL, text=answer,
-                          llm_latency_ms=round((monotonic() - started) * 1000, 1))
+                          llm_latency_ms=round((monotonic() - started) * 1000, 1), llm_cpu_ms=cpu_delta)
         except (OSError, ValueError, TypeError, KeyError, IndexError):
             pass
         finally:
