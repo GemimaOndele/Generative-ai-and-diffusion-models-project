@@ -130,6 +130,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
     feedback_lock = Lock()
 
     def attach_feedback(result, owner, principal):
+        telemetry.record_assistant(result)
         if result.get("llm_status") not in {"generated", "tool_result"}:
             return result
         now = time.monotonic()
