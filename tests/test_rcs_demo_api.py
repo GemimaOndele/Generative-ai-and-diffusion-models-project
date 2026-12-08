@@ -85,6 +85,34 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.call("/api/login",body={"username":"manip-demo","password":"LocalTest2026!x"})[0],401)
         self.assertEqual(self.call("/api/session",token=admin,REQUEST_METHOD="DELETE")[0],200)
         self.assertEqual(self.call("/api/me",token=admin)[0],401)
+    def test_agent_search_scope(self):
+        path="/api/assistant/search"
+        self.assertEqual(self.call(path,body={"query":"scanner"})[0],401)
+        self.assertEqual(self.call(path,token="wrong-service",body={"query":"scanner"})[0],403)
+        code, result=self.call(path,Role.TECHNICIAN,{"query":"scanner"})
+        self.assertEqual(code,200)
+        self.assertEqual([x["id"] for x in result["results"]],["SIM-005"])
+        self.assertEqual(self.call(path,Role.FINANCE,{"query":"scanner"})[1]["results"],[])
+        self.assertEqual(self.call(path,Role.CLINICAL,{"query":"respirateur"})[1]["results"],[])
+        self.assertEqual(self.call(path,Role.ADMIN,{"query":" "})[0],400)
+        self.assertEqual(self.call(path,Role.ADMIN)[0],405)
+
+    def test_assistant_feedback_receipt_scope(self):
+        from unittest.mock import patch
+        response={"llm_status":"generated","llm_model":"test-model","text":"Réponse fictive","actions":[]}
+        body={"equipment_id":None,"step":None,"question":"Bonjour","previous":[]}
+        with patch("rcs.demo_api.converse",return_value=response):
+            code, result=self.call("/api/assistant/chat",Role.CLINICAL,body)
+        self.assertEqual(code,200)
+        receipt=result["feedback_receipt"]
+        data={"receipt":receipt,"rating":"helpful"}
+        path="/api/assistant/feedback"
+        self.assertEqual(self.call(path,body=data)[0],401)
+        self.assertEqual(self.call(path,Role.FINANCE,data)[0],404)
+        self.assertEqual(self.call(path,Role.CLINICAL,dict(data,comment="not allowed"))[0],400)
+        self.assertEqual(self.call(path,Role.CLINICAL,data),(201,{"recorded":True,"training_approved":False}))
+        self.assertEqual(self.call(path,Role.CLINICAL,data)[0],404)
+
     def test_role_dashboards_and_machine_replay(self):
         for role in Role:
             code,d=self.call("/api/dashboard",role)
