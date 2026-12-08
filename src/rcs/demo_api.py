@@ -17,6 +17,7 @@ from pathlib import Path
 import secrets
 import re
 import tempfile
+import unicodedata
 from wsgiref.simple_server import make_server, WSGIRequestHandler
 
 from .access_policy import Principal, Resource, Role, allowed
@@ -127,7 +128,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
     feedback_lock = Lock()
 
     def attach_feedback(result, owner, principal):
-        if result.get("llm_status") != "generated":
+        if result.get("llm_status") not in {"generated", "tool_result"}:
             return result
         now = time.monotonic()
         with feedback_lock:
@@ -508,6 +509,41 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                         assistant_calls.append(now)
                 args = (principal, data["equipment_id"], data["step"], data["question"],
                         data["previous"], data.get("language", "fr"))
+                # Explicit, read-only tools use server-owned data, never invented model numbers.
+                question = data["question"]
+                if isinstance(question, str):
+                    intent = "".join(c for c in unicodedata.normalize("NFKD", question.casefold()) if not unicodedata.combining(c))
+                    intent = " ".join(intent.rstrip(" ?.!").split())
+                    machine_count = re.fullmatch(r"combien (?:de |d')?(?:machines|equipements)(?: (?:sont visibles|ai-je|dans mon parc|dans mon espace|sont accessibles))?", intent)
+                    task_count = re.fullmatch(r"combien de (?:dossiers|tickets)(?: (?:sont visibles|ai-je|dans mon espace|sont accessibles))?", intent)
+                    summary = intent in {"mes indicateurs", "resume mes indicateurs", "affiche mes indicateurs", "bilan de mon espace", "mon tableau de bord"}
+                    if machine_count or task_count or summary:
+                        _, safe = prepare_conversation(*args)
+                        tasks = workflow.task_view(principal)
+                        equipment = len(visible(principal))
+                        actionable = sum(bool(t["actions"]) for t in tasks)
+                        if principal.role == Role.ADMIN:
+                            distinct = {}
+                            for role in Role:
+                                account = Principal("DEMO-SUPPLIER" if role == Role.SUPPLIER else "DEMO-"+role.value,"DEMO",frozenset({"RAD"}),role)
+                                for t in workflow.task_view(account):
+                                    distinct[t["resource_id"]] = distinct.get(t["resource_id"],False) or bool(t["actions"])
+                            task_total, actionable = len(distinct), sum(distinct.values())
+                        else:
+                            task_total = len(tasks)
+                        if data.get("language","fr") == "en":
+                            message = (f"{equipment} visible equipment items." if machine_count else
+                                       f"{task_total} visible cases." if task_count else
+                                       f"{task_total} cases, {actionable} with an authorized action, {equipment} visible equipment items.")
+                            message += " Authorized demonstration data; not live hospital telemetry."
+                        else:
+                            message = (f"{equipment} équipement(s) visible(s)." if machine_count else
+                                       f"{task_total} dossier(s) visible(s)." if task_count else
+                                       f"{task_total} dossier(s), dont {actionable} avec action autorisée ; {equipment} équipement(s) visible(s).")
+                            message += " Données de démonstration du périmètre autorisé, pas de télémétrie hospitalière réelle."
+                        result = dict(safe, llm_status="tool_result", llm_model="Outils métier RoboCare", text=message,
+                                      workspace_action="open_fleet" if machine_count and equipment else "open_cases" if task_count else "open_dashboard")
+                        return reply("200 OK", attach_feedback(result, auth_key, principal))
                 if hosted_assistant is not None:
                     tasks = workflow.task_view(principal)
                     kinds = Counter(t["kind"] for t in tasks)
