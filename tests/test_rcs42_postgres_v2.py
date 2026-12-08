@@ -1,0 +1,51 @@
+"""RCS-42 — contrôles statiques du schéma PostgreSQL v2 (proposition TP08).
+
+Le chargement réel dans PostgreSQL 16 est vérifié par le workflow rcs42-postgres-v2.yml.
+"""
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SCHEMA = ROOT / "sql/postgresql/v2/001_schema_v2.pg.sql"
+SMOKE = ROOT / "sql/postgresql/v2/001_smoke_test_v2.pg.sql"
+DOC = ROOT / "docs/50_rcs42_schema_postgresql_v2.md"
+
+
+def _tables(sql: str) -> list[str]:
+    return re.findall(r"CREATE TABLE (\w+\.\w+)", sql)
+
+
+def test_31_tables_in_6_medallion_schemas():
+    tables = _tables(SCHEMA.read_text(encoding="utf-8"))
+    assert len(tables) == 31 == len(set(tables))
+    assert {t.split(".")[0] for t in tables} == {"ref", "bronze", "silver", "gold", "rag", "achats"}
+
+
+def test_colours_and_medallion_are_distinct_notions():
+    sql = SCHEMA.read_text(encoding="utf-8")
+    assert "ENUM ('vert', 'orange', 'rouge', 'gris')" in sql
+    assert "CHECK (etat <> 'rouge' OR bloquant)" in sql      # rouge = bloquant
+    assert "CHECK (etat = 'gris' OR analyse_id IS NOT NULL)" in sql
+
+
+def test_hitl_audit_and_append_only_guards():
+    sql = SCHEMA.read_text(encoding="utf-8")
+    for needle in ("CREATE TABLE gold.audit", "decision_append_only", "etat_equipement_append_only",
+                   "audit_append_only", "decision_tracee", "objet_media_immuable", "lot_import_immuable",
+                   "approuve_par <> demandeur_id"):
+        assert needle in sql, needle
+
+
+def test_no_real_secret_or_patient_data():
+    for path in (SCHEMA, SMOKE):
+        text = path.read_text(encoding="utf-8").lower()
+        for bad in ("api_key", "sk-", "ghp_", "password", "patient_id", "nom_patient"):
+            assert bad not in text, (path.name, bad)
+    assert "fictives" in SMOKE.read_text(encoding="utf-8")
+
+
+def test_doc_lists_every_table_and_qualifies_status():
+    doc = DOC.read_text(encoding="utf-8")
+    for table in _tables(SCHEMA.read_text(encoding="utf-8")):
+        assert f"`{table}`" in doc, table
+    assert "proposition" in doc.lower() and "ND" in doc
