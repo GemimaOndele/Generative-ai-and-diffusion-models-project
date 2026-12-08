@@ -6,7 +6,7 @@ resolves on the next successful readiness probe. This is a demo SLO rule.
 """
 from collections import Counter, deque
 from datetime import datetime, timezone
-from math import ceil
+from math import ceil, isfinite
 from threading import RLock
 
 PATHS = frozenset({"/api/me", "/api/tasks", "/api/advance", "/api/quality",
@@ -21,6 +21,7 @@ class DemoTelemetry:
     def __init__(self):
         self._lock = RLock()
         self._rows = deque(maxlen=WINDOW)
+        self._inference = deque(maxlen=WINDOW)
         self._alerts = deque(maxlen=20)
         self._failures = 0
         self._active = False
@@ -48,6 +49,27 @@ class DemoTelemetry:
                         self._alerts.append({"state":"RESOLVED", "rule":"readiness_3_failures",
                                              "request_id":request_id, "utc":row["utc"]})
 
+    def record_assistant(self, result):
+        status = result.get("llm_status")
+        if status not in {"generated", "tool_result", "unavailable"}:
+            return
+        model = str(result.get("llm_model", "unavailable"))[:120]
+        latency = result.get("llm_latency_ms")
+        if type(latency) not in (int,float) or not isfinite(latency) or latency < 0:
+            latency = None
+        with self._lock:
+            self._inference.append({"status":status,"model":model,"latency_ms":latency})
+
+    def assistant_snapshot(self):
+        with self._lock:
+            rows = list(self._inference)
+        measured = sorted(r["latency_ms"] for r in rows if r["status"]=="generated" and r["latency_ms"] is not None)
+        return {"n":len(rows),"statuses":dict(Counter(r["status"] for r in rows)),
+                "models":dict(Counter(r["model"] for r in rows if r["status"]=="generated")),
+                "measured_generations":len(measured),
+                "p95_ms":measured[ceil(.95*len(measured))-1] if measured else None,
+                "scope":"observed_preview_responses_in_memory"}
+
     def snapshot(self):
         with self._lock:
             rows = list(self._rows)
@@ -60,5 +82,5 @@ class DemoTelemetry:
                     "p99_ms":durations[ceil(.99*len(durations))-1] if durations else None,
                     "server_errors":sum(r["status"] >= 500 for r in rows),
                     "readiness_alert_active":self._active, "alerts":list(self._alerts),
-                    "recent_requests":rows[-20:],
-                    "limitations":"In-memory window, reset on restart; HTTP status is not business quality; no LLM metrics."}
+                    "recent_requests":rows[-20:], "assistant":self.assistant_snapshot(),
+                    "limitations":"In-memory window, reset on restart; HTTP status and observed inference time are not business quality or energy consumption."}
