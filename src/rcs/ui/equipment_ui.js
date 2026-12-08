@@ -499,6 +499,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
  const time = E("p", "Temps et latence : ND");
  time.id = "equipment-monitor-time";
  const next = B("Point suivant", tick);
+ let paused=false;const pause=B("Pause",()=>{paused=!paused;pause.textContent=paused?"Reprendre":"Pause";pause.setAttribute("aria-pressed",String(paused));});pause.setAttribute("aria-pressed","false");
  function tick() {
   if (!root.isConnected) { dispose(); return; }
   if (busy || document.visibilityState === "hidden") return;
@@ -532,8 +533,8 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
  });
  research.append(E("h3","Veille biomédicale"),E("p","Signalements réels · source publique FDA · hors parc local","muted"),researchButton,researchStatus,researchBody);
  research.hidden=!opts.vigilance;
- const sourceNote = E("p", "Rejeu automatique · télémétrie hospitalière non raccordée", "muted");
- const toolbar = A(E("div", null, "replay-controls"), picker, next);
+ const sourceNote = E("p", "Rejeu automatique · simulation", "muted");
+ const toolbar = A(E("div", null, "replay-controls"), picker, pause, next);
  const health = A(E("div", null, "equipment-health"), status, time);
  const alerts = replayAlerts();
  const fleet = E("div", null, "equipment-fleet");
@@ -562,7 +563,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
  root.replaceChildren(A(E("div", null, "equipment-page-heading"),
   E("h2", "Supervision des équipements"), sourceNote), toolbar, health, fleetOverview, fleetPanel, flowGrid, alerts.view, journal, research);
  load();
- if (!opts.static) timer = setInterval(tick, 3000);
+ if (!opts.static) timer = setInterval(()=>{if(!paused)tick();}, 3000);
  return dispose;
 
  function dispose() {
@@ -623,7 +624,20 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
   const chart = graph(device.events);
   chart.setAttribute("aria-label", "Indice synthétique du rejeu " + device.id);
   trace.replaceChildren(A(E("div",null,"trace-chart-card"),E("h4","Indice simulé · 0 à 100"),value,chart),A(E("div",null,"trace-chart-card"),E("h4","Délai de réception simulé (ms)"),E("strong",last.simulated_latency_ms==null?"Signal absent":last.simulated_latency_ms+" ms","trace-value"),graph(device.events,"simulated_latency_ms")));
-  stage.replaceChildren(tags, trace, A(E("details",null,"chart-info"),E("summary","ⓘ Événement et périmètre"),E("p","Dernier événement simulé · "+last.log),E("p","Prévision de panne réelle : modèle non validé")));
+  const known=device.events.filter(e=>Number.isFinite(e.value));
+  const recent=known.slice(-4);
+  const slope=recent.length>=2?(recent.at(-1).value-recent[0].value)/(recent.length-1):null;
+  const estimate=last.value!==null&&slope!==null?Math.round(Math.max(0,Math.min(100,last.value+slope*2))):null;
+  const planning=E("div",null,"maintenance-planning");
+  const plan=[
+   ["Préventif",device.status==="green"?"Suivi courant":"Revue à planifier"],
+   ["Prédiction",estimate===null?"Signal insuffisant":estimate+" / 100","Projection linéaire de deux points du rejeu, pas une probabilité de panne."],
+   ["Prévision",slope===null?"Non calculable":(slope>=0?"+":"")+slope.toFixed(1)+" / point","Tendance récente de l’indice fictif."],
+   ["Correctif",device.status==="red"?"Revue prioritaire":device.status==="gray"?"Signal à vérifier":"Surveillance"],
+   ["Recommandation",device.status==="red"?"Transmettre au biomédical":device.status==="orange"?"Planifier une revue":device.status==="gray"?"Vérifier la disponibilité des données":"Continuer le suivi"]
+  ];
+  for(const [name,value,note] of plan){const card=A(E("article"),E("span",name),E("strong",value));if(note)card.append(A(E("details"),E("summary","ⓘ Méthode"),E("p",note)));planning.append(card);}
+  stage.replaceChildren(tags, trace, E("h3","Maintenance · aide à la décision simulée"),planning,A(E("details",null,"chart-info"),E("summary","ⓘ Événement et périmètre"),E("p","Dernier événement simulé · "+last.log),E("p","Aucun diagnostic ou réglage automatique. Prévision de panne réelle non validée.")));
   const header = E("tr");
   for (const label of ["Point", "Émis (UTC)", "Reçu (UTC)", "Délai simulé (ms)", "Indice", "État simulé"]) {
    const th = E("th", label);
