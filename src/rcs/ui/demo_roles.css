@@ -513,3 +513,20 @@ body:not(.signed-in) #session-panel{background:#fff;box-shadow:0 16px 48px #1f53
  .maintenance-chat{width:calc(100vw - 20px);right:10px;padding:12px;max-height:calc(100dvh - 135px)}
 }
 @media(max-width:600px){.signed-in .workspace aside{position:fixed;inset:auto 0 0;z-index:12;margin:0;border-radius:12px 12px 0 0;padding:5px 5px max(5px,env(safe-area-inset-bottom))}.signed-in #session-panel{position:static}.signed-in main{padding-bottom:85px}.signed-in .assistant-launcher,.signed-in .maintenance-chat{bottom:4.15rem}}
+
+/* Compact context disclosures: no unbounded text in the default view. */
+.kpi-info{font-size:.72rem;color:var(--text-secondary);min-width:0}
+.kpi-info>summary{font-size:.71rem;font-weight:600;color:#126d77;cursor:pointer}
+.kpi-info>small{display:block;margin-top:5px;font-size:.73rem;line-height:1.35;overflow-wrap:anywhere}
+#role-kpis article{grid-template-rows:auto auto auto;align-content:start}
+#role-kpis article .kpi-info[open]{border-top:1px solid #e4ecf1;padding-top:5px}
+.documentary-video h4{margin:0 0 8px;font-size:.85rem;color:#395c71;overflow-wrap:anywhere}
+.media-status:empty{display:none}.media-status{font-size:.75rem;color:#536b7d}
+.nav-help{margin:8px 10px 0;font-size:.75rem}.nav-help summary{color:#536b7d}
+.biomedical-library{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));align-items:start;gap:12px}
+.biomedical-video-card{margin:0;padding:12px;background:#fff}.biomedical-video-card h3{font-size:.9rem;line-height:1.3}
+.biomedical-video-card .media-credits{padding-top:6px;border-top:1px solid #e4ecf1}
+.biomedical-video-card .media-credits p{font-size:.76rem;line-height:1.4;margin:6px 0}
+#equipment-flow .chart-info{margin-top:8px}
+.assistant-voice-settings>div{grid-template-columns:auto minmax(0,1fr)}
+.assistant-source{font-size:.75rem;color:#536b7d}.assistant-source summary{font-size:.75rem}
