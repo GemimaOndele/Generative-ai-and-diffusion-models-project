@@ -642,7 +642,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
   const slope=projection?.slope_per_point??null;
   const estimate=projection?.index??null;
   const futureState={green:"Normal",orange:"Vigilance",red:"Critique",gray:"Indéterminé"};
-  const future=E("div",null,"maintenance-planning forecast-cards");
+  const future=E("div",null,"forecast-cards");
   for(const f of forecasts){const card=A(E("article"),E("span","Projection +"+f.horizon_points+" point(s)"),E("strong",f.index===null?"Signal insuffisant":f.index+" / 100"),E("span",futureState[f.state]||"Indéterminé"));card.dataset.forecastState=f.state;future.append(card);}
   const planning=E("div",null,"maintenance-planning");
   const plan=[
