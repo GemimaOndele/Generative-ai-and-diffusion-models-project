@@ -123,6 +123,23 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
     admin_resource = Resource("DEMO", "RAD", "DEMO-DIRECTORY", "identity", "active")
     assistant_calls = deque()
     assistant_lock = Lock()
+    feedback_receipts = {}
+    feedback_lock = Lock()
+
+    def attach_feedback(result, owner, principal):
+        if result.get("llm_status") != "generated":
+            return result
+        now = time.monotonic()
+        with feedback_lock:
+            for key, entry in list(feedback_receipts.items()):
+                if entry[0] <= now:
+                    del feedback_receipts[key]
+            if len(feedback_receipts) >= 500:
+                return result
+            receipt = uuid4().hex
+            model = str(result.get("llm_model", "unknown"))[:120]
+            feedback_receipts[receipt] = (now + 1800, owner, principal.role.value, model)
+        return dict(result, feedback_receipt=receipt)
     telemetry = telemetry if telemetry is not None else DemoTelemetry()
     def app(env, start_response):
         started = time.perf_counter()
@@ -412,7 +429,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             result = hosted_assistant.poll(auth_key, path.rsplit("/", 1)[1]) if hosted_assistant else None
             if result is None:
                 return reply("404 Not Found", {"error": "job_not_found"})
-            return reply("200 OK", result)
+            return reply("200 OK", attach_feedback(result, auth_key, principal))
         if path == "/api/assistant/search":
             if principal.organisation != "DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden", {"error":"operation_denied"})
@@ -443,6 +460,30 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             except (sqlite3.Error, OSError):
                 return reply("503 Service Unavailable", {"error":"workflow_unavailable"})
             return reply("200 OK", {"scope":"authorized_synthetic_workspace","results":found[:20],"truncated":len(found)>20})
+        if path == "/api/assistant/feedback":
+            if principal.organisation != "DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            if method != "POST":
+                return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+            try:
+                data = json_body(2048)
+                receipt, rating = data.get("receipt"), data.get("rating")
+                if set(data) != {"receipt","rating"} or not isinstance(receipt,str) or not re.fullmatch(r"[0-9a-f]{32}",receipt) or rating not in ("helpful","unhelpful"):
+                    raise ValueError()
+                with feedback_lock:
+                    entry = feedback_receipts.get(receipt)
+                    if not entry or entry[0] <= time.monotonic() or entry[1] != auth_key:
+                        return reply("404 Not Found", {"error":"feedback_receipt_unavailable"})
+                    workflow.record_assistant_feedback(receipt, entry[2], entry[3], rating,
+                                                       datetime.now(timezone.utc).isoformat())
+                    del feedback_receipts[receipt]
+            except (TypeError, ValueError, UnicodeError):
+                return reply("400 Bad Request", {"error":"invalid_request"})
+            except OverflowError:
+                return reply("409 Conflict", {"error":"feedback_limit"})
+            except (sqlite3.Error,OSError):
+                return reply("503 Service Unavailable", {"error":"feedback_storage_unavailable"})
+            return reply("201 Created", {"recorded":True,"training_approved":False})
         if path == "/api/assistant/chat":
             if principal.organisation != "DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden", {"error":"operation_denied"})
@@ -474,7 +515,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return reply("403 Forbidden", {"error":"operation_denied"})
             except (TypeError, ValueError, UnicodeError):
                 return reply("400 Bad Request", {"error":"invalid_request"})
-            return reply("200 OK", result)
+            return reply("200 OK", attach_feedback(result, auth_key, principal))
         if path == "/api/assistant":
             from .maintenance_assistant import answer
             if method != "POST":
