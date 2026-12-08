@@ -159,3 +159,8 @@ Le manifeste `experiments/j1_diffusion/case_inventory.json` identifie les 10 cas
 - L'ancien nom `ELBO` était impropre : `score_denoising_mse` est une moyenne non pondérée de MSE de prédiction du bruit sur une grille finie de pas et de tirages. Ce n'est ni un ELBO complet ni une vraisemblance. Le code, les variantes, les configurations et les libellés des tableaux/CSV ont été renommés `denoising_mse` sans modifier les valeurs historiques.
 - Les tableaux historiques ne sont pas recalculés par ce renommage. La section 6 continue de signaler que `j1_cases_results.csv` est obsolète et ne constitue pas une preuve actuelle ; ne pas l'utiliser pour une conclusion comparative.
 - Le gel préalable des dix cas reste non attesté (`freeze_commit: null`). Aucune conclusion confirmatoire n'est autorisée par ces corrections.
+
+
+### Environnement de reproduction
+
+Le fichier `.python-version` fixe Python 3.12.10, et `requirements-rcs71.txt` fixe les versions observées pour NumPy 2.5.4, scikit-learn 1.9.1 et PyTorch CPU 2.15.0+cpu. Les versions patch de pandas, SciPy et pytest n'avaient pas été consignées dans la preuve du 24/11 ; elles restent bornées dans le fichier, pas présentées comme verrouillées. Une capture `pip freeze` de la prochaine reproduction complète est encore nécessaire pour produire un lock intégral sans inventer de versions.
