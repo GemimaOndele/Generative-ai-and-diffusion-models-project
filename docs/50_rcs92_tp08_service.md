@@ -124,3 +124,14 @@ python scripts/tp08_smoke.py --allow-live --strategy mono_a --out evidence/smoke
 ```
 
 Le smoke live doit retourner `decision=A_TESTER` et `inference.status=PASS`. Toute indisponibilité, différence de digest, génération incomplète ou métadonnée manquante conserve le NO-GO. Le test HTTP bout-en-bout avec orchestrateur simulé valide le contrat et la minimisation de preuve, mais ne remplace jamais cette exécution Ollama réelle.
+
+
+### Temps de réponse et cycle de vie du runtime
+
+L'orchestrateur est construit une seule fois au démarrage du processus HTTP ; il n'est plus reconstruit à chaque requête. La readiness utilise un cache court de 2 secondes pour les contrôles ordinaires, avec vérification forcée avant `/readyz` et après chaque génération. Le contrôle post-génération garantit que le digest A/B n'a pas changé pendant l'appel. Si la configuration live manque au démarrage, le service reste NO-GO jusqu'à son redémarrage après configuration autorisée.
+
+Deux latences sont distinguées dans `evidence/smoke.json` :
+- `latency_ms` : durée de génération rapportée par l'orchestrateur/service ;
+- `http_elapsed_ms` : durée totale observée par le client smoke, incluant le trajet HTTP et les contrôles de readiness.
+
+La seconde est la mesure pertinente pour la latence bout-en-bout ; RCS-93 doit conserver cette distinction.
