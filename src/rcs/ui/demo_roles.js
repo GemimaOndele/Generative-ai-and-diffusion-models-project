@@ -18,7 +18,7 @@ async function request(path, data, session=token, method=null) {
   if(data){options.method="POST";options.headers["Content-Type"]="application/json";options.body=JSON.stringify(data);}
   if (location.pathname === "/connexion" && data &&
       ["/api/login", "/api/account-requests", "/api/register"].includes(path)) path = "/connexion" + path;
-  const response=await fetch(path,options);
+  const controller=new AbortController();options.signal=controller.signal;const timeout=setTimeout(()=>controller.abort(),30000);let response;try{response=await fetch(path,options);}finally{clearTimeout(timeout);}
   if(!response.ok) throw new Error(response.status===429?"Trop de tentatives. Réessayez dans une minute.":response.status===401?"Session refusée":response.status===403?"Action non autorisée":"Requête impossible");
   return response.json();
 }
@@ -37,7 +37,7 @@ window.scrollTo({top:0,behavior:"instant"});}
 el("workspace").querySelector("nav").addEventListener("click",e=>{const a=e.target.closest("a");if(!a)return;e.preventDefault();navigateWorkspace(a.getAttribute("href").slice(1));});
 document.querySelector(".header-help").addEventListener("click",()=>{el("help-center").open=true;});
 for(const [id,direction] of [["nav-back",-1],["nav-forward",1]])el(id).addEventListener("click",()=>{const next=navPosition+direction;if(next<0||next>=navTrail.length||!navAllowed(navTrail[next]))return;navPosition=next;navigateWorkspace(navTrail[next],false);});
-function dashboardCard(label,value,note){const a=document.createElement("article"),h=document.createElement("span"),v=document.createElement("strong"),n=document.createElement("small");const absent=value==null||value==="ND";h.textContent=label;v.textContent=absent?"À mesurer":String(value);if(absent)a.dataset.coverage="missing";n.textContent=note;a.append(h,v,n);return a;}
+function dashboardCard(label,value,note){const a=document.createElement("article"),h=document.createElement("span"),v=document.createElement("strong"),n=document.createElement("small");const absent=value==null||value==="ND";h.textContent=label;v.textContent=absent?"Source à connecter":String(value);if(absent)a.dataset.coverage="missing";n.textContent=note;n.title=note;a.append(h,v,n);return a;}
 const stateLabels = {
   new:"Nouveau", reported:"Transmis au technicien", awaiting_triage:"À trier",
   qualified:"Qualifié", technically_validated:"Validé techniquement",
@@ -190,16 +190,25 @@ function renderDistribution(dash, role) {
   }
 }
 function showDashboard(dash,role){el("role-dashboard-title").textContent=roleDashboardTitles[role]||"Mon tableau de bord";el("role-kpis").replaceChildren(dashboardCard(dash.transversal?"Dossiers transverses":"Dossiers visibles",dash.transversal?Object.values(dash.transversal.ticket_states).reduce((sum,n)=>sum+n,0):dash.tasks_visible,"Périmètre du compte"),dashboardCard("Actions autorisées",dash.actions_available,"Droits serveur"));if(dash.transversal)el("role-kpis").append(dashboardCard("Métiers supervisés",dash.transversal.roles.length,"Consultation transverse"),dashboardCard("Événements métier",dash.transversal.workflow_events,"Journal serveur"));
- if (dash.equipment_count) el("role-kpis").append(dashboardCard("Parc visible",dash.equipment_count,"Équipements du périmètre"));
+ if (Number.isSafeInteger(dash.equipment_count)) el("role-kpis").append(dashboardCard("Parc visible",dash.equipment_count,"Équipements du périmètre"));
+ const profile=dash.task_profile;
+ if(Number.isSafeInteger(profile?.total)&&Number.isSafeInteger(profile?.actionable)){
+  el("role-kpis").append(dashboardCard("Dossiers avec action",profile.actionable,"Dossiers distincts dans votre périmètre"),dashboardCard("Part avec action",profile.total?Math.round(profile.actionable/profile.total*100)+" %":"0 dossier","Calcul sur les dossiers visibles"));
+  const kindLabels={incoming:"Signalements",incident:"Incidents",intervention:"Interventions",replacement:"Remplacements",budget:"Budgets",quote:"Devis",purchase:"Commandes"};
+  for(const [kind,count] of Object.entries(profile.kinds||{}))if(Number.isSafeInteger(count)&&count>=0)el("role-kpis").append(dashboardCard(kindLabels[kind]||kind,count,"Dossiers distincts enregistrés"));
+ }
  const pendingIndicators={it_admin:["Disponibilité du parc","Budget mensuel","Coût complet / PASS humain (€)","Énergie locale (kWh)","Empreinte carbone (kg CO₂e)","Latence d’inférence p95 (s)","Succès métier (PASS humains)","Couverture instrumentée"],biomedical_manager:["Disponibilité du parc","MTTR","MTBF","Coût de maintenance"],biomedical_technician:["MTTR","MTBF","Temps d’inférence","Dérive du modèle"],clinical_staff:["Disponibilité clinique"],operator:["Disponibilité des équipements","Temps de prise en charge"],midwife:["Disponibilité maternité"],finance:["Budget mensuel (€)","Dépenses (€)","Prévision (€)","Écart budgétaire (€)"],procurement:["Commandes réelles","Délai de livraison","Coût de remplacement (€)"],supplier:["Commandes attribuées","Délai de livraison"]};
  const receipts=dash.team_alert_latency;
- el("role-kpis").prepend(dashboardCard("Latence machine → réception par l’équipe",
-   receipts?.p95_ms==null?"ND":receipts.p95_ms.toLocaleString("fr-FR")+" ms",
-   receipts?.scope==="operator_supplied_receipts"?"P95 calculé · "+receipts.received+" sur "+receipts.events+" reçues":"Export de réception non disponible"));
- for(const name of pendingIndicators[role]||[])el("role-kpis").append(dashboardCard(name,"ND","Non mesuré · source métier non raccordée"));
+ const pending=[...(pendingIndicators[role]||[])];
+ if(receipts?.p95_ms!=null)el("role-kpis").prepend(dashboardCard("Réception des alertes · P95",receipts.p95_ms.toLocaleString("fr-FR")+" ms",receipts.received+" / "+receipts.events+" réceptions"));
+ else pending.unshift("Latence machine → équipe");
+ const coverage=document.createElement("details");coverage.className="dashboard-coverage";const summary=document.createElement("summary");summary.textContent="Couverture des données · "+pending.length+" indicateurs à instrumenter";const explanation=document.createElement("p");explanation.textContent="Ces mesures nécessitent des sources métier validées. Elles ne sont pas assimilées à zéro ni à des résultats hospitaliers.";const missing=document.createElement("div");missing.className="role-kpis coverage-grid";for(const name of pending)missing.append(dashboardCard(name,null,"Source métier non raccordée"));coverage.append(summary,explanation,missing);el("role-kpis").append(coverage);
  renderDistribution(dash,role);
 }
 function initDashboard(dash,role){showDashboard(dash,role);
+ let tabs=el("dashboard-views");if(!tabs){tabs=document.createElement("nav");tabs.id="dashboard-views";tabs.className="dashboard-views";tabs.setAttribute("aria-label","Vues du tableau de bord");el("role-dashboard-title").after(tabs);}
+ tabs.replaceChildren();const setView=(view)=>{el("role-kpis").hidden=view==="charts";el("dash-distribution").hidden=view==="kpis";el("role-shortcuts").hidden=view!=="overview";for(const b of tabs.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.view===view));};
+ for(const [view,label] of [["overview","Vue d’ensemble"],["kpis","Indicateurs"],["charts","Analyses graphiques"]]){const b=document.createElement("button");b.type="button";b.dataset.view=view;b.textContent=label;b.addEventListener("click",()=>setView(view));tabs.append(b);}setView("overview");
  const root=el("role-shortcuts");root.replaceChildren();for(const [id,label] of [["equipment-monitor","Machines : images, vidéos, sons et flux"],["maintenance-assistant","Assistant maintenance"],["business-panel",role==="finance"?"Budgets et validations":role==="procurement"||role==="supplier"?"Achats et devis":"Dossiers et interventions"],["account-panel","Comptes et sessions"],["data-panel","Bibliothèque multimodale"],["monitor-panel","Latences et traces"]]){if(!navAllowed(id))continue;const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",()=>navigateWorkspace(id));root.append(b);}navTrail=["role-dashboard"];navPosition=0;navigateWorkspace("role-dashboard",false);}
 function clearSession(){
  assistant?.dispose(); assistant=null; currentRole=null; focusedEquipment=null;
