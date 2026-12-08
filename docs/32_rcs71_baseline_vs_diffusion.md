@@ -151,3 +151,11 @@ Le manifeste `experiments/j1_diffusion/case_inventory.json` identifie les 10 cas
 | `j1_config.json` ne gardait qu'un `DDPMConfig(seed=0)` | Le code écrit `ddpm_per_seed` et `scoring_seeds_per_seed`, et chaque ligne DDPM de `j1_runs.jsonl` porte `ddpm_config` et `scoring_seeds`. Les fichiers versionnés ont été complétés a posteriori, sans relancer (configuration déterministe, métriques inchangées). |
 | Contrôle de copie conclusif | Présenté comme indicateur descriptif (§3, `memorisation_note`). |
 | Formule « ×2 » du rappel G1-A vs IForest et auto-citation | Deux chiffres par représentation (§6), auto-citation supprimée. |
+
+
+## Corrections de sémantique et métriques — 08/12/2026
+
+- Le rappel par mode est désormais calculé explicitement comme `TP_mode / nombre de pannes positives du mode`. Le champ `n_<mode>` désigne ce dénominateur positif, pas l'ensemble des lignes portant un indicateur de mode. Un test de régression inclut volontairement une ligne négative portant le drapeau afin d'éviter le retour du défaut.
+- L'ancien nom `ELBO` était impropre : `score_denoising_mse` est une moyenne non pondérée de MSE de prédiction du bruit sur une grille finie de pas et de tirages. Ce n'est ni un ELBO complet ni une vraisemblance. Le code, les variantes, les configurations et les libellés des tableaux/CSV ont été renommés `denoising_mse` sans modifier les valeurs historiques.
+- Les tableaux historiques ne sont pas recalculés par ce renommage. La section 6 continue de signaler que `j1_cases_results.csv` est obsolète et ne constitue pas une preuve actuelle ; ne pas l'utiliser pour une conclusion comparative.
+- Le gel préalable des dix cas reste non attesté (`freeze_commit: null`). Aucune conclusion confirmatoire n'est autorisée par ces corrections.
