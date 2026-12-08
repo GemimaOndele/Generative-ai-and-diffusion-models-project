@@ -44,7 +44,7 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
             page.locator('#dashboard-views').get_by_role('button',name='Analyses graphiques').click()
             expect(page.locator('#role-kpis')).to_be_hidden();expect(page.locator('#dash-distribution')).to_be_visible()
             page.locator('#dashboard-views').get_by_role('button',name='Vue d’ensemble').click()
-            expect(page.locator('.dashboard-coverage summary')).to_be_visible()
+            expect(page.locator('.dashboard-coverage > summary')).to_be_visible()
             expect(page.locator('#role-dashboard')).to_be_visible();expect(page.locator('#business-panel')).to_be_hidden()
             page.locator('#nav-admin').click();expect(page.locator('#account-panel')).to_be_visible();expect(page.locator('#role-dashboard')).to_be_hidden()
             expect(page.locator('#session-metrics figure')).to_have_count(2)
