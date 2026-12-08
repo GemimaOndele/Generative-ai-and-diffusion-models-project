@@ -118,7 +118,7 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
             expect(page.locator('#inventory-panel')).to_be_visible()
             expect(chat.locator('.maintenance-chat-log')).to_contain_text('Écran ouvert.')
             chat.get_by_role('button',name='Visite guidée',exact=True).click()
-            expect(chat.locator('.assistant-results')).to_contain_text('Visite guidée de votre espace')
+            expect(chat.locator('.assistant-results').filter(has_text='Visite guidée de votre espace')).to_be_visible()
             chat.get_by_role('button',name='Commencer',exact=True).click()
             expect(page.locator('#role-dashboard')).to_be_visible()
             chat.get_by_role('button',name='Fermer',exact=True).click()
