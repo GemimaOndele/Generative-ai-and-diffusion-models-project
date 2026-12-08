@@ -329,8 +329,32 @@ window.mountRoboCareChat=function(opts={}){
  language.value = "fr-FR";
  const voiceNotice = E("p", "", "assistant-mode");
  voiceNotice.setAttribute("role", "status");
- let dictation = null, lastReply = null, speechPlaying = false;
+ let dictation = null, lastReply = null, speechPlaying = false, live=false, voiceEpoch=0;
+ const setVoiceButton=()=>{voice.textContent=live?"◼ Arrêter la conversation":"◉ Conversation vocale";voice.setAttribute("aria-pressed",String(live));};
+ function stopLive(){
+  live=false;voiceEpoch++;setVoiceButton();
+  if(dictation){const r=dictation;dictation=null;r.abort();}
+  if(speechPlaying)window.speechSynthesis?.cancel();
+  speechPlaying=false;
+ }
+ const voice=B("◉ Conversation vocale",async()=>{
+  if(live){stopLive();voiceNotice.textContent="Conversation vocale arrêtée.";return;}
+  if(pending||dictation||record.disabled)return;
+  live=true;voiceEpoch++;setVoiceButton();await beginRecognition(true);
+ });
+ voice.setAttribute("aria-pressed","false");
+ function speakReply(reply,onDone){
+  const synth=window.speechSynthesis,Voice=window.SpeechSynthesisUtterance;
+  const localVoice=synth?.getVoices().find(v=>v.localService&&v.lang.toLowerCase().startsWith(reply.language.toLowerCase().slice(0,2)));
+  if(!Voice||!localVoice){voiceNotice.textContent="Voix locale indisponible. Réponse accessible à l’écran.";return false;}
+  if(speechPlaying)synth.cancel();
+  const reading=new Voice(reply.text);reading.voice=localVoice;reading.lang=reply.language;
+  reading.onend=()=>{speechPlaying=false;onDone?.();};
+  reading.onerror=()=>{speechPlaying=false;stopLive();voiceNotice.textContent="Lecture interrompue.";};
+  speechPlaying=true;synth.speak(reading);return true;
+ }
  function stopSpeech() {
+  stopLive();
   dictation?.abort();
   dictation = null;
   record.textContent = "Dicter";
@@ -359,10 +383,16 @@ window.mountRoboCareChat=function(opts={}){
   speech.speak(reading);
  });
  const record = B("Dicter", async () => {
-  if (dictation) { dictation.stop(); return; }
+  if(live)stopLive();
+  if(dictation){dictation.stop();return;}
+  await beginRecognition(false);
+ });
+ async function beginRecognition(conversation){
+  if(closed||pending||dictation||record.disabled)return;
+  const cycle=voiceEpoch;
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!Recognition || !("processLocally" in Recognition.prototype) || !Recognition.available) {
-   voiceNotice.textContent = "Dictée locale indisponible sur ce navigateur. Saisissez votre message au clavier.";
+   stopLive();voiceNotice.textContent = "Reconnaissance locale indisponible sur ce navigateur. Saisissez votre message au clavier.";
    return;
   }
   const stamp = chatEpoch;
@@ -370,39 +400,41 @@ window.mountRoboCareChat=function(opts={}){
   record.disabled = true;
   try {
    const available = await Recognition.available({langs:[lang],processLocally:true});
-   if (closed || stamp !== chatEpoch || chat.classList.contains("chat-collapsed")) return;
+   if (closed || stamp !== chatEpoch || cycle!==voiceEpoch || chat.classList.contains("chat-collapsed") || (conversation&&!live)) return;
    if (available !== "available") {
-    voiceNotice.textContent = "Pack de dictée locale indisponible pour cette langue.";
+    stopLive();voiceNotice.textContent = "Pack de reconnaissance locale indisponible pour cette langue.";
     return;
    }
    const recognizer = new Recognition();
    recognizer.processLocally = true;
    recognizer.lang = lang;
+   let captured="";
    recognizer.onresult = event => {
-    if (!closed && stamp === chatEpoch && dictation === recognizer)
-     input.value = event.results[0][0].transcript.slice(0, input.maxLength);
+    if (!closed && stamp === chatEpoch && cycle===voiceEpoch && dictation === recognizer){captured=event.results[0][0].transcript.slice(0,input.maxLength);input.value=captured;}
    };
    recognizer.onerror = () => {
     if (!closed && stamp === chatEpoch && dictation === recognizer)
-     voiceNotice.textContent = "Dictée interrompue. Vérifiez le microphone ou utilisez le clavier.";
+     {stopLive();voiceNotice.textContent = "Dictée interrompue. Vérifiez le microphone ou utilisez le clavier.";}
    };
    recognizer.onend = () => {
     if (dictation !== recognizer) return;
     dictation = null;
     record.textContent = "Dicter";
-    if (input.value) voiceNotice.textContent = "Relisez le texte avant de l’envoyer.";
+    if(conversation&&live&&cycle===voiceEpoch){if(captured.trim())ask(captured);else{stopLive();voiceNotice.textContent="Aucune parole reconnue. Relancez la conversation.";}}
+    else if(input.value)voiceNotice.textContent="Relisez le texte avant de l’envoyer.";
    };
    dictation = recognizer;
    recognizer.start();
    record.textContent = "Arrêter la dictée";
-   voiceNotice.textContent = "Dictée locale en cours.";
+   voiceNotice.textContent = conversation?"Conversation : écoute locale en cours.":"Dictée locale en cours.";
   } catch {
    dictation = null;
-   voiceNotice.textContent = "Le navigateur n’a pas autorisé la dictée locale.";
+   stopLive();voiceNotice.textContent = "Le navigateur n’a pas autorisé la dictée locale.";
   } finally { record.disabled = false; }
- });
+ }
  record.hidden = false;
- const voiceControls = A(E("div", null, "assistant-voix"), language, record, listen);
+ record.setAttribute("aria-label","Dicter");record.textContent="🎙 Dicter";
+ const voiceControls = A(E("div", null, "assistant-voix"), language, record, voice, listen);
  const busyNote = E("p", "", "assistant-mode");
  busyNote.setAttribute("role", "status");
  const serverLabel = opts.initialState === "starting" ? "Moteur serveur en démarrage" :
@@ -445,13 +477,13 @@ window.mountRoboCareChat=function(opts={}){
   localModel = null;
   modelMode.textContent = serverLabel;
  };
- language.addEventListener("change", clearLocal);
+ language.addEventListener("change", ()=>{stopSpeech();clearLocal();});
  const exchanges = [];
  let pending = false;
- const send = B("Envoyer", () => ask(input.value));
+ const send = B("Envoyer", () => {if(live)stopLive();ask(input.value);});
  const composer = A(E("form", null, "assistant-composer"), input, send);
  composer.hidden = false;
- composer.addEventListener("submit", event => { event.preventDefault(); ask(input.value); });
+ composer.addEventListener("submit", event => { event.preventDefault(); if(live)stopLive();ask(input.value); });
  const scope = E("p", "Assistance à votre espace de travail", "assistant-mode");
  const welcome = () => E("p", "Bonjour. Comment puis-je vous aider dans RoboCare ?", "assistant-welcome");
  const resetConversation = () => {
@@ -505,12 +537,13 @@ window.mountRoboCareChat=function(opts={}){
     modelMode.textContent = result.llm_model;
     exchanges.push({question, reply: result.text.slice(0, 720)});
     if (exchanges.length > 2) exchanges.shift();
+    if(live){const cycle=voiceEpoch;if(!speakReply(lastReply,()=>{if(live&&cycle===voiceEpoch)beginRecognition(true);}))stopLive();}
    } else {
     const text = result.llm_status === "busy" ? "Une génération est déjà en cours. Tu peux renvoyer ton message dans quelques instants." :
      result.llm_status === "starting" || result.llm_status === "pending" ? "Le délai de réponse a été dépassé." :
      "Le moteur de conversation est indisponible sur ce service pour le moment.";
     history.append(E("p", text));
-    input.value = question;
+    input.value = question;stopLive();
    }
    const actionLabels = {open_cases:"Ouvrir les dossiers",open_fleet:"Ouvrir le parc",open_dashboard:"Ouvrir le tableau de bord",open_messages:"Ouvrir la messagerie",draft_incident:"Ouvrir un brouillon"};
    if (opts.act && Object.hasOwn(actionLabels, result.workspace_action)) {
@@ -522,6 +555,7 @@ window.mountRoboCareChat=function(opts={}){
    while (history.childElementCount > 30) history.firstChild.remove();
    history.scrollTop = history.scrollHeight;
   } catch {
+   if (!closed && stamp === chatEpoch) stopLive();
    if (!closed && stamp === chatEpoch) history.append(E("p", "Réponse indisponible. Réessayez dans quelques instants."));
   } finally {
    pending = false;
