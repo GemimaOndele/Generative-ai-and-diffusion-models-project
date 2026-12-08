@@ -88,3 +88,18 @@ La décision reste C en l'absence de preuve live et topologie approuvée. Préf�
 ## 06/12/2026 — Actualisation préparation préproduction
 
 [Recette privée 47610662018](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47610662018) : trois tests de sécurité fonctionnelle, refus de démarrage sans approbation, construction et préparation Docker hors réseau. La topologie proposée est documentée dans deploy/private-preview/README.md. Pas de preuve de TLS public, hébergement, coût réel, charge LLM ou reprise moteur. RCS-91 reste en cours chez Ayoub et nécessite ratification ; aucune décision GO inférence ni dépense. Version stable Pages v7, MVP local et documentation existants préservés.
+
+## 08/12/2026 — Réconciliation des preuves effectivement disponibles
+
+Les sections antérieures constituent l'historique de préparation, non l'état courant. Référence de la préproduction : commit `dc719402d09cbd3db6ae0b9a0040b19abeea5a56`, PR #53 (non fusionnée). Render indique le déploiement `dep-dcbc2jgjo6nc73e4k740` LIVE depuis le 07/12 à 14:24 UTC. Ce contrôle du fournisseur ne remplace pas une nouvelle recette distante authentifiée ; stockage Free temporaire et aucune disponibilité clinique garantie.
+
+| Axe | Preuve et portée au 08/12 | Décision restante |
+|---|---|---|
+| Fonctionnel | [Recette CPU/Chromium 47795707546](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47795707546) réussie au SHA dc71940 ; RCS-92 documente deux réponses du modèle LFM2 sur scénario fictif. [HTTP CPU isolé 47628614731](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47628614731) sur le SHA historique c2a93e5 de #55, N=1 par modèle, adaptateur de test compatible Ollama, non Ollama cible. | Preuves d'inférence expérimentale disponibles ; ne pas assimiler à recette du service canonique actuel #55/#56. Convergence, autorisation et nouvelle preuve sur SHA final requises. |
+| Sécurité | Revue Omar du 08/12 sur #53 : contrôle des rôles et sessions, 45/45 checks au SHA dc71940 ; accès anonymes refusés selon RCS-91 ; relectures indépendantes en cours. | Validation des frontières du service d'inférence et revue distante authentifiée encore nécessaires ; aucune donnée patient. |
+| Capacité | [Baseline API métier 47546782095](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47546782095), SHA 372ed10, 20 requêtes par palier, concurrence 1/5, 40/40 succès techniques selon RCS-93. | Ce n'est pas une charge LLM. RCS-93 attend le service canonique d'Elias. |
+| Fiabilité | Retour arrière et tests applicatifs documentés. | Reprise du backend d'inférence et nouvelle génération après panne contrôlée non démontrées dans les preuves consultées ; RCS-94. |
+| Économie | Registres RCS-90 et scénarios hypothétiques ; hébergement Free. | Coût complet/succès métier et couverture ND ; gratuité de l'hébergement ne signifie pas coût total nul. |
+| Ratification | RCS-91/92/94/95 en cours ; RCS-93 À faire ; #53/#55/#56 ouvertes. | GO limité à la démonstration académique proposée, sous revue ; NO-GO pour déclarer validé le service d'inférence TP08 canonique et toute production biomédicale. Aucune ratification collective nouvelle. |
+
+Soutenance : le commentaire RCS-68 du 05/12 indique le vendredi 18/12/2026, 15h15–19h30 ; échéance interne du rapport 15/12 conservée. Ne pas réécrire les anciennes échéances à partir de cette seule note. Le présent registre ne revendique aucune nouvelle exécution ou dépense.
