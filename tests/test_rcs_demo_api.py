@@ -133,6 +133,22 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.call(path,Role.ADMIN,{"query":" "})[0],400)
         self.assertEqual(self.call(path,Role.ADMIN)[0],405)
 
+    def test_fast_equipment_chat_uses_server_projection(self):
+        from unittest.mock import patch
+        body={"equipment_id":"SIM-001","step":7,"question":"Quelle est la tendance ?","previous":[]}
+        with patch("rcs.demo_api.converse", side_effect=AssertionError("LLM must not run")):
+            code, result=self.call("/api/assistant/chat",Role.TECHNICIAN,body)
+            self.assertEqual(code,200)
+            self.assertEqual(result["llm_status"],"tool_result")
+            self.assertEqual(result["next_index"],92.5)
+            self.assertIsNone(result["real_failure_probability"])
+            self.assertEqual(result["actions"],[])
+            self.assertEqual(self.call("/api/assistant/chat",Role.CLINICAL,body)[0],403)
+            code, missing=self.call("/api/assistant/chat",Role.TECHNICIAN,dict(body,equipment_id="SIM-005"))
+            self.assertEqual(code,200)
+            self.assertTrue(missing["abstention"])
+            self.assertIsNone(missing["next_index"])
+
     def test_project_document_retrieval(self):
         path="/api/assistant/chat"
         body={"equipment_id":None,"step":None,"question":"Quelle architecture de stockage pour le projet ?","previous":[]}
@@ -175,7 +191,7 @@ class APITests(unittest.TestCase):
 
     def test_assistant_feedback_receipt_scope(self):
         from unittest.mock import patch
-        response={"llm_status":"generated","llm_model":"test-model","text":"Réponse fictive","actions":[],"llm_latency_ms":123.0}
+        response={"llm_status":"generated","llm_model":"test-model","text":"Réponse fictive","actions":[],"llm_latency_ms":123.0,"llm_cpu_ms":50.0}
         body={"equipment_id":None,"step":None,"question":"Bonjour","previous":[]}
         with patch("rcs.demo_api.converse",return_value=response):
             code, result=self.call("/api/assistant/chat",Role.CLINICAL,body)
@@ -194,6 +210,10 @@ class APITests(unittest.TestCase):
         ai=self.call("/api/monitoring",Role.ADMIN)[1]["assistant"]
         self.assertEqual(ai["measured_generations"],1)
         self.assertEqual(ai["p95_ms"],123.0)
+        self.assertEqual(ai["cpu_measured_generations"],1)
+        self.assertEqual(ai["cpu_p95_ms"],50.0)
+        self.assertEqual(ai["cpu_total_ms"],50.0)
+        self.assertIsNone(ai["energy_kwh"])
         self.assertEqual(ai["models"],{"test-model":1})
         self.assertNotIn("Réponse fictive",json.dumps(ai))
         self.assertEqual(self.call("/api/monitoring",Role.CLINICAL)[0],403)
