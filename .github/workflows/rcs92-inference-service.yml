@@ -17,6 +17,7 @@ on:
       - dev/genai-diffusion-llm
     paths:
       - 'tools/rcs92_inference_service.py'
+      - 'scripts/tp08_smoke.py'
       - 'tests/test_rcs92_inference_service.py'
       - 'experiments/tp04_cases.jsonl'
       - 'src/**'
