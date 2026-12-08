@@ -36,6 +36,7 @@ for(const page of el("workspace").querySelectorAll(".workspace-content > section
 el("session-panel").classList.remove("page-inactive");
 if(id==="messages-panel")loadDiscussion();
 if(id==="monitor-panel")showMetrics(generation);
+if(id==="business-panel"&&!el("inventory-panel").hidden)showInventory(generation);
 if(id==="data-panel")showSourceQuality(generation);
 window.scrollTo({top:0,behavior:"instant"});}
 el("workspace").querySelector("nav").addEventListener("click",e=>{const a=e.target.closest("a");if(!a)return;e.preventDefault();navigateWorkspace(a.getAttribute("href").slice(1));});
@@ -239,6 +240,7 @@ function clearSession(){
   document.body.classList.remove("signed-in");el("login-fields").hidden=false;el("logout").hidden=true;el("session-title").textContent="Connexion";el("password").value="";el("register-password").value="";el("register-username").value="";
   el("biomedical-library").replaceChildren();clearVideo();clearAudio();el("real-audio").disabled=true;
   generation++;el("workspace").hidden=true;el("role-description").textContent="";el("registered-list").replaceChildren();el("account-requests").replaceChildren();el("invite-code").value="";el("invite-output").hidden=true;el("invite-status").textContent="";el("invitation").value="";el("new-credential").value="";el("credential-panel").hidden=true;el("registration-status").textContent="";el("account-panel").hidden=true;el("account-list").replaceChildren();el("account-status").textContent="";el("session-metrics").textContent="";el("session-log").textContent="";token="";el("token").value="";el("identity").textContent="Non connecté";
+  inventoryRequest++;inventoryCart.clear();el("inventory-panel").hidden=true;for(const id of ["inventory-kpis","inventory-catalog","inventory-cart","inventory-orders","inventory-log","inventory-status"])el(id).replaceChildren();
   el("tasks").replaceChildren();el("status").textContent="";el("result").textContent="";el("quality").disabled=true;sourceQualityRequest++;el("source-quality-status").replaceChildren();el("source-quality-chart").replaceChildren();el("source-quality-time").textContent="Contrôle à lancer.";el("monitor").disabled=true;el("probe").disabled=true;el("metrics").replaceChildren();el("traces").textContent="";el("multimodal").disabled=true;el("lake-status").textContent="Gris — données non consultées";el("lake-metrics").replaceChildren();el("lake-proof").textContent="";el("sources").disabled=true;el("sources-table").replaceChildren();el("ai4i").disabled=true;el("ai4i-metrics").textContent="";el("ai4i-table").replaceChildren();el("ai4i-proof").textContent="";
 }
 let ticketPhotoUrl;
@@ -383,6 +385,52 @@ el("discussion-form").addEventListener("submit",event=>{
   const text=el("discussion-text").value.trim();
   if(text)loadDiscussion(text);
 });
+
+let inventoryRequest=0;
+const inventoryCart=new Map();
+const stockMoney=cents=>new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR"}).format(cents/100);
+async function showInventory(g){
+ if(g!==generation||!token||el("inventory-panel").hidden)return;
+ const stamp=++inventoryRequest;
+ const live=()=>g===generation&&stamp===inventoryRequest&&!!token;
+ const status=el("inventory-status");
+ const make=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n;};
+ const btn=(txt,fn)=>{const b=make("button",txt);b.type="button";b.addEventListener("click",fn);return b;};
+ try{
+  const data=await request("/api/inventory");if(!live())return;
+  const stock=data.items.filter(x=>x.quantity!==null),low=stock.filter(x=>x.quantity<=x.minimum);
+  el("inventory-kpis").replaceChildren(dashboardCard("Références",data.items.length,"Catalogue fictif"),dashboardCard("Stock bas",low.length,"Quantités sous le seuil"),dashboardCard("Demandes en cours",data.requests.filter(x=>!["received","rejected"].includes(x.state)).length,"Commandes simulées"),dashboardCard("Unités disponibles",stock.reduce((n,x)=>n+x.quantity,0),"Stock fictif"));
+  const catalog=el("inventory-catalog");catalog.replaceChildren();const cart=el("inventory-cart");
+  function renderCart(){
+   cart.replaceChildren();if(currentRole!=="procurement")return;
+   const heading=make("h4","Panier de demande");cart.append(heading);
+   let total=0;const lines=[];
+   for(const [sku,qty] of inventoryCart){const item=data.items.find(x=>x.sku===sku);if(!item)continue;total+=item.unit_cents*qty;lines.push({sku,quantity:qty});const row=make("div",undefined,"inventory-cart-row");row.append(make("span",item.label+" × "+qty),make("strong",stockMoney(item.unit_cents*qty)),btn("Retirer",()=>{inventoryCart.delete(sku);renderCart();}));cart.append(row);}
+   cart.append(make("p",lines.length?"Total estimé · "+stockMoney(total):"Panier vide"));
+   const submit=btn("Soumettre pour validation",async()=>{if(!live())return;submit.disabled=true;try{const result=await request("/api/inventory/requisitions",{lines});if(!live())return;inventoryCart.clear();status.textContent="Demande "+result.id+" transmise pour validation.";await showInventory(g);}catch(e){if(live()){status.textContent=e.message;submit.disabled=false;}}});submit.disabled=!lines.length;cart.append(submit);
+  }
+  for(const item of data.items){
+   const card=make("article",undefined,"inventory-item");
+   card.append(make("span",item.sku+" · "+item.family,"muted"),make("h4",item.label),make("strong",stockMoney(item.unit_cents)));
+   if(item.quantity!==null){card.dataset.stock=item.quantity<=item.minimum?"low":"ok";card.append(make("span","Disponible : "+item.quantity+" · seuil "+item.minimum,"stock-state"));if(item.reorder_quantity>0)card.append(make("span","Besoin estimé : "+item.reorder_quantity+" unité(s)"));if(item.estimated_days!==null)card.append(make("span","Autonomie estimée : "+item.estimated_days+" j","muted"));}
+   else card.append(make("span","Prestation sur demande","muted"));
+   if(currentRole==="procurement"){const qty=make("input");qty.type="number";qty.min="1";qty.max="100";qty.step="1";qty.value=String(item.reorder_quantity||1);qty.setAttribute("aria-label","Quantité "+item.sku);const add=btn("Ajouter au panier",()=>{if(!live()||!qty.reportValidity()||!Number.isInteger(qty.valueAsNumber))return;inventoryCart.set(item.sku,qty.valueAsNumber);renderCart();});const controls=make("div",undefined,"inventory-item-controls");controls.append(qty,add);card.append(controls);}
+   catalog.append(card);
+  }
+  renderCart();
+  const states={submitted:"À valider",approved:"Budget approuvé",rejected:"Refusée",ordered:"Commandée",received:"Réceptionnée"};
+  const orders=el("inventory-orders");orders.replaceChildren();if(!data.requests.length)orders.append(make("p","Aucune demande de démonstration.","muted"));
+  for(const item of data.requests){const card=make("article",undefined,"inventory-order");const head=make("div",undefined,"module-heading");head.append(make("strong",item.id),make("span",states[item.state]||item.state,"stock-state"),make("strong",stockMoney(item.total_cents)));card.append(head);
+   const detail=make("details");detail.append(make("summary","ⓘ Articles commandés"));for(const line of item.lines){const info=data.items.find(x=>x.sku===line.sku);detail.append(make("p",(info?.label||line.sku)+" × "+line.quantity));}card.append(detail);
+   const permitted=currentRole==="finance"&&item.state==="submitted"?[["approve","Valider le budget"],["reject","Refuser"]]:currentRole==="procurement"&&item.state==="approved"?[["order","Commander (simulation)"]]:currentRole==="procurement"&&item.state==="ordered"?[["receive","Confirmer la réception"]]:[];
+   for(const [action,label] of permitted){const b=btn(label,async()=>{if(!live()||!window.confirm(label+" pour "+item.id+" ? Aucun paiement réel."))return;b.disabled=true;try{await request("/api/inventory/advance",{id:item.id,action});if(live()){status.textContent="Action enregistrée.";await showInventory(g);}}catch(e){if(live()){status.textContent=e.message;b.disabled=false;}}});card.append(b);}
+   orders.append(card);
+  }
+  const log=el("inventory-log"),table=make("table"),head=table.createTHead().insertRow();for(const t of ["Heure","Demande","Action","Métier"])head.append(make("th",t));const body=table.createTBody();for(const row of data.events){const tr=body.insertRow();for(const val of [new Date(row.utc).toLocaleString("fr-FR"),row.request_id,row.action,roleNames[row.role]||row.role])tr.insertCell().textContent=val;}log.replaceChildren(table);
+ }catch(e){if(live())status.textContent="Stock indisponible : "+e.message;}
+}
+el("inventory-refresh").addEventListener("click",()=>showInventory(generation));
+
 async function refresh(g){
   const [payload,dash]=await Promise.all([request("/api/tasks"),request("/api/dashboard")]);
   if(g!==generation)return;
@@ -527,6 +575,7 @@ async function openSession(candidate,username,password){
     el("nav-monitor").hidden=el("monitor-panel").hidden;
     const dash=await request("/api/dashboard");if(g!==generation)return;
     currentRole=me.role;
+    el("inventory-panel").hidden=!["it_admin","biomedical_manager","biomedical_technician","finance","procurement"].includes(me.role);
     const destinations={open_cases:"business-panel",open_fleet:"equipment-monitor",open_dashboard:"role-dashboard",open_messages:"messages-panel",open_data:"data-panel",open_monitor:"monitor-panel",open_accounts:"account-panel",draft_incident:"business-panel"};
     const tourSteps=[
       ["open_dashboard","Tableau de bord : retrouvez vos indicateurs et analyses."],
