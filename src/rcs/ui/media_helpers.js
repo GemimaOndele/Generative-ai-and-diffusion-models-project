@@ -36,8 +36,9 @@ function buildVideoLibrary(root){
    else{const player=document.createElement("video");player.controls=true;player.preload="metadata";player.playsInline=true;player.src=entry.embed;stage.append(player);}
    button.textContent="Fermer le lecteur";
   });
-  card.append(h,meta,description,button,stage,ref);
-  if(entry.kind==="native"){const license=document.createElement("a");license.href="https://creativecommons.org/licenses/by-sa/3.0/";license.target="_blank";license.rel="noopener noreferrer";license.textContent="Licence CC BY-SA 3.0";card.append(document.createTextNode(" · "),license);}
+  const info=document.createElement("details"),summary=document.createElement("summary");info.className="media-credits";summary.textContent="ⓘ Informations et droits";info.append(summary,meta,description,ref);
+  if(entry.kind==="native"){const license=document.createElement("a");const by4=entry.id==="US-PHANTOM-01";license.href=by4?"https://creativecommons.org/licenses/by/4.0/":"https://creativecommons.org/licenses/by-sa/3.0/";license.target="_blank";license.rel="noopener noreferrer";license.textContent=by4?"Licence CC BY 4.0":"Licence CC BY-SA 3.0";info.append(document.createTextNode(" · "),license);}
+  card.append(h,button,stage,info);
   root.append(card);
  }
 }
