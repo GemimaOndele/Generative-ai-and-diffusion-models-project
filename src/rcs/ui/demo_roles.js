@@ -203,6 +203,14 @@ function showDashboard(dash,role){el("role-dashboard-title").textContent=roleDas
  if(receipts?.p95_ms!=null)el("role-kpis").prepend(dashboardCard("Réception des alertes · P95",receipts.p95_ms.toLocaleString("fr-FR")+" ms",receipts.received+" / "+receipts.events+" réceptions"));
  else pending.unshift("Latence machine → équipe");
  const coverage=document.createElement("details");coverage.className="dashboard-coverage";const summary=document.createElement("summary");summary.textContent="Couverture des données · "+pending.length+" indicateurs à instrumenter";const explanation=document.createElement("p");explanation.textContent="Ces mesures nécessitent des sources métier validées. Elles ne sont pas assimilées à zéro ni à des résultats hospitaliers.";const missing=document.createElement("div");missing.className="role-kpis coverage-grid";for(const name of pending)missing.append(dashboardCard(name,null,"Source métier non raccordée"));coverage.append(summary,explanation,missing);el("role-kpis").append(coverage);
+ if(role==="it_admin"&&dash.assistant_feedback_summary){
+  const models=Object.values(dash.assistant_feedback_summary);
+  const helpful=models.reduce((sum,m)=>sum+(Number.isSafeInteger(m.helpful)?m.helpful:0),0);
+  const unhelpful=models.reduce((sum,m)=>sum+(Number.isSafeInteger(m.unhelpful)?m.unhelpful:0),0);
+  el("role-kpis").insertBefore(dashboardCard("Avis sur l’IA",helpful+unhelpful,"Feedbacks enregistrés sur cette instance"),coverage);
+  el("role-kpis").insertBefore(dashboardCard("Avis utiles",helpful,"Évaluation humaine, pas un score clinique"),coverage);
+  el("role-kpis").insertBefore(dashboardCard("Avis à améliorer",unhelpful,"Candidats à la revue"),coverage);
+ }
  renderDistribution(dash,role);
 }
 function initDashboard(dash,role){showDashboard(dash,role);
