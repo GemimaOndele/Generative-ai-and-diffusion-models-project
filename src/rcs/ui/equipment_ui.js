@@ -34,93 +34,32 @@ function fleetDistribution(devices){
  figure.append(svg,legend);return figure;
 }
 function syntheticSound(index){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const ctx=new C();ctx.resume().then(()=>{const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type="sine";osc.frequency.value=180+index*25;gain.gain.setValueAtTime(.055,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.65);osc.connect(gain).connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+.7);osc.onended=()=>ctx.close()}).catch(()=>ctx.close())}
-function replayAlerts() {
- const patterns = {orange: [520, 620], red: [720, 880, 720, 880], gray: [260, 195], green: [350, 470]};
- const volume = E("input");
- volume.id = "replay-alert-volume";
- volume.type = "range";
- volume.min = "0";
- volume.max = "100";
- volume.value = "60";
- const volumeLabel = E("label", "Volume des sons de simulation");
- volumeLabel.htmlFor = volume.id;
- let audio = null;
- const message = E("p", "Les sons du rejeu sont désactivés.", "muted");
- message.setAttribute("role", "status");
- const button = B("Activer les sons de simulation", async () => {
-  if (audio) {
-   close();
-   message.textContent = "Les sons du rejeu sont désactivés.";
-   return;
-  }
-  const Audio = window.AudioContext || window.webkitAudioContext;
-  if (!Audio) {
-   message.textContent = "Ce navigateur ne permet pas la lecture des sons de simulation.";
-   return;
-  }
-  button.disabled = true;
-  try {
-   audio = new Audio();
-   await audio.resume();
-   if (!audio) return;
-   button.textContent = "Désactiver les sons de simulation";
-   button.setAttribute("aria-pressed", "true");
-   message.textContent = "Sons activés pour les changements d’état du rejeu.";
-  } catch {
-   close();
-   message.textContent = "La lecture audio est indisponible.";
-  } finally { button.disabled = false; }
- });
- button.setAttribute("aria-pressed", "false");
- const notice = E("p", "Aucun changement d’état sur ce rejeu.", "replay-alert-latest");
- notice.setAttribute("role", "status");
-
- function close() {
-  const active = audio;
-  audio = null;
-  if (active) active.close().catch(() => {});
-  button.textContent = "Activer les sons de simulation";
-  button.setAttribute("aria-pressed", "false");
+// Browsers require a user gesture before audio playback. Unlock on the normal
+// sign-in interaction; no separate activation click is needed.
+let alertAudio=null;
+function unlockAlertAudio(){const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;try{if(!alertAudio||alertAudio.state==="closed")alertAudio=new Audio();if(alertAudio.state==="suspended")alertAudio.resume().catch(()=>{});}catch{}}
+document.addEventListener("pointerdown",unlockAlertAudio,{passive:true});
+document.addEventListener("keydown",unlockAlertAudio);
+function replayAlerts(){
+ const patterns={orange:[520,660],red:[720,880,720,880],gray:[280,220],green:[350,470]};
+ const volume=E("input");volume.id="replay-alert-volume";volume.type="range";volume.min="0";volume.max="100";volume.value="80";
+ const label=E("label","Volume des alertes");label.htmlFor=volume.id;
+ let muted=false,lastTone=0;
+ const notice=E("p","Aucun changement d’état sur ce rejeu.","replay-alert-latest");notice.setAttribute("role","status");
+ const message=E("p","Audio automatique après autorisation du navigateur.","muted");
+ const button=B("Couper le son",()=>{muted=!muted;button.textContent=muted?"Rétablir le son":"Couper le son";button.setAttribute("aria-pressed",String(muted));});
+ button.setAttribute("aria-pressed","false");
+ const test=B("Tester le volume",()=>{unlockAlertAudio();setTimeout(()=>signal("orange",true),100);});
+ function signal(state,force=false){if(muted&&!force)return;if(document.visibilityState==="hidden"||!alertAudio||alertAudio.state!=="running"){message.textContent="Audio bloqué par le navigateur ; l’alerte visuelle reste disponible.";return;}
+ const level=Number(volume.value)/100;if(!level)return;if(!force&&Date.now()-lastTone<2500)return;lastTone=Date.now();
+ const start=alertAudio.currentTime+.03;
+ (patterns[state]||[]).forEach((frequency,index)=>{const at=start+index*.24,osc=alertAudio.createOscillator(),gain=alertAudio.createGain();osc.type="sine";osc.frequency.value=frequency;gain.gain.setValueAtTime(.001,at);gain.gain.exponentialRampToValueAtTime(Math.max(.002,level*(state==="red"?.42:.32)),at+.035);gain.gain.exponentialRampToValueAtTime(.001,at+.19);osc.connect(gain).connect(alertAudio.destination);osc.start(at);osc.stop(at+.20);osc.onended=()=>{osc.disconnect();gain.disconnect();};});
+ message.textContent="Son émis · alerte de simulation.";
  }
-
- function signal(state) {
-  if (audio?.state !== "running" || document.visibilityState === "hidden") return;
-  const frequencies = patterns[state];
-  if (!frequencies) return;
-  const level = Number(volume.value) / 100;
-  if (!level) return;
-  const start = audio.currentTime + 0.02;
-  frequencies.forEach((frequency, index) => {
-   const at = start + index * 0.19;
-   const osc = audio.createOscillator(), gain = audio.createGain();
-   osc.frequency.value = frequency;
-   gain.gain.setValueAtTime(0.001, at);
-   const peak = Math.max(0.002, level * (state === "red" ? 0.24 : state === "orange" ? 0.16 : 0.10));
-   gain.gain.exponentialRampToValueAtTime(peak, at + 0.02);
-   gain.gain.exponentialRampToValueAtTime(0.001, at + 0.13);
-   osc.connect(gain).connect(audio.destination);
-   osc.start(at);
-   osc.stop(at + 0.14);
-   osc.onended = () => { osc.disconnect(); gain.disconnect(); };
-  });
- }
-
- return {
-  view: A(E("details", null, "replay-alerts"), E("summary", "Alertes locales du rejeu"),
-   notice, button, message, A(E("div", null, "replay-volume"), volumeLabel, volume)),
-  notify(device, row, visible) {
-   notice.textContent = device.family + " · point " + (row.sequence + 1) + " · " + labels[device.status];
-   notice.dataset.health = device.status;
-   notice.classList.remove("replay-alert-pulse");
-   requestAnimationFrame(() => { if (notice.isConnected) notice.classList.add("replay-alert-pulse"); });
-   if (visible) signal(device.status);
-  },
-  reset() {
-   notice.textContent = "Aucun changement d’état sur ce rejeu.";
-   delete notice.dataset.health;
-  },
-  close
- };
+ const settings=A(E("details",null,"replay-sound-settings"),E("summary","ⓘ Son et volume"),button,test,message,A(E("div",null,"replay-volume"),label,volume));
+ return {view:A(E("div",null,"replay-alerts"),E("h3","Alertes automatiques"),notice,settings),
+ notify(device,row,visible){notice.textContent=device.family+" · "+labels[device.status]+" · point "+(row.sequence+1);notice.dataset.health=device.status;notice.classList.remove("replay-alert-pulse");requestAnimationFrame(()=>{if(notice.isConnected)notice.classList.add("replay-alert-pulse");});if(visible&&device.status!=="green")signal(device.status);},
+ reset(){notice.textContent="Aucun changement d’état sur ce rejeu.";delete notice.dataset.health;},close(){muted=true;}};
 }
 
 function externalLink(label, href) {
@@ -431,6 +370,22 @@ window.mountRoboCareChat=function(opts={}){
   history.scrollTop = history.scrollHeight;
   try {
    let result;
+   const normalized=question.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+   if(/^(?:bonjour|salut|bonsoir|hello|hi)[ !?.]*$/.test(normalized)){
+    const reply=responseLanguage.startsWith("en")?"Hello! I am RoboCare AI. How can I help?":"Bonjour ! Je suis RoboCare AI. Comment puis-je vous aider ?";
+    history.append(E("p",reply));lastReply={text:reply,language:responseLanguage};if(live){const cycle=voiceEpoch;if(!speakReply(lastReply,()=>setTimeout(()=>{if(live&&cycle===voiceEpoch)startRecording(true);},150)))stopLive();}return;
+   }
+   if(/(?:presente|presentation|visite|demo|demonstration|show me around|tour).*(?:application|plateforme|robocare)|^(?:visite guidee|demo|demonstration)$/.test(normalized)&&opts.tour){
+    const steps=opts.tour();
+    const card=E("div",null,"assistant-results");card.append(E("strong","Visite guidée de votre espace"));
+    let index=0;
+    const desc=E("p"),next=B("Commencer",()=>{if(index>=steps.length)index=0;const step=steps[index++];opts.act(step.action);desc.textContent=step.text;next.textContent=index<steps.length?"Étape suivante":"Recommencer";if(live)speakReply({text:step.text,language:responseLanguage});});
+    card.append(desc,next);history.append(card);desc.textContent="Explorez "+steps.length+" modules autorisés, étape par étape.";
+    lastReply={text:desc.textContent,language:responseLanguage};if(live){const cycle=voiceEpoch;if(!speakReply(lastReply,()=>setTimeout(()=>{if(live&&cycle===voiceEpoch)startRecording(true);},150)))stopLive();}return;
+   }
+   const direct=normalized.match(/^(?:(?:peux-tu|pouvez-vous) )?(?:ouvre|ouvrir|affiche|montre) (?:le |la |les |mon |mes |l')?(.*?)[ ?!.]*$/);
+   const target=direct&&opts.resolveAction?.(direct[1]);
+   if(target){const done=opts.act(target);const reply=done?"Écran ouvert.":"Cet écran n’est pas accessible à votre compte.";history.append(E("p",reply));lastReply={text:reply,language:responseLanguage};if(live){const cycle=voiceEpoch;if(!speakReply(lastReply,()=>setTimeout(()=>{if(live&&cycle===voiceEpoch)startRecording(true);},150)))stopLive();}return;}
    const searchCommand=question.match(/^(?:(?:peux-tu|pouvez-vous)\s+)?(?:rechercher?|cherche|trouve[r]?|search|find)(?:\s*[:：])?\s+(.+?)\s*[?]?$/i);
    if(searchCommand&&opts.search){
     const data=await opts.search(searchCommand[1].slice(0,120));
@@ -443,7 +398,7 @@ window.mountRoboCareChat=function(opts={}){
      items.append(entry);
     }
     if(!data.results?.length)items.append(E("p","Aucun résultat dans votre espace."));
-    history.append(items);stopLive();return;
+    history.append(items);lastReply={text:data.results?.length?`${data.results.length} résultat(s) dans votre espace.`:"Aucun résultat dans votre espace.",language:responseLanguage};if(live){const cycle=voiceEpoch;if(!speakReply(lastReply,()=>setTimeout(()=>{if(live&&cycle===voiceEpoch)startRecording(true);},150)))stopLive();}return;
    }
    const draftCommand=question.match(/^(?:créer|creer|préparer|preparer) (?:un )?signalement\s*[:：]\s*(.+)$/i);
    if(draftCommand){
@@ -481,7 +436,7 @@ window.mountRoboCareChat=function(opts={}){
     modelMode.textContent = result.llm_model;
     exchanges.push({question, reply: result.text.slice(0, 720)});
     if (exchanges.length > 2) exchanges.shift();
-    if(live){const cycle=voiceEpoch;if(!speakReply(lastReply,()=>{if(live&&cycle===voiceEpoch)startRecording(true);}))stopLive();}
+    if(live){const cycle=voiceEpoch;if(!speakReply(lastReply,()=>{if(live&&cycle===voiceEpoch)setTimeout(()=>{if(live&&cycle===voiceEpoch)startRecording(true);},150);}))stopLive();}
    } else {
     const text = result.llm_status === "busy" ? "Une génération est déjà en cours. Tu peux renvoyer ton message dans quelques instants." :
      result.llm_status === "starting" || result.llm_status === "pending" ? "Le délai de réponse a été dépassé." :
@@ -513,7 +468,7 @@ window.mountRoboCareChat=function(opts={}){
  const header = A(E("div", null, "assistant-header"), heading, modelMode);
  const reset = B("Effacer la conversation", resetConversation);
  const search=B("Rechercher",()=>{stopLive();input.value="rechercher : ";input.focus();});
- const tools=A(E("div",null,"assistant-prompts"),search,B("Mes dossiers",()=>ask("Ouvre mes dossiers")),B("Mes indicateurs",()=>ask("Mes indicateurs")));
+ const tools=A(E("div",null,"assistant-prompts"),search,B("Mes dossiers",()=>ask("Ouvre mes dossiers")),B("Mes indicateurs",()=>ask("Mes indicateurs")),B("Visite guidée",()=>ask("Présente-moi l’application")));
  reset.className = "assistant-reset";
  history.append(welcome());
  chat.append(header, B("Fermer", () => toggle(false)), scope, history, tools, composer, voiceControls, voiceSettings, voiceNotice, busyNote, reset);
