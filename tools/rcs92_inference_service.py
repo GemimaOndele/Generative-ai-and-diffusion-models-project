@@ -139,9 +139,12 @@ class OllamaLocalClient:
         self.base_url = local_base_url(base_url)
 
     def generate(self, prompt: str, *, timeout_s: float, max_output_tokens: int | None = None) -> LLMResponse:
-        cap = MAX_OUTPUT_TOKENS if max_output_tokens is None else min(MAX_OUTPUT_TOKENS, max_output_tokens)
-        if isinstance(cap, bool) or not isinstance(cap, int) or cap < 1:
+        if max_output_tokens is None:
+            cap = MAX_OUTPUT_TOKENS
+        elif type(max_output_tokens) is not int or max_output_tokens < 1:
             return LLMResponse(text="", status="error", error_type="InvalidOutputTokenCap")
+        else:
+            cap = min(MAX_OUTPUT_TOKENS, max_output_tokens)
         options = {"temperature": 0, "num_predict": cap}
         try:
             data = _http_json(
