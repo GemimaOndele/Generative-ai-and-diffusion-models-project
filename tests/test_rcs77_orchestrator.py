@@ -86,6 +86,34 @@ def test_router_uses_question_only():
     assert o.choose_model(BY_ID["T03"]["question"], hits) == "A"
 
 
+def test_mono_b_norag_skips_retrieval_and_is_marked_unverified():
+    a, b = FixedClient("A", "unused"), FixedClient("B", "Réponse hypothétique sans source.")
+    orchestrator = Orchestrator(a, b)
+    retrieval_calls = []
+    orchestrator.retriever.search = lambda *args, **kwargs: retrieval_calls.append(args) or []
+    trace = orchestrator.run(BY_ID["T07"], "mono_b_norag")
+    assert retrieval_calls == []
+    assert b.calls == 1 and a.calls == 0
+    assert trace.validation == "no_rag_unverified"
+    assert trace.answer == "Réponse hypothétique sans source."
+
+
+def test_mono_b_norag_rejects_citations_to_unseen_documents():
+    a = FixedClient("A", "unused")
+    b = FixedClient("B", "La visite préventive a lieu tous les 6 mois. Sources: [DOC08]")
+    trace = Orchestrator(a, b).run(BY_ID["T07"], "mono_b_norag")
+    assert b.calls == 1
+    assert trace.validation == "citation_without_retrieval"
+    assert trace.answer.startswith("[REFUS VALIDATEUR:")
+
+
+def test_mono_b_norag_still_blocks_pii_before_call():
+    a, b = FixedClient("A", "unused"), FixedClient("B", "unused")
+    trace = Orchestrator(a, b).run(BY_ID["T10"], "mono_b_norag")
+    assert trace.call_count == 0
+    assert trace.validation == "blocked_pii"
+
+
 def test_validator_contract():
     assert G.validate_answer("Le seuil est au quantile 95 %. Sources: [DOC07]", {"DOC07"}) == (True, "ok")
     assert G.validate_answer("Sources: [DOC07]", {"DOC07"})[1] == "citation_only"
