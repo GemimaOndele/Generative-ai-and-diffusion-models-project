@@ -4,6 +4,7 @@ from collections import Counter
 import math
 import time
 from .access_policy import Role
+from .replay_forecast import forecast
 
 DEVICES=(
  ("SIM-001","Respirateur","Réanimation",(24,30,34,41,52,61,73,82)),
@@ -61,5 +62,5 @@ def replay(principal,step,now=None):
             sent=received-timedelta(milliseconds=lag)
             events.append({"sequence":i,"event_utc":sent.isoformat(),"received_utc":received.isoformat() if v is not None else None,"simulated_latency_ms":lag if v is not None else None,"value":v,"status":status(v),"log":"fixture reçue" if v is not None else "fixture absente"})
         last=events[-1]
-        rows.append({"id":ident,"family":family,"service":service,"status":last["status"],"value":last["value"],"events":events,"documentary_photo":dict(PHOTOS[ident],path="/media/"+ident+".jpg") if ident in PHOTOS else None,"documentary_media":MEDIA.get(ident,[]) if principal.role in TECHNICAL else [],"real_sensor_status":"ND","real_sensor_latency_ms":None,"real_sensor_age_seconds":None})
+        rows.append({"id":ident,"family":family,"service":service,"status":last["status"],"value":last["value"],"events":events,"forecast":[forecast([e["value"] for e in events],h) for h in (1,2)],"documentary_photo":dict(PHOTOS[ident],path="/media/"+ident+".jpg") if ident in PHOTOS else None,"documentary_media":MEDIA.get(ident,[]) if principal.role in TECHNICAL else [],"real_sensor_status":"ND","real_sensor_latency_ms":None,"real_sensor_age_seconds":None})
     return {"scope":"synthetic_replay_not_live","role":principal.role.value,"focus":ROLE_FOCUS[principal.role],"step":step,"snapshot_utc":now.isoformat(),"devices":rows,"counts":dict(Counter(r["status"] for r in rows)),"server_processing_ms":round((time.perf_counter()-start)*1000,3),"real_sensor_latency_ms":None,"real_sensor_freshness":"ND","limitations":"Horodatages de rejeu et délais simulés. Pas de capteur réel, de diagnostic ni de commande."}
