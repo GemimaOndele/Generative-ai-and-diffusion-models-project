@@ -104,6 +104,21 @@ class TestRCS92Service(unittest.TestCase):
         self.assertIn("Pompe à perfusion", self.orchestrator.last_case.input)
         self.assertEqual(body["model_digest"], "sha256:" + "a" * 64)
 
+    def test_runtime_is_cached_and_can_force_a_fresh_readiness_check(self):
+        calls = []
+        runtime = Runtime(
+            self.orchestrator,
+            self.runtime.model_a,
+            self.runtime.model_b,
+            readiness_check=lambda: calls.append("check") or True,
+            ready_cache_seconds=30,
+        )
+        self.assertTrue(runtime.is_ready())
+        self.assertTrue(runtime.is_ready())
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(runtime.is_ready(force=True))
+        self.assertEqual(len(calls), 2)
+
     def test_local_opener_ignores_environment_proxy_configuration(self):
         handlers = [handler for handler in _local_opener().handlers
                     if isinstance(handler, urllib.request.ProxyHandler)]
@@ -269,6 +284,7 @@ class TestRCS92Service(unittest.TestCase):
                 load_runtime()
 
     def test_backend_url_must_be_strict_loopback(self):
+        self.assertEqual(local_base_url("http://localhost:11434"), "http://127.0.0.1:11434")
         for url in (
             "https://127.0.0.1:11434",
             "http://127.0.0.1.attacker.example:11434",
