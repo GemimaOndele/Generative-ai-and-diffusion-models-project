@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = ROOT / "sql/postgresql/v2/001_schema_v2.pg.sql"
 SMOKE = ROOT / "sql/postgresql/v2/001_smoke_test_v2.pg.sql"
-DOC = ROOT / "docs/50_rcs42_schema_postgresql_v2.md"
+DOC = ROOT / "docs/62_rcs42_schema_postgresql_v2.md"
 
 
 def _tables(sql: str) -> list[str]:
