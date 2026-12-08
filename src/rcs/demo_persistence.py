@@ -87,6 +87,11 @@ class SQLiteDemoWorkflow:
                 resource_id TEXT NOT NULL REFERENCES demo_resource(resource_id),
                 channel TEXT NOT NULL, role TEXT NOT NULL, text TEXT NOT NULL, timestamp_utc TEXT NOT NULL
             )""")
+            db.execute("""CREATE TABLE IF NOT EXISTS demo_assistant_feedback (
+                receipt TEXT PRIMARY KEY NOT NULL, role TEXT NOT NULL, model TEXT NOT NULL,
+                rating TEXT NOT NULL CHECK(rating IN ('helpful','unhelpful')),
+                timestamp_utc TEXT NOT NULL
+            )""")
             db.commit()
         self.path.chmod(0o600)
 
@@ -215,6 +220,15 @@ class SQLiteDemoWorkflow:
                                **({"quote_cents": quotes[resource.resource_id]} if resource.resource_id in quotes and
                                   may_view_quote(principal, resource) else {})})
         return result
+
+    def record_assistant_feedback(self, receipt, role, model, rating, timestamp):
+        with self._connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("SELECT COUNT(*) FROM demo_assistant_feedback").fetchone()[0] >= 5000:
+                raise OverflowError("feedback limit")
+            db.execute("INSERT INTO demo_assistant_feedback VALUES (?,?,?,?,?)",
+                       (receipt, role, model, rating, timestamp))
+            db.commit()
 
     def event_count(self):
         with self._connection() as db:

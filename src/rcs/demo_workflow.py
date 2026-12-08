@@ -102,6 +102,7 @@ class DemoWorkflow:
         self._observations = {}
         self._quotes = {}
         self._messages = {}
+        self._assistant_feedback = {}
 
     def create_ticket(self, principal, photo=None, observation=None):
         with self._lock:
@@ -186,6 +187,12 @@ class DemoWorkflow:
                                  **({"quote_cents": self._quotes[resource.resource_id]} if resource.resource_id in self._quotes and
                                     may_view_quote(principal, resource) else {})})
             return rows
+
+    def record_assistant_feedback(self, receipt, role, model, rating, timestamp):
+        with self._lock:
+            if len(self._assistant_feedback) >= 5000 or receipt in self._assistant_feedback:
+                raise OverflowError('feedback limit or duplicate')
+            self._assistant_feedback[receipt] = (role, model, rating, timestamp)
 
     def event_count(self):
         """Aggregate for local test/diagnostic only; not a public endpoint."""
