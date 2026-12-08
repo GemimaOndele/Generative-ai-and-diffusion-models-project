@@ -51,24 +51,30 @@ class DemoTelemetry:
 
     def record_assistant(self, result):
         status = result.get("llm_status")
-        if status not in {"generated", "tool_result", "unavailable"}:
+        if status not in {"generated", "tool_result", "unavailable", "busy", "starting"}:
             return
         model = str(result.get("llm_model", "unavailable"))[:120]
         latency = result.get("llm_latency_ms")
         if type(latency) not in (int,float) or not isfinite(latency) or latency < 0:
             latency = None
+        cpu = result.get("llm_cpu_ms")
+        if type(cpu) not in (int,float) or not isfinite(cpu) or cpu < 0:
+            cpu = None
         with self._lock:
-            self._inference.append({"status":status,"model":model,"latency_ms":latency})
+            self._inference.append({"status":status,"model":model,"latency_ms":latency,"cpu_ms":cpu})
 
     def assistant_snapshot(self):
         with self._lock:
             rows = list(self._inference)
         measured = sorted(r["latency_ms"] for r in rows if r["status"]=="generated" and r["latency_ms"] is not None)
+        cpu = sorted(r["cpu_ms"] for r in rows if r["status"]=="generated" and r["cpu_ms"] is not None)
         return {"n":len(rows),"statuses":dict(Counter(r["status"] for r in rows)),
                 "models":dict(Counter(r["model"] for r in rows if r["status"]=="generated")),
                 "measured_generations":len(measured),
                 "p95_ms":measured[ceil(.95*len(measured))-1] if measured else None,
-                "scope":"observed_preview_responses_in_memory"}
+                "cpu_measured_generations":len(cpu),"cpu_total_ms":round(sum(cpu),1) if cpu else None,
+                "cpu_p95_ms":cpu[ceil(.95*len(cpu))-1] if cpu else None,
+                "energy_kwh":None,"scope":"observed_preview_responses_in_memory"}
 
     def snapshot(self):
         with self._lock:
