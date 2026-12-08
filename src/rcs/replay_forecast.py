@@ -9,7 +9,7 @@ from collections import Counter
 def forecast(values, horizon=2):
     if type(horizon) is not int or horizon not in (1, 2):
         raise ValueError("supported horizons: 1 or 2 replay points")
-    recent = list(values)[-4:]
+    recent = list(values)[-3:]
     result = {"scope":"synthetic_replay_only","method":"linear_prefix_baseline",
               "horizon_points":horizon,"index":None,"state":"gray","slope_per_point":None,
               "clinical_failure_probability":None}
