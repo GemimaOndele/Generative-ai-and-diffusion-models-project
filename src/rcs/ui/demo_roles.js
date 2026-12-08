@@ -623,9 +623,9 @@ async function showMetrics(g){
   try{
     const r=await request("/api/monitoring");
     if(g!==generation||ticket!==metricsRequest)return;
-    const root=el("metrics");root.replaceChildren();const boundary=document.createElement("p");boundary.textContent="Mesures serveur · fenêtre de "+r.n+" requêtes, maximum "+r.window_max_requests+" · remise à zéro au redémarrage. Disponibilité sur une période : ND.";root.append(boundary);
+    const root=el("metrics");root.replaceChildren();const boundary=document.createElement("details"),boundaryTitle=document.createElement("summary"),boundaryNote=document.createElement("p");boundaryTitle.textContent="ⓘ Fenêtre de mesure";boundaryNote.textContent="Maximum "+r.window_max_requests+" requêtes ; remise à zéro au redémarrage. Disponibilité historique non mesurée.";boundary.append(boundaryTitle,boundaryNote);
     for(const [label,value] of [["Requêtes observées",r.n],["P50 API (ms)",r.p50_ms],["P95 API (ms)",r.p95_ms],["P99 API (ms)",r.p99_ms],["Erreurs serveur",r.server_errors],["Alerte readiness",r.readiness_alert_active?"ACTIVE":"Aucune"]]){
-      const p=document.createElement("p");p.textContent=label+" : "+(value===null?"ND":value);root.append(p);
+      root.append(dashboardCard(label,value,"Fenêtre HTTP mesurée sur cette instance"));
     }
     const charts=document.createElement("div");charts.className="dash-distribution telemetry-charts";
     const ms=value=>new Intl.NumberFormat("fr-FR",{maximumFractionDigits:3}).format(value)+" ms";
@@ -639,8 +639,12 @@ async function showMetrics(g){
     const buckets=[["< 10 ms",0],["10–49,999 ms",0],["50–99,999 ms",0],["≥ 100 ms",0]];
     valid.forEach(row=>buckets[row.duration_ms<10?0:row.duration_ms<50?1:row.duration_ms<100?2:3][1]++);
     charts.append(dashboardChart("Distribution des latences",valid.length?buckets:[],"bars","Histogramme des dernières requêtes observées"));
-    root.append(charts);
-    el("traces").textContent=JSON.stringify({alerts:r.alerts,recent_requests:r.recent_requests},null,2);
+    root.append(charts,boundary);
+    const table=document.createElement("table"),head=table.createTHead().insertRow();
+    for(const label of ["Heure","Route","HTTP","Durée"]){const th=document.createElement("th");th.textContent=label;head.append(th);}
+    const tbody=table.createTBody();for(const row of [...recent].reverse()){const tr=tbody.insertRow();for(const val of [new Date(row.utc).toLocaleTimeString("fr-FR"),row.path,row.status,ms(row.duration_ms)])tr.insertCell().textContent=String(val);}
+    const log=el("traces");log.replaceChildren(table);
+    const alerts=document.createElement("div");for(const item of r.alerts||[]){const p=document.createElement("p");p.textContent=new Date(item.utc).toLocaleTimeString("fr-FR")+" · "+item.state+" · "+item.rule;alerts.append(p);}log.append(alerts);
   }catch(e){if(g===generation&&ticket===metricsRequest){el("metrics").textContent=e.message;el("traces").textContent="";}}
 }
 el("monitor").addEventListener("click",()=>showMetrics(generation));
