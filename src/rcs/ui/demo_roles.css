@@ -637,3 +637,47 @@ html[data-theme=dark] .inventory-item,html[data-theme=dark] .inventory-order,htm
 #monitor-status{margin:8px 0;min-height:1.5em}#monitor-panel .telemetry-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}#monitor-panel .operation-chart{min-width:0;margin:0}#monitor-panel .operation-chart svg{max-width:100%}#email-auth{display:block;margin:12px 0;padding:12px;border:1px solid var(--surface-line);border-radius:8px}#email-auth form{display:grid;gap:8px}#email-auth .role-shortcuts button{white-space:normal}#email-provider-status{font-size:.86rem}#email-auth-status{overflow-wrap:anywhere}
 
 .social-auth{display:grid;gap:8px;margin:12px 0}.social-auth button{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--surface-panel);color:var(--accent);border:1px solid var(--surface-line)}.social-auth button:disabled{opacity:.55}.social-mark{font-weight:750;color:#4285f4}.microsoft-mark{color:#26723a}.social-auth small{font-size:.77rem}
+
+/* Signed-out portal: one authentication journey at a time, independent of dashboard layout. */
+body:not(.signed-in) main{max-width:1180px;grid-template-columns:minmax(0,1fr) minmax(340px,460px);align-items:center;place-items:stretch;gap:clamp(24px,5vw,68px);padding:clamp(24px,4vw,48px) clamp(18px,4vw,48px) 12px;width:100%;margin:auto}
+body:not(.signed-in) .hero{align-self:center;max-width:560px;width:100%;padding:clamp(24px,3vw,38px);gap:18px;background:linear-gradient(140deg,#102f43ed,#0b354dbd);color:#fff;border-radius:20px}
+body:not(.signed-in) .hero h1{font-size:clamp(30px,3.8vw,46px);line-height:1.12;color:#fff;max-width:15ch}
+body:not(.signed-in) .hero-facts{min-width:0;width:100%;max-width:380px}
+body:not(.signed-in) #session-panel{align-self:center;width:100%;max-width:460px;margin:0;padding:clamp(22px,3vw,34px);border-radius:20px;min-width:0;background:var(--surface-panel);border:1px solid var(--surface-line);box-shadow:0 18px 56px #0a223344}
+body:not(.signed-in) #session-panel .login-brand{display:none}
+body:not(.signed-in) #session-title{font-size:clamp(23px,2.4vw,30px);letter-spacing:-.03em;line-height:1.2;margin:0 0 6px}
+body:not(.signed-in) #login-intro{margin:0 0 18px;font-size:.86rem}
+.auth-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border:1px solid var(--surface-line);border-radius:10px;background:var(--surface-inset);margin:0 0 16px}
+.auth-switch button{margin:0;min-height:40px;padding:8px;font-size:.86rem;line-height:1.2;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--text-secondary)}
+.auth-switch button[aria-pressed=true]{background:var(--surface-panel);border-color:var(--surface-line);box-shadow:0 1px 5px #10233414;color:var(--text-primary)}
+.auth-switch button:hover:not(:disabled){background:var(--surface-panel);color:var(--text-primary)}
+body:not(.signed-in) #email-auth{padding:0;margin:0;border:0;display:block}
+body:not(.signed-in) #email-auth form,body:not(.signed-in) #password-form{display:grid;gap:6px;min-width:0}
+body:not(.signed-in) #email-auth label,body:not(.signed-in) #password-form label{font-size:.82rem;font-weight:650;margin:5px 0 0}
+body:not(.signed-in) #email-auth input,body:not(.signed-in) #email-auth select,body:not(.signed-in) #password-form input{width:100%;min-height:42px}
+body:not(.signed-in) #email-auth form button,body:not(.signed-in) #password-login{width:100%;margin:8px 0 0;min-height:42px}
+body:not(.signed-in) #email-provider-status{font-size:.78rem;color:var(--text-secondary);margin:0 0 10px;overflow-wrap:anywhere}
+.auth-context{font-size:.82rem;line-height:1.4;color:var(--text-secondary);margin:0 0 12px}
+button.auth-text-button{background:transparent;color:var(--accent);border:0;box-shadow:none;padding:7px 0;margin:5px 0;font-size:.82rem;font-weight:650;min-height:34px;text-align:left;white-space:normal}
+button.auth-text-button:hover:not(:disabled){background:transparent;color:var(--accent);text-decoration:underline}
+.auth-divider{display:flex;align-items:center;gap:10px;margin:12px 0 10px;color:var(--text-secondary);font-size:.75rem}
+.auth-divider:before,.auth-divider:after{content:"";height:1px;background:var(--surface-line);flex:1}
+body:not(.signed-in) .social-auth{gap:7px;margin:0;min-width:0}
+body:not(.signed-in) .social-auth button{margin:0;min-height:40px;font-size:.82rem;white-space:normal}
+body:not(.signed-in) #social-auth-status{margin:3px 0 0;font-size:.72rem;color:var(--text-secondary);line-height:1.4}
+.auth-bottom{border-top:1px solid var(--surface-line);margin-top:16px;padding-top:8px;display:grid;gap:4px}
+.auth-bottom small{font-size:.73rem;color:var(--text-secondary)}
+body:not(.signed-in) #email-auth-status:empty,body:not(.signed-in) #status:empty,body:not(.signed-in) .profile-identity,body:not(.signed-in) #role-description:empty{display:none}
+body:not(.signed-in) #email-auth-status{font-size:.8rem;margin:10px 0 0;overflow-wrap:anywhere}
+body:not(.signed-in) .demo-hint{margin:10px 0;font-size:.75rem}
+body:not(.signed-in) #registration,body:not(.signed-in) #legacy-login{margin:8px 0;padding:10px;font-size:.8rem}
+body:not(.signed-in) .hero .login-scene-controls{width:100%;padding:10px 0 0;border:0;border-top:1px solid #ffffff3b;border-radius:0;margin:0}
+body:not(.signed-in) .hero .login-scene-controls p{color:#d8eeee;margin:0 0 6px}
+body:not(.signed-in) .hero .login-scene-controls .role-shortcuts{display:flex;flex-wrap:wrap;gap:6px}
+body:not(.signed-in) .hero .login-scene-controls button{margin:0;min-height:34px;background:#ffffff16;border:1px solid #ffffff45;color:#eaf8f5;font-size:.75rem;padding:6px 9px}
+body:not(.signed-in) .hero .login-media-control{margin:0;color:#d8eeee}
+body:not(.signed-in) .hero .login-media-control :is(summary,a){color:#c7f0e9}
+body:not(.signed-in) .hero .login-media-control p{color:#d8eeee}
+body:not(.signed-in) footer.app-footer{grid-column:1/-1;width:100%;margin:0;padding:12px 16px;border-radius:10px;background:var(--surface-panel);border:1px solid var(--surface-line)}
+@media(max-width:780px){body:not(.signed-in) main{grid-template-columns:minmax(0,1fr);gap:14px;padding:16px 12px;justify-items:center}body:not(.signed-in) #session-panel{grid-row:1;width:min(100%,460px)}body:not(.signed-in) .hero{grid-row:2;width:min(100%,460px);padding:20px;gap:12px}body:not(.signed-in) .hero h1{font-size:25px}body:not(.signed-in) footer.app-footer{grid-row:3;width:min(100%,460px)}body:not(.signed-in) .hero .hero-facts{display:none}body:not(.signed-in) .login-scene{inset:60px 0 0}}
+@media(max-width:380px){body:not(.signed-in) #session-panel{padding:18px}.auth-switch button{font-size:.78rem}}
