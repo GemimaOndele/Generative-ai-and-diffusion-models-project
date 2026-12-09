@@ -96,7 +96,7 @@ class CloudPersistenceRecipe(unittest.TestCase):
         from rcs.profile_preferences import Preferences, DEFAULT
         prefs=Preferences(workflow)
         self.assertEqual(prefs.get(principal(Role.ADMIN).identity,True)["preferences"],DEFAULT)
-        chosen=dict(DEFAULT,avatar="◆",language="en-US",speed=125,theme="dark",alert_volume=65,turn_pause="manual")
+        chosen=dict(DEFAULT,avatar="◆",language="en-US",speed=125,theme="dark",alert_volume=65,turn_pause="manual",ui_locale="en-US",notice_level="silent",notice_filter="priority")
         prefs.save(principal(Role.ADMIN).identity,True,chosen)
         self.assertEqual(Preferences(PostgresDemoWorkflow(store)).get(principal(Role.ADMIN).identity,True)["preferences"],chosen)
         self.assertEqual(get("/api/profile/preferences",Role.ADMIN)[1]["preferences"],chosen)

@@ -67,7 +67,7 @@ def run(host,passwords,instance):
                 raise ValueError("own account")
             status,_,raw=call(client,"/api/profile/preferences",token=token)
             prefs=json.loads(raw)
-            if status!=200 or not {"alert_volume","turn_pause"}<=set(prefs["preferences"]):
+            if status!=200 or not {"alert_volume","turn_pause","ui_locale","notice_level","notice_filter"}<=set(prefs["preferences"]):
                 raise ValueError("settings")
             status,_,raw=call(client,"/api/profile/photo",token=token)
             if status!=200 or "photo" not in json.loads(raw):
@@ -90,6 +90,9 @@ def run(host,passwords,instance):
                 status,_,raw=call(client,"/api/ai4i",token=token)
                 if status!=200 or json.loads(raw)["rows"]!=10000:
                     raise ValueError("AI4I source")
+            status,_,raw=call(client,"/api/notifications",token=token)
+            if status!=200 or json.loads(raw)["scope"]!="authorized_demo_snapshot":
+                raise ValueError("notifications")
             status,_,_=call(client,"/api/inventory",token=token)
             if status!=(200 if role in inventory_roles else 403):
                 raise ValueError("inventory")

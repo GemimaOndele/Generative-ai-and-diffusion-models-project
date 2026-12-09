@@ -30,6 +30,7 @@ from .preference_study import Study
 from .identity_state import IdentityState
 from .demo_telemetry import DemoTelemetry
 from .dashboard_metrics import dashboard_metrics
+from .notification_center import notifications
 from .inventory_demo import Inventory
 from .stripe_sandbox import Sandbox
 from .data_preflight import inspect_batch
@@ -520,6 +521,15 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return reply("400 Bad Request",{"error":"invalid_profile_photo"})
             except (sqlite3.Error,OSError):
                 return reply("503 Service Unavailable",{"error":"preferences_unavailable"})
+        if path == "/api/notifications":
+            if principal.organisation!="DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            if method!="GET":
+                return reply("405 Method Not Allowed",{"error":"read_only"})
+            try:
+                return reply("200 OK",notifications(principal,workflow,inventory,telemetry))
+            except (sqlite3.Error,OSError):
+                return reply("503 Service Unavailable",{"error":"notifications_unavailable"})
         if path == "/api/profile/preferences":
             if principal.organisation!="DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden",{"error":"operation_denied"})

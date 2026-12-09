@@ -141,6 +141,28 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.call(path,Role.CLINICAL)[1]["photo"],result["photo"])
         self.assertEqual(self.call(path,Role.CLINICAL,{"photo":None})[1]["photo"],None)
 
+    def test_notification_center_is_scoped(self):
+        path="/api/notifications"
+        self.assertEqual(self.call(path)[0],401)
+        self.assertEqual(self.call(path,token="wrong-service")[0],403)
+        self.assertEqual(self.call(path,Role.ADMIN,{"anything":True})[0],405)
+        for role in Role:
+            code,result=self.call(path,role)
+            self.assertEqual(code,200)
+            self.assertEqual(result["scope"],"authorized_demo_snapshot")
+            self.assertLessEqual(result["priority"],result["total"])
+            if role in {Role.FINANCE,Role.PROCUREMENT,Role.SUPPLIER}:
+                self.assertFalse(any(i["kind"]=="replay" for i in result["items"]))
+            if role==Role.SUPPLIER:
+                self.assertFalse(any(i["kind"]=="stock" for i in result["items"]))
+        from rcs.profile_preferences import DEFAULT
+        chosen=dict(DEFAULT,ui_locale="en-US",notice_level="silent",notice_filter="priority")
+        self.assertEqual(self.call("/api/profile/preferences",Role.CLINICAL,chosen)[1]["preferences"],chosen)
+        self.assertEqual(self.call("/api/profile/preferences",Role.FINANCE)[1]["preferences"],DEFAULT)
+        self.assertEqual(self.call("/api/profile/preferences",Role.CLINICAL,dict(chosen,notice_level="invalid"))[0],400)
+        v5={k:chosen[k] for k in ("avatar","language","speed","theme","alert_volume","turn_pause")}
+        self.assertEqual(self.call("/api/profile/preferences",Role.CLINICAL,v5)[1]["preferences"],chosen)
+
     def test_inventory_permissions_and_transaction(self):
         path = "/api/inventory"
         self.assertEqual(self.call(path)[0],401)

@@ -57,7 +57,7 @@ function replayAlerts(){
  const button=B("Couper le son",()=>{muted=!muted;if(muted)silence();button.textContent=muted?"Rétablir le son":"Couper le son";button.setAttribute("aria-pressed",String(muted));});
  button.setAttribute("aria-pressed","false");
  const ack=B("Acquitter",()=>{silence();ack.disabled=true;message.textContent="Alerte acquittée. L’état de la machine reste inchangé.";});ack.disabled=true;
- function signal(state,force=false){if(disposed||muted&&!force)return;if(document.visibilityState==="hidden"||!alertAudio||alertAudio.state!=="running"){message.textContent="Audio bloqué par le navigateur ; l’alerte visuelle reste disponible.";return;}
+ function signal(state,force=false){let setting="all";try{setting=localStorage.getItem("rcs-notice-level")||"all";}catch{}if(disposed||!force&&(muted||setting==="silent"||setting==="priority"&&state==="green"))return;if(document.visibilityState==="hidden"||!alertAudio||alertAudio.state!=="running"){message.textContent="Audio bloqué par le navigateur ; l’alerte visuelle reste disponible.";return;}
  const level=Number(volume.value)/100;if(!level)return;if(!force&&Date.now()-lastTone<2500&&priority[state]>=lastPriority)return;
  silence();lastTone=Date.now();lastPriority=priority[state];let at=alertAudio.currentTime+.04;
  for(const [from,to,duration] of patterns[state]||[]){const osc=alertAudio.createOscillator(),gain=alertAudio.createGain();osc.type=waveforms[state];osc.frequency.setValueAtTime(from,at);osc.frequency.linearRampToValueAtTime(to,at+duration*.8);
