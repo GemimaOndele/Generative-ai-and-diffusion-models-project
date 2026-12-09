@@ -170,6 +170,12 @@ class CloudPersistenceRecipe(unittest.TestCase):
         identity.save(revision,state)
         with self.assertRaises(sqlite3.Error):
             identity.save(revision,state)
+        from rcs.demo_api import digest
+        import time
+        revision,state=identity.load()
+        state["sessions"][digest(user)][1]=time.time()-1
+        identity.save(revision,state)
+        self.assertEqual(request(reopen(),"/api/me",user)[0],401)
 
 
 

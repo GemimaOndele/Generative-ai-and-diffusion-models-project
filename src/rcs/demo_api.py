@@ -130,7 +130,8 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
     session_events = []
     identity_state = IdentityState(workflow.store) if private_preview and getattr(workflow,"persistence",None)=="cloud_postgresql" else None
     persistence_label = "cloud_postgresql" if identity_state else "memory_until_restart"
-    clock = time.time if identity_state else time.monotonic
+    def clock():
+        return time.time() if identity_state else time.monotonic()
     base_identities=dict(identities)
     base_passwords=dict(passwords)
     identity_lock=Lock()
