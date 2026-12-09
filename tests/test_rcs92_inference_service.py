@@ -193,7 +193,17 @@ class TestRCS92Service(unittest.TestCase):
                 ).encode("ascii")
                 with socket.create_connection(("127.0.0.1", port), timeout=3) as client:
                     client.sendall(request)
-                    response = client.recv(4096)
+                    # TCP may split the HTTP headers and JSON body into separate reads.
+                    chunks = []
+                    total = 0
+                    while True:
+                        chunk = client.recv(4096)
+                        if not chunk:
+                            break
+                        total += len(chunk)
+                        self.assertLessEqual(total, 65536)
+                        chunks.append(chunk)
+                    response = b"".join(chunks)
                 self.assertIn(b"400 Bad Request", response)
                 # The stdlib HTTP parser may reject duplicate Content-Length
                 # before our handler can emit its JSON error body.
