@@ -1,0 +1,37 @@
+"""Offline contract tests for the RCS-93 load probe."""
+import unittest
+from unittest.mock import patch
+
+from scripts import tp08_load_test as load
+
+
+class LoadProbeTests(unittest.TestCase):
+    def test_loopback_only(self):
+        self.assertEqual(load.loopback_url("http://localhost:8080"), "http://127.0.0.1:8080")
+        for value in ("https://127.0.0.1:8080", "http://example.com:8080", "http://127.0.0.1:8080/path", "http://127.0.0.1:8080?x=1"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                load.loopback_url(value)
+
+    def test_percentile_nearest_rank(self):
+        self.assertEqual(load.percentile([10, 20, 30, 40], 0.50), 20)
+        self.assertEqual(load.percentile([10, 20, 30, 40], 0.95), 40)
+        self.assertIsNone(load.percentile([], 0.95))
+
+    def test_one_request_does_not_return_answer_or_trace_id(self):
+        fake = (200, {"status": "ok", "trace_id": "private-trace", "answer": "private answer"}, 12.5)
+        with patch.object(load, "request_json", return_value=fake):
+            row = load.one_request(1, "http://127.0.0.1:8080", "mono_a", 1.0)
+        self.assertTrue(row["success"])
+        self.assertNotIn("answer", row)
+        self.assertNotIn("trace_id", row)
+        self.assertEqual(row["elapsed_ms"], 12.5)
+
+    def test_failed_response_is_not_success(self):
+        with patch.object(load, "request_json", return_value=(502, {"status": "error", "reason": "backend_error"}, 4.0)):
+            row = load.one_request(1, "http://127.0.0.1:8080", "mono_a", 1.0)
+        self.assertFalse(row["success"])
+        self.assertEqual(row["error_code"], "backend_error")
+
+
+if __name__ == "__main__":
+    unittest.main()
