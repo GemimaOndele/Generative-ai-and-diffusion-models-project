@@ -3,24 +3,19 @@ from __future__ import annotations
 import argparse, concurrent.futures, csv, json, math, os, platform, statistics, sys, time, urllib.error, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urlsplit
+from tools.rcs92_inference_service import local_base_url, _local_opener
 
 CASE_ID = "T01"
 
 def loopback_url(value):
-    p = urlsplit(value)
-    if p.scheme != "http" or p.hostname not in {"127.0.0.1", "localhost"} or p.username or p.password or p.path not in {"", "/"} or p.query or p.fragment:
-        raise ValueError("service_url_must_be_http_loopback")
-    port = p.port or 8080
-    if not 1 <= port <= 65535: raise ValueError("invalid_service_port")
-    return f"http://127.0.0.1:{port}"
+    return local_base_url(value)
 
 def request_json(base, path, payload=None, timeout=90.0):
     data = None if payload is None else json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(base + path, data=data, headers={"Content-Type":"application/json"}, method="GET" if payload is None else "POST")
     start = time.perf_counter()
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as response:
+        with _local_opener().open(req, timeout=timeout) as response:
             status, body = response.status, response.read(100_000)
     except urllib.error.HTTPError as exc:
         status, body = exc.code, exc.read(100_000)
