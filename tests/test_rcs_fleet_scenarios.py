@@ -22,6 +22,11 @@ class FleetTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(base64.b64decode(row["base64"])).hexdigest(),row["sha256"])
         self.assertEqual(fusion(["green"]*4+["red"]*3),"gray")
         self.assertEqual(fusion(["red"]*7),"red")
+        image=next(row for row in r["modalities"] if row["modality"]=="image")
+        self.assertIsNotNone(image["localization"])
+        self.assertGreater(image["localization"]["width"],0)
+        from rcs.multimodal_training_lab import synthetic_defect_box
+        self.assertIsNone(synthetic_defect_box(bytes([100,100,100])*48*48))
     def test_evaluation(self):
         r=evaluate()
         for v in r["fusion"].values():

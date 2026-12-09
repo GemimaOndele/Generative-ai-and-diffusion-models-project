@@ -232,6 +232,11 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
                 page.locator('#username').fill(username)
                 page.locator('#password').fill(DEMO_PASSWORD)
                 page.locator('#password-login').click()
+                expect(page.locator('#profile-menu')).to_be_visible()
+                expect(page.locator('#settings-menu')).to_be_visible()
+                expect(page.locator('#notifications-menu')).to_be_visible()
+                page.get_by_role('link', name='Session',exact=True).click()
+                expect(page.locator('#session-overview-kpis')).to_contain_text(username)
                 page.get_by_role('link', name='Dossiers & interventions').click()
 
             sign_in('medecin')

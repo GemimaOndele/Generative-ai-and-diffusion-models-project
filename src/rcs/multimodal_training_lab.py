@@ -51,6 +51,12 @@ def _frame(rng,severity,tick=0,family_variant=0):
             pixels.extend((rgb[0]+noise,rgb[1]+noise,rgb[2]+noise))
     return bytes(pixels)
 
+def synthetic_defect_box(pixels):
+    points=[(i//3%SIZE,i//3//SIZE) for i in range(0,len(pixels),3) if pixels[i]>120 and pixels[i]>1.7*pixels[i+1] and pixels[i]>1.7*pixels[i+2]]
+    if not points:return None
+    xs,ys=zip(*points)
+    return {"x":min(xs),"y":min(ys),"width":max(xs)-min(xs)+1,"height":max(ys)-min(ys)+1,"image_size":SIZE,"method":"synthetic_red_pixel_segmentation","scope":"generated_schematic_only"}
+
 def _features_image(pixels):
     red=sum(pixels[i]>120 and pixels[i]>1.7*pixels[i+1] and pixels[i]>1.7*pixels[i+2] for i in range(0,len(pixels),3))
     return [red/(SIZE*SIZE),sum(pixels[::3])/(SIZE*SIZE*255)]
@@ -71,6 +77,7 @@ def sample(modality,label,split,index,*,scenario=None):
     rng=random.Random(seed)
     severity=[.14,.48,.85][i]+rng.uniform(-.13,.13)
     family_variant=0
+    localization=None
     if scenario is not None:
         seed=scenario["seed"]+10000*MODALITIES.index(modality)
         rng=random.Random(seed)
@@ -98,6 +105,7 @@ def sample(modality,label,split,index,*,scenario=None):
         raw=buf.getvalue();f=[math.sqrt(sum(x*x for x in frames)/len(frames))/32768,sum(a*b<0 for a,b in zip(frames,frames[1:]))/(len(frames)-1)];mime="audio/wav"
     elif modality=="image":
         pix=_frame(rng,severity,family_variant=family_variant);raw=_png(pix);f=_features_image(pix);mime="image/png"
+        localization=synthetic_defect_box(pix)
     elif modality=="video_frames":
         frames=[_frame(rng,severity,n,family_variant) for n in range(6)]
         # A generated six-frame animation, not hospital camera footage.
@@ -119,7 +127,7 @@ def sample(modality,label,split,index,*,scenario=None):
         else:f=[raw.count("interruption".encode())/8,raw.count("continue".encode())/8]
         mime="text/plain"
     return {"id":f"{modality}-{split}-{label}-{index}" if scenario is None else scenario["id"]+"-"+modality,"modality":modality,"label":label,"split":split,
-            "source":"original_synthetic_v2","seed":seed,"mime":mime,"raw":raw,"sha256":sha(raw),"features":f}
+            "source":"original_synthetic_v2","seed":seed,"mime":mime,"raw":raw,"sha256":sha(raw),"features":f,"localization":localization}
 
 def _fit(rows):
     centers={};variances={}

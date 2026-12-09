@@ -317,8 +317,10 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if private_preview and path == "/" and env.get("rcs.direct_login") is True:
                 for asset in (b'/demo.css', b'/demo.js', b'/media_helpers.js', b'/equipment_ui.js',
                               b'/media/SIM-001.jpg', b'/media/SIM-002.jpg', b'/media/SIM-005.jpg',
-                              b'/media/PORTAL-BIOMED-01.webm', b'/media/MRI-PHANTOM-01.webm', b'/media/CT-VID-01.webm', b'/manifest.webmanifest', b'/icon-192.png'):
+                              b'/media/PORTAL-BIOMED-01.webm', b'/manifest.webmanifest', b'/icon-192.png'):
                     content = content.replace(b'"' + asset + b'"', b'"/connexion' + asset + b'"')
+                content=content.replace(b'data-next="/media/MRI-PHANTOM-01.webm"',b'data-next="/connexion/media/PORTAL-MRI.webm"')
+                content=content.replace(b'data-third="/media/CT-VID-01.webm"',b'data-third="/connexion/media/PORTAL-CT.webm"')
             return reply("200 OK",content,ctype+"; charset=utf-8")
         if method == "GET" and path == "/healthz":
             return reply("200 OK", {"status":"alive","scope":"synthetic_local_api"})

@@ -82,6 +82,11 @@ class RenderPreview(unittest.TestCase):
         self.assertEqual(self.call('/connexion/demo.js')[0], 200)
         self.assertEqual(self.call('/connexion/api/accounts')[0], 401)
         self.assertEqual(self.call('/connexion/media/MRI-PHANTOM-01.webm')[0], 401)
+        self.assertEqual(self.call('/connexion/media/CT-VID-01.webm')[0], 401)
+        self.assertIn(b'/connexion/media/PORTAL-MRI.webm',raw)
+        self.assertIn(b'/connexion/media/PORTAL-CT.webm',raw)
+        self.assertEqual(self.call('/connexion/media/PORTAL-MRI.webm')[0],200)
+        self.assertEqual(self.call('/connexion/media/PORTAL-CT.webm')[0],200)
         body = {'username':'admin', 'password':self.passwords['admin']}
         for origin in ('https://other.invalid', 'null', ''):
             self.assertEqual(self.call('/connexion/api/login', body, HTTP_ORIGIN=origin)[0], 403)

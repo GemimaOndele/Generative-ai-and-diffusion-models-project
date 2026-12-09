@@ -57,8 +57,11 @@ def make_render_gateway(app, host, access_key, assistant_state=None):
     for asset in ('/demo.css', '/demo.js', '/media_helpers.js', '/equipment_ui.js',
                   '/manifest.webmanifest', '/icon-192.png', '/icon-512.png',
                   '/media/SIM-001.jpg', '/media/SIM-002.jpg', '/media/SIM-005.jpg',
-                  '/media/PORTAL-BIOMED-01.webm', '/media/MRI-PHANTOM-01.webm', '/media/CT-VID-01.webm'):
+                  '/media/PORTAL-BIOMED-01.webm'):
         connection_pages['/connexion' + asset] = asset
+    # Public, licensed documentary intro only; preserve the private routes.
+    connection_pages['/connexion/media/PORTAL-MRI.webm']='/media/MRI-PHANTOM-01.webm'
+    connection_pages['/connexion/media/PORTAL-CT.webm']='/media/CT-VID-01.webm'
     connection_actions = {
         '/connexion/api/login': '/api/login',
         '/connexion/api/register': '/api/register',
