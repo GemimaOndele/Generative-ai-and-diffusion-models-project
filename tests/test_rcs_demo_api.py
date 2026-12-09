@@ -124,6 +124,23 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.call("/api/login",body={"username":"account-test","password":old})[0],401)
         self.assertEqual(self.call("/api/profile/account",token=login("account-test",new))[1]["username"],"account-test")
 
+    def test_private_profile_photo(self):
+        import base64,struct,zlib
+        from rcs.ticket_photo import _SIGNATURE,_chunk
+        png=_SIGNATURE+_chunk(b"IHDR",struct.pack(">IIBBBBB",1,1,8,2,0,0,0))+_chunk(b"tEXt",b"private metadata")+_chunk(b"IDAT",zlib.compress(b"\x00\x11\x22\x33"))+_chunk(b"IEND",b"")
+        photo=base64.b64encode(png).decode()
+        path="/api/profile/photo"
+        self.assertEqual(self.call(path)[0],401)
+        self.assertEqual(self.call(path,token="wrong-service")[0],403)
+        self.assertEqual(self.call(path,Role.CLINICAL,{"photo":"bad"})[0],400)
+        self.assertEqual(self.call(path,Role.CLINICAL,{"photo":photo,"identity":"DEMO-finance"})[0],400)
+        code,result=self.call(path,Role.CLINICAL,{"photo":photo})
+        self.assertEqual(code,200)
+        self.assertNotIn(b"private metadata",base64.b64decode(result["photo"]))
+        self.assertEqual(self.call(path,Role.FINANCE)[1]["photo"],None)
+        self.assertEqual(self.call(path,Role.CLINICAL)[1]["photo"],result["photo"])
+        self.assertEqual(self.call(path,Role.CLINICAL,{"photo":None})[1]["photo"],None)
+
     def test_inventory_permissions_and_transaction(self):
         path = "/api/inventory"
         self.assertEqual(self.call(path)[0],401)

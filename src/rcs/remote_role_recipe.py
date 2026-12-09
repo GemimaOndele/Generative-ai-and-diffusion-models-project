@@ -61,6 +61,17 @@ def run(host,passwords,instance):
             status,_,raw=call(client,"/api/me",token=token)
             if status!=200 or json.loads(raw)["role"]!=role:
                 raise ValueError("identity")
+            status,_,raw=call(client,"/api/profile/account",token=token)
+            account=json.loads(raw)
+            if status!=200 or account["role"]!=role or account["username"]!=username:
+                raise ValueError("own account")
+            status,_,raw=call(client,"/api/profile/preferences",token=token)
+            prefs=json.loads(raw)
+            if status!=200 or not {"alert_volume","turn_pause"}<=set(prefs["preferences"]):
+                raise ValueError("settings")
+            status,_,raw=call(client,"/api/profile/photo",token=token)
+            if status!=200 or "photo" not in json.loads(raw):
+                raise ValueError("profile photo")
             status,_,_=call(client,"/api/dashboard",token=token)
             if status!=200:
                 raise ValueError("dashboard")

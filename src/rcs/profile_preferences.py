@@ -1,5 +1,7 @@
 """Preferences scoped to the authenticated synthetic account."""
 from threading import Lock
+import base64
+from .ticket_photo import normalize_ticket_photo
 
 DEFAULT = {"avatar":"","language":"fr-FR","speed":110,"theme":"light","alert_volume":80,"turn_pause":"2000"}
 LEGACY = {"avatar","language","speed","theme"}
@@ -21,6 +23,7 @@ class Preferences:
     def __init__(self, workflow):
         self.store=getattr(workflow,"store",None) if getattr(workflow,"persistence",None)=="cloud_postgresql" else None
         self.local={}
+        self.photos={}
         self.lock=Lock()
 
     def get(self, identity, durable):
@@ -43,3 +46,36 @@ class Preferences:
             with self.lock:
                 self.local[identity]={**self.local.get(identity,DEFAULT),**data}
         return self.get(identity,durable)
+
+    def get_photo(self,identity,durable):
+        if self.store is not None and durable:
+            with self.store.connection() as db:
+                row=db.execute("SELECT photo_png FROM demo_profile_preference WHERE identity=?",(identity,)).fetchone()
+            payload=bytes(row[0]) if row and row[0] is not None else None
+        else:
+            with self.lock:
+                payload=self.photos.get(identity)
+        return {"photo":base64.b64encode(payload).decode("ascii") if payload else None,"persistence":"cloud_postgresql" if self.store is not None and durable else "memory_until_restart"}
+
+    def save_photo(self,identity,durable,encoded):
+        if encoded is not None:
+            if not isinstance(encoded,str) or len(encoded)>200000:
+                raise ValueError("invalid profile image")
+            payload=normalize_ticket_photo(encoded)
+            # Browser sends a small square crop; enforce it independently.
+            import struct
+            width,height=struct.unpack_from(">II",payload,16)
+            if width>192 or height>192 or len(payload)>150000:
+                raise ValueError("profile image too large")
+        else:
+            payload=None
+        if self.store is not None and durable:
+            with self.store.connection() as db:
+                db.execute("INSERT INTO demo_profile_preference (identity,avatar,language,speed,theme,photo_png) VALUES (?,?,?,?,?,?) ON CONFLICT (identity) DO UPDATE SET photo_png=EXCLUDED.photo_png",(identity,DEFAULT["avatar"],DEFAULT["language"],DEFAULT["speed"],DEFAULT["theme"],payload))
+        else:
+            with self.lock:
+                if payload is None:
+                    self.photos.pop(identity,None)
+                else:
+                    self.photos[identity]=payload
+        return self.get_photo(identity,durable)

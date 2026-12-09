@@ -107,6 +107,14 @@ class CloudPersistenceRecipe(unittest.TestCase):
             prefs.save(principal(Role.ADMIN).identity,True,dict(chosen,alert_volume=101))
         with self.assertRaises(ValueError):
             prefs.save(principal(Role.ADMIN).identity,True,dict(chosen,speed=999))
+        import base64,struct,zlib
+        from rcs.ticket_photo import _SIGNATURE,_chunk
+        photo=base64.b64encode(_SIGNATURE+_chunk(b"IHDR",struct.pack(">IIBBBBB",1,1,8,2,0,0,0))+_chunk(b"IDAT",zlib.compress(bytes([0,5,10,15])))+_chunk(b"IEND",b"")).decode()
+        saved=prefs.save_photo(principal(Role.ADMIN).identity,True,photo)
+        self.assertEqual(Preferences(PostgresDemoWorkflow(store)).get_photo(principal(Role.ADMIN).identity,True),saved)
+        self.assertIsNone(prefs.get_photo(principal(Role.CLINICAL).identity,True)["photo"])
+        self.assertEqual(prefs.get(principal(Role.ADMIN).identity,True)["preferences"],chosen)
+        self.assertIsNone(prefs.save_photo(principal(Role.ADMIN).identity,True,None)["photo"])
         from rcs.preference_study import Study
         from rcs_hosted_chat_recipe import request
         study=Study(workflow)

@@ -501,6 +501,23 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 record_session("password_changed",principal)
                 return reply("200 OK",{"status":"password_changed"})
             return reply("405 Method Not Allowed",{"error":"method_not_allowed"})
+        if path == "/api/profile/photo":
+            if principal.organisation!="DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            durable = directory.get(principal.role.value)==identity_key or (identity_state is not None and principal.identity in invited)
+            try:
+                if method=="GET":
+                    return reply("200 OK",preferences.get_photo(principal.identity,durable))
+                if method=="POST":
+                    data=json_body(202048)
+                    if set(data)!={"photo"}:
+                        raise ValueError("invalid photo")
+                    return reply("200 OK",preferences.save_photo(principal.identity,durable,data["photo"]))
+                return reply("405 Method Not Allowed",{"error":"method_not_allowed"})
+            except (ValueError,TypeError):
+                return reply("400 Bad Request",{"error":"invalid_profile_photo"})
+            except (sqlite3.Error,OSError):
+                return reply("503 Service Unavailable",{"error":"preferences_unavailable"})
         if path == "/api/profile/preferences":
             if principal.organisation!="DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden",{"error":"operation_denied"})

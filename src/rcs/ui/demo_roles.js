@@ -10,12 +10,21 @@ let metricsRequest=0;
 function clearAudio(){for(const url of audioUrls)URL.revokeObjectURL(url);audioUrls=[];el("audio-list").replaceChildren();}
 const el = id => document.getElementById(id);
 let profileInitials="RC";
+let profilePhotoUrl=null;
+function clearProfilePhoto(){if(profilePhotoUrl)URL.revokeObjectURL(profilePhotoUrl);profilePhotoUrl=null;}
+function renderProfileAvatar(){const icon=el("profile-avatar-choice").value||profileInitials;for(const id of ["profile-avatar","profile-avatar-badge"]){const target=el(id);target.replaceChildren();if(profilePhotoUrl){const img=document.createElement("img");img.src=profilePhotoUrl;img.alt="";target.append(img);}else target.textContent=icon;}}
+function applyProfilePhoto(encoded){clearProfilePhoto();if(encoded){const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));profilePhotoUrl=URL.createObjectURL(new Blob([bytes],{type:"image/png"}));}renderProfileAvatar();el("profile-photo-remove").disabled=!profilePhotoUrl;}
+async function loadProfilePhoto(g){try{const r=await request("/api/profile/photo");if(g!==generation)return;applyProfilePhoto(r.photo);}catch{if(g===generation)el("profile-photo-status").textContent="Image momentanément indisponible.";}}
+async function saveProfilePhoto(remove=false){if(!token)return;const g=generation;const file=el("profile-photo-file").files[0];const buttons=[el("profile-photo-upload"),el("profile-photo-remove")];for(const b of buttons)b.disabled=true;try{let photo=null;if(!remove){if(!file||!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>5000000)throw Error("Choisissez une image de moins de 5 Mo.");const bitmap=await createImageBitmap(file);try{const canvas=document.createElement("canvas");canvas.width=canvas.height=192;const side=Math.min(bitmap.width,bitmap.height);canvas.getContext("2d",{alpha:false}).drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,192,192);photo=canvas.toDataURL("image/png").split(",")[1];}finally{bitmap.close();}}if(g!==generation)return;const r=await request("/api/profile/photo",{photo});if(g!==generation)return;applyProfilePhoto(r.photo);el("profile-photo-file").value="";el("profile-photo-status").textContent=remove?"Image retirée.":r.persistence==="cloud_postgresql"?"Image enregistrée dans le cloud.":"Image enregistrée pour cette instance.";}catch(err){if(g===generation)el("profile-photo-status").textContent="Image non enregistrée. Vérifiez le format et la taille.";}finally{if(g===generation){buttons[0].disabled=false;buttons[1].disabled=!profilePhotoUrl;}}}
+el("profile-photo-upload").addEventListener("click",()=>saveProfilePhoto());
+el("profile-photo-remove").addEventListener("click",()=>{if(window.confirm("Retirer votre image de profil ?"))saveProfilePhoto(true);});
+
 const defaultAccountPreferences={avatar:"",language:"fr-FR",speed:110,theme:"light",alert_volume:80,turn_pause:"2000"};
 let accountPreferences={...defaultAccountPreferences};
 function readPreference(key,fallback){try{return localStorage.getItem(key)??fallback;}catch{return fallback;}}
 function storePreference(key,value){try{localStorage.setItem(key,value);}catch{}}
 function refreshProfilePreferences(){
- const avatar=readPreference("rcs-avatar","");el("profile-avatar-choice").value=["✚","⚙","◆"].includes(avatar)?avatar:"";const icon=el("profile-avatar-choice").value||profileInitials;el("profile-avatar").textContent=icon;el("profile-avatar-badge").textContent=icon;
+ const avatar=readPreference("rcs-avatar","");el("profile-avatar-choice").value=["✚","⚙","◆"].includes(avatar)?avatar:"";renderProfileAvatar();
  el("profile-language").value=readPreference("rcs-ai-language","fr-FR")==="en-US"?"en-US":"fr-FR";
  const speed=Number(readPreference("rcs-ai-rate","1.1"));el("profile-speed").value=String(Number.isFinite(speed)?Math.min(1.35,Math.max(.85,speed)):1.1);el("profile-speed-value").textContent=Number(el("profile-speed").value).toFixed(2).replace(".",",")+"×";
  el("profile-theme").value=document.documentElement.dataset.theme==="dark"?"dark":"light";
@@ -273,7 +282,7 @@ function clearSession(){
  clearAttachmentUrls();
  el("dash-distribution").replaceChildren();
  navTrail=[];navPosition=-1;document.querySelectorAll(".page-inactive").forEach(page=>page.classList.remove("page-inactive"));syncNavigation();el("role-kpis").replaceChildren();el("role-shortcuts").replaceChildren();document.body.removeAttribute("data-role");
- el("profile-menu").open=false;el("profile-menu").hidden=true;el("settings-menu").open=false;el("settings-menu").hidden=true;el("profile-role").textContent="";el("profile-account-name").textContent="";el("profile-account-sync").textContent="";el("profile-security-status").textContent="";el("profile-sessions").textContent="";el("profile-password-form").reset();el("profile-password-form").hidden=true;el("profile-revoke").disabled=true;preferenceSaving=false;el("profile-avatar-save").disabled=false;accountPreferences={...defaultAccountPreferences};profileInitials="RC";el("profile-avatar").hidden=true;el("profile-avatar").textContent="";el("nav-assistant").hidden=true;
+ el("profile-menu").open=false;el("profile-menu").hidden=true;el("settings-menu").open=false;el("settings-menu").hidden=true;el("profile-role").textContent="";el("profile-account-name").textContent="";clearProfilePhoto();el("profile-photo-file").value="";el("profile-photo-status").textContent="";el("profile-photo-upload").disabled=false;el("profile-photo-remove").disabled=true;el("profile-avatar-badge").textContent="RC";el("profile-account-sync").textContent="";el("profile-security-status").textContent="";el("profile-sessions").textContent="";el("profile-password-form").reset();el("profile-password-form").hidden=true;el("profile-revoke").disabled=true;preferenceSaving=false;el("profile-avatar-save").disabled=false;accountPreferences={...defaultAccountPreferences};profileInitials="RC";el("profile-avatar").hidden=true;el("profile-avatar").textContent="";el("nav-assistant").hidden=true;
  if(stopEquipment){stopEquipment();stopEquipment=null;}el("equipment-monitor").replaceChildren();el("equipment-monitor").hidden=true;el("nav-equipment").hidden=true;
   document.body.classList.remove("signed-in");el("login-fields").hidden=false;el("logout").hidden=true;el("session-title").textContent="Connexion";el("password").value="";el("register-password").value="";el("register-username").value="";
   el("biomedical-library").replaceChildren();clearVideo();clearAudio();el("real-audio").disabled=true;
@@ -586,7 +595,7 @@ async function openSession(candidate,username,password){
     const me=await request("/api/me");
     if(g!==generation)return;
     let prefs;try{prefs=await request("/api/profile/preferences");}catch{prefs={preferences:{...defaultAccountPreferences},persistence:"unavailable"};}if(g!==generation)return;applyAccountPreferences(prefs.preferences);el("profile-save").disabled=false;el("profile-sync").textContent=prefs.persistence==="cloud_postgresql"?"Préférences du compte synchronisées.":prefs.persistence==="unavailable"?"Synchronisation indisponible.":"Préférences de cette instance.";
-    el("identity").textContent=roleNames[me.role]||me.role;profileInitials=(username||roleNames[me.role]||"RC").slice(0,2).toUpperCase();el("profile-role").textContent=roleNames[me.role]||me.role;refreshProfilePreferences();el("profile-menu").hidden=false;el("settings-menu").hidden=false;el("profile-avatar").hidden=false;
+    el("identity").textContent=roleNames[me.role]||me.role;profileInitials=(username||roleNames[me.role]||"RC").slice(0,2).toUpperCase();el("profile-role").textContent=roleNames[me.role]||me.role;refreshProfilePreferences();el("profile-menu").hidden=false;el("settings-menu").hidden=false;el("profile-avatar").hidden=false;loadProfilePhoto(g);
     el("role-description").textContent=roleDescriptions[me.role]||"";
     const taskTitles = {
       biomedical_technician: "Maintenance et interventions",
