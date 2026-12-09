@@ -22,6 +22,15 @@ STYLE += (
     "button{background:#33655f}.notice{background:#3e3426;border-color:#8d7449;color:#f0d7a4}"
 )
 STYLE += "a.direct-login{display:block;color:#9ccdc4;margin-top:16px;text-align:center}"
+STYLE += ("body{background:linear-gradient(125deg,#eaf5f6,#f6f9fc 65%,#dcebf1);color:#183248}"
+          "header{background:#fff;border-bottom:1px solid #dce5ed;color:#15394e}"
+          ".brand span{color:#087b82}.mark{background:#087b82;border-color:#087b82}"
+          ".tag{color:#466377}.card{background:#fff;color:#183248;border:1px solid #dce5ed;"
+          "border-radius:16px;box-shadow:0 12px 40px #18394a16}"
+          ".eyebrow{color:#087b82}p,.hint{color:#536b7d}.hint{border-color:#e0e8ee}"
+          "input{background:#f8fafc;color:#183248;border-color:#bdcdd9;color-scheme:light}"
+          "button{background:#087b82}.notice{background:#fff3dd;border-color:#ebc77e;color:#87550e}"
+          "a.direct-login{color:#087b82}footer{color:#536b7d}")
 STYLE_HASH = base64.b64encode(hashlib.sha256(STYLE.encode('utf-8')).digest()).decode('ascii')
 PAGE_TEMPLATE = "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>RoboCare Sentinel | Préproduction privée</title><style>__STYLE__</style></head><body><header><span class=\"mark\">R</span><div class=\"brand\">RoboCare <span>Sentinel</span></div><span class=\"tag\">RECHERCHE · PRÉPRODUCTION</span></header><main><svg class=\"scene\" aria-hidden=\"true\" viewBox=\"0 0 1200 650\" preserveAspectRatio=\"xMidYMid slice\" fill=\"none\" stroke=\"#90d5db\" stroke-width=\"4\"><g class=\"machine\"><rect x=\"65\" y=\"115\" width=\"270\" height=\"330\" rx=\"100\" fill=\"#387a88\"/><ellipse cx=\"200\" cy=\"265\" rx=\"85\" ry=\"115\" fill=\"#102535\"/><path d=\"M197 325 L375 490 L282 520 L145 373 Z\" fill=\"#649fab\"/><path d=\"M110 445v45h190v-45\"/></g><g class=\"machine monitor\"><rect x=\"880\" y=\"100\" width=\"230\" height=\"145\" rx=\"15\" fill=\"#2b6978\"/><rect x=\"900\" y=\"121\" width=\"190\" height=\"103\" rx=\"6\" fill=\"#142d3e\"/><path class=\"pulse\" d=\"M910 178h30l12-24 13 46 15-65 12 43h80\" stroke=\"#a9f3cb\"/><path d=\"M995 245v105m-65 0h130\"/></g><g class=\"machine pump\"><path d=\"M1000 390v195m-65 0h130\"/><rect x=\"955\" y=\"407\" width=\"90\" height=\"105\" rx=\"9\" fill=\"#357988\"/><rect x=\"968\" y=\"420\" width=\"64\" height=\"28\" fill=\"#122d3c\"/><path d=\"M1005 512v35q0 20 25 20\"/></g></svg><section class=\"card\"><span class=\"eyebrow\">Accès sécurisé · Étape 1 sur 2</span><h1>Bienvenue sur RoboCare Sentinel</h1><p>Environnement de démonstration réservé aux testeurs autorisés. Données fictives et documentaires, sans usage clinique.</p>__NOTICE__<form action=\"/preview/access\" method=\"post\"><label for=\"key\">Clé de test</label><input id=\"key\" type=\"password\" name=\"key\" required maxlength=\"100\" autocomplete=\"current-password\"><button>Ouvrir la plateforme</button></form><a class=\"direct-login\" href=\"/connexion\">Me connecter avec mon compte</a><p class=\"hint\">Après validation, connectez-vous avec votre compte métier. Ne partagez jamais votre clé ni votre mot de passe.</p></section></main><footer>RoboCare Sentinel · Intelligence biomédicale · Projet académique</footer></body></html>"
 def gate_page(notice=''):
@@ -38,7 +47,9 @@ def make_render_gateway(app, host, access_key, assistant_state=None):
     if not isinstance(access_key, str) or not re.fullmatch(r'[A-Za-z0-9_-]{43,100}', access_key):
         raise ValueError('Generated access key required')
     edge = secrets.token_urlsafe(32)
-    signing = secrets.token_bytes(32)
+    instance = secrets.token_hex(16)
+    # Stable only for the same operator secret; rotation invalidates gate cookies.
+    signing = hmac.new(access_key.encode('ascii'), b'rcs-preview-gate-v1', hashlib.sha256).digest()
     internal = make_preview_gateway(app, host, edge)
     origin = 'https://' + host
     failures = deque(maxlen=20)
@@ -48,11 +59,16 @@ def make_render_gateway(app, host, access_key, assistant_state=None):
                   '/media/SIM-001.jpg', '/media/SIM-002.jpg', '/media/SIM-005.jpg',
                   '/media/PORTAL-BIOMED-01.webm'):
         connection_pages['/connexion' + asset] = asset
+    # Public, licensed documentary intro only; preserve the private routes.
+    connection_pages['/connexion/media/PORTAL-MRI.webm']='/media/MRI-PHANTOM-01.webm'
+    connection_pages['/connexion/media/PORTAL-CT.webm']='/media/CT-VID-01.webm'
     connection_actions = {
         '/connexion/api/login': '/api/login',
         '/connexion/api/register': '/api/register',
         '/connexion/api/account-requests': '/api/account-requests',
     }
+
+    connection_actions.update({'/connexion/api/auth/email/'+op:'/api/auth/email/'+op for op in ('status','signup','verify','resend','login','recover','reset','social-start','social-finish')})
 
     def through(env, start, path, direct_page=False):
         # The public allowlist enters the same protected application boundary.
@@ -99,16 +115,40 @@ def make_render_gateway(app, host, access_key, assistant_state=None):
             return int(body.split('.', 1)[0]) > int(time.time()) and hmac.compare_digest(sign(body), signature)
         except (CookieError, ValueError, UnicodeError):
             return False
+    def oauth_state(env):
+        try:
+            raw=env.get("HTTP_COOKIE","")
+            if len(raw)>4096:return ""
+            item=SimpleCookie(raw).get("rcs_oauth_state")
+            return item.value if item and re.fullmatch(r"[A-Za-z0-9_-]{43}",item.value) else ""
+        except (CookieError,ValueError):
+            return ""
+
     def gateway(env, start):
         path = env.get('PATH_INFO', '')
         method = env.get('REQUEST_METHOD', '')
         if path == '/healthz' and method == 'GET':
-            extra = [('X-RCS-Assistant-State', assistant_state())] if assistant_state is not None else ()
+            extra = [('X-RCS-Instance', instance)]
+            if assistant_state is not None:
+                extra.append(('X-RCS-Assistant-State', assistant_state()))
             return reply(start, '200 OK', b'alive', extra=extra)
         if env.get('HTTP_HOST') != host or env.get('HTTP_X_FORWARDED_PROTO') != 'https' or env.get('HTTP_ORIGIN') not in (None, origin):
             return reply(start, '403 Forbidden', b'Access denied')
         query = env.get('QUERY_STRING', '')
         if query:
+            # One exact OAuth callback, bound to a short-lived SameSite=Lax cookie.
+            if method=="GET" and path=="/connexion" and len(query)<=4096:
+                try:
+                    fields=parse_qs(query,strict_parsing=True,max_num_fields=4)
+                    if set(fields)=={"rcs_oauth_state","neon_auth_session_verifier"} and all(len(v)==1 for v in fields.values()):
+                        state=fields["rcs_oauth_state"][0]
+                        verifier=fields["neon_auth_session_verifier"][0]
+                        if oauth_state(env) and hmac.compare_digest(state,oauth_state(env)) and re.fullmatch(r"[A-Za-z0-9._~+/=-]{16,2048}",verifier):
+                            clean=dict(env,QUERY_STRING="")
+                            return through(clean,start,"/",direct_page=True)
+                        return reply(start,"403 Forbidden",b"Invalid or expired sign-in state")
+                except ValueError:
+                    pass
             if method == 'GET' and path in ('/', '/connexion') and len(query) <= 1024:
                 try:
                     pairs = parse_qs(query, strict_parsing=True, max_num_fields=8, keep_blank_values=True)
@@ -123,7 +163,13 @@ def make_render_gateway(app, host, access_key, assistant_state=None):
             if env.get('HTTP_ORIGIN') != origin or env.get('CONTENT_TYPE', '').split(';')[0] != 'application/json':
                 return reply(start, '403 Forbidden', b'Access denied')
             action = connection_actions[path]
-            return through(env, after_named_login(start) if action == '/api/login' else start, action)
+            if action=="/api/auth/email/social-finish":
+                state=oauth_state(env)
+                if not state:return reply(start,"403 Forbidden",b"Invalid sign-in state")
+                env=dict(env,HTTP_X_RCS_SOCIAL_STATE=state)
+            return through(env, after_named_login(start) if action in ('/api/login','/api/auth/email/login','/api/auth/email/social-finish') else start, action)
+        if path in {"/api/auth/email/social-start","/api/auth/email/social-finish"}:
+            return reply(start,"403 Forbidden",b"Use the dedicated sign-in route")
         if path == '/preview/access' and method == 'POST':
             if env.get('HTTP_ORIGIN') != origin or env.get('CONTENT_TYPE', '').split(';')[0] != 'application/x-www-form-urlencoded':
                 return reply(start, '403 Forbidden', b'Access denied')
@@ -149,4 +195,5 @@ def make_render_gateway(app, host, access_key, assistant_state=None):
                 return reply(start, '200 OK', PAGE, 'text/html; charset=utf-8')
             return reply(start, '401 Unauthorized', b'Private preview')
         return through(env, start, path)
+    gateway.instance = instance
     return gateway

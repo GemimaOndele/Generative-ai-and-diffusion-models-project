@@ -59,6 +59,28 @@ class APITests(unittest.TestCase):
             self.assertEqual(self.advance(role, action, "DEMO-REPLACEMENT")[0], 200)
         code, discussion = self.call(purchase, Role.SUPPLIER)
         self.assertEqual((code, discussion), (200, {"channel": "achats", "messages": []}))
+    def test_private_dossier_media(self):
+        import base64,io,wave
+        buf=io.BytesIO()
+        with wave.open(buf,"wb") as w:
+            w.setparams((1,2,8000,0,"NONE","not compressed"))
+            w.writeframes(b"\x00\x00"*80)
+        media={"mime":"audio/wav","base64":base64.b64encode(buf.getvalue()).decode()}
+        code,result=self.call("/api/tickets",Role.CLINICAL,{})
+        resource=result["event"]["resource_id"]
+        path=f"/api/dossiers/{resource}/messages"
+        code,result=self.call(path,Role.CLINICAL,{"text":"", "media":media})
+        self.assertEqual(code,201)
+        msg=result["messages"][0]
+        self.assertNotIn("base64",msg["media"])
+        url=path+"/"+msg["id"]+"/media"
+        self.assertEqual(self.call(url,Role.CLINICAL)[1]["base64"],media["base64"])
+        self.assertEqual(self.call(url,Role.TECHNICIAN)[0],403)
+        self.assertEqual(self.advance(Role.OPERATOR,"triage",resource)[0],200)
+        self.assertEqual(self.call(url,Role.TECHNICIAN)[0],200)
+        self.assertEqual(self.call(url,Role.FINANCE)[0],403)
+        self.assertEqual(self.call(path,Role.CLINICAL,{"text":"", "media":{"mime":"text/html","base64":media["base64"]}})[0],400)
+
     def test_named_password_login_and_invitation(self):
         from rcs.demo_api import DEMO_PASSWORD
         self.assertEqual(self.call("/api/login",body={"username":"admin","password":DEMO_PASSWORD})[0],403)
@@ -85,12 +107,295 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.call("/api/login",body={"username":"manip-demo","password":"LocalTest2026!x"})[0],401)
         self.assertEqual(self.call("/api/session",token=admin,REQUEST_METHOD="DELETE")[0],200)
         self.assertEqual(self.call("/api/me",token=admin)[0],401)
+    def test_own_account_settings_and_session_security(self):
+        from rcs.demo_api import DEMO_PASSWORD
+        from rcs.profile_preferences import DEFAULT
+        self.assertEqual(self.call("/api/profile/account")[0],401)
+        self.assertEqual(self.call("/api/profile/account",token="wrong-service")[0],403)
+        for role in Role:
+            self.assertEqual(self.call("/api/profile/account",role)[1]["role"],role.value)
+            self.assertEqual(self.call("/api/profile/preferences",role)[1]["preferences"],DEFAULT)
+        chosen=dict(DEFAULT,avatar="◆",theme="dark",alert_volume=45,turn_pause="manual")
+        self.assertEqual(self.call("/api/profile/preferences",Role.CLINICAL,chosen)[1]["preferences"],chosen)
+        self.assertEqual(self.call("/api/profile/preferences",Role.FINANCE)[1]["preferences"],DEFAULT)
+        self.assertEqual(self.call("/api/profile/preferences",Role.CLINICAL,dict(chosen,alert_volume=101))[0],400)
+        self.tokens,identities=make_credentials()
+        self.app=validator(make_app(identities,demo_password_login=True))
+        def login(name,pw):
+            code,result=self.call("/api/login",body={"username":name,"password":pw})
+            self.assertEqual(code,200)
+            return result["session_token"]
+        admin=login("admin",DEMO_PASSWORD)
+        invite=self.call("/api/invitations",token=admin,body={"role":Role.OPERATOR.value})[1]["invitation"]
+        old="LocalTest2026!x"
+        new="LocalTest2026!y"
+        self.assertEqual(self.call("/api/register",body={"invitation":invite,"username":"account-test","password":old})[0],201)
+        first=login("account-test",old)
+        second=login("account-test",old)
+        own=self.call("/api/profile/account",token=first)[1]
+        self.assertEqual(own["active_sessions"],2)
+        self.assertTrue(own["password_change_available"])
+        self.assertEqual(own["username"],"account-test")
+        self.assertEqual(self.call("/api/profile/sessions",token=first,REQUEST_METHOD="DELETE"),(200,{"revoked":1}))
+        self.assertEqual(self.call("/api/me",token=second)[0],401)
+        self.assertEqual(self.call("/api/me",token=admin)[0],200)
+        self.assertEqual(self.call("/api/profile/password",token=admin,body={"current_password":DEMO_PASSWORD,"new_password":new})[0],403)
+        self.assertEqual(self.call("/api/profile/password",token=first,body={"current_password":"wrong","new_password":new})[0],403)
+        self.assertEqual(self.call("/api/profile/password",token=first,body={"current_password":old,"new_password":new})[0],200)
+        self.assertEqual(self.call("/api/me",token=first)[0],401)
+        self.assertEqual(self.call("/api/login",body={"username":"account-test","password":old})[0],401)
+        self.assertEqual(self.call("/api/profile/account",token=login("account-test",new))[1]["username"],"account-test")
+
+    def test_private_profile_photo(self):
+        import base64,struct,zlib
+        from rcs.ticket_photo import _SIGNATURE,_chunk
+        png=_SIGNATURE+_chunk(b"IHDR",struct.pack(">IIBBBBB",1,1,8,2,0,0,0))+_chunk(b"tEXt",b"private metadata")+_chunk(b"IDAT",zlib.compress(b"\x00\x11\x22\x33"))+_chunk(b"IEND",b"")
+        photo=base64.b64encode(png).decode()
+        path="/api/profile/photo"
+        self.assertEqual(self.call(path)[0],401)
+        self.assertEqual(self.call(path,token="wrong-service")[0],403)
+        self.assertEqual(self.call(path,Role.CLINICAL,{"photo":"bad"})[0],400)
+        self.assertEqual(self.call(path,Role.CLINICAL,{"photo":photo,"identity":"DEMO-finance"})[0],400)
+        code,result=self.call(path,Role.CLINICAL,{"photo":photo})
+        self.assertEqual(code,200)
+        self.assertNotIn(b"private metadata",base64.b64decode(result["photo"]))
+        self.assertEqual(self.call(path,Role.FINANCE)[1]["photo"],None)
+        self.assertEqual(self.call(path,Role.CLINICAL)[1]["photo"],result["photo"])
+        self.assertEqual(self.call(path,Role.CLINICAL,{"photo":None})[1]["photo"],None)
+
+    def test_notification_center_is_scoped(self):
+        path="/api/notifications"
+        self.assertEqual(self.call(path)[0],401)
+        self.assertEqual(self.call(path,token="wrong-service")[0],403)
+        self.assertEqual(self.call(path,Role.ADMIN,{"anything":True})[0],405)
+        for role in Role:
+            code,result=self.call(path,role)
+            self.assertEqual(code,200)
+            self.assertEqual(result["scope"],"authorized_demo_snapshot")
+            self.assertLessEqual(result["priority"],result["total"])
+            if role in {Role.FINANCE,Role.PROCUREMENT,Role.SUPPLIER}:
+                self.assertFalse(any(i["kind"]=="replay" for i in result["items"]))
+            if role==Role.SUPPLIER:
+                self.assertFalse(any(i["kind"]=="stock" for i in result["items"]))
+        from rcs.profile_preferences import DEFAULT
+        chosen=dict(DEFAULT,ui_locale="en-US",notice_level="silent",notice_filter="priority")
+        self.assertEqual(self.call("/api/profile/preferences",Role.CLINICAL,chosen)[1]["preferences"],chosen)
+        self.assertEqual(self.call("/api/profile/preferences",Role.FINANCE)[1]["preferences"],DEFAULT)
+        self.assertEqual(self.call("/api/profile/preferences",Role.CLINICAL,dict(chosen,notice_level="invalid"))[0],400)
+        v5={k:chosen[k] for k in ("avatar","language","speed","theme","alert_volume","turn_pause")}
+        self.assertEqual(self.call("/api/profile/preferences",Role.CLINICAL,v5)[1]["preferences"],chosen)
+
+    def test_agent_briefing_and_reward_readiness(self):
+        body={"equipment_id":None,"step":None,"question":"Plan de travail","previous":[]}
+        for role in Role:
+            code,result=self.call("/api/assistant/chat",role,body)
+            self.assertEqual(code,200)
+            self.assertEqual(result["llm_status"],"tool_result")
+            self.assertFalse(result["mutation_executed"])
+            self.assertEqual(result["actions"],[])
+            self.assertLessEqual(len(result["agent_plan"]),8)
+            if role in {Role.FINANCE,Role.PROCUREMENT,Role.SUPPLIER}:
+                self.assertFalse(any(s["source"]=="replay" for s in result["agent_plan"]))
+            if role==Role.SUPPLIER:
+                self.assertFalse(any(s["source"]=="stock" for s in result["agent_plan"]))
+        path="/api/assistant/study/readiness"
+        self.assertEqual(self.call(path)[0],401)
+        self.assertEqual(self.call(path,Role.CLINICAL)[0],403)
+        code,progress=self.call(path,Role.ADMIN)
+        self.assertEqual(code,200)
+        self.assertEqual(progress["total_votes"],0)
+        self.assertFalse(progress["ready_for_offline_fit"])
+        self.assertEqual(self.call("/api/assistant/study/fit",Role.ADMIN,{"confirm_offline":True})[0],409)
+        self.assertEqual(self.call("/api/assistant/study/fit",Role.ADMIN,{"confirm_offline":False})[0],400)
+        self.assertEqual(self.call("/api/assistant/study/fit",Role.CLINICAL,{"confirm_offline":True})[0],403)
+        premium=self.call("/api/profile/premium",Role.CLINICAL)[1]
+        self.assertFalse(premium["live_billing"])
+        self.assertFalse(premium["premium_entitlement"])
+        self.assertEqual(self.call("/api/profile/premium")[0],401)
+        self.assertEqual(self.call("/api/profile/premium",Role.CLINICAL,{"confirm_test":False})[0],400)
+
+    def test_inventory_permissions_and_transaction(self):
+        path = "/api/inventory"
+        self.assertEqual(self.call(path)[0],401)
+        self.assertEqual(self.call(path,Role.SUPPLIER)[0],403)
+        self.assertEqual(self.call(path,Role.CLINICAL)[0],403)
+        before=self.call(path,Role.PROCUREMENT)[1]
+        qty=next(i["quantity"] for i in before["items"] if i["sku"]=="P-001")
+        cart={"lines":[{"sku":"P-001","quantity":3}]}
+        create=path+"/requisitions"
+        self.assertEqual(self.call(create,Role.FINANCE,cart)[0],403)
+        self.assertEqual(self.call(create,Role.PROCUREMENT,{"lines":[{"sku":"P-001","quantity":3,"unit_cents":1}]})[0],400)
+        code, result=self.call(create,Role.PROCUREMENT,cart)
+        self.assertEqual(code,201)
+        self.assertEqual(result["total_cents"],10500)
+        self.assertEqual(result["payment"],"not_connected")
+        def act(role,action):
+            return self.call(path+"/advance",role,{"id":result["id"],"action":action})
+        self.assertEqual(act(Role.PROCUREMENT,"order")[0],400)
+        self.assertEqual(act(Role.PROCUREMENT,"approve")[0],403)
+        self.assertEqual(act(Role.FINANCE,"approve")[0],200)
+        self.assertEqual(act(Role.PROCUREMENT,"order")[0],200)
+        self.assertEqual(act(Role.PROCUREMENT,"receive")[0],200)
+        self.assertEqual(act(Role.PROCUREMENT,"receive")[0],400)
+        after=self.call(path,Role.ADMIN)[1]
+        self.assertEqual(next(i["quantity"] for i in after["items"] if i["sku"]=="P-001"),qty+3)
+        self.assertEqual(len(after["events"]),4)
+
+    def test_public_vigilance_access(self):
+        from unittest.mock import patch
+        path="/api/equipment/vigilance/SIM-001"
+        self.assertEqual(self.call(path)[0],401)
+        with patch("rcs.public_vigilance.vigilance",return_value={"status":"available","counts":[{"label":"Malfunction","count":42}]}) as lookup:
+            self.assertEqual(self.call(path,Role.CLINICAL)[0],403)
+            self.assertEqual(self.call(path,Role.TECHNICIAN)[0],200)
+            lookup.assert_called_once_with("SIM-001")
+
+    def test_agent_search_scope(self):
+        path="/api/assistant/search"
+        self.assertEqual(self.call(path,body={"query":"scanner"})[0],401)
+        self.assertEqual(self.call(path,token="wrong-service",body={"query":"scanner"})[0],403)
+        code, result=self.call(path,Role.TECHNICIAN,{"query":"scanner"})
+        self.assertEqual(code,200)
+        self.assertEqual([x["id"] for x in result["results"]],["SIM-005"])
+        self.assertEqual(self.call(path,Role.FINANCE,{"query":"scanner"})[1]["results"],[])
+        self.assertEqual(self.call(path,Role.CLINICAL,{"query":"respirateur"})[1]["results"],[])
+        self.assertEqual(self.call(path,Role.ADMIN,{"query":" "})[0],400)
+        self.assertEqual(self.call(path,Role.ADMIN)[0],405)
+
+    def test_fast_equipment_chat_uses_server_projection(self):
+        from unittest.mock import patch
+        body={"equipment_id":"SIM-001","step":7,"question":"Quelle est la tendance ?","previous":[]}
+        with patch("rcs.demo_api.converse", side_effect=AssertionError("LLM must not run")):
+            code, result=self.call("/api/assistant/chat",Role.TECHNICIAN,body)
+            self.assertEqual(code,200)
+            self.assertEqual(result["llm_status"],"tool_result")
+            self.assertEqual(result["next_index"],92.5)
+            self.assertIsNone(result["real_failure_probability"])
+            self.assertEqual(result["actions"],[])
+            self.assertEqual(self.call("/api/assistant/chat",Role.CLINICAL,body)[0],403)
+            code, missing=self.call("/api/assistant/chat",Role.TECHNICIAN,dict(body,equipment_id="SIM-005"))
+            self.assertEqual(code,200)
+            self.assertTrue(missing["abstention"])
+            self.assertIsNone(missing["next_index"])
+
+    def test_project_document_retrieval(self):
+        path="/api/assistant/chat"
+        body={"equipment_id":None,"step":None,"question":"Quelle architecture de stockage pour le projet ?","previous":[]}
+        self.assertEqual(self.call(path,body=body)[0],401)
+        code, result=self.call(path,Role.TECHNICIAN,body)
+        self.assertEqual(code,200)
+        self.assertEqual(result["llm_status"],"tool_result")
+        self.assertEqual(result["scope"],"project_documentation_only")
+        self.assertIn("PostgreSQL/JSONB",result["text"])
+        self.assertEqual(result["sources"][0]["document"],"docs/60_rcs43_multimodal_storage_hosting.md")
+        self.assertEqual(result["actions"],[])
+        from rcs.assistant_documents import retrieve
+        self.assertIsNone(retrieve("Comment réparer un respirateur ?"))
+        self.assertIsNone(retrieve("Quelle est la probabilité de panne de SIM-001 ?"))
+
+    def test_agent_stock_summary(self):
+        path="/api/assistant/chat"
+        body={"equipment_id":None,"step":None,"question":"Quelles pièces manquent ?","previous":[]}
+        self.assertEqual(self.call(path,Role.CLINICAL,body)[0],403)
+        code, result=self.call(path,Role.PROCUREMENT,body)
+        self.assertEqual(code,200)
+        self.assertEqual(result["llm_status"],"tool_result")
+        self.assertEqual(result["workspace_action"],"open_inventory")
+        self.assertIn("P-001: 8 en stock",result["text"])
+        self.assertIn("aucun achat exécuté",result["text"])
+        self.assertEqual(self.call("/api/inventory",Role.PROCUREMENT)[1]["requests"],[])
+
+    def test_agent_verified_counts(self):
+        path = "/api/assistant/chat"
+        body = {"equipment_id":None,"step":None,"question":"Combien de machines ?","previous":[]}
+        self.assertEqual(self.call(path,body=body)[0],401)
+        code, result = self.call(path,Role.TECHNICIAN,body)
+        self.assertEqual((code,result["llm_status"]),(200,"tool_result"))
+        self.assertIn("8 équipement",result["text"])
+        self.assertEqual(result["workspace_action"],"open_fleet")
+        code, result = self.call(path,Role.FINANCE,body)
+        self.assertEqual((code,result["llm_status"]),(200,"tool_result"))
+        self.assertIn("0 équipement",result["text"])
+        self.assertNotEqual(result.get("workspace_action"),"open_fleet")
+
+    def test_assistant_feedback_receipt_scope(self):
+        from unittest.mock import patch
+        response={"llm_status":"generated","llm_model":"test-model","text":"Réponse fictive","actions":[],"llm_latency_ms":123.0,"llm_cpu_ms":50.0}
+        body={"equipment_id":None,"step":None,"question":"Bonjour","previous":[]}
+        with patch("rcs.demo_api.converse",return_value=response):
+            code, result=self.call("/api/assistant/chat",Role.CLINICAL,body)
+        self.assertEqual(code,200)
+        receipt=result["feedback_receipt"]
+        data={"receipt":receipt,"rating":"helpful"}
+        path="/api/assistant/feedback"
+        self.assertEqual(self.call(path,body=data)[0],401)
+        self.assertEqual(self.call(path,Role.FINANCE,data)[0],404)
+        self.assertEqual(self.call(path,Role.CLINICAL,dict(data,comment="not allowed"))[0],400)
+        self.assertEqual(self.call(path,Role.CLINICAL,data),(201,{"recorded":True,"training_approved":False}))
+        self.assertEqual(self.call(path,Role.CLINICAL,data)[0],404)
+        self.assertEqual(self.call("/api/dashboard",Role.ADMIN)[1]["assistant_feedback_summary"],
+                         {"test-model":{"helpful":1,"unhelpful":0}})
+        self.assertNotIn("assistant_feedback_summary",self.call("/api/dashboard",Role.CLINICAL)[1])
+        ai=self.call("/api/monitoring",Role.ADMIN)[1]["assistant"]
+        self.assertEqual(ai["measured_generations"],1)
+        self.assertEqual(ai["p95_ms"],123.0)
+        self.assertEqual(ai["cpu_measured_generations"],1)
+        self.assertEqual(ai["cpu_p95_ms"],50.0)
+        self.assertEqual(ai["cpu_total_ms"],50.0)
+        self.assertIsNone(ai["energy_kwh"])
+        self.assertEqual(ai["models"],{"test-model":1})
+        self.assertNotIn("Réponse fictive",json.dumps(ai))
+        self.assertEqual(self.call("/api/monitoring",Role.CLINICAL)[0],403)
+
     def test_role_dashboards_and_machine_replay(self):
         for role in Role:
             code,d=self.call("/api/dashboard",role)
             self.assertEqual(code,200)
             self.assertEqual(d["role"],role.value)
             self.assertEqual("transversal" in d,role==Role.ADMIN)
+            metrics={m["key"]:m for m in d["operational_metrics"]}
+            self.assertTrue(all(type(m["value"]) in (int,float) and m["source"] for m in metrics.values()))
+            self.assertEqual(len(metrics),len(d["operational_metrics"]))
+            charts={x["key"]:x for x in d["decision_charts"]}
+            self.assertEqual(len(charts),len(d["decision_charts"]))
+            self.assertTrue(all(x["source"] and all(type(v) in (int,float) and v>=0 for _,v in x["values"]) for x in charts.values()))
+            if role in {Role.FINANCE,Role.PROCUREMENT,Role.SUPPLIER}:
+                self.assertNotIn("fleet_states",charts)
+                self.assertIn("quote_coverage",charts)
+            else:
+                self.assertEqual(len(charts["signal_history"]["values"]),8)
+                self.assertEqual(charts["signal_history"]["values"][0][0],"0s")
+                self.assertEqual(charts["signal_history"]["values"][-1][0],"14s")
+                self.assertEqual(sum(v for _,v in charts["signal_coverage"]["values"]),metrics["expected"]["value"])
+            if role==Role.ADMIN:self.assertIn("http_history",charts)
+            else:self.assertNotIn("http_history",charts)
+            if role==Role.SUPPLIER:self.assertNotIn("stock_amounts",charts)
+            if role in {Role.FINANCE,Role.PROCUREMENT,Role.SUPPLIER}:
+                self.assertNotIn("replay_p95",metrics)
+                self.assertIn("quote_total",metrics)
+            else:
+                self.assertGreater(metrics["expected"]["value"],0)
+                self.assertEqual(metrics["coverage"]["source"],"synthetic_replay")
+                self.assertLessEqual(metrics["received"]["value"],metrics["expected"]["value"])
+            if role==Role.SUPPLIER:
+                self.assertNotIn("stock_units",metrics)
+                self.assertNotIn("committed",metrics)
+            if role in {Role.ADMIN,Role.MANAGER,Role.TECHNICIAN}:
+                self.assertEqual(metrics["mttr"]["value"],2.59)
+                self.assertEqual(metrics["availability"]["source"],"maintenance_scenario")
+                self.assertEqual(metrics["mimii_accuracy"]["source"],"versioned_research_evidence")
+                self.assertEqual(metrics["yvent_accuracy"]["value"],93.33)
+            else:
+                self.assertNotIn("yvent_accuracy",metrics)
+            profile=d["task_profile"]
+            self.assertEqual(sum(profile["kinds"].values()),profile["total"])
+            self.assertTrue(0 <= profile["actionable"] <= profile["total"])
+            if role!=Role.ADMIN:
+                self.assertEqual(profile["total"],d["tasks_visible"])
+                self.assertEqual(profile["scope"],"account_visible")
+            else:
+                self.assertEqual(profile["scope"],"distinct_transversal")
+                self.assertEqual(profile["total"],sum(d["transversal"]["ticket_states"].values()))
             if role==Role.ADMIN:
                 self.assertEqual(len(d["transversal"]["roles"]),9)
                 self.assertFalse(d["transversal"]["business_approval"])
@@ -104,6 +409,8 @@ class APITests(unittest.TestCase):
             self.assertGreaterEqual(r["server_processing_ms"],0)
             for device in r["devices"]:
                 self.assertEqual(len(device["events"]),8)
+                self.assertEqual([f["horizon_points"] for f in device["forecast"]],[1,2])
+                self.assertTrue(all(f["clinical_failure_probability"] is None for f in device["forecast"]))
                 self.assertEqual(device["real_sensor_status"],"ND")
                 if device["id"]=="SIM-005":
                     self.assertEqual(device["status"],"gray")
@@ -173,7 +480,8 @@ class APITests(unittest.TestCase):
             code, result = self.call(url, Role.TECHNICIAN, chat)
             self.assertEqual((code, result["llm_status"]), (200, "unavailable"))
             self.assertNotIn("text", result)
-            self.assertEqual(self.call(url, Role.TECHNICIAN, dict(chat, question="x" * 241))[0], 400)
+            self.assertEqual(self.call(url, Role.TECHNICIAN, dict(chat, question="x" * 600))[0], 200)
+            self.assertEqual(self.call(url, Role.TECHNICIAN, dict(chat, question="x" * 3001))[0], 400)
         with patch.dict("os.environ", {"RCS_OLLAMA_ENABLED": "no"}), patch("rcs.assistant_llm.build_opener") as opener:
             code, result = self.call(url, Role.TECHNICIAN, chat)
             self.assertEqual((code, result["llm_status"]), (200, "unavailable"))
@@ -267,6 +575,44 @@ class APITests(unittest.TestCase):
         with patch("rcs.demo_api.time.monotonic",return_value=1601):
             self.assertEqual(self.call("/api/register",body={"invitation":invitation["invitation"]})[0],403)
         self.assertEqual(self.call("/api/register",body={"invitation":"x"},HTTP_ORIGIN="https://external.example")[0],403)
+    def test_managed_email_requires_verified_subject_and_admin_approval(self):
+        from unittest.mock import patch
+        self.tokens,identities=make_credentials()
+        with patch("rcs.demo_api.ManagedEmailAuth") as provider:
+            client=provider.return_value
+            client.configured=True
+            email="test@example.invalid"
+            client.call.return_value={"user":{"id":"subject-test","email":email,"emailVerified":False},"token":"provider-test"}
+            self.app=validator(make_app(identities,demo_password_login=True))
+            data={"email":email,"password":"test-password-1234","requested_role":Role.CLINICAL.value}
+            self.assertEqual(self.call("/api/auth/email/login",body=data)[0],401)
+            client.call.return_value["user"]["emailVerified"]=True
+            self.assertEqual(self.call("/api/auth/email/login",body={**data,"requested_role":Role.ADMIN.value})[0],403)
+            code,pending=self.call("/api/auth/email/login",body=data)
+            self.assertEqual(code,202)
+            self.assertNotIn("session_token",pending)
+            self.assertEqual(self.call("/api/auth/email/login",body=data)[1]["request_reference"],pending["request_reference"])
+            decision={"request_id":pending["request_reference"],"approve":True}
+            self.assertEqual(self.call("/api/account-decisions",Role.CLINICAL,decision)[0],403)
+            self.assertEqual(self.call("/api/account-decisions",Role.ADMIN,decision)[0],200)
+            code,login=self.call("/api/auth/email/login",body={**data,"requested_role":Role.ADMIN.value})
+            self.assertEqual(code,200)
+            self.assertEqual(login["role"],Role.CLINICAL.value)
+            self.assertEqual(self.call("/api/accounts",token=login["session_token"])[0],403)
+            client.call.return_value={"status":True}
+            self.assertEqual(self.call("/api/auth/email/reset",body={"email":email,"otp":"123456","password":"new-password-1234"})[0],200)
+            self.assertEqual(self.call("/api/me",token=login["session_token"])[0],401)
+
+    def test_public_research_requires_explicit_consent(self):
+        from unittest.mock import patch
+        with patch("rcs.public_research.search",return_value={"source":"Crossref","results":[]}) as search:
+            body={"query":"ventilator predictive maintenance","confirm_public":True}
+            self.assertEqual(self.call("/api/assistant/public-research",body=body)[0],401)
+            self.assertEqual(self.call("/api/assistant/public-research",Role.CLINICAL,{**body,"confirm_public":False})[0],400)
+            search.assert_not_called()
+            self.assertEqual(self.call("/api/assistant/public-research",Role.CLINICAL,body)[0],200)
+            search.assert_called_once_with(body["query"])
+
     def test_account_request_requires_admin_approval(self):
         self.tokens, identities=make_credentials()
         self.app=validator(make_app(identities,demo_password_login=True))
@@ -401,10 +747,31 @@ class APITests(unittest.TestCase):
             self.app=validator(make_app(identities,ai4i_csv=p))
             self.assertEqual(self.call("/api/ai4i",Role.ADMIN)[0],503)
         self.assertEqual(self.call("/api/ai4i",Role.SUPPLIER)[0],403)
+    def test_quality_status_scope(self):
+        path="/api/quality/status"
+        self.assertEqual(self.call(path)[0],401)
+        self.assertEqual(self.call(path,Role.CLINICAL)[0],403)
+        self.assertEqual(self.call(path,Role.TECHNICIAN,{"query":"bad"})[0],405)
+        code, result=self.call(path,Role.TECHNICIAN)
+        self.assertEqual(code,200)
+        self.assertEqual(len(result["sources"]),3)
+        self.assertTrue(all(x["state"]=="not_connected" for x in result["sources"][:2]))
+        self.assertEqual(result["sources"][2]["state"],"verified")
+        self.assertEqual(result["sources"][2]["count"],2)
+        self.assertEqual(self.call(path,Role.ADMIN)[0],200)
+        evidence={r["id"]:r for r in result["research"]}
+        self.assertEqual(set(evidence),{"mimii","yvent","respiraworks"})
+        self.assertEqual(next(m["value"] for m in evidence["respiraworks"]["metrics"] if m["key"]=="respiraworks_rows"),2035)
+        self.assertEqual(next(m["value"] for m in evidence["mimii"]["metrics"] if m["key"]=="mimii_accuracy"),85)
+        self.assertEqual(next(m["value"] for m in evidence["yvent"]["metrics"] if m["key"]=="yvent_rows"),11171)
+        self.assertFalse(result["live_medical_connected"])
+        self.assertFalse(result["training_approved"])
+
     def test_scope_and_minimal_quality(self):
         self.assertEqual(self.call("/api/tasks",token="wrong-service")[1]["tasks"],[])
         self.assertEqual(self.call("/api/quality",token="wrong-service")[0],403)
         self.assertEqual(self.call("/api/quality",Role.CLINICAL)[0],403)
+        self.assertEqual(self.call("/api/quality",Role.ADMIN)[0],200)
         r=self.call("/api/quality",Role.TECHNICIAN)[1]
         self.assertEqual(r["counts"],{"accepted":1,"duplicate":1,"rejected":1})
         self.assertFalse(r["ingested"])
@@ -417,7 +784,7 @@ class APITests(unittest.TestCase):
             self.assertEqual(self.call("/api/multimodal")[0],401)
             for role in Role:
                 code, payload = self.call("/api/multimodal",role)
-                if role in {Role.TECHNICIAN, Role.MANAGER}:
+                if role in {Role.TECHNICIAN, Role.MANAGER, Role.ADMIN}:
                     self.assertEqual(code,200)
                     self.assertEqual(payload,expected)
                     self.assertEqual(payload["clinical_status"],"ND")

@@ -1,0 +1,8 @@
+# Extension de clôture académique
+
+- Assistant agentique : requêtes explicites « plan de travail », « priorités du jour » et « daily priorities ». Plan multi-source limité aux données autorisées du compte ; huit étapes maximum, navigation seulement, aucune mutation ni instruction de réparation.
+- Étude : progression agrégée sur les votes effectivement enregistrés, ajustement hors ligne d'un modèle de récompense si trois comptes et trois votes décisifs par cas. L'indépendance reste à vérifier. Aucun entraînement de politique RL ou mise à jour des poids LLM automatique. Le test synthétique reste séparé.
+- Premium : intégration Checkout en mode abonnement test seulement, clé Stripe sk_test/rk_test et prix test explicitement configurés par l'opérateur (RCS_STRIPE_TEST_KEY, RCS_STRIPE_TEST_PRICE). Référence pseudonymisée HMAC, vérification mode/compte/prix/session, aucune activation de droit, aucun prix commercial décidé, aucun paiement réel. En absence de configuration, mode gratuit.
+- Visite guidée : lecteur natif du média documentaire CC0 déjà hébergé et étapes de navigation contrôlées. Ce média est un atelier biomédical, pas une visite immersive d'un hôpital réel. Les droits et preuves supplémentaires restent nécessaires pour une vidéo hospitalière.
+- Localisation : extension de la traduction explicite des chaînes principales et des contrôles de l'assistant ; les données utilisateur, sources et certaines chaînes dynamiques restent originales. Pas de service de traduction externe.
+- Qualification : validation indépendante sur données hospitalières autorisées et annotées, validation clinique, revue sécurité et conformité, tests physiques et contrat de service avant tout usage hospitalier.

@@ -9,6 +9,7 @@ from threading import RLock
 from uuid import uuid4
 from datetime import datetime, timezone
 from .access_policy import Principal, Resource, Role, allowed
+from .discussion_media import metadata, encoded, TOTAL_LIMIT
 
 # Each edge is a human-approved business transition; no model may call it.
 EDGES = {
@@ -102,6 +103,8 @@ class DemoWorkflow:
         self._observations = {}
         self._quotes = {}
         self._messages = {}
+        self._message_media = {}
+        self._assistant_feedback = {}
 
     def create_ticket(self, principal, photo=None, observation=None):
         with self._lock:
@@ -130,7 +133,7 @@ class DemoWorkflow:
                 raise PermissionError("operation denied")
             return entry[1]
 
-    def discussion(self, principal, resource_id, text=None):
+    def discussion(self, principal, resource_id, text=None, attachment=None):
         with self._lock:
             channel = discussion_channel(principal, self._resources.get(resource_id))
             if channel is None:
@@ -140,9 +143,23 @@ class DemoWorkflow:
             if text is not None:
                 if len(rows) >= 100:
                     raise OverflowError("message limit")
-                rows.append(dossier_message(principal, text))
+                message=dossier_message(principal,text)
+                if attachment is not None:
+                    mime,raw=attachment
+                    if sum(len(v[1]) for v in self._message_media.values())+len(raw)>TOTAL_LIMIT:
+                        raise OverflowError("media quota")
+                    self._message_media[message["id"]]=(mime,raw)
+                    message["media"]=metadata(mime,raw)
+                rows.append(message)
                 self._messages[key] = rows
             return {"channel": channel, "messages": [dict(row) for row in rows]}
+
+    def discussion_media(self,principal,resource_id,message_id):
+        with self._lock:
+            channel=discussion_channel(principal,self._resources.get(resource_id))
+            if channel is None or not any(r["id"]==message_id for r in self._messages.get((resource_id,channel),[])) or message_id not in self._message_media:
+                raise PermissionError("operation denied")
+            return encoded(*self._message_media[message_id])
 
     def advance(self, principal: Principal, resource_id: str, action: str, quote_cents=None):
         validate_quote_amount(action, quote_cents)
@@ -186,6 +203,21 @@ class DemoWorkflow:
                                  **({"quote_cents": self._quotes[resource.resource_id]} if resource.resource_id in self._quotes and
                                     may_view_quote(principal, resource) else {})})
             return rows
+
+    def record_assistant_feedback(self, receipt, role, model, rating, timestamp):
+        with self._lock:
+            if len(self._assistant_feedback) >= 5000 or receipt in self._assistant_feedback:
+                raise OverflowError('feedback limit or duplicate')
+            self._assistant_feedback[receipt] = (role, model, rating, timestamp)
+
+    def assistant_feedback_summary(self):
+        """Aggregate ratings only; no prompts, identifiers or patient data."""
+        with self._lock:
+            models = {}
+            for _, model, rating, _ in self._assistant_feedback.values():
+                row = models.setdefault(model, {"helpful": 0, "unhelpful": 0})
+                row[rating] += 1
+            return models
 
     def event_count(self):
         """Aggregate for local test/diagnostic only; not a public endpoint."""

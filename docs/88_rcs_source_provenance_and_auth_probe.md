@@ -1,0 +1,3 @@
+# Provenance du catalogue et démarrage OAuth
+Le catalogue distingue données intégrées, preuves documentaires et références externes. Le corpus audio MIMII public 1.0 (DOI 10.5281/zenodo.3384388, CC BY-SA 4.0) comprend deux fichiers de 10 s effectivement vérifiés. MIMII DUE reste une référence distincte ; aucun import complet n'est revendiqué. La banque synthétique du parc est répertoriée comme telle.
+La recette distante vérifie aussi la disponibilité configurée de l'authentification e-mail et l'initialisation réelle de Google, sans créer de compte ni envoyer de code. Ce contrôle ne remplace pas un test de réception OTP ou une connexion complète avec un compte réel.

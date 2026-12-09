@@ -1,0 +1,7 @@
+# Acquisition contrôlée et résultats de recherche intégrés
+
+- L'application Render télécharge au démarrage l'archive officielle AI4I 2020 UCI sous CC BY 4.0. Taille bornée, redirection HTTPS UCI uniquement, validation de l'empreinte SHA-256 épinglée et des 10 000 lignes avant publication atomique. En cas d'échec, trois essais bornés sont effectués sur la même source; les données invalides restent refusées.
+- Le centre de qualité est accessible en lecture seule aux trois rôles techniques, y compris l'administrateur. MIMII : les deux fichiers audio effectivement inclus sont vérifiés séparément de l'expérience sur caractéristiques fréquentielles.
+- Les rapports expérimentaux MIMII et yVent versionnés sont lus et contrôlés pour la cohérence des effectifs et des résultats. Les cartes de recherche indiquent l'empreinte du rapport et le périmètre. MIMII concerne un ventilateur industriel, yVent des configurations de banc ventilatoire. Aucun de ces résultats ne constitue une validation de prédiction de panne hospitalière.
+- Aucune copie des fichiers bruts yVent n'est effectuée : leurs droits spécifiques ne sont pas établis. Aucun apprentissage automatique sur les observations hospitalières ou les votes humains n'est déclenché.
+- Le workflow AI4I exerce le téléchargement officiel et la recette distante exige la présence de 10 000 lignes et les preuves de recherche pour les rôles techniques.

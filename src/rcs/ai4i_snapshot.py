@@ -35,3 +35,57 @@ def read_ai4i_snapshot(path):
             "scope":"industrial_synthetic_non_medical", "temporal":False, "rows":len(rows),
             "failure_labels":failures, "statistics":{k:{"min":min(v),"max":max(v),"mean":sum(v)/len(v)} for k,v in values.items()},
             "samples":samples, "actions":[]}
+
+# The public UCI teaching dataset is deliberately pinned, rather than silently
+# ingesting new upstream versions. No account data is sent to the source.
+ARCHIVE_URL = "https://archive.ics.uci.edu/static/public/601/ai4i+2020+predictive+maintenance+dataset.zip"
+ARCHIVE_LIMIT = 2_000_000
+
+def install_ai4i_archive(archive, destination):
+    import os
+    import tempfile
+    import zipfile
+    if not isinstance(archive, bytes) or len(archive)>ARCHIVE_LIMIT:
+        raise ValueError("AI4I archive size")
+    try:
+        with zipfile.ZipFile(io.BytesIO(archive)) as z:
+            entries=[i for i in z.infolist() if i.filename=="ai4i2020.csv"]
+            if len(entries)!=1 or not 1<=entries[0].file_size<=2_000_000:
+                raise ValueError("AI4I archive entry")
+            with z.open(entries[0]) as f:
+                data=f.read(2_000_001)
+    except (zipfile.BadZipFile,RuntimeError,NotImplementedError) as exc:
+        raise ValueError("AI4I archive format") from exc
+    if len(data)>2_000_000 or hashlib.sha256(data).hexdigest()!=SHA256:
+        raise ValueError("unapproved AI4I content")
+    dest=Path(destination)
+    dest.parent.mkdir(parents=True,exist_ok=True)
+    fd,tmp=tempfile.mkstemp(prefix=".ai4i-",dir=dest.parent)
+    try:
+        with os.fdopen(fd,"wb") as f:
+            f.write(data)
+        snapshot=read_ai4i_snapshot(tmp)
+        os.replace(tmp,dest)
+        return snapshot
+    finally:
+        Path(tmp).unlink(missing_ok=True)
+
+def acquire_ai4i_snapshot(destination, timeout=12):
+    from urllib.parse import urlparse
+    from urllib.request import build_opener, HTTPRedirectHandler, Request
+    dest=Path(destination)
+    if dest.exists():
+        return read_ai4i_snapshot(dest)
+    class UciRedirect(HTTPRedirectHandler):
+        max_redirections=2
+        max_repeats=1
+        def redirect_request(self,req,fp,code,msg,headers,newurl):
+            uri=urlparse(newurl)
+            if uri.scheme!="https" or uri.hostname!="archive.ics.uci.edu" or uri.username or uri.password or uri.port not in (None,443):
+                raise ValueError("unexpected AI4I source redirect")
+            return super().redirect_request(req,fp,code,msg,headers,newurl)
+    opener=build_opener(UciRedirect)
+    request=Request(ARCHIVE_URL,headers={"User-Agent":"RoboCare-Sentinel-Academic/1.0"})
+    with opener.open(request,timeout=timeout) as response:
+        archive=response.read(ARCHIVE_LIMIT+1)
+    return install_ai4i_archive(archive,dest)

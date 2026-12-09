@@ -8,6 +8,7 @@ from dataclasses import asdict
 from collections import Counter, deque
 from threading import Lock
 import argparse
+import os
 import sqlite3
 import time
 from uuid import uuid4
@@ -17,18 +18,32 @@ from pathlib import Path
 import secrets
 import re
 import tempfile
+import unicodedata
 from wsgiref.simple_server import make_server, WSGIRequestHandler
 
 from .access_policy import Principal, Resource, Role, allowed
 from .demo_workflow import DemoWorkflow
+from .discussion_media import validate_media, BODY_LIMIT as MEDIA_BODY_LIMIT
 from .ticket_photo import PHOTO_BODY_LIMIT, normalize_ticket_photo
 from .demo_persistence import SQLiteDemoWorkflow
+from .profile_preferences import Preferences
+from .preference_study import Study
+from .reward_learning import readiness as reward_readiness, fit as fit_reward, candidate as reward_candidate
+from .identity_state import IdentityState
+from .managed_email_auth import ManagedEmailAuth, AuthRejected, email_value, password_value, name_value, otp_value, verified_subject
 from .demo_telemetry import DemoTelemetry
+from .dashboard_metrics import dashboard_metrics, decision_charts
+from .notification_center import notifications
+from .agent_briefing import briefing
+from .inventory_demo import Inventory
+from .stripe_sandbox import Sandbox, PremiumSandbox
 from .data_preflight import inspect_batch
 from .ingestion import SOURCE_AI4I
 from . import multimodal_demo
+from . import multimodal_training_lab
 from .ai4i_snapshot import read_ai4i_snapshot
 from .mimii_snapshot import read_mimii_samples
+from .research_evidence import research_evidence
 from .equipment_monitor import replay, ROLE_FOCUS, PHOTOS, visible
 from .assistant_llm import configured_models, converse, prepare_conversation
 from .pilot_receipts import receipt_metrics
@@ -87,8 +102,17 @@ def read_multimodal_snapshot(root):
 
 
 def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=None, demo_password_login=False,
-             private_preview_passwords=None, hosted_assistant=None, pilot_receipts_path=None):
+             private_preview_passwords=None, hosted_assistant=None, pilot_receipts_path=None, inventory=None):
     workflow = workflow if workflow is not None else DemoWorkflow()
+    if inventory is None:
+        if getattr(workflow, 'persistence', None) == 'cloud_postgresql':
+            raise ValueError('persistent inventory repository required')
+        inventory = Inventory(workflow.path.with_name('rcs_inventory_demo.sqlite') if isinstance(workflow, SQLiteDemoWorkflow) else None)
+    sandbox = Sandbox(os.environ.get('RCS_STRIPE_TEST_KEY',''))
+    premium = PremiumSandbox(os.environ.get('RCS_STRIPE_TEST_KEY',''),os.environ.get('RCS_STRIPE_TEST_PRICE',''))
+    premium_attempts={}
+    preferences = Preferences(workflow)
+    preference_study = Study(workflow)
     identities = dict(identities)
     # This directory is deliberately limited to server-issued synthetic accounts.
     # No token, digest, or untrusted identity is returned by the admin endpoints.
@@ -109,20 +133,106 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
         passwords = {DEMO_USERNAMES[role]:(key,*password_record(DEMO_PASSWORD)) for role,key in directory.items()} if demo_password_login else {}
     named_login = demo_password_login or private_preview
     failed_logins = []
+    password_attempts = {}
     invited = {}
     invitations = {}
     account_requests = {}
+    managed_accounts = {}
+    managed_auth = ManagedEmailAuth(os.environ.get("RCS_NEON_AUTH_URL",""))
+    managed_attempts = deque()
+    social_pending={}
+    social_providers=tuple(p for p in ("google","microsoft") if p in os.environ.get("RCS_NEON_AUTH_SOCIAL","google").split(",")) if private_preview else ()
     request_times = []
     suspended = set()
     sessions = {}
     session_ttl = 1800
     session_events = []
+    identity_state = IdentityState(workflow.store) if private_preview and getattr(workflow,"persistence",None)=="cloud_postgresql" else None
+    persistence_label = "cloud_postgresql" if identity_state else "memory_until_restart"
+    def clock():
+        return time.time() if identity_state else time.monotonic()
+    base_identities=dict(identities)
+    base_passwords=dict(passwords)
+    identity_lock=Lock()
+
+    def encode_identity_state():
+        return {
+            "version":1,
+            "accounts":[{"account":account,"key":key,"role":identities[key].role.value}
+                        for account,key in sorted(invited.items())],
+            "passwords":{name:[identities[key].identity,salt.hex(),expected.hex()]
+                         for name,(key,salt,expected) in passwords.items() if name not in base_passwords},
+            "requests":{key:{"username":r["username"],"role":r["role"].value,
+                             **({"managed_subject":r["managed_subject"],"email_digest":r["email_digest"]} if "managed_subject" in r else {"password_record":[v.hex() for v in r["password_record"]]})}
+                        for key,r in account_requests.items()},
+            "managed_accounts":{subject:dict(record) for subject,record in managed_accounts.items()},
+            "invitations":{key:[role.value,expiry] for key,(role,expiry) in invitations.items()},
+            "suspended":sorted(identities[key].identity for key in suspended),
+            "sessions":{key:[identities[account_key].identity,expiry]
+                        for key,(account_key,expiry) in sessions.items()},
+            "events":session_events[-100:],
+        }
+
+    def restore_identity_state(state):
+        identities.clear(); identities.update(base_identities)
+        passwords.clear(); passwords.update(base_passwords)
+        invited.clear(); account_requests.clear(); invitations.clear(); managed_accounts.clear()
+        suspended.clear(); sessions.clear(); session_events.clear()
+        if not state:
+            return
+        if state.get("version")!=1:
+            raise ValueError("identity state version")
+        for a in state["accounts"]:
+            role=Role(a["role"])
+            if role in {Role.ADMIN,Role.SUPPLIER} or not re.fullmatch(r"DEMO-NEW-[0-9a-f]{12}",a["account"]) or not re.fullmatch(r"[a-f0-9]{64}",a["key"]) or a["key"] in identities:
+                raise ValueError("invalid stored account")
+            identities[a["key"]]=Principal(a["account"],"DEMO",frozenset({"RAD"}),role)
+            invited[a["account"]]=a["key"]
+        by_identity={p.identity:key for key,p in identities.items()}
+        for name,(account,salt,expected) in state["passwords"].items():
+            if name in passwords or account not in invited:
+                raise ValueError("invalid stored login")
+            passwords[name]=(by_identity[account],bytes.fromhex(salt),bytes.fromhex(expected))
+        for subject,r in state.get("managed_accounts",{}).items():
+            if not re.fullmatch(r"[0-9a-f]{64}",subject) or r["account"] not in invited or not re.fullmatch(r"[0-9a-f]{64}",r["email_digest"]):
+                raise ValueError("invalid managed identity")
+            managed_accounts[subject]=dict(r)
+        for key,r in state["requests"].items():
+            account_requests[key]={"username":r["username"],"role":Role(r["role"])}
+            if "managed_subject" in r:
+                account_requests[key].update(managed_subject=r["managed_subject"],email_digest=r["email_digest"])
+            else:
+                account_requests[key]["password_record"]=tuple(bytes.fromhex(v) for v in r["password_record"])
+        invitations.update({key:(Role(role),expiry) for key,(role,expiry) in state["invitations"].items() if expiry>clock()})
+        suspended.update(by_identity[account] for account in state["suspended"] if account in by_identity and identities[by_identity[account]].role!=Role.ADMIN)
+        sessions.update({key:(by_identity[account],expiry) for key,(account,expiry) in state["sessions"].items()
+                         if account in by_identity and by_identity[account] not in suspended and expiry>clock()})
+        session_events.extend(state["events"][-100:])
+
     def record_session(action, principal):
         session_events.append({"action":action,"account":principal.identity,"role":principal.role.value,"timestamp_utc":datetime.now(timezone.utc).isoformat()})
         del session_events[:-100]
     admin_resource = Resource("DEMO", "RAD", "DEMO-DIRECTORY", "identity", "active")
     assistant_calls = deque()
     assistant_lock = Lock()
+    feedback_receipts = {}
+    feedback_lock = Lock()
+
+    def attach_feedback(result, owner, principal):
+        telemetry.record_assistant(result)
+        if result.get("llm_status") not in {"generated", "tool_result"}:
+            return result
+        now = time.monotonic()
+        with feedback_lock:
+            for key, entry in list(feedback_receipts.items()):
+                if entry[0] <= now:
+                    del feedback_receipts[key]
+            if len(feedback_receipts) >= 500:
+                return result
+            receipt = uuid4().hex
+            model = str(result.get("llm_model", "unknown"))[:120]
+            feedback_receipts[receipt] = (now + 1800, owner, principal.role.value, model)
+        return dict(result, feedback_receipt=receipt)
     telemetry = telemetry if telemetry is not None else DemoTelemetry()
     def app(env, start_response):
         started = time.perf_counter()
@@ -202,7 +312,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             content=filename.read_bytes()
             if private_preview and path=="/":
                 content=content.replace(b"MVP LOCAL",b"MVP PREPRODUCTION").replace(b"SERVEUR LOCAL",b"TEST PRIVE")
-                content=content.replace(b'<p class="demo-hint">Compte local de d\xc3\xa9monstration : <strong>admin</strong> \xc2\xb7 <code>RoboCareDemo2026!</code></p>',b'<p class="demo-hint">Identifiants de test prives fournis par le responsable. Ne saisir aucune donnee personnelle.</p>')
+                content=content.replace(b'<p class="demo-hint">Compte local de d\xc3\xa9monstration : <strong>admin</strong> \xc2\xb7 <code>RoboCareDemo2026!</code></p>',b'<p class="demo-hint">Identifiants de test prives fournis par le responsable. Pour une inscription par e-mail, utilisez une adresse a laquelle vous avez acces. Aucune donnee patient.</p>')
                 content=content.replace(b'<details id="legacy-login">',b'<details id="legacy-login" hidden>')
                 if b"RoboCareDemo2026!" in content:
                     return reply("503 Service Unavailable", {"error":"preview_ui_misconfigured"})
@@ -211,15 +321,19 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                               b'/media/SIM-001.jpg', b'/media/SIM-002.jpg', b'/media/SIM-005.jpg',
                               b'/media/PORTAL-BIOMED-01.webm', b'/manifest.webmanifest', b'/icon-192.png'):
                     content = content.replace(b'"' + asset + b'"', b'"/connexion' + asset + b'"')
+                content=content.replace(b'data-next="/media/MRI-PHANTOM-01.webm"',b'data-next="/connexion/media/PORTAL-MRI.webm"')
+                content=content.replace(b'data-third="/media/CT-VID-01.webm"',b'data-third="/connexion/media/PORTAL-CT.webm"')
             return reply("200 OK",content,ctype+"; charset=utf-8")
         if method == "GET" and path == "/healthz":
             return reply("200 OK", {"status":"alive","scope":"synthetic_local_api"})
         if method == "GET" and path == "/readyz":
             try:
                 workflow.event_count()
+                if hasattr(inventory, "ready") and not inventory.ready():
+                    raise OSError("inventory unavailable")
             except (sqlite3.Error, OSError):
                 return reply("503 Service Unavailable", {"status":"not_ready"})
-            return reply("200 OK", {"status":"ready","scope":"workflow_only_not_llm"})
+            return reply("200 OK", {"status":"ready","scope":"workflow_only_not_llm","persistence":getattr(workflow,"persistence","local_demo")})
         def json_body(limit=MAX_BODY):
             if env.get("CONTENT_TYPE","").split(";")[0] != "application/json":
                 raise ValueError("json_required")
@@ -230,8 +344,108 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if not isinstance(data,dict):
                 raise ValueError("invalid_body")
             return data
-        # A one-time local invitation is the only registration credential.
-        # It is created by a trusted administrator and never logged or persisted.
+        # Email identity is external; application roles still require explicit approval.
+        if path.startswith("/api/auth/email/"):
+            operation=path.rsplit("/",1)[1]
+            if method!="POST":
+                return reply("405 Method Not Allowed",{"error":"method_not_allowed"})
+            if operation=="status":
+                return reply("200 OK",{"configured":managed_auth.configured,"role_approval_required":True,"social_providers":list(social_providers) if managed_auth.configured else []})
+            if operation not in {"signup","verify","resend","login","recover","reset","social-start","social-finish"} or not managed_auth.configured:
+                return reply("503 Service Unavailable",{"error":"managed_auth_unavailable"})
+            now_mono=time.monotonic()
+            while managed_attempts and now_mono-managed_attempts[0]>=60:
+                managed_attempts.popleft()
+            if len(managed_attempts)>=20:
+                return reply("429 Too Many Requests",{"error":"rate_limited"})
+            managed_attempts.append(now_mono)
+            try:
+                data=json_body(4096)
+                if operation=="social-start":
+                    if not private_preview or set(data)!={"provider","requested_role"} or data["provider"] not in social_providers:
+                        raise ValueError("social provider not configured")
+                    role=Role(data["requested_role"])
+                    if role in {Role.ADMIN,Role.SUPPLIER}:return reply("403 Forbidden",{"error":"separate_assignment_required"})
+                    for key,entry in list(social_pending.items()):
+                        if entry["expires"]<=now_mono:social_pending.pop(key,None)
+                    if len(social_pending)>=100:return reply("429 Too Many Requests",{"error":"rate_limited"})
+                    state=secrets.token_urlsafe(32)
+                    callback="https://robotcare-sentinel.onrender.com/connexion?rcs_oauth_state="+state
+                    url=managed_auth.start_social(data["provider"],callback)
+                    social_pending[digest(state)]={"role":role,"expires":now_mono+600}
+                    return reply("200 OK",{"url":url},extra_headers=[("Set-Cookie","rcs_oauth_state="+state+"; Path=/connexion; Max-Age=600; Secure; HttpOnly; SameSite=Lax")])
+                if operation=="social-finish":
+                    if not private_preview or set(data)!={"state","verifier"} or not isinstance(data["state"],str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}",data["state"]):
+                        raise ValueError("social callback")
+                    trusted_state=env.get("HTTP_X_RCS_SOCIAL_STATE","")
+                    if not secrets.compare_digest(data["state"],trusted_state):
+                        return reply("403 Forbidden",{"error":"social_state_mismatch"})
+                    entry=social_pending.pop(digest(data["state"]),None)
+                    if entry is None or entry["expires"]<=now_mono:
+                        return reply("401 Unauthorized",{"error":"social_state_expired"})
+                    result=managed_auth.exchange_social(data["verifier"])
+                    email=email_value(result.get("user",{}).get("email"))
+                    role=entry["role"]
+                else:
+                    email=email_value(data.get("email"))
+                if operation=="signup":
+                    if set(data)!={"email","first_name","last_name","password"}:raise ValueError()
+                    name=name_value(data["first_name"])+" "+name_value(data["last_name"])
+                    managed_auth.call(operation,{"email":email,"name":name,"password":password_value(data["password"])})
+                    return reply("202 Accepted",{"status":"verification_required"})
+                if operation=="verify":
+                    if set(data)!={"email","otp"}:raise ValueError()
+                    result=managed_auth.call(operation,{"email":email,"otp":otp_value(data["otp"])})
+                    if result.get("status") is not True:raise AuthRejected("verification")
+                    return reply("200 OK",{"status":"verified"})
+                if operation in {"resend","recover"}:
+                    if set(data)!={"email"}:raise ValueError()
+                    payload={"email":email}
+                    if operation=="resend":payload["type"]="email-verification"
+                    managed_auth.call(operation,payload)
+                    return reply("202 Accepted",{"status":"request_received"})
+                if operation=="reset":
+                    if set(data)!={"email","otp","password"}:raise ValueError()
+                    result=managed_auth.call(operation,{"email":email,"otp":otp_value(data["otp"]),"password":password_value(data["password"])})
+                    if result.get("status") is not True and result.get("success") is not True:raise AuthRejected("reset")
+                    owners={invited[r["account"]] for r in managed_accounts.values() if r["email_digest"]==hashlib.sha256(email.encode("utf-8")).hexdigest() and r["account"] in invited}
+                    for key,(owner,_) in list(sessions.items()):
+                        if owner in owners:sessions.pop(key,None)
+                    return reply("200 OK",{"status":"password_reset"})
+                if operation!="social-finish":
+                    if set(data)!={"email","password","requested_role"}:raise ValueError()
+                    result=managed_auth.call("login",{"email":email,"password":password_value(data["password"])})
+                    role=Role(data["requested_role"])
+                subject=hashlib.sha256(verified_subject(result,email).encode("utf-8")).hexdigest()
+                linked=managed_accounts.get(subject)
+                if linked is None:
+                    if role in {Role.ADMIN,Role.SUPPLIER}:return reply("403 Forbidden",{"error":"separate_assignment_required"})
+                    pending=next((k for k,r in account_requests.items() if r.get("managed_subject")==subject),None)
+                    if pending is None:
+                        if len(account_requests)>=50:return reply("503 Service Unavailable",{"error":"request_limit"})
+                        pending=uuid4().hex
+                        account_requests[pending]={"username":"email-"+subject[:16],"role":role,"managed_subject":subject,"email_digest":hashlib.sha256(email.encode("utf-8")).hexdigest()}
+                    return reply("202 Accepted",{"status":"pending_admin_approval","request_reference":pending})
+                identity_key=invited.get(linked["account"])
+                principal=identities.get(identity_key)
+                if principal is None or identity_key in suspended or not principal.active:
+                    return reply("403 Forbidden",{"error":"operation_denied"})
+                linked["email_digest"]=hashlib.sha256(email.encode("utf-8")).hexdigest()
+                current=clock()
+                for key,(_,expiry) in list(sessions.items()):
+                    if expiry<=current:sessions.pop(key,None)
+                if len(sessions)>=100:return reply("503 Service Unavailable",{"error":"session_limit"})
+                value=secrets.token_urlsafe(32)
+                sessions[digest(value)]=(identity_key,current+session_ttl)
+                record_session("login",principal)
+                return reply("200 OK",{"session_token":value,"expires_in":session_ttl,"role":principal.role.value})
+            except AuthRejected:
+                return reply("401 Unauthorized",{"error":"managed_auth_refused"})
+            except (ValueError,TypeError,KeyError,UnicodeError):
+                return reply("400 Bad Request",{"error":"invalid_request"})
+            except OSError:
+                return reply("503 Service Unavailable",{"error":"managed_auth_unavailable"})
+        # Local invitations remain available for the test accounts.
         if path == "/api/login":
             if method != "POST":
                 return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
@@ -257,6 +471,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if not secrets.compare_digest(actual,expected) or principal is None or principal.active is not True or key in suspended:
                 failed_logins.append(now)
                 return reply("401 Unauthorized", {"error":"authentication_required"})
+            now=clock()
             for session_key,pair in list(sessions.items()):
                 if pair[1]<=now:
                     sessions.pop(session_key,None)
@@ -287,11 +502,13 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             except (ValueError,TypeError,UnicodeError):
                 return reply("400 Bad Request", {"error":"invalid_request"})
             # Same response for duplicate usernames; no account enumeration.
+            if username.startswith("email-"):
+                return reply("400 Bad Request",{"error":"reserved_username"})
             if username not in passwords and not any(r["username"]==username for r in account_requests.values()):
                 if len(account_requests)>=50:
                     return reply("503 Service Unavailable", {"error":"request_limit"})
                 account_requests[uuid4().hex]={"username":username,"role":role,"password_record":password_record(password)}
-            return reply("202 Accepted", {"status":"pending_admin_approval","persistence":"memory_until_restart"})
+            return reply("202 Accepted", {"status":"pending_admin_approval","persistence":persistence_label})
         if path == "/api/register":
             if method != "POST":
                 return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
@@ -306,13 +523,13 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                     if not named_login or not isinstance(data["username"],str) or not isinstance(data["password"],str):
                         raise ValueError()
                     username=data["username"].strip().lower()
-                    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{2,39}",username) or username in passwords or not 12<=len(data["password"])<=128 or (private_preview and data["password"]==DEMO_PASSWORD):
+                    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{2,39}",username) or username.startswith("email-") or username in passwords or not 12<=len(data["password"])<=128 or (private_preview and data["password"]==DEMO_PASSWORD):
                         raise ValueError()
                 key=digest(data["invitation"])
             except (ValueError,TypeError,UnicodeError):
                 return reply("400 Bad Request", {"error":"invalid_request"})
             invite=invitations.get(key)
-            if invite is None or invite[1]<=time.monotonic():
+            if invite is None or invite[1]<=clock():
                 invitations.pop(key,None)
                 return reply("403 Forbidden", {"error":"invalid_invitation"})
             if len(invited)>=50:
@@ -337,7 +554,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             auth_key = digest(auth[7:])
         except (UnicodeError, ValueError):
             return reply("401 Unauthorized", {"error":"authentication_required"})
-        now = time.monotonic()
+        now = clock()
         for key, entry in list(sessions.items()):
             if entry[1] <= now:
                 sessions.pop(key, None)
@@ -348,6 +565,201 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
         principal = identities.get(identity_key)
         if principal is None or principal.active is not True or identity_key in suspended:
             return reply("401 Unauthorized", {"error":"authentication_required"})
+        if path in {"/api/assistant/study/readiness","/api/assistant/study/fit"}:
+            if principal.organisation!="DEMO" or "RAD" not in principal.services or principal.role!=Role.ADMIN or directory.get(principal.role.value)!=identity_key:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            try:
+                exported=preference_study.export()
+                progress=reward_readiness(exported)
+                if path.endswith("/readiness") and method=="GET":
+                    return reply("200 OK",dict(progress,offline_candidate=reward_candidate(exported)))
+                if path.endswith("/fit") and method=="POST":
+                    if json_body(512)!={"confirm_offline":True}:
+                        return reply("400 Bad Request",{"error":"explicit_confirmation_required"})
+                    if not progress["ready_for_offline_fit"]:
+                        return reply("409 Conflict",{"error":"insufficient_recorded_votes","progress":progress})
+                    return reply("200 OK",{"progress":progress,"result":fit_reward(exported)})
+                return reply("405 Method Not Allowed",{"error":"method_not_allowed"})
+            except (ValueError,TypeError,KeyError):
+                return reply("400 Bad Request",{"error":"invalid_study"})
+            except (sqlite3.Error,OSError):
+                return reply("503 Service Unavailable",{"error":"study_unavailable"})
+        if path in {"/api/assistant/study","/api/assistant/study/export"}:
+            if principal.organisation!="DEMO" or "RAD" not in principal.services or directory.get(principal.role.value)!=identity_key:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            try:
+                if path.endswith("/export"):
+                    if principal.role!=Role.ADMIN:
+                        return reply("403 Forbidden",{"error":"operation_denied"})
+                    if method!="GET":
+                        return reply("405 Method Not Allowed",{"error":"method_not_allowed"})
+                    return reply("200 OK",preference_study.export())
+                if method=="GET":
+                    return reply("200 OK",preference_study.view(principal.identity))
+                if method=="POST":
+                    voted=preference_study.vote(principal.identity,json_body(512))
+                    # Learn an offline candidate from recorded aggregates only; never modify live LLMs.
+                    try:reward_candidate(preference_study.export())
+                    except (ValueError,TypeError,KeyError,sqlite3.Error,OSError):pass
+                    return reply("201 Created",voted)
+                return reply("405 Method Not Allowed",{"error":"method_not_allowed"})
+            except OverflowError:
+                return reply("409 Conflict",{"error":"already_voted"})
+            except (ValueError,TypeError):
+                return reply("400 Bad Request",{"error":"invalid_preference"})
+            except (sqlite3.Error,OSError):
+                return reply("503 Service Unavailable",{"error":"study_unavailable"})
+        if path in {"/api/profile/account","/api/profile/sessions","/api/profile/password"}:
+            if principal.organisation!="DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            username=next((name for name,(key,_,_) in passwords.items() if key==identity_key),None)
+            can_change=entry is not None and username is not None and username not in base_passwords and principal.identity in invited
+            managed=next((subject for subject,r in managed_accounts.items() if r["account"]==principal.identity),None)
+            if path=="/api/profile/account" and method=="GET":
+                return reply("200 OK",{"username":username if managed is None else "email-"+managed[:16],"role":principal.role.value,"active_sessions":sum(key==identity_key for key,_ in sessions.values()),"session_expires_in":max(0,int(entry[1]-now)) if entry else None,"password_change_available":can_change,"plan":"synthetic_demo_only"})
+            if path=="/api/profile/sessions" and method=="DELETE":
+                if entry is None:
+                    return reply("403 Forbidden",{"error":"session_required"})
+                others=[key for key,(owner,_) in sessions.items() if owner==identity_key and key!=auth_key]
+                for key in others:
+                    sessions.pop(key,None)
+                if others:
+                    record_session("revoke_other_sessions",principal)
+                return reply("200 OK",{"revoked":len(others)})
+            if path=="/api/profile/password" and method=="POST":
+                if not can_change:
+                    return reply("403 Forbidden",{"error":"password_managed_separately"})
+                attempts=password_attempts.setdefault(principal.identity,[])
+                attempts[:]=[t for t in attempts if now-t<60]
+                if len(attempts)>=5:
+                    return reply("429 Too Many Requests",{"error":"rate_limited"})
+                try:
+                    data=json_body(2048)
+                    if set(data)!={"current_password","new_password"} or not all(isinstance(v,str) for v in data.values()) or not 1<=len(data["current_password"])<=128 or not 12<=len(data["new_password"])<=128 or data["new_password"] in (DEMO_PASSWORD,data["current_password"]):
+                        raise ValueError()
+                except (ValueError,TypeError):
+                    return reply("400 Bad Request",{"error":"invalid_password"})
+                _,salt,expected=passwords[username]
+                actual=hashlib.pbkdf2_hmac("sha256",data["current_password"].encode("utf-8"),salt,600000)
+                if not secrets.compare_digest(actual,expected):
+                    attempts.append(now)
+                    return reply("403 Forbidden",{"error":"current_password_refused"})
+                passwords[username]=(identity_key,*password_record(data["new_password"]))
+                password_attempts.pop(principal.identity,None)
+                for key,(owner,_) in list(sessions.items()):
+                    if owner==identity_key:
+                        sessions.pop(key,None)
+                record_session("password_changed",principal)
+                return reply("200 OK",{"status":"password_changed"})
+            return reply("405 Method Not Allowed",{"error":"method_not_allowed"})
+        if path == "/api/profile/premium":
+            if principal.organisation!="DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            if method=="GET":
+                return reply("200 OK",premium.info())
+            if method!="POST":
+                return reply("405 Method Not Allowed",{"error":"method_not_allowed"})
+            try:
+                data=json_body(1024)
+                if set(data)=={"confirm_test"} and data["confirm_test"] is True:
+                    if not premium.configured:
+                        return reply("503 Service Unavailable",{"error":"sandbox_not_configured"})
+                    attempts=premium_attempts.setdefault(principal.identity,[])
+                    now_mono=time.monotonic()
+                    attempts[:]=[v for v in attempts if now_mono-v<60]
+                    if len(attempts)>=2:
+                        return reply("429 Too Many Requests",{"error":"rate_limited"})
+                    attempts.append(now_mono)
+                    return reply("200 OK",premium.subscription(principal))
+                if set(data)=={"session_id"} and isinstance(data["session_id"],str):
+                    return reply("200 OK",premium.subscription(principal,data["session_id"]))
+                raise ValueError("invalid subscription request")
+            except PermissionError:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            except RuntimeError:
+                return reply("503 Service Unavailable",{"error":"sandbox_not_configured"})
+            except (ValueError,TypeError,KeyError,AttributeError):
+                return reply("400 Bad Request",{"error":"invalid_checkout"})
+            except OSError:
+                return reply("503 Service Unavailable",{"error":"sandbox_unavailable"})
+        if path == "/api/profile/photo":
+            if principal.organisation!="DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            durable = directory.get(principal.role.value)==identity_key or (identity_state is not None and principal.identity in invited)
+            try:
+                if method=="GET":
+                    return reply("200 OK",preferences.get_photo(principal.identity,durable))
+                if method=="POST":
+                    data=json_body(202048)
+                    if set(data)!={"photo"}:
+                        raise ValueError("invalid photo")
+                    return reply("200 OK",preferences.save_photo(principal.identity,durable,data["photo"]))
+                return reply("405 Method Not Allowed",{"error":"method_not_allowed"})
+            except (ValueError,TypeError):
+                return reply("400 Bad Request",{"error":"invalid_profile_photo"})
+            except (sqlite3.Error,OSError):
+                return reply("503 Service Unavailable",{"error":"preferences_unavailable"})
+        if path == "/api/notifications":
+            if principal.organisation!="DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            if method!="GET":
+                return reply("405 Method Not Allowed",{"error":"read_only"})
+            try:
+                return reply("200 OK",notifications(principal,workflow,inventory,telemetry))
+            except (sqlite3.Error,OSError):
+                return reply("503 Service Unavailable",{"error":"notifications_unavailable"})
+        if path == "/api/profile/preferences":
+            if principal.organisation!="DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            durable = directory.get(principal.role.value)==identity_key or (identity_state is not None and principal.identity in invited)
+            try:
+                if method=="GET":
+                    return reply("200 OK",preferences.get(principal.identity,durable))
+                if method=="POST":
+                    return reply("200 OK",preferences.save(principal.identity,durable,json_body(1024)))
+                return reply("405 Method Not Allowed",{"error":"method_not_allowed"})
+            except (ValueError,TypeError):
+                return reply("400 Bad Request",{"error":"invalid_preferences"})
+            except (sqlite3.Error,OSError):
+                return reply("503 Service Unavailable",{"error":"preferences_unavailable"})
+        if path == "/api/inventory/sandbox-checkout":
+            if method!="POST":
+                return reply("405 Method Not Allowed",{"error":"method_not_allowed"})
+            try:
+                data=json_body(1024)
+                if set(data) not in ({"id"},{"id","session_id"}) or ("session_id" in data and not isinstance(data["session_id"],str)):
+                    raise ValueError("invalid checkout")
+                return reply("200 OK",sandbox.checkout(principal,inventory,data["id"],data.get("session_id")))
+            except PermissionError:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            except RuntimeError:
+                return reply("503 Service Unavailable",{"error":"sandbox_not_configured"})
+            except (ValueError,TypeError,KeyError,AttributeError):
+                return reply("400 Bad Request",{"error":"invalid_checkout"})
+            except (OSError,sqlite3.Error):
+                return reply("503 Service Unavailable",{"error":"sandbox_unavailable"})
+        if path in {"/api/inventory", "/api/inventory/requisitions", "/api/inventory/advance"}:
+            try:
+                if path == "/api/inventory" and method == "GET":
+                    return reply("200 OK", dict(inventory.snapshot(principal),sandbox_checkout_configured=sandbox.configured))
+                if method != "POST" or path == "/api/inventory":
+                    return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+                data = json_body(4096)
+                if path == "/api/inventory/requisitions":
+                    if not isinstance(data, dict) or set(data)!={"lines"}:
+                        raise ValueError("invalid cart")
+                    return reply("201 Created", inventory.submit(principal, data["lines"]))
+                if not isinstance(data, dict) or set(data)!={"id","action"}:
+                    raise ValueError("invalid action")
+                return reply("200 OK", inventory.advance(principal, data["id"], data["action"]))
+            except PermissionError:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            except (ValueError,TypeError,UnicodeError):
+                return reply("400 Bad Request", {"error":"invalid_request"})
+            except OverflowError:
+                return reply("409 Conflict", {"error":"request_limit"})
+            except (sqlite3.Error,OSError):
+                return reply("503 Service Unavailable", {"error":"inventory_unavailable"})
         if path == "/api/dashboard":
             if method!="GET":
                 return reply("405 Method Not Allowed",{"error":"read_only"})
@@ -357,6 +769,8 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             result={"role":principal.role.value,"focus":ROLE_FOCUS[principal.role],"tasks_visible":len(tasks),"actions_available":sum(len(t["actions"]) for t in tasks),"scope":"synthetic_demo_only"}
             result["ticket_states"] = dict(Counter(task["state"] for task in tasks))
             result["assistant_chat_configured"] = hosted_assistant is not None or configured_models() is not None
+            if principal.role == Role.ADMIN:
+                result["assistant_feedback_summary"] = workflow.assistant_feedback_summary()
             if hosted_assistant is not None:
                 result["assistant_state"] = hosted_assistant.readiness()
             if pilot_receipts_path and principal.role in {Role.ADMIN, Role.MANAGER}:
@@ -386,6 +800,20 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 for entry in result["transversal"]["roles"]:
                     for task in entry["tasks"]:
                         task.pop("quote_cents", None)
+            # Aggregate the same authorized task projection as this dashboard.
+            profile = {}
+            rows = (task for entry in result["transversal"]["roles"] for task in entry["tasks"]) if principal.role == Role.ADMIN else iter(tasks)
+            for task in rows:
+                row = profile.setdefault(task["resource_id"], {"kind": task["kind"], "actionable": False})
+                row["actionable"] = row["actionable"] or bool(task["actions"])
+            result["task_profile"] = {
+                "scope": "distinct_transversal" if principal.role == Role.ADMIN else "account_visible",
+                "total": len(profile),
+                "kinds": dict(Counter(row["kind"] for row in profile.values())),
+                "actionable": sum(row["actionable"] for row in profile.values()),
+            }
+            result["operational_metrics"] = dashboard_metrics(principal,tasks,inventory,telemetry)
+            result["decision_charts"] = decision_charts(principal,tasks,result["operational_metrics"],inventory,telemetry)
             return reply("200 OK",result)
         if path.startswith("/api/equipment/replay/"):
             if method!="GET":
@@ -400,14 +828,90 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             result = hosted_assistant.poll(auth_key, path.rsplit("/", 1)[1]) if hosted_assistant else None
             if result is None:
                 return reply("404 Not Found", {"error": "job_not_found"})
-            return reply("200 OK", result)
+            return reply("200 OK", attach_feedback(result, auth_key, principal))
+        if path.startswith("/api/equipment/vigilance/"):
+            if method != "GET":
+                return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+            ident = path.rsplit("/", 1)[-1]
+            if ident not in {row[0] for row in visible(principal)}:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            from .public_vigilance import vigilance
+            return reply("200 OK", vigilance(ident))
+        if path == "/api/assistant/public-research":
+            if principal.organisation!="DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            if method!="POST":
+                return reply("405 Method Not Allowed",{"error":"method_not_allowed"})
+            try:
+                data=json_body(1024)
+                if set(data)!={"query","confirm_public"} or data["confirm_public"] is not True:
+                    raise ValueError()
+                from .public_research import search
+                return reply("200 OK",search(data["query"]))
+            except (TypeError,ValueError,UnicodeError):
+                return reply("400 Bad Request",{"error":"public_keywords_required"})
+            except OSError:
+                return reply("503 Service Unavailable",{"error":"public_source_unavailable"})
+        if path == "/api/assistant/search":
+            if principal.organisation != "DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            if method != "POST":
+                return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+            try:
+                data = json_body(2048)
+                query = data.get("query")
+                if set(data) != {"query"} or not isinstance(query, str) or not 1 <= len(query.strip()) <= 120 or len(query)>120:
+                    raise ValueError()
+                def normalized(value):
+                    return "".join(c for c in unicodedata.normalize("NFKD", value.casefold()) if not unicodedata.combining(c))
+                words = normalized(query.strip()).split()
+                def matches(*values):
+                    haystack = normalized(" ".join(values))
+                    return all(word in haystack for word in words)
+                names = {"incoming":"signalement", "incident":"incident", "intervention":"intervention",
+                         "replacement":"remplacement achat", "budget":"budget", "quote":"devis", "purchase":"commande achat"}
+                found = [{"kind":"dossier","id":t["resource_id"],"label":names.get(t["kind"],t["kind"]),
+                          "state":t["state"],"destination":"open_cases"}
+                         for t in workflow.task_view(principal)
+                         if matches(t["resource_id"], t["kind"], names.get(t["kind"],""), t["state"])]
+                found += [{"kind":"equipment","id":ident,"label":family,"state":service,"destination":"open_fleet"}
+                          for ident,family,service,_ in visible(principal) if matches(ident,family,service)]
+            except (TypeError, ValueError, UnicodeError):
+                return reply("400 Bad Request", {"error":"invalid_request"})
+            except (sqlite3.Error, OSError):
+                return reply("503 Service Unavailable", {"error":"workflow_unavailable"})
+            return reply("200 OK", {"scope":"authorized_synthetic_workspace","results":found[:20],"truncated":len(found)>20})
+        if path == "/api/assistant/feedback":
+            if principal.organisation != "DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            if method != "POST":
+                return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+            try:
+                data = json_body(2048)
+                receipt, rating = data.get("receipt"), data.get("rating")
+                if set(data) != {"receipt","rating"} or not isinstance(receipt,str) or not re.fullmatch(r"[0-9a-f]{32}",receipt) or rating not in ("helpful","unhelpful"):
+                    raise ValueError()
+                with feedback_lock:
+                    entry = feedback_receipts.get(receipt)
+                    if not entry or entry[0] <= time.monotonic() or entry[1] != auth_key:
+                        return reply("404 Not Found", {"error":"feedback_receipt_unavailable"})
+                    workflow.record_assistant_feedback(receipt, entry[2], entry[3], rating,
+                                                       datetime.now(timezone.utc).isoformat())
+                    del feedback_receipts[receipt]
+            except (TypeError, ValueError, UnicodeError):
+                return reply("400 Bad Request", {"error":"invalid_request"})
+            except OverflowError:
+                return reply("409 Conflict", {"error":"feedback_limit"})
+            except (sqlite3.Error,OSError):
+                return reply("503 Service Unavailable", {"error":"feedback_storage_unavailable"})
+            return reply("201 Created", {"recorded":True,"training_approved":False})
         if path == "/api/assistant/chat":
             if principal.organisation != "DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden", {"error":"operation_denied"})
             if method != "POST":
                 return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
             try:
-                data = json_body(8192)
+                data = json_body(180000)
                 required = {"equipment_id", "step", "question", "previous"}
                 if not required <= set(data) or set(data) - required - {"language"}:
                     raise ValueError("invalid request")
@@ -423,8 +927,85 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                         assistant_calls.append(now)
                 args = (principal, data["equipment_id"], data["step"], data["question"],
                         data["previous"], data.get("language", "fr"))
+                # Explicit, read-only tools use server-owned data, never invented model numbers.
+                question = data["question"]
+                if isinstance(question, str):
+                    intent = "".join(c for c in unicodedata.normalize("NFKD", question.casefold()) if not unicodedata.combining(c))
+                    intent = " ".join(intent.rstrip(" ?.!").split())
+                    machine_count = re.fullmatch(r"combien (?:de |d')?(?:machines|equipements)(?: (?:sont visibles|ai-je|dans mon parc|dans mon espace|sont accessibles))?", intent)
+                    task_count = re.fullmatch(r"combien de (?:dossiers|tickets)(?: (?:sont visibles|ai-je|dans mon espace|sont accessibles))?", intent)
+                    summary = intent in {"mes indicateurs", "resume mes indicateurs", "affiche mes indicateurs", "bilan de mon espace", "mon tableau de bord"}
+                    stock_query = intent in {"etat du stock", "resume le stock", "resume du stock", "quelles pieces manquent", "quels articles manquent", "besoins de reapprovisionnement", "stock bas"}
+                    if intent in {"plan de travail","prepare mon plan de travail","quelles sont mes priorites du jour","priorites du jour","bilan des priorites","que dois-je traiter","work plan","daily priorities","what should i review"}:
+                        _, safe = prepare_conversation(*args)
+                        result=dict(safe)
+                        result.update(briefing(principal,workflow,inventory,telemetry,data.get("language","fr")))
+                        result.update(llm_status="tool_result",llm_model="RoboCare tools")
+                        return reply("200 OK",attach_feedback(result,auth_key,principal))
+                    if stock_query:
+                        _, safe = prepare_conversation(*args)
+                        data_stock = inventory.snapshot(principal)
+                        low = [x for x in data_stock["items"] if x["quantity"] is not None and x["quantity"] <= x["minimum"]]
+                        if data.get("language","fr") == "en":
+                            message = f"{len(low)} demo items at or below their reorder threshold. No real supplier or payment."
+                        else:
+                            message = f"{len(low)} référence(s) au seuil ou en dessous. "
+                            message += "; ".join(f"{x['sku']}: {x['quantity']} en stock, besoin estimé {x['reorder_quantity']}" for x in low)
+                            message += ". Stock fictif, aucun achat exécuté."
+                        result = dict(safe, llm_status="tool_result", llm_model="Outils métier RoboCare", text=message, workspace_action="open_inventory")
+                        return reply("200 OK", attach_feedback(result, auth_key, principal))
+                    if machine_count or task_count or summary:
+                        _, safe = prepare_conversation(*args)
+                        tasks = workflow.task_view(principal)
+                        equipment = len(visible(principal))
+                        actionable = sum(bool(t["actions"]) for t in tasks)
+                        if principal.role == Role.ADMIN:
+                            distinct = {}
+                            for role in Role:
+                                account = Principal("DEMO-SUPPLIER" if role == Role.SUPPLIER else "DEMO-"+role.value,"DEMO",frozenset({"RAD"}),role)
+                                for t in workflow.task_view(account):
+                                    distinct[t["resource_id"]] = distinct.get(t["resource_id"],False) or bool(t["actions"])
+                            task_total, actionable = len(distinct), sum(distinct.values())
+                        else:
+                            task_total = len(tasks)
+                        if data.get("language","fr") == "en":
+                            message = (f"{equipment} visible equipment items." if machine_count else
+                                       f"{task_total} visible cases." if task_count else
+                                       f"{task_total} cases, {actionable} with an authorized action, {equipment} visible equipment items.")
+                            message += " Authorized demonstration data; not live hospital telemetry."
+                        else:
+                            message = (f"{equipment} équipement(s) visible(s)." if machine_count else
+                                       f"{task_total} dossier(s) visible(s)." if task_count else
+                                       f"{task_total} dossier(s), dont {actionable} avec action autorisée ; {equipment} équipement(s) visible(s).")
+                            message += " Données de démonstration du périmètre autorisé, pas de télémétrie hospitalière réelle."
+                        result = dict(safe, llm_status="tool_result", llm_model="Outils métier RoboCare", text=message,
+                                      workspace_action="open_fleet" if machine_count and equipment else "open_cases" if task_count else "open_dashboard")
+                        return reply("200 OK", attach_feedback(result, auth_key, principal))
+                # Curated equipment questions use the same validated server replay as
+                # the dashboard. No LLM queue, no generated maintenance instructions.
+                from .maintenance_assistant import QUESTIONS, answer
+                if data["equipment_id"] is not None and data.get("language","fr") == "fr" and isinstance(question,str) and question.strip() in QUESTIONS:
+                    _, safe = prepare_conversation(*args)
+                    observed = answer(principal, data["equipment_id"], data["step"], question.strip(), equipment_reader=True)
+                    result = {**safe, **observed, "llm_status":"tool_result", "llm_model":"Calcul serveur RoboCare"}
+                    return reply("200 OK", attach_feedback(result, auth_key, principal))
+                from .assistant_documents import retrieve
+                document = retrieve(data["question"], data.get("language","fr"))
+                if document is not None:
+                    _, safe = prepare_conversation(*args)
+                    result = dict(safe, **document) if not set(safe).intersection(document) else {**safe, **document}
+                    result.update(llm_status="tool_result", llm_model="Documentation RoboCare")
+                    return reply("200 OK", attach_feedback(result, auth_key, principal))
                 if hosted_assistant is not None:
-                    conversation, fallback = prepare_conversation(*args)
+                    tasks = workflow.task_view(principal)
+                    kinds = Counter(t["kind"] for t in tasks)
+                    task_counts = ", ".join(f"{kind}: {count}" for kind, count in sorted(kinds.items()))
+                    context = (f"Dossiers de démonstration visibles: {len(tasks)}; "
+                               f"avec action autorisée: {sum(bool(t['actions']) for t in tasks)}; "
+                               f"catégories: {task_counts or 'aucune'}; "
+                               f"équipements visibles: {len(visible(principal))}. "
+                               "Ces chiffres concernent uniquement le périmètre du compte.")
+                    conversation, fallback = prepare_conversation(*args, workspace_facts=context)
                     result = hosted_assistant.submit(auth_key, conversation, fallback)
                 else:
                     result = converse(*args)
@@ -432,7 +1013,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return reply("403 Forbidden", {"error":"operation_denied"})
             except (TypeError, ValueError, UnicodeError):
                 return reply("400 Bad Request", {"error":"invalid_request"})
-            return reply("200 OK", result)
+            return reply("200 OK", attach_feedback(result, auth_key, principal))
         if path == "/api/assistant":
             from .maintenance_assistant import answer
             if method != "POST":
@@ -453,7 +1034,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if not allowed(principal,"manage",admin_resource):
                 return reply("403 Forbidden", {"error":"operation_denied"})
             if method == "GET":
-                return reply("200 OK", {"requests":[{"id":key,"username":r["username"],"requested_role":r["role"].value} for key,r in account_requests.items()],"persistence":"memory_until_restart"})
+                return reply("200 OK", {"requests":[{"id":key,"username":r["username"],"requested_role":r["role"].value} for key,r in account_requests.items()],"persistence":persistence_label})
             return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
         if path == "/api/account-decisions":
             if not allowed(principal,"manage",admin_resource):
@@ -470,14 +1051,17 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if pending is None:
                 return reply("404 Not Found", {"error":"request_not_found"})
             if data["approve"]:
-                if len(invited)>=50 or pending["username"] in passwords:
+                if len(invited)>=50 or pending["username"] in passwords or pending.get("managed_subject") in managed_accounts:
                     return reply("409 Conflict", {"error":"account_unavailable"})
                 account="DEMO-NEW-"+uuid4().hex[:12]
                 identity_key=digest(secrets.token_urlsafe(32))
                 approved=Principal(account,"DEMO",frozenset({"RAD"}),pending["role"])
                 identities[identity_key]=approved
                 invited[account]=identity_key
-                passwords[pending["username"]]=(identity_key,*pending["password_record"])
+                if "managed_subject" in pending:
+                    managed_accounts[pending["managed_subject"]]={"account":account,"email_digest":pending["email_digest"]}
+                else:
+                    passwords[pending["username"]]=(identity_key,*pending["password_record"])
             account_requests.pop(data["request_id"])
             record_session("approve_account" if data["approve"] else "reject_account",principal)
             return reply("200 OK", {"status":"approved" if data["approve"] else "rejected"})
@@ -587,17 +1171,31 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                         sessions.pop(session_key, None)
                 record_session("suspend", identities[key])
             return reply("200 OK", {"role":role,"active":data["active"],"scope":"synthetic_session_directory"})
+        if re.fullmatch(r"/api/dossiers/(?:TICKET-[0-9a-f]{32}|DEMO-INCIDENT|DEMO-REPLACEMENT)/messages/[0-9a-f]{32}/media",path):
+            if method!="GET":
+                return reply("405 Method Not Allowed",{"error":"read_only"})
+            try:
+                return reply("200 OK",workflow.discussion_media(principal,path.split("/")[3],path.split("/")[5]))
+            except PermissionError:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            except (ValueError,TypeError,KeyError,sqlite3.Error,OSError):
+                return reply("503 Service Unavailable",{"error":"media_unavailable"})
         if re.fullmatch(r"/api/dossiers/(?:TICKET-[0-9a-f]{32}|DEMO-INCIDENT|DEMO-REPLACEMENT)/messages", path):
             if method not in {"GET", "POST"}:
                 return reply("405 Method Not Allowed", {"error": "method_not_allowed"})
             try:
                 text = None
+                attachment=None
                 if method == "POST":
-                    payload = json_body(6200)
-                    if set(payload) != {"text"} or not isinstance(payload["text"], str):
+                    payload = json_body(MEDIA_BODY_LIMIT)
+                    if set(payload) not in ({"text"},{"text","media"}) or not isinstance(payload["text"], str):
                         raise ValueError("invalid message")
-                    text = payload["text"]
-                result = workflow.discussion(principal, path.split("/")[3], text)
+                    text=payload["text"]
+                    if "media" in payload:
+                        attachment=validate_media(payload["media"])
+                        if not text.strip():
+                            text={"audio":"[Audio]","video":"[Vidéo]","image":"[Image]"}[attachment[0].split("/")[0]]
+                result = workflow.discussion(principal, path.split("/")[3], text, attachment)
             except PermissionError:
                 return reply("403 Forbidden", {"error": "operation_denied"})
             except (ValueError, TypeError, UnicodeError):
@@ -691,7 +1289,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return reply("503 Service Unavailable", {"error":"approved_source_unavailable"})
             return reply("200 OK", result)
         if path == "/api/multimodal":
-            if principal.role not in {Role.TECHNICIAN, Role.MANAGER} or principal.organisation != "DEMO" or "RAD" not in principal.services:
+            if principal.role not in {Role.TECHNICIAN, Role.MANAGER, Role.ADMIN} or principal.organisation != "DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden", {"error":"operation_denied"})
             if method != "GET":
                 return reply("405 Method Not Allowed", {"error":"read_only"})
@@ -702,8 +1300,59 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             except (OSError, ValueError, UnicodeError):
                 return reply("503 Service Unavailable", {"error":"snapshot_unavailable","status":"unknown"})
             return reply("200 OK", result)
+        if path=="/api/lab/fleet" or path.startswith("/api/lab/fleet/"):
+            if principal.role not in {Role.ADMIN,Role.MANAGER,Role.TECHNICIAN} or principal.organisation!="DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            if method!="GET":return reply("405 Method Not Allowed",{"error":"read_only"})
+            from .fleet_scenarios import catalogue,scenario,evaluate
+            try:
+                if path=="/api/lab/fleet":return reply("200 OK",catalogue())
+                if path=="/api/lab/fleet/evaluation":return reply("200 OK",evaluate())
+                _,_,_,_,device,label,variant=path.split("/")
+                return reply("200 OK",scenario(device,label,int(variant)))
+            except (ValueError,TypeError):return reply("400 Bad Request",{"error":"invalid_scenario"})
+        if path=="/api/lab/multimodal" or path.startswith("/api/lab/multimodal/"):
+            if principal.role not in {Role.ADMIN,Role.MANAGER,Role.TECHNICIAN} or principal.organisation!="DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            if method!="GET":
+                return reply("405 Method Not Allowed",{"error":"read_only"})
+            try:
+                if path=="/api/lab/multimodal":
+                    return reply("200 OK",multimodal_training_lab.evaluate())
+                modality,label,index=path.split("/")[-3:]
+                return reply("200 OK",multimodal_training_lab.example(modality,label,int(index)))
+            except (ValueError,TypeError):
+                return reply("400 Bad Request",{"error":"invalid_sample"})
+        if path == "/api/quality/status":
+            if principal.role not in {Role.TECHNICIAN, Role.MANAGER, Role.ADMIN} or principal.organisation != "DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            if method != "GET":
+                return reply("405 Method Not Allowed", {"error":"read_only"})
+            sources = []
+            for name, configured, reader, count_key, scope in (
+                ("AI4I 2020", ai4i_csv, read_ai4i_snapshot, "rows", "industrial_synthetic_non_medical"),
+                ("Bronze/Silver/Gold", lake_dir, read_multimodal_snapshot, "objects", "synthetic_only"),
+            ):
+                row = {"source":name,"scope":scope,"state":"not_connected","count":None}
+                if configured is not None:
+                    try:
+                        validated = reader(configured)
+                        row.update(state="verified",count=validated[count_key])
+                    except (OSError,ValueError,TypeError,UnicodeError,KeyError):
+                        row["state"] = "rejected"
+                sources.append(row)
+            audio={"source":"MIMII · audio industriel","scope":"industrial_fan_non_medical","state":"rejected","count":None}
+            try:
+                recordings=read_mimii_samples()
+                audio.update(state="verified",count=len(recordings["samples"]))
+            except (OSError,ValueError,TypeError,KeyError):
+                pass
+            sources.append(audio)
+            return reply("200 OK", {"checked_utc":datetime.now(timezone.utc).isoformat(),
+                                   "sources":sources,"research":research_evidence(),"live_medical_connected":False,
+                                   "training_approved":False})
         if method == "GET" and path == "/api/quality":
-            if principal.role not in {Role.TECHNICIAN, Role.MANAGER} or principal.organisation != "DEMO" or "RAD" not in principal.services:
+            if principal.role not in {Role.TECHNICIAN, Role.MANAGER, Role.ADMIN} or principal.organisation != "DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden", {"error":"operation_denied"})
             return reply("200 OK", inspect_batch([FIXTURE,dict(FIXTURE),{**FIXTURE,"Torque [Nm]":"invalid"}],SOURCE_AI4I))
         if method == "POST" and path == "/api/advance":
@@ -730,7 +1379,36 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return reply("503 Service Unavailable", {"error":"workflow_unavailable"})
             return reply("200 OK", {"event":asdict(event)})
         return reply("404 Not Found", {"error":"not_found"})
-    return app
+    if identity_state is None:
+        return app
+
+    # Load authorization state before each API call, including after a
+    # redeploy. Persist identity mutations before exposing their response.
+    mutation_paths={"/api/login","/api/register","/api/account-requests",
+                    "/api/account-decisions","/api/invitations",
+                    "/api/registered-accounts","/api/session","/api/accounts","/api/profile/sessions","/api/profile/password"}
+    def durable_app(env,start_response):
+        path=env.get("PATH_INFO","")
+        if not path.startswith("/api/") or path=="/api/auth/email/status":
+            return app(env,start_response)
+        with identity_lock:
+            try:
+                revision,state=identity_state.load()
+                restore_identity_state(state)
+                before=encode_identity_state()
+                response=[]
+                payload=list(app(env,lambda status,headers:response.append((status,headers))))
+                if (path in mutation_paths or path.startswith("/api/auth/email/")) and env.get("REQUEST_METHOD")!="GET":
+                    after=encode_identity_state()
+                    if after!=before:
+                        identity_state.save(revision,after)
+            except (sqlite3.Error,OSError,ValueError,TypeError,KeyError):
+                body=b'{"error":"identity_state_unavailable"}'
+                start_response("503 Service Unavailable",[("Content-Type","application/json"),("Content-Length",str(len(body))),("Cache-Control","no-store"),("X-Content-Type-Options","nosniff")])
+                return [body]
+            start_response(*response[0])
+            return payload
+    return durable_app
 
 class QuietHandler(WSGIRequestHandler):
     def log_message(self, format, *args):

@@ -1,0 +1,28 @@
+name: RCS — vérification des sources publiques biomédicales
+on:
+  pull_request:
+    paths:
+      - 'scripts/rcs_public_data_evidence.py'
+      - 'src/rcs/public_vigilance.py'
+      - '.github/workflows/rcs-public-data-evidence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: PYTHONPATH=src python scripts/rcs_public_data_evidence.py --rwth --out "$RUNNER_TEMP/rcs-public-data/evidence.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rcs-public-data-evidence
+          path: ${{ runner.temp }}/rcs-public-data/evidence.json
+          retention-days: 7
+          if-no-files-found: error
