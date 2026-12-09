@@ -69,7 +69,9 @@ def run():
                     expect(page.locator(".dashboard-coverage > summary")).to_be_visible()
                     assert page.locator("#role-kpis > article").count() >= 5
                     expect(page.locator("#dash-distribution figure:not([data-decision-chart])")).to_have_count(8)
-                    expect(page.locator("#dash-distribution figure[data-decision-chart=quote_coverage]")).to_be_visible()
+                    expect(page.locator("#dash-distribution figure[data-decision-chart=fleet_states]")).to_be_visible()
+                    expect(page.locator("#dash-distribution figure[data-decision-chart=http_history]")).to_be_visible()
+                    expect(page.locator("#dash-distribution figure[data-decision-chart=stock_amounts]")).to_be_visible()
                     page.locator("#role-shortcuts").get_by_role("button",name="Machines : images, vidéos, sons et flux").click()
                     expect(page.locator("#nav-current")).to_have_text("Parc & flux")
                     page.locator("#nav-back").click()
@@ -249,6 +251,7 @@ def run():
                     advance("Soumettre le devis","submitted")
                     login(Role.FINANCE,"Finance")
                     expect(page.locator("#dash-distribution")).to_contain_text("Montants de devis suivis")
+                    expect(page.locator("#dash-distribution figure[data-decision-chart=quote_coverage]")).to_be_visible()
                     expect(page.locator("#dash-distribution")).to_contain_text("499,50")
                     login(Role.ADMIN,"Administrateur IT")
                     page.locator("#nav-admin").click()
