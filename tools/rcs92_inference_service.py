@@ -215,6 +215,10 @@ def load_runtime() -> Runtime:
         raise RuntimeError("model_usage_rights_not_verified")
     if (model_a, version_a) == (model_b, version_b):
         raise RuntimeError("models_must_be_distinct")
+    # Different Ollama tags can still point to the exact same model weights.
+    # Require distinct manifest digests as well as distinct configured identities.
+    if digest_a == digest_b:
+        raise RuntimeError("models_must_have_distinct_digests")
 
     spec_a = ModelSpec(
         label="A", model_name=model_a, provider="ollama-local", version=version_a,
