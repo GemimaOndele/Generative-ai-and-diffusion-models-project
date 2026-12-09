@@ -165,12 +165,19 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
             expect(chat.locator('.maintenance-chat-log')).to_contain_text('Bonjour ! Je suis RoboCare AI')
             expect(chat.get_by_label('Délai du dernier tour')).to_contain_text('Dernier tour :')
             chat.get_by_role('button',name='Lire la réponse',exact=True).click()
-            page.wait_for_function('window.rcsSpoken.length>0 && !window.speechSynthesis.speaking')
+            expect(chat.locator('.assistant-mode').filter(has_text='Lecture terminée.')).to_be_visible()
+            assert page.evaluate('window.rcsSpoken.length>0 && !window.speechSynthesis.speaking')
             spoken=page.evaluate('window.rcsSpoken.slice()')
             page.wait_for_timeout(250)
             assert page.evaluate('window.rcsSpoken.slice()')==spoken
             chat.get_by_role('button',name='Lire la réponse',exact=True).click()
-            page.wait_for_function('(n)=>window.rcsSpoken.length===n*2 && !window.speechSynthesis.speaking',arg=len(spoken))
+            # Poll from the test driver instead of evaluating a timer under the strict CSP.
+            for _ in range(100):
+                if page.evaluate('(n)=>window.rcsSpoken.length===n*2 && !window.speechSynthesis.speaking',len(spoken)):
+                    break
+                page.wait_for_timeout(50)
+            else:
+                raise AssertionError('Explicit replay did not finish exactly once')
             assert page.evaluate('window.rcsSpoken.slice()')==spoken+spoken
             composer=chat.get_by_role('textbox',name='Message à RoboCare AI')
             oversized='x'*3001
