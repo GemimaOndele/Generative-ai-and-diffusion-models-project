@@ -125,7 +125,7 @@ async function request(path, data, session=token, method=null) {
   if(method)options.method=method;
   if(data){options.method="POST";options.headers["Content-Type"]="application/json";options.body=JSON.stringify(data);}
   if (location.pathname === "/connexion" && data &&
-      ["/api/login", "/api/account-requests", "/api/register"].includes(path)) path = "/connexion" + path;
+      (["/api/login", "/api/account-requests", "/api/register"].includes(path)||path.startsWith("/api/auth/email/"))) path = "/connexion" + path;
   const controller=new AbortController();options.signal=controller.signal;const timeout=setTimeout(()=>controller.abort(),30000);let response;try{response=await fetch(path,options);}finally{clearTimeout(timeout);}
   if(!response.ok) throw new Error(response.status===429?"Trop de tentatives. Réessayez dans une minute.":response.status===401?"Session refusée":response.status===403?"Action non autorisée":"Requête impossible");
   return response.json();
@@ -733,10 +733,10 @@ async function refresh(g){
     }root.append(card);
   }
 }
-async function openSession(candidate,username,password){
+async function openSession(candidate,username,password,openedOverride=null){
   const old=token;clearSession();if(old)request("/api/session",null,old,"DELETE").catch(()=>{});const g=generation;
   try{
-    const opened=username!==null?await request("/api/login",{username,password},""):await request("/api/session",null,candidate,"POST");
+    const opened=openedOverride||(username!==null?await request("/api/login",{username,password},""):await request("/api/session",null,candidate,"POST"));
     if(g!==generation){await request("/api/session",null,opened.session_token,"DELETE").catch(()=>{});return;}
     token=opened.session_token;
     const me=await request("/api/me");
@@ -828,6 +828,30 @@ async function openSession(candidate,username,password){
     await refresh(g);if(g===generation)loadNotifications(g);
   }catch(e){if(g===generation){const failed=token;clearSession();if(failed)request("/api/session",null,failed,"DELETE").catch(()=>{});el("status").textContent=e.message;}}
 }
+function managedEmailAction(op,data){return request("/api/auth/email/"+op,data,"");}
+const authStatus=el("email-auth-status");
+function emailForm(id,action){
+  el(id).addEventListener("submit",async e=>{
+    e.preventDefault();const button=el(id).querySelector('button[type="submit"]');button.disabled=true;
+    authStatus.textContent="Vérification en cours…";
+    try{await action();}catch(err){authStatus.textContent=err.message==="Session refusée"?"Identifiants ou code refusés, ou adresse non vérifiée.":err.message;}finally{button.disabled=false;}
+  });
+}
+for(const [role,label] of Object.entries(roleNames)){if(!["it_admin","supplier"].includes(role)){const o=document.createElement("option");o.value=role;o.textContent=label;el("email-role").append(o);}}
+managedEmailAction("status",{}).then(r=>{el("email-auth").hidden=!r.configured;}).catch(()=>{});
+emailForm("email-login-form",async()=>{const email=el("email-login").value.trim(),password=el("email-login-password").value;el("email-login-password").value="";
+ const r=await managedEmailAction("login",{email,password,requested_role:el("email-role").value});
+ if(r.session_token){await openSession(null,email,null,r);authStatus.textContent="";}else authStatus.textContent="Adresse vérifiée. Demande métier en attente de validation administrative. Référence : "+r.request_reference;
+});
+emailForm("email-signup-form",async()=>{const password=el("email-signup-password").value;if(password!==el("email-signup-confirm").value)throw Error("Les mots de passe doivent correspondre.");
+ const email=el("email-signup").value.trim();const payload={email,first_name:el("email-first").value,last_name:el("email-last").value,password};
+ el("email-signup-password").value="";el("email-signup-confirm").value="";
+ await managedEmailAction("signup",payload);el("email-verify-address").value=email;authStatus.textContent="Demande reçue. Consultez votre messagerie pour vérifier votre adresse.";
+});
+emailForm("email-verify-form",async()=>{const email=el("email-verify-address").value.trim(),otp=el("email-otp").value;el("email-otp").value="";await managedEmailAction("verify",{email,otp});el("email-login").value=email;authStatus.textContent="Adresse vérifiée. Connectez-vous pour transmettre votre demande métier.";});
+el("email-resend").addEventListener("click",async()=>{try{await managedEmailAction("resend",{email:el("email-verify-address").value.trim()});authStatus.textContent="Demande de code reçue.";}catch(e){authStatus.textContent=e.message;}});
+emailForm("email-recover-form",async()=>{const email=el("email-recover-address").value.trim();await managedEmailAction("recover",{email});el("email-reset-address").value=email;authStatus.textContent="Si ce compte existe, un code de réinitialisation est envoyé.";});
+emailForm("email-reset-form",async()=>{const password=el("email-reset-password").value;if(password!==el("email-reset-confirm").value)throw Error("Les mots de passe doivent correspondre.");const payload={email:el("email-reset-address").value.trim(),otp:el("email-reset-otp").value,password};el("email-reset-otp").value="";el("email-reset-password").value="";el("email-reset-confirm").value="";await managedEmailAction("reset",payload);authStatus.textContent="Mot de passe réinitialisé. Reconnectez-vous.";});
 el("login").addEventListener("click",()=>openSession(el("token").value.trim(),null,null));
 el("password-form").addEventListener("submit",e=>{e.preventDefault();openSession(null,el("username").value.trim(),el("password").value)});
 el("logout").addEventListener("click",()=>{const old=token;clearSession();if(old)request("/api/session",null,old,"DELETE").catch(()=>{});});

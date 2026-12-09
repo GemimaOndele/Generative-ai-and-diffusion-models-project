@@ -65,6 +65,8 @@ def make_render_gateway(app, host, access_key, assistant_state=None):
         '/connexion/api/account-requests': '/api/account-requests',
     }
 
+    connection_actions.update({'/connexion/api/auth/email/'+op:'/api/auth/email/'+op for op in ('status','signup','verify','resend','login','recover','reset')})
+
     def through(env, start, path, direct_page=False):
         # The public allowlist enters the same protected application boundary.
         copied = dict(env)
@@ -136,7 +138,7 @@ def make_render_gateway(app, host, access_key, assistant_state=None):
             if env.get('HTTP_ORIGIN') != origin or env.get('CONTENT_TYPE', '').split(';')[0] != 'application/json':
                 return reply(start, '403 Forbidden', b'Access denied')
             action = connection_actions[path]
-            return through(env, after_named_login(start) if action == '/api/login' else start, action)
+            return through(env, after_named_login(start) if action in ('/api/login','/api/auth/email/login') else start, action)
         if path == '/preview/access' and method == 'POST':
             if env.get('HTTP_ORIGIN') != origin or env.get('CONTENT_TYPE', '').split(';')[0] != 'application/x-www-form-urlencoded':
                 return reply(start, '403 Forbidden', b'Access denied')

@@ -30,6 +30,7 @@ from .profile_preferences import Preferences
 from .preference_study import Study
 from .reward_learning import readiness as reward_readiness, fit as fit_reward
 from .identity_state import IdentityState
+from .managed_email_auth import ManagedEmailAuth, AuthRejected, email_value, password_value, name_value, otp_value, verified_subject
 from .demo_telemetry import DemoTelemetry
 from .dashboard_metrics import dashboard_metrics
 from .notification_center import notifications
@@ -136,6 +137,9 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
     invited = {}
     invitations = {}
     account_requests = {}
+    managed_accounts = {}
+    managed_auth = ManagedEmailAuth(os.environ.get("RCS_NEON_AUTH_URL",""))
+    managed_attempts = deque()
     request_times = []
     suspended = set()
     sessions = {}
@@ -157,8 +161,9 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             "passwords":{name:[identities[key].identity,salt.hex(),expected.hex()]
                          for name,(key,salt,expected) in passwords.items() if name not in base_passwords},
             "requests":{key:{"username":r["username"],"role":r["role"].value,
-                             "password_record":[v.hex() for v in r["password_record"]]}
+                             **({"managed_subject":r["managed_subject"],"email_digest":r["email_digest"]} if "managed_subject" in r else {"password_record":[v.hex() for v in r["password_record"]]})}
                         for key,r in account_requests.items()},
+            "managed_accounts":{subject:dict(record) for subject,record in managed_accounts.items()},
             "invitations":{key:[role.value,expiry] for key,(role,expiry) in invitations.items()},
             "suspended":sorted(identities[key].identity for key in suspended),
             "sessions":{key:[identities[account_key].identity,expiry]
@@ -169,7 +174,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
     def restore_identity_state(state):
         identities.clear(); identities.update(base_identities)
         passwords.clear(); passwords.update(base_passwords)
-        invited.clear(); account_requests.clear(); invitations.clear()
+        invited.clear(); account_requests.clear(); invitations.clear(); managed_accounts.clear()
         suspended.clear(); sessions.clear(); session_events.clear()
         if not state:
             return
@@ -186,9 +191,16 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if name in passwords or account not in invited:
                 raise ValueError("invalid stored login")
             passwords[name]=(by_identity[account],bytes.fromhex(salt),bytes.fromhex(expected))
+        for subject,r in state.get("managed_accounts",{}).items():
+            if not re.fullmatch(r"[0-9a-f]{64}",subject) or r["account"] not in invited or not re.fullmatch(r"[0-9a-f]{64}",r["email_digest"]):
+                raise ValueError("invalid managed identity")
+            managed_accounts[subject]=dict(r)
         for key,r in state["requests"].items():
-            account_requests[key]={"username":r["username"],"role":Role(r["role"]),
-                                   "password_record":tuple(bytes.fromhex(v) for v in r["password_record"])}
+            account_requests[key]={"username":r["username"],"role":Role(r["role"])}
+            if "managed_subject" in r:
+                account_requests[key].update(managed_subject=r["managed_subject"],email_digest=r["email_digest"])
+            else:
+                account_requests[key]["password_record"]=tuple(bytes.fromhex(v) for v in r["password_record"])
         invitations.update({key:(Role(role),expiry) for key,(role,expiry) in state["invitations"].items() if expiry>clock()})
         suspended.update(by_identity[account] for account in state["suspended"] if account in by_identity and identities[by_identity[account]].role!=Role.ADMIN)
         sessions.update({key:(by_identity[account],expiry) for key,(account,expiry) in state["sessions"].items()
@@ -328,8 +340,81 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if not isinstance(data,dict):
                 raise ValueError("invalid_body")
             return data
-        # A one-time local invitation is the only registration credential.
-        # It is created by a trusted administrator and never logged or persisted.
+        # Email identity is external; application roles still require explicit approval.
+        if path.startswith("/api/auth/email/"):
+            operation=path.rsplit("/",1)[1]
+            if method!="POST":
+                return reply("405 Method Not Allowed",{"error":"method_not_allowed"})
+            if operation=="status":
+                return reply("200 OK",{"configured":managed_auth.configured,"role_approval_required":True})
+            if operation not in {"signup","verify","resend","login","recover","reset"} or not managed_auth.configured:
+                return reply("503 Service Unavailable",{"error":"managed_auth_unavailable"})
+            now_mono=time.monotonic()
+            while managed_attempts and now_mono-managed_attempts[0]>=60:
+                managed_attempts.popleft()
+            if len(managed_attempts)>=20:
+                return reply("429 Too Many Requests",{"error":"rate_limited"})
+            managed_attempts.append(now_mono)
+            try:
+                data=json_body(4096)
+                email=email_value(data.get("email"))
+                if operation=="signup":
+                    if set(data)!={"email","first_name","last_name","password"}:raise ValueError()
+                    name=name_value(data["first_name"])+" "+name_value(data["last_name"])
+                    managed_auth.call(operation,{"email":email,"name":name,"password":password_value(data["password"])})
+                    return reply("202 Accepted",{"status":"verification_required"})
+                if operation=="verify":
+                    if set(data)!={"email","otp"}:raise ValueError()
+                    result=managed_auth.call(operation,{"email":email,"otp":otp_value(data["otp"])})
+                    if result.get("status") is not True:raise AuthRejected("verification")
+                    return reply("200 OK",{"status":"verified"})
+                if operation in {"resend","recover"}:
+                    if set(data)!={"email"}:raise ValueError()
+                    payload={"email":email}
+                    if operation=="resend":payload["type"]="email-verification"
+                    managed_auth.call(operation,payload)
+                    return reply("202 Accepted",{"status":"request_received"})
+                if operation=="reset":
+                    if set(data)!={"email","otp","password"}:raise ValueError()
+                    result=managed_auth.call(operation,{"email":email,"otp":otp_value(data["otp"]),"password":password_value(data["password"])})
+                    if result.get("status") is not True and result.get("success") is not True:raise AuthRejected("reset")
+                    owners={invited[r["account"]] for r in managed_accounts.values() if r["email_digest"]==digest(email) and r["account"] in invited}
+                    for key,(owner,_) in list(sessions.items()):
+                        if owner in owners:sessions.pop(key,None)
+                    return reply("200 OK",{"status":"password_reset"})
+                if set(data)!={"email","password","requested_role"}:raise ValueError()
+                result=managed_auth.call("login",{"email":email,"password":password_value(data["password"])})
+                subject=digest(verified_subject(result,email))
+                linked=managed_accounts.get(subject)
+                if linked is None:
+                    role=Role(data["requested_role"])
+                    if role in {Role.ADMIN,Role.SUPPLIER}:return reply("403 Forbidden",{"error":"separate_assignment_required"})
+                    pending=next((k for k,r in account_requests.items() if r.get("managed_subject")==subject),None)
+                    if pending is None:
+                        if len(account_requests)>=50:return reply("503 Service Unavailable",{"error":"request_limit"})
+                        pending=uuid4().hex
+                        account_requests[pending]={"username":"email-"+subject[:16],"role":role,"managed_subject":subject,"email_digest":digest(email)}
+                    return reply("202 Accepted",{"status":"pending_admin_approval","request_reference":pending})
+                identity_key=invited.get(linked["account"])
+                principal=identities.get(identity_key)
+                if principal is None or identity_key in suspended or not principal.active:
+                    return reply("403 Forbidden",{"error":"operation_denied"})
+                linked["email_digest"]=digest(email)
+                current=clock()
+                for key,(_,expiry) in list(sessions.items()):
+                    if expiry<=current:sessions.pop(key,None)
+                if len(sessions)>=100:return reply("503 Service Unavailable",{"error":"session_limit"})
+                value=secrets.token_urlsafe(32)
+                sessions[digest(value)]=(identity_key,current+session_ttl)
+                record_session("login",principal)
+                return reply("200 OK",{"session_token":value,"expires_in":session_ttl,"role":principal.role.value})
+            except AuthRejected:
+                return reply("401 Unauthorized",{"error":"managed_auth_refused"})
+            except (ValueError,TypeError,KeyError,UnicodeError):
+                return reply("400 Bad Request",{"error":"invalid_request"})
+            except OSError:
+                return reply("503 Service Unavailable",{"error":"managed_auth_unavailable"})
+        # Local invitations remain available for the test accounts.
         if path == "/api/login":
             if method != "POST":
                 return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
@@ -912,14 +997,17 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if pending is None:
                 return reply("404 Not Found", {"error":"request_not_found"})
             if data["approve"]:
-                if len(invited)>=50 or pending["username"] in passwords:
+                if len(invited)>=50 or pending["username"] in passwords or pending.get("managed_subject") in managed_accounts:
                     return reply("409 Conflict", {"error":"account_unavailable"})
                 account="DEMO-NEW-"+uuid4().hex[:12]
                 identity_key=digest(secrets.token_urlsafe(32))
                 approved=Principal(account,"DEMO",frozenset({"RAD"}),pending["role"])
                 identities[identity_key]=approved
                 invited[account]=identity_key
-                passwords[pending["username"]]=(identity_key,*pending["password_record"])
+                if "managed_subject" in pending:
+                    managed_accounts[pending["managed_subject"]]={"account":account,"email_digest":pending["email_digest"]}
+                else:
+                    passwords[pending["username"]]=(identity_key,*pending["password_record"])
             account_requests.pop(data["request_id"])
             record_session("approve_account" if data["approve"] else "reject_account",principal)
             return reply("200 OK", {"status":"approved" if data["approve"] else "rejected"})
@@ -1245,7 +1333,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 before=encode_identity_state()
                 response=[]
                 payload=list(app(env,lambda status,headers:response.append((status,headers))))
-                if path in mutation_paths and env.get("REQUEST_METHOD")!="GET":
+                if (path in mutation_paths or path.startswith("/api/auth/email/")) and env.get("REQUEST_METHOD")!="GET":
                     after=encode_identity_state()
                     if after!=before:
                         identity_state.save(revision,after)

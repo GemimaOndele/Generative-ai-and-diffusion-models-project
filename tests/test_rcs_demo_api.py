@@ -561,6 +561,34 @@ class APITests(unittest.TestCase):
         with patch("rcs.demo_api.time.monotonic",return_value=1601):
             self.assertEqual(self.call("/api/register",body={"invitation":invitation["invitation"]})[0],403)
         self.assertEqual(self.call("/api/register",body={"invitation":"x"},HTTP_ORIGIN="https://external.example")[0],403)
+    def test_managed_email_requires_verified_subject_and_admin_approval(self):
+        from unittest.mock import patch
+        self.tokens,identities=make_credentials()
+        with patch("rcs.demo_api.ManagedEmailAuth") as provider:
+            client=provider.return_value
+            client.configured=True
+            email="test@example.invalid"
+            client.call.return_value={"user":{"id":"subject-test","email":email,"emailVerified":False},"token":"provider-test"}
+            self.app=validator(make_app(identities,demo_password_login=True))
+            data={"email":email,"password":"test-password-1234","requested_role":Role.CLINICAL.value}
+            self.assertEqual(self.call("/api/auth/email/login",body=data)[0],401)
+            client.call.return_value["user"]["emailVerified"]=True
+            self.assertEqual(self.call("/api/auth/email/login",body={**data,"requested_role":Role.ADMIN.value})[0],403)
+            code,pending=self.call("/api/auth/email/login",body=data)
+            self.assertEqual(code,202)
+            self.assertNotIn("session_token",pending)
+            self.assertEqual(self.call("/api/auth/email/login",body=data)[1]["request_reference"],pending["request_reference"])
+            decision={"request_id":pending["request_reference"],"approve":True}
+            self.assertEqual(self.call("/api/account-decisions",Role.CLINICAL,decision)[0],403)
+            self.assertEqual(self.call("/api/account-decisions",Role.ADMIN,decision)[0],200)
+            code,login=self.call("/api/auth/email/login",body={**data,"requested_role":Role.ADMIN.value})
+            self.assertEqual(code,200)
+            self.assertEqual(login["role"],Role.CLINICAL.value)
+            self.assertEqual(self.call("/api/accounts",token=login["session_token"])[0],403)
+            client.call.return_value={"status":True}
+            self.assertEqual(self.call("/api/auth/email/reset",body={"email":email,"otp":"123456","password":"new-password-1234"})[0],200)
+            self.assertEqual(self.call("/api/me",token=login["session_token"])[0],401)
+
     def test_account_request_requires_admin_approval(self):
         self.tokens, identities=make_credentials()
         self.app=validator(make_app(identities,demo_password_login=True))
