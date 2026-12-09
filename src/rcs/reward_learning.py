@@ -76,3 +76,15 @@ def readiness(export):
             "minimum_reviewers":3,"minimum_decisive_per_case":3,
             "ready_for_offline_fit":export["reviewer_accounts"]>=3 and all(c["A"]+c["B"]>=3 for c in counts),
             "independent_reviewers_verified":False,"llm_weights_changed":False,"deployment_approved":False}
+
+# The cached candidate is reproducible from persisted vote aggregates; not a deployed policy.
+from functools import lru_cache
+import json
+@lru_cache(maxsize=1)
+def _candidate(serialized):
+    return fit(json.loads(serialized))
+
+def candidate(export):
+    if not readiness(export)["ready_for_offline_fit"]:
+        return None
+    return _candidate(json.dumps(export,sort_keys=True,separators=(",",":")))

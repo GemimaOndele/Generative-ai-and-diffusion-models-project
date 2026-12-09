@@ -26,5 +26,15 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_rcs_multimodal_training_lab.py' -v
       - name: Vérifier la banque multimodale alignée du parc
         run: python -m unittest discover -s tests -p 'test_rcs_fleet_scenarios.py' -v
+      - name: Vérifier la prévision sur trajectoires horaires synthétiques
+        run: python -m unittest discover -s tests -p 'test_rcs_synthetic_horizon.py' -v
+      - name: Matérialiser Bronze, Silver et Gold du parc
+        if: runner.os == 'Linux'
+        run: python -c "import sys; sys.path.insert(0, 'src'); from rcs.fleet_scenarios import materialize; print(materialize('artifacts/fleet-lake'))"
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: RoboCare-Fleet-Medallion
+          path: artifacts/fleet-lake
       - name: Vérifier le contrat existant
         run: python -m unittest discover -s tests -p 'test_rcs38_monitoring.py' -v

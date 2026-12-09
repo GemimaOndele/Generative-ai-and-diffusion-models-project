@@ -885,6 +885,8 @@ el("fleet-lab-load").addEventListener("click",async()=>{
  if(seq!==fleetLabSeq||g!==generation)return;
  status.textContent=r.scenario.id+" · "+r.scenario.family+" · "+(r.evaluation_status==="held_out_test"?"Test indépendant":"Exemple d’entraînement, pas une évaluation");
  el("fleet-lab-results").replaceChildren(dashboardCard("Fusion centroïdes",r.fusion.centroid,"Vote multimodal"),dashboardCard("Fusion Bayes",r.fusion.gaussian_nb,"Gris en cas de désaccord"),dashboardCard("Étiquette synthétique",r.scenario.label,"Pas un diagnostic"));
+ for(const row of r.forecast.horizons){const labels={6:"6 h",24:"24 h",168:"7 jours",720:"30 jours"};el("fleet-lab-results").append(dashboardCard("Risque simulé · "+labels[row.hours],row.probability===null?"Déjà critique":(100*row.probability).toFixed(1)+" %","Trajectoire horaire générée distincte du rejeu ; pas une probabilité hospitalière"));}
+ el("fleet-lab-results").append(dashboardCard("Planification",r.forecast.priority?"Revue prioritaire":"Revue planifiée","Proposition de démonstration ; décision du responsable habilité"));
  for(const row of r.modalities){
   const bytes=Uint8Array.from(atob(row.base64),c=>c.charCodeAt(0));
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");
@@ -910,6 +912,7 @@ el("fleet-lab-eval").addEventListener("click",async()=>{
  el("fleet-lab-status").textContent=r.test_scenarios+" scénarios test · résultats synthétiques.";
  const root=el("fleet-lab-results");root.replaceChildren(...Object.entries(r.fusion).map(([m,v])=>dashboardCard(m,(100*v.accuracy).toFixed(1)+" %","Abstentions : "+v.abstentions)));
  for(const m of ["centroid","gaussian_nb"])el("fleet-lab-samples").append(dashboardChart(m,Object.entries(r.modality_accuracy).map(([mod,v])=>[mod,100*v[m]]),"bars","Accuracy sur scénarios de test",v=>v.toFixed(1)+" %"));
+ const hr=r.horizon_evaluation;el("fleet-lab-samples").append(dashboardChart("Brier · risque synthétique",hr.horizons.map(x=>[x.hours+" h",x.brier]),"bars","Évaluation indépendante sur "+hr.test+" trajectoires générées",v=>v.toFixed(3)));
  }catch{if(g===generation&&seq===fleetLabSeq)el("fleet-lab-status").textContent="Évaluation momentanément indisponible.";}finally{if(g===generation)button.disabled=false;}
 });
 

@@ -8,6 +8,10 @@ import re
 import unicodedata
 
 DOCS = (
+    {"id":"fleet-scenarios","source":"docs/83_rcs_aligned_fleet_scenarios.md","section":"Banque de scénarios alignés",
+     "aliases":("scenarios multimodaux","banque de scenarios","modalites du parc","donnees synthetiques du parc"),
+     "fr":"Le laboratoire du parc associe sept modalités à chaque scénario synthétique. Les variantes entraînement et test sont séparées et les classifieurs spécialisés fusionnent leurs prédictions avec abstention. Les résultats ne sont pas des diagnostics médicaux.",
+     "en":"The fleet lab aligns seven modalities per synthetic scenario. Training and test variants are separate; specialized classifiers fuse their predictions with abstention. Results are not medical diagnoses."},
     {"id":"data-quality","source":"docs/60_rcs43_multimodal_storage_hosting.md","section":"Cible hybride minimale",
      "aliases":("politique de donnees","controle des donnees","qualite des donnees","bronze silver gold","donnees manquantes","signification du gris","que signifie le gris"),
      "fr":"Les données autorisées sont contrôlées avant exploitation : provenance, format, doublons, fraîcheur et valeurs absentes. Une donnée absente ne signifie jamais un état normal. Les entrées invalides restent en quarantaine.",

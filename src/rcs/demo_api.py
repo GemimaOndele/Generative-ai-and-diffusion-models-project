@@ -28,7 +28,7 @@ from .ticket_photo import PHOTO_BODY_LIMIT, normalize_ticket_photo
 from .demo_persistence import SQLiteDemoWorkflow
 from .profile_preferences import Preferences
 from .preference_study import Study
-from .reward_learning import readiness as reward_readiness, fit as fit_reward
+from .reward_learning import readiness as reward_readiness, fit as fit_reward, candidate as reward_candidate
 from .identity_state import IdentityState
 from .managed_email_auth import ManagedEmailAuth, AuthRejected, email_value, password_value, name_value, otp_value, verified_subject
 from .demo_telemetry import DemoTelemetry
@@ -317,7 +317,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if private_preview and path == "/" and env.get("rcs.direct_login") is True:
                 for asset in (b'/demo.css', b'/demo.js', b'/media_helpers.js', b'/equipment_ui.js',
                               b'/media/SIM-001.jpg', b'/media/SIM-002.jpg', b'/media/SIM-005.jpg',
-                              b'/media/PORTAL-BIOMED-01.webm', b'/manifest.webmanifest', b'/icon-192.png'):
+                              b'/media/PORTAL-BIOMED-01.webm', b'/media/MRI-PHANTOM-01.webm', b'/media/CT-VID-01.webm', b'/manifest.webmanifest', b'/icon-192.png'):
                     content = content.replace(b'"' + asset + b'"', b'"/connexion' + asset + b'"')
             return reply("200 OK",content,ctype+"; charset=utf-8")
         if method == "GET" and path == "/healthz":
@@ -541,7 +541,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 exported=preference_study.export()
                 progress=reward_readiness(exported)
                 if path.endswith("/readiness") and method=="GET":
-                    return reply("200 OK",progress)
+                    return reply("200 OK",dict(progress,offline_candidate=reward_candidate(exported)))
                 if path.endswith("/fit") and method=="POST":
                     if json_body(512)!={"confirm_offline":True}:
                         return reply("400 Bad Request",{"error":"explicit_confirmation_required"})
@@ -566,7 +566,11 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 if method=="GET":
                     return reply("200 OK",preference_study.view(principal.identity))
                 if method=="POST":
-                    return reply("201 Created",preference_study.vote(principal.identity,json_body(512)))
+                    voted=preference_study.vote(principal.identity,json_body(512))
+                    # Learn an offline candidate from recorded aggregates only; never modify live LLMs.
+                    try:reward_candidate(preference_study.export())
+                    except (ValueError,TypeError,KeyError,sqlite3.Error,OSError):pass
+                    return reply("201 Created",voted)
                 return reply("405 Method Not Allowed",{"error":"method_not_allowed"})
             except OverflowError:
                 return reply("409 Conflict",{"error":"already_voted"})

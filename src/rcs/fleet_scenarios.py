@@ -10,6 +10,7 @@ from pathlib import Path
 from .equipment_monitor import DEVICES
 from .multimodal_training_lab import MODALITIES,LABELS,sample,_fit,_predict
 from .multimodal_demo import atomic_write,json_write
+from .synthetic_horizon import forecast_case,evaluate as evaluate_horizons
 
 CRITICAL_FOCUS=frozenset({"SIM-001","SIM-002","SIM-006","SIM-007"})
 VARIANTS=3
@@ -65,7 +66,7 @@ def scenario(device,label,variant):
                          predictions={m:_predict(row["features"],model,m) for m in ("centroid","gaussian_nb")}))
     return {"scope":"synthetic_aligned_fleet","scenario":d,"modalities":rows,
             "fusion":{m:fusion([r["predictions"][m] for r in rows]) for m in ("centroid","gaussian_nb")},
-            "clinical_validation":False,"llm_weights_changed":False,
+            "clinical_validation":False,"llm_weights_changed":False,"forecast":forecast_case(d),
             "evaluation_status":"held_out_test" if d["split"]=="test" else "training_example_not_evaluation"}
 
 @lru_cache(maxsize=1)
@@ -83,7 +84,7 @@ def evaluate():
             "columns":[*LABELS,"gray"],"rows":list(LABELS),
             "fusion":{m:{"confusion":matrix[m],"accuracy":sum(matrix[m][i][i] for i in range(3))/len(test),
                          "abstentions":sum(row[3] for row in matrix[m])} for m in methods},
-            "modality_accuracy":{mod:{m:per[mod][m]/len(test) for m in methods} for mod in MODALITIES}}
+            "modality_accuracy":{mod:{m:per[mod][m]/len(test) for m in methods} for mod in MODALITIES},"horizon_evaluation":evaluate_horizons()}
 
 def materialize(root):
     """Actual separate Bronze bytes, Silver validated metadata and Gold prediction reports."""

@@ -233,21 +233,31 @@ function media(root, audioScope, device, openAudioLibrary) {
  return () => { for (const dispose of disposers) dispose(); };
 }
 
-function loginScene() {
- const video = document.getElementById("login-scene-video");
- if (!video) return;
- const motion = matchMedia("(prefers-reduced-motion: reduce)");
- function sync() {
-  const running = !document.body.classList.contains("signed-in") && !motion.matches &&
-   document.visibilityState === "visible";
-  if (!running) { video.pause(); return; }
-  if (!video.hasAttribute("src")) video.src = video.dataset.src;
-  video.play().catch(() => {});
+function loginScene(){
+ const video=document.getElementById("login-scene-video");
+ if(!video)return;
+ const play=document.getElementById("login-scene-play"),next=document.getElementById("login-scene-next"),sound=document.getElementById("login-scene-sound"),status=document.getElementById("login-scene-status");
+ const motion=matchMedia("(prefers-reduced-motion: reduce)");
+ const playlist=[{src:video.dataset.src,label:"Atelier biomédical · extrait muet"},{src:video.dataset.next,label:"Banc IRM · piste documentaire"},{src:video.dataset.third,label:"Scanner · extrait muet"}];
+ let index=0,paused=motion.matches,failures=0;
+ function sync(){
+  const running=!document.body.classList.contains("signed-in")&&!paused&&document.visibilityState==="visible";
+  play.textContent=paused?"Lire la vidéo":"Pause vidéo";
+  if(!running){video.pause();if(document.body.classList.contains("signed-in")){video.muted=true;sound.setAttribute("aria-pressed","false");sound.textContent="Activer le son";}return;}
+  if(video.getAttribute("src")!==playlist[index].src){video.src=playlist[index].src;}
+  status.textContent=playlist[index].label;
+  video.play().catch(()=>{status.textContent=playlist[index].label+" · cliquez pour lire";paused=true;play.textContent="Lire la vidéo";});
  }
- new MutationObserver(sync).observe(document.body, {attributes:true, attributeFilter:["class"]});
- motion.addEventListener("change", sync);
- document.addEventListener("visibilitychange", sync);
- sync();
+ function advance(){index=(index+1)%playlist.length;video.removeAttribute("src");video.load();sync();}
+ play.addEventListener("click",()=>{paused=!paused;failures=0;sync();});
+ next.addEventListener("click",()=>{failures=0;advance();});
+ sound.addEventListener("click",()=>{video.muted=!video.muted;sound.setAttribute("aria-pressed",String(!video.muted));sound.textContent=video.muted?"Activer le son":"Couper le son";});
+ video.addEventListener("playing",()=>{failures=0;video.parentElement.classList.add("scene-playing");});
+ video.addEventListener("ended",()=>{if(!paused)advance();});
+ video.addEventListener("error",()=>{video.parentElement.classList.remove("scene-playing");if(++failures<playlist.length)advance();else{paused=true;status.textContent="Vidéos temporairement indisponibles";sync();}});
+ new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:["class"]});
+ motion.addEventListener("change",()=>{if(motion.matches)paused=true;sync();});
+ document.addEventListener("visibilitychange",sync);sync();
 }
 loginScene();
 
@@ -283,6 +293,7 @@ function robocareLikelyEcho(input,spoken){
  return a.length>=24&&b.includes(a);
 }
 
+window.RCSSpeech=Object.freeze({text:robocareSpeechText,chunks:robocareSpeechChunks,likelyEcho:robocareLikelyEcho});
 window.mountRoboCareChat=function(opts={}){
  let current=null, closed=false, chatEpoch=0;
  const chat = E("section", null, "maintenance-chat");
@@ -569,7 +580,7 @@ window.mountRoboCareChat=function(opts={}){
  const studyBody=E("div",null,"assistant-study");studyPanel.append(studyBody);
  function displayStudy(data){
   if(closed)return;
-  studyBody.replaceChildren(E("p","Scénarios fictifs, réponses préparées. Aucun texte de conversation enregistré. Pas de réentraînement automatique."));
+  studyBody.replaceChildren(E("p","Scénarios fictifs, réponses préparées. Aucun texte de conversation enregistré. Candidat hors ligne calculé automatiquement lorsque les votes requis sont disponibles ; aucun modèle déployé modifié."));
   const todo=data.cases.find(c=>!c.vote);
   studyBody.append(E("p",data.cases.filter(c=>c.vote).length+" / "+data.cases.length+" évaluations enregistrées","assistant-study-progress"));
   if(todo){
@@ -589,6 +600,7 @@ window.mountRoboCareChat=function(opts={}){
    panel.append(E("strong",rcsTranslate("Apprentissage de préférences · hors ligne")),E("p",data.reviewer_accounts+" comptes évaluateurs · "+data.total_votes+" votes enregistrés · "+data.ready_cases+"/"+data.total_cases+" cas prêts."));
    panel.append(E("p","Minimum : trois comptes et trois votes décisifs par cas. L’indépendance des évaluateurs doit être vérifiée séparément."));
    const button=B(rcsTranslate("Entraîner le prototype de récompense"),async()=>{if(!window.confirm("Lancer uniquement l’apprentissage hors ligne, sans modifier les modèles déployés ?"))return;button.disabled=true;try{const r=await opts.fitReward();if(!closed)panel.append(E("p","Loss entraînement : "+r.result.train_loss_before.toFixed(4)+" → "+r.result.train_loss_after.toFixed(4)+" · loss test : "+r.result.test_log_loss.toFixed(4)+". Aucun poids LLM modifié."));}catch{if(!closed)panel.append(E("p","Entraînement refusé ou données insuffisantes."));}finally{button.disabled=false;}});
+   if(data.offline_candidate){const r=data.offline_candidate;panel.append(E("p","Candidat hors ligne calculé · loss test : "+r.test_log_loss.toFixed(4)+" · publication non autorisée."));}
    button.disabled=!data.ready_for_offline_fit;panel.append(button);studyBody.append(panel);
   }catch{if(!closed)studyBody.append(E("p","Bilan des votes indisponible."));}
  }

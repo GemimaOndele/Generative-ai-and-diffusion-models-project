@@ -29,6 +29,10 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
               stop(){clearTimeout(this.timer);this.onend?.()} abort(){clearTimeout(this.timer)}
             }
             Object.defineProperty(window,'SpeechRecognition',{value:TestRecognition,configurable:true});
+            window.rcsSpoken=[];
+            const testSynth={speaking:false,pending:false,getVoices(){return [{lang:'fr-FR',name:'Test voice',localService:true,voiceURI:'test'}]},addEventListener(){},removeEventListener(){},cancel(){this.speaking=false},speak(u){this.speaking=true;window.rcsSpoken.push(u.text);setTimeout(()=>{this.speaking=false;u.onend?.();u.onend?.();},20)}};
+            Object.defineProperty(window,'speechSynthesis',{value:testSynth,configurable:true});
+            Object.defineProperty(window,'SpeechSynthesisUtterance',{value:class {constructor(text){this.text=text;}},configurable:true});
             """)
             print('browser started',flush=True)
             page.goto('http://127.0.0.1:8765/')
@@ -160,6 +164,14 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
             chat.get_by_role('button',name='Envoyer',exact=True).click()
             expect(chat.locator('.maintenance-chat-log')).to_contain_text('Bonjour ! Je suis RoboCare AI')
             expect(chat.get_by_label('Délai du dernier tour')).to_contain_text('Dernier tour :')
+            chat.get_by_role('button',name='Lire la réponse',exact=True).click()
+            page.wait_for_function('window.rcsSpoken.length>0 && !window.speechSynthesis.speaking')
+            spoken=page.evaluate('window.rcsSpoken.slice()')
+            page.wait_for_timeout(250)
+            assert page.evaluate('window.rcsSpoken.slice()')==spoken
+            chat.get_by_role('button',name='Lire la réponse',exact=True).click()
+            page.wait_for_function('(n)=>window.rcsSpoken.length===n*2 && !window.speechSynthesis.speaking',arg=len(spoken))
+            assert page.evaluate('window.rcsSpoken.slice()')==spoken+spoken
             composer=chat.get_by_role('textbox',name='Message à RoboCare AI')
             oversized='x'*3001
             composer.fill(oversized)
@@ -186,10 +198,10 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
             expect(chat.locator('.assistant-study')).to_contain_text('0 / 8')
             assert chat.locator('.assistant-study').evaluate('(e)=>getComputedStyle(e).gridTemplateColumns.split(" ").length===1 && e.scrollWidth<=e.clientWidth+1')
             assert chat.locator('.assistant-study-progress').evaluate('(e)=>e.getBoundingClientRect().width>100')
-            assert page.evaluate('robocareSpeechText("## Étapes\\n**Vérifier**\\n- Observer", "fr-FR")')=='Étapes. Vérifier. Observer'
-            assert page.evaluate('robocareSpeechChunks("mot ".repeat(100)).join(" ")')==' '.join(['mot']*100)
-            assert page.evaluate('robocareLikelyEcho("observer le fonctionnement normal du matériel", "Puis observer le fonctionnement normal du matériel et consigner.")')
-            assert not page.evaluate('robocareLikelyEcho("merci", "Puis observer le fonctionnement normal du matériel.")')
+            assert page.evaluate('window.RCSSpeech.text("## Étapes\\n**Vérifier**\\n- Observer", "fr-FR")')=='Étapes. Vérifier. Observer'
+            assert page.evaluate('window.RCSSpeech.chunks("mot ".repeat(100)).join(" ")')==' '.join(['mot']*100)
+            assert page.evaluate('window.RCSSpeech.likelyEcho("observer le fonctionnement normal du matériel", "Puis observer le fonctionnement normal du matériel et consigner.")')
+            assert not page.evaluate('window.RCSSpeech.likelyEcho("merci", "Puis observer le fonctionnement normal du matériel.")')
             page.set_viewport_size({'width':390,'height':844})
             assert chat.locator('.assistant-study').evaluate('(e)=>e.scrollWidth<=e.clientWidth+1')
             page.set_viewport_size({'width':1280,'height':900})
