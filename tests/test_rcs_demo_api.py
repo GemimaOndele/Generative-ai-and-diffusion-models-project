@@ -445,7 +445,7 @@ class APITests(unittest.TestCase):
             self.assertEqual((code, result["llm_status"]), (200, "unavailable"))
             self.assertNotIn("text", result)
             self.assertEqual(self.call(url, Role.TECHNICIAN, dict(chat, question="x" * 600))[0], 200)
-            self.assertEqual(self.call(url, Role.TECHNICIAN, dict(chat, question="x" * 601))[0], 400)
+            self.assertEqual(self.call(url, Role.TECHNICIAN, dict(chat, question="x" * 3001))[0], 400)
         with patch.dict("os.environ", {"RCS_OLLAMA_ENABLED": "no"}), patch("rcs.assistant_llm.build_opener") as opener:
             code, result = self.call(url, Role.TECHNICIAN, chat)
             self.assertEqual((code, result["llm_status"]), (200, "unavailable"))

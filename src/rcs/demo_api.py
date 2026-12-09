@@ -770,7 +770,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if method != "POST":
                 return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
             try:
-                data = json_body(8192)
+                data = json_body(180000)
                 required = {"equipment_id", "step", "question", "previous"}
                 if not required <= set(data) or set(data) - required - {"language"}:
                     raise ValueError("invalid request")
@@ -795,7 +795,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                     task_count = re.fullmatch(r"combien de (?:dossiers|tickets)(?: (?:sont visibles|ai-je|dans mon espace|sont accessibles))?", intent)
                     summary = intent in {"mes indicateurs", "resume mes indicateurs", "affiche mes indicateurs", "bilan de mon espace", "mon tableau de bord"}
                     stock_query = intent in {"etat du stock", "resume le stock", "resume du stock", "quelles pieces manquent", "quels articles manquent", "besoins de reapprovisionnement", "stock bas"}
-                    if intent in {"plan de travail","priorites du jour","bilan des priorites","que dois-je traiter","work plan","daily priorities","what should i review"}:
+                    if intent in {"plan de travail","prepare mon plan de travail","quelles sont mes priorites du jour","priorites du jour","bilan des priorites","que dois-je traiter","work plan","daily priorities","what should i review"}:
                         _, safe = prepare_conversation(*args)
                         result=dict(safe)
                         result.update(briefing(principal,workflow,inventory,telemetry,data.get("language","fr")))

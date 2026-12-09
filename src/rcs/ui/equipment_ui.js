@@ -271,7 +271,7 @@ window.mountRoboCareChat=function(opts={}){
  history.setAttribute("aria-live", "polite");
  const input = E("textarea");
  input.rows=2;
- input.maxLength = 600;
+ input.maxLength = 3000;
  input.placeholder = "Écrivez votre message";
  input.setAttribute("aria-label", "Message à RoboCare AI");
  const language = E("select");
@@ -294,20 +294,36 @@ window.mountRoboCareChat=function(opts={}){
  turnPause.addEventListener("change",()=>{clearTimeout(turnTimer);try{localStorage.setItem("rcs-turn-pause",turnPause.value);}catch{}});
  const voiceChoice=E("select");voiceChoice.setAttribute("aria-label","Voix de lecture");
  function loadVoices(){const previous=voiceChoice.value;voiceChoice.replaceChildren();const auto=E("option",rcsTranslate("Voix automatique"));auto.value="";voiceChoice.append(auto);for(const v of window.speechSynthesis?.getVoices()||[]){if(!v.lang.toLowerCase().startsWith(language.value.slice(0,2)))continue;const o=E("option",v.name+(v.localService?" · locale":""));o.value=v.voiceURI;voiceChoice.append(o);}if(Array.from(voiceChoice.options).some(o=>o.value===previous))voiceChoice.value=previous;}
- function speechVoice(synth,lang){const candidates=(synth?.getVoices()||[]).filter(v=>v.lang.toLowerCase().startsWith(lang.toLowerCase().slice(0,2)));return candidates.find(v=>v.voiceURI===voiceChoice.value)||candidates.find(v=>v.localService&&/natural|neural|premium|enhanced/i.test(v.name))||candidates.find(v=>v.localService)||candidates.find(v=>/natural|neural|premium|enhanced/i.test(v.name))||candidates[0]||null;}
+ function speechVoice(synth,lang){const candidates=(synth?.getVoices()||[]).filter(v=>v.lang.toLowerCase().startsWith(lang.toLowerCase().slice(0,2)));return candidates.find(v=>v.voiceURI===voiceChoice.value)||candidates.find(v=>v.localService&&/natural|neural|premium|enhanced/i.test(v.name))||candidates.find(v=>/natural|neural|premium|enhanced/i.test(v.name))||candidates.find(v=>v.localService)||candidates[0]||null;}
  function syncSpeech(){voice.textContent=live?"◼ Arrêter la conversation":"◉ Conversation vocale";voice.setAttribute("aria-pressed",String(live));record.textContent=recording&&!live?"■ Terminer la dictée":"🎙 Dicter";record.setAttribute("aria-label",recording&&!live?"Terminer la dictée":"Dicter");record.setAttribute("aria-pressed",String(recording&&!live));finishTurn.hidden=!live||!recording;}
  function clearSpeechTimers(){clearTimeout(restartTimer);clearTimeout(turnTimer);restartTimer=turnTimer=null;}
  function stopSpeech(){voiceEpoch++;clearSpeechTimers();live=false;recording=false;stopRequested=false;if(dictation){const r=dictation;dictation=null;try{r.abort();}catch{}}if(speechPlaying)window.speechSynthesis?.cancel();speechPlaying=false;syncSpeech();}
  function stopLive(){stopSpeech();}
  function scheduleTurn(cycle){clearTimeout(turnTimer);if(turnPause.value!=="manual")turnTimer=setTimeout(()=>{if(recording&&live&&cycle===voiceEpoch)finishRecording();},Number(turnPause.value));}
  function finishRecording(){if(!recording)return;stopRequested=true;clearSpeechTimers();if(dictation){try{dictation.stop();return;}catch{dictation=null;}}completeRecording();}
- function completeRecording(){const conversational=live;recording=false;stopRequested=false;syncSpeech();if(conversational){const text=input.value.trim();if(text&&text.length<=600)ask(text);else{stopSpeech();voiceNotice.textContent=text?"Message trop long : scindez-le en plusieurs parties.":"Aucune parole reconnue."}}else voiceNotice.textContent="Dictée terminée. Relisez puis envoyez.";}
+ function completeRecording(){const conversational=live;recording=false;stopRequested=false;syncSpeech();if(conversational){const text=input.value.trim();if(text&&text.length<=3000)ask(text);else{stopSpeech();voiceNotice.textContent=text?"Message supérieur à 3 000 caractères : votre dictée est conservée.":"Aucune parole reconnue."}}else voiceNotice.textContent="Dictée terminée. Relisez puis envoyez.";}
  const voice=B(rcsTranslate("◉ Conversation vocale"),()=>{if(live){stopSpeech();voiceNotice.textContent="Conversation arrêtée.";return;}if(pending)return;stopSpeech();live=true;startRecording(true);});
  voice.setAttribute("aria-pressed","false");
  const finishTurn=B(rcsTranslate("Terminer le tour"),finishRecording);finishTurn.hidden=true;
  const record=B(rcsTranslate("Dicter"),()=>{if(recording&&!live){finishRecording();return;}if(pending)return;stopSpeech();startRecording(false);});
  record.setAttribute("aria-label","Dicter");record.setAttribute("aria-pressed","false");record.textContent=rcsTranslate("🎙 Dicter");
- function speakReply(reply,onDone){const synth=window.speechSynthesis,Voice=window.SpeechSynthesisUtterance;const selected=speechVoice(synth,reply.language);if(!Voice||!synth||((!selected||!selected.localService)&&!permitBrowserSpeech())){voiceNotice.textContent="Lecture vocale indisponible ou non autorisée. Réponse accessible à l’écran.";return false;}if(speechPlaying)synth.cancel();const reading=new Voice(reply.text);if(selected)reading.voice=selected;reading.lang=reply.language;reading.rate=Number(rate.value);reading.pitch=1;reading.volume=1;const speechCycle=voiceEpoch;reading.onend=()=>{if(speechCycle!==voiceEpoch)return;speechPlaying=false;onDone?.();};reading.onerror=()=>{if(speechCycle!==voiceEpoch)return;speechPlaying=false;stopSpeech();voiceNotice.textContent="Lecture interrompue.";};speechPlaying=true;synth.speak(reading);return true;}
+ function speakReply(reply,onDone){
+  const synth=window.speechSynthesis,Voice=window.SpeechSynthesisUtterance,selected=speechVoice(synth,reply.language);
+  if(!Voice||!synth||((!selected||!selected.localService)&&!permitBrowserSpeech())){voiceNotice.textContent="Lecture vocale indisponible ou non autorisée. Réponse accessible à l’écran.";return false;}
+  if(speechPlaying)synth.cancel();
+  // Chunk at punctuation or spaces for long utterances. Preserve every word.
+  const chunks=[];let remaining=reply.text.trim();
+  while(remaining.length>220){let cut=Math.max(remaining.lastIndexOf(". ",220),remaining.lastIndexOf("! ",220),remaining.lastIndexOf("? ",220));if(cut<80)cut=remaining.lastIndexOf(" ",220);if(cut<1)cut=220;else cut+=1;chunks.push(remaining.slice(0,cut));remaining=remaining.slice(cut);}
+  if(remaining)chunks.push(remaining);
+  if(!chunks.length)return false;
+  const speechCycle=voiceEpoch;let index=0;speechPlaying=true;
+  const next=()=>{if(speechCycle!==voiceEpoch||!speechPlaying)return;if(index===chunks.length){speechPlaying=false;onDone?.();return;}
+   const reading=new Voice(chunks[index++]);if(selected)reading.voice=selected;reading.lang=reply.language;reading.rate=Number(rate.value);reading.pitch=1.04;reading.volume=1;
+   reading.onend=()=>{if(speechCycle===voiceEpoch)next();};
+   reading.onerror=()=>{if(speechCycle!==voiceEpoch)return;speechPlaying=false;stopSpeech();voiceNotice.textContent="Lecture interrompue ; le texte complet reste à l’écran.";};
+   synth.speak(reading);
+  };next();return true;
+ }
  const listen=B(rcsTranslate("Lire la réponse"),()=>{if(!lastReply){voiceNotice.textContent="Aucune réponse à lire.";return;}speakReply(lastReply);});
  function startRecording(conversation){if(closed||pending)return;recording=true;stopRequested=false;quietRestarts=0;baseText=conversation?"":input.value.trim();if(conversation)input.value="";syncSpeech();beginRecognition(conversation);}
  async function beginRecognition(conversation){
@@ -324,7 +340,7 @@ window.mountRoboCareChat=function(opts={}){
     if(closed||stamp!==chatEpoch||cycle!==voiceEpoch||dictation!==recognizer)return;
     segment=Array.from(event.results).map(row=>row[0].transcript).join(" ").trim();hadResult=!!segment;quietRestarts=0;
     input.value=[baseText,segment].filter(Boolean).join(" ");
-    if(input.value.length>input.maxLength)voiceNotice.textContent="Message long : terminez la dictée puis scindez le texte en messages de 600 caractères maximum.";
+    if(input.value.length>input.maxLength)voiceNotice.textContent="Message supérieur à 3 000 caractères : le texte reste disponible.";
     clearTimeout(turnTimer);
     if(conversation&&segment&&Array.from(event.results).every(r=>r.isFinal!==false))scheduleTurn(cycle);
    };
@@ -379,7 +395,7 @@ window.mountRoboCareChat=function(opts={}){
  async function ask(raw) {
   const question = raw.trim();
   if (closed || pending || !question) return;
-  if(question.length>600){voiceNotice.textContent="Scindez ce message en parties de 600 caractères maximum. Votre texte est conservé.";return;}
+  if(question.length>3000){voiceNotice.textContent="Le moteur de démonstration accepte 3 000 caractères par tour. Votre texte est conservé.";return;}
   const device = current, stamp = chatEpoch, sentAt=performance.now();
   turnLatency.textContent="";
   const point = device?.events.at(-1)?.sequence ?? null;
@@ -434,7 +450,7 @@ window.mountRoboCareChat=function(opts={}){
    }
    const submit = () => opts.chat(device?.id ?? null, point, question, exchanges.slice(-2), responseLanguage.slice(0, 2));
    result = await submit();
-   const deadline = Date.now() + 85000;
+   const deadline = Date.now() + 260000;
    while (["starting","pending","busy"].includes(result.llm_status) && Date.now() < deadline) {
     busyNote.textContent = result.llm_status === "starting" ? "Démarrage du moteur serveur…" : result.llm_status === "busy" ? "Moteur occupé, nouvelle tentative…" : "RoboCare AI rédige…";
     await new Promise(resolve => setTimeout(resolve, result.llm_status==="busy"?2500:1400));
@@ -461,9 +477,14 @@ window.mountRoboCareChat=function(opts={}){
       catch{if(!closed&&stamp===chatEpoch){notice.textContent="Avis non enregistré. Réessayez.";buttons.forEach(b=>b.disabled=false);}}
      }));group.append(notice,...buttons);history.append(group);
     }
-    lastReply = {text: result.text, language: responseLanguage};
+    const spokenPlan=Array.isArray(result.agent_plan)?result.agent_plan.map((step,i)=>(i+1)+". "+step.label+" : "+step.detail).join("\n"):"";
+    if(result.answer_complete===false){
+     const note=E("p",responseLanguage.startsWith("en")?"The demo engine reached a resource limit; the answer is not complete.":"Le moteur de démonstration a atteint sa limite de ressources ; la réponse est incomplète.");
+     const more=B(responseLanguage.startsWith("en")?"Continue":"Continuer",()=>{if(!pending)ask(responseLanguage.startsWith("en")?"Continue the previous answer from where you stopped.":"Continue la réponse précédente là où tu t’es arrêté, sans te répéter.");});history.append(note,more);
+    }
+    lastReply = {text: [result.text,spokenPlan].filter(Boolean).join("\n"), language: responseLanguage};
     modelMode.textContent = result.llm_model;
-    exchanges.push({question, reply: result.text.slice(0, 720)});
+    exchanges.push({question, reply: result.text});
     if (exchanges.length > 2) exchanges.shift();
     if(live){const cycle=voiceEpoch;if(!speakReply(lastReply,()=>{if(live&&cycle===voiceEpoch)setTimeout(()=>{if(live&&cycle===voiceEpoch)startRecording(true);},150);}))stopLive();}
    } else {

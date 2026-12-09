@@ -12,6 +12,7 @@ from urllib.request import ProxyHandler, Request, build_opener, urlopen
 from uuid import uuid4
 
 from .assistant_llm import NoRedirect
+from .long_answer import complete_answer
 
 
 ENGINE = (
@@ -242,7 +243,7 @@ class HostedAssistant:
                 raise RuntimeError("model stopped")
             self.process = subprocess.Popen(
                 [str(binary), "-m", str(weights), "--host", "127.0.0.1", "--port", str(self.port),
-                 "-ngl", "0", "-t", "1", "-tb", "1", "-np", "1", "-c", "1024", "-b", "32", "-ub", "32",
+                 "-ngl", "0", "-t", "1", "-tb", "1", "-np", "1", "-c", "2048", "-b", "32", "-ub", "32",
                  "--no-webui", "--no-warmup"],
                 env=child_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )
@@ -250,23 +251,21 @@ class HostedAssistant:
     def _url(self, path):
         return f"http://127.0.0.1:{self.port}{path}"
 
-    def generate(self, messages, max_tokens=48):
+    def generate_part(self, messages, max_tokens=160):
         data = {"messages": messages, "max_tokens": max_tokens, "temperature": 0.2, "stream": False}
         request = Request(self._url("/v1/chat/completions"), json.dumps(data).encode(),
                           {"Content-Type": "application/json"})
         with self._opener.open(request, timeout=55) as response:
-            payload = json.loads(response.read(16385))
+            payload = json.loads(response.read(65537))
         choice = payload["choices"][0]
         answer = choice["message"]["content"]
         if not isinstance(answer, str) or not answer.strip() or payload["usage"]["completion_tokens"] < 1:
             raise ValueError("empty generation")
-        answer = answer.strip()[:720]
-        if choice.get("finish_reason") == "length" and answer[-1] not in ".!?":
-            sentences = re.split(r"(?<=[.!?])\s+", answer)
-            if len(sentences) > 1:
-                return " ".join(sentences[:-1])
-            return answer.rstrip(",;:«") + "…"
-        return answer
+        return answer.strip(),choice.get("finish_reason","unknown")
+
+    def generate(self,messages,max_tokens=160):
+        # Startup probes and standalone smoke recipes keep their string contract.
+        return self.generate_part(messages,max_tokens)[0]
 
     def readiness(self):
         if self._closed:
@@ -281,7 +280,7 @@ class HostedAssistant:
             return {**result, "llm_status": state}
         with self._lock:
             now = monotonic()
-            self._jobs = {key: job for key, job in self._jobs.items() if now - job[1] < 180}
+            self._jobs = {key: job for key, job in self._jobs.items() if now - job[1] < 420}
             if self._busy or len(self._jobs) >= 24:
                 return {**result, "llm_status": "busy"}
             self._busy = True
@@ -306,12 +305,16 @@ class HostedAssistant:
                     self._activate(MODEL)
             pid = getattr(self.process, 'pid', None)
             cpu_before = process_cpu_ms(pid) if pid is not None else None
-            # Keep one recent exchange within the tiny model's context.
-            prompt = [messages[0], *messages[1:-1][-2:], messages[-1]]
-            answer = self.generate(prompt)
+            # Keep the original question intact. Bound only the previous
+            # context for the small CPU model, not the displayed answer.
+            history=messages[1:-1][-2:] if len(messages[-1]["content"])<1200 else []
+            recent=[dict(m,content=m["content"][-700:]) for m in history]
+            prompt=[messages[0],*recent,messages[-1]]
+            answer,complete,reason=complete_answer(prompt,self.generate_part)
             cpu_after = process_cpu_ms(pid) if pid is not None else None
             cpu_delta = round(cpu_after - cpu_before, 1) if cpu_before is not None and cpu_after is not None and cpu_after >= cpu_before else None
             result = dict(result, llm_status="generated", llm_model=model, text=answer,
+                          answer_complete=complete,answer_stop_reason=reason,
                           llm_latency_ms=round((monotonic() - started) * 1000, 1), llm_cpu_ms=cpu_delta)
         except (OSError, ValueError, RuntimeError, TypeError, KeyError, IndexError):
             if self.process is None or self.process.poll() is not None:
@@ -324,7 +327,7 @@ class HostedAssistant:
     def poll(self, owner, ident):
         with self._lock:
             job = self._jobs.get(ident)
-            if job is None or job[0] != owner or monotonic() - job[1] >= 180:
+            if job is None or job[0] != owner or monotonic() - job[1] >= 420:
                 return None
             if job[2]["llm_status"] != "pending":
                 del self._jobs[ident]
