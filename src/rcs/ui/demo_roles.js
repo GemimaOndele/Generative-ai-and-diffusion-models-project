@@ -167,7 +167,7 @@ if(id==="session-overview")loadSessionOverview(generation);
 if(id==="messages-panel")loadDiscussion();else if(discussionRecorder)resetDiscussionMedia();
 if(id==="monitor-panel")showMetrics(generation);
 if(id==="inventory-panel")showInventory(generation);
-if(id==="data-panel"){showSourceQuality(generation);setupGuidedVisit();loadLab(generation);}else{el("guided-video").pause();labSeq++;clearLabSample();}
+if(id==="data-panel"){showSourceQuality(generation);setupGuidedVisit();loadLab(generation);loadFleetLab(generation);}else{el("guided-video").pause();labSeq++;clearLabSample();clearFleetLab();}
 window.scrollTo({top:0,behavior:"instant"});}
 el("workspace").querySelector("nav").addEventListener("click",e=>{const a=e.target.closest("a");if(!a)return;e.preventDefault();navigateWorkspace(a.getAttribute("href").slice(1));});
 document.querySelector(".header-help").addEventListener("click",()=>{el("help-center").open=true;});
@@ -377,7 +377,7 @@ function clearSession(){
  el("profile-menu").open=false;el("profile-menu").hidden=true;el("settings-menu").open=false;el("settings-menu").hidden=true;el("profile-role").textContent="";el("profile-account-name").textContent="";clearProfilePhoto();el("premium-checkout").replaceChildren();el("premium-status").textContent="";el("premium-start").hidden=true;el("premium-start").disabled=false;el("profile-photo-file").value="";el("profile-photo-status").textContent="";el("profile-photo-upload").disabled=false;el("profile-photo-remove").disabled=true;el("profile-avatar-badge").textContent="RC";el("profile-account-sync").textContent="";el("profile-security-status").textContent="";el("profile-sessions").textContent="";el("profile-password-form").reset();el("profile-password-form").hidden=true;el("profile-revoke").disabled=true;preferenceSaving=false;el("profile-avatar-save").disabled=false;accountPreferences={...defaultAccountPreferences};profileInitials="RC";el("profile-avatar").hidden=true;el("profile-avatar").textContent="";el("nav-assistant").hidden=true;
  if(stopEquipment){stopEquipment();stopEquipment=null;}el("equipment-monitor").replaceChildren();el("equipment-monitor").hidden=true;el("nav-equipment").hidden=true;
   document.body.classList.remove("signed-in");el("login-fields").hidden=false;el("logout").hidden=true;el("session-title").textContent=T("Connexion");el("password").value="";el("register-password").value="";el("register-confirm-password").value="";el("register-username").value="";
-  el("biomedical-library").replaceChildren();labSeq++;clearLabSample();el("lab-metrics").replaceChildren();el("lab-charts").replaceChildren();el("guided-video").pause();el("guided-video").removeAttribute("src");el("guided-video").load();el("guided-steps").replaceChildren();el("guided-caption").textContent="";clearVideo();clearAudio();el("real-audio").disabled=true;
+  el("biomedical-library").replaceChildren();clearFleetLab();el("fleet-lab-device").replaceChildren();el("fleet-lab-counts").replaceChildren();labSeq++;clearLabSample();el("lab-metrics").replaceChildren();el("lab-charts").replaceChildren();el("guided-video").pause();el("guided-video").removeAttribute("src");el("guided-video").load();el("guided-steps").replaceChildren();el("guided-caption").textContent="";clearVideo();clearAudio();el("real-audio").disabled=true;
   generation++;el("workspace").hidden=true;el("role-description").textContent="";el("registered-list").replaceChildren();el("account-requests").replaceChildren();el("invite-code").value="";el("invite-output").hidden=true;el("invite-status").textContent="";el("invitation").value="";el("new-credential").value="";el("credential-panel").hidden=true;el("registration-status").textContent="";el("account-panel").hidden=true;el("account-list").replaceChildren();el("account-status").textContent="";el("session-metrics").textContent="";el("session-log").textContent="";token="";el("token").value="";el("identity").textContent=T("Non connecté");
   inventoryRequest++;inventoryCart.clear();el("inventory-panel").hidden=true;el("nav-inventory").hidden=true;for(const id of ["inventory-kpis","inventory-catalog","inventory-cart","inventory-orders","inventory-log","inventory-status"])el(id).replaceChildren();
   el("tasks").replaceChildren();el("status").textContent="";el("result").textContent="";el("quality").disabled=true;sourceQualityRequest++;el("source-quality-status").replaceChildren();el("source-quality-chart").replaceChildren();el("source-research-evidence").replaceChildren();el("source-quality-time").textContent=T("Contrôle à lancer.");el("monitor").disabled=true;el("probe").disabled=true;el("metrics").replaceChildren();el("traces").textContent="";el("multimodal").disabled=true;el("lake-status").textContent=T("Gris — données non consultées");el("lake-metrics").replaceChildren();el("lake-proof").textContent="";el("sources").disabled=true;el("sources-table").replaceChildren();el("ai4i").disabled=true;el("ai4i-metrics").textContent="";el("ai4i-table").replaceChildren();el("ai4i-proof").textContent="";
@@ -862,6 +862,57 @@ emailForm("email-reset-form",async()=>{const password=el("email-reset-password")
 el("login").addEventListener("click",()=>openSession(el("token").value.trim(),null,null));
 el("password-form").addEventListener("submit",e=>{e.preventDefault();openSession(null,el("username").value.trim(),el("password").value)});
 el("logout").addEventListener("click",()=>{const old=token;clearSession();if(old)request("/api/session",null,old,"DELETE").catch(()=>{});});
+let fleetLabSeq=0,fleetLabUrls=[],fleetLabTimers=[];
+function clearFleetLab(){
+ fleetLabSeq++;for(const url of fleetLabUrls)URL.revokeObjectURL(url);fleetLabUrls=[];
+ for(const timer of fleetLabTimers)clearInterval(timer);fleetLabTimers=[];
+ for(const id of ["fleet-lab-status","fleet-lab-results","fleet-lab-samples"])el(id).replaceChildren();
+}
+function fleetUrl(bytes,type){const url=URL.createObjectURL(new Blob([bytes],{type}));fleetLabUrls.push(url);return url;}
+async function loadFleetLab(g){
+ try{const r=await request("/api/lab/fleet");if(g!==generation)return;
+ const picker=el("fleet-lab-device");const prev=picker.value;
+ picker.replaceChildren(...r.devices.map(d=>{const o=document.createElement("option");o.value=d.id;o.textContent=d.family+" · "+d.id+(d.priority?" · priorité du projet":"");return o;}));
+ if(r.devices.some(d=>d.id===prev))picker.value=prev;
+ el("fleet-lab-counts").replaceChildren(dashboardCard("Scénarios alignés",r.scenarios,"Synthétiques"),dashboardCard("Objets multimodaux",r.objects,"Sept observations par scénario"),dashboardCard("Test indépendant",r.test_scenarios,"Variantes non entraînées"));
+ }catch{if(g===generation)el("fleet-lab-status").textContent="Catalogue momentanément indisponible.";}
+}
+el("fleet-lab-load").addEventListener("click",async()=>{
+ clearFleetLab();const seq=fleetLabSeq,g=generation,root=el("fleet-lab-samples"),status=el("fleet-lab-status");
+ const button=el("fleet-lab-load");button.disabled=true;status.textContent="Calcul des résultats…";
+ try{
+ const r=await request("/api/lab/fleet/"+[el("fleet-lab-device").value,el("fleet-lab-label").value,el("fleet-lab-variant").value].join("/"));
+ if(seq!==fleetLabSeq||g!==generation)return;
+ status.textContent=r.scenario.id+" · "+r.scenario.family+" · "+(r.evaluation_status==="held_out_test"?"Test indépendant":"Exemple d’entraînement, pas une évaluation");
+ el("fleet-lab-results").replaceChildren(dashboardCard("Fusion centroïdes",r.fusion.centroid,"Vote multimodal"),dashboardCard("Fusion Bayes",r.fusion.gaussian_nb,"Gris en cas de désaccord"),dashboardCard("Étiquette synthétique",r.scenario.label,"Pas un diagnostic"));
+ for(const row of r.modalities){
+  const bytes=Uint8Array.from(atob(row.base64),c=>c.charCodeAt(0));
+  const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");
+  if(seq!==fleetLabSeq||g!==generation)return;
+  if(digest!==row.sha256)throw Error("integrity");
+  const section=document.createElement("article"),title=document.createElement("h3");title.textContent=row.modality;section.append(title);
+  const pred=document.createElement("p");pred.textContent="Centroïdes : "+row.predictions.centroid+" · Bayes : "+row.predictions.gaussian_nb;section.append(pred);
+  if(row.mime==="image/png"||row.mime==="audio/wav"){
+   const player=document.createElement(row.mime==="image/png"?"img":"audio");player.src=fleetUrl(bytes,row.mime);if(player.tagName==="AUDIO")player.controls=true;else player.alt="Schéma synthétique générique, pas une photographie de la machine";section.append(player);
+  }else if(row.modality==="video_frames"){
+   const data=JSON.parse(new TextDecoder().decode(bytes));const frames=data.frames.map(f=>fleetUrl(Uint8Array.from(atob(f),c=>c.charCodeAt(0)),"image/png"));const image=document.createElement("img");image.src=frames[0];image.alt="Séquence de schémas synthétiques";const play=document.createElement("button");play.type="button";play.textContent="Lire l’animation";let timer=null,frame=0;play.addEventListener("click",()=>{if(timer!==null){clearInterval(timer);timer=null;play.textContent="Lire l’animation";}else{timer=setInterval(()=>{frame=(frame+1)%frames.length;image.src=frames[frame];},1000/data.fps);fleetLabTimers.push(timer);play.textContent="Pause";}});section.append(image,play);
+  }else if(row.modality==="series"){
+   const values=new TextDecoder().decode(bytes).trim().split("\n").slice(1).map(x=>x.split(",")).map(([k,v])=>[k,Number(v)]);section.append(dashboardChart("Signal synthétique",values,"line","Indice normalisé"));
+  }else{const pre=document.createElement("pre");pre.textContent=new TextDecoder().decode(bytes);section.append(pre);}
+  const proof=document.createElement("small");proof.textContent="Bronze SHA-256 : "+row.sha256+" · Silver : "+row.features.map(v=>v.toFixed(3)).join(", ")+" · Gold : prédictions";section.append(proof);root.append(section);
+ }
+ }catch{if(seq===fleetLabSeq&&g===generation)status.textContent="Scénario indisponible ou contrôle d’intégrité refusé.";}
+ finally{if(g===generation)button.disabled=false;}
+});
+el("fleet-lab-eval").addEventListener("click",async()=>{
+ clearFleetLab();const g=generation,seq=fleetLabSeq,button=el("fleet-lab-eval");button.disabled=true;el("fleet-lab-status").textContent="Évaluation indépendante des classifieurs…";
+ try{const r=await request("/api/lab/fleet/evaluation");if(g!==generation||seq!==fleetLabSeq)return;
+ el("fleet-lab-status").textContent=r.test_scenarios+" scénarios test · résultats synthétiques.";
+ const root=el("fleet-lab-results");root.replaceChildren(...Object.entries(r.fusion).map(([m,v])=>dashboardCard(m,(100*v.accuracy).toFixed(1)+" %","Abstentions : "+v.abstentions)));
+ for(const m of ["centroid","gaussian_nb"])el("fleet-lab-samples").append(dashboardChart(m,Object.entries(r.modality_accuracy).map(([mod,v])=>[mod,100*v[m]]),"bars","Accuracy sur scénarios de test",v=>v.toFixed(1)+" %"));
+ }catch{if(g===generation&&seq===fleetLabSeq)el("fleet-lab-status").textContent="Évaluation momentanément indisponible.";}finally{if(g===generation)button.disabled=false;}
+});
+
 let labSeq=0,labUrl=null,labTimer=null,labFrames=[];
 function clearLabSample(){if(labUrl)URL.revokeObjectURL(labUrl);labUrl=null;clearInterval(labTimer);labTimer=null;for(const url of labFrames)URL.revokeObjectURL(url);labFrames=[];el("lab-sample-output").replaceChildren();}
 async function loadLab(g){

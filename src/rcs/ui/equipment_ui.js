@@ -766,7 +766,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
    ["Recommandation",device.status==="red"?"Transmettre au biomédical":device.status==="orange"?"Planifier une revue":device.status==="gray"?"Vérifier la disponibilité des données":"Continuer le suivi"]
   ];
   for(const [name,value,note] of plan){const card=A(E("article"),E("span",name),E("strong",value));if(note)card.append(A(E("details"),E("summary","ⓘ Méthode"),E("p",note)));planning.append(card);}
-  stage.replaceChildren(tags, trace, E("h3","Maintenance · aide à la décision simulée"),planning,E("h4","Risque futur · projection du rejeu uniquement"),future,A(E("details",null,"chart-info"),E("summary","ⓘ Événement et périmètre"),E("p","Dernier événement simulé · "+last.log),E("p","Aucun diagnostic ou réglage automatique. Prévision de panne réelle non validée.")));
+  stage.replaceChildren(tags, trace, E("h3","Maintenance · aide à la décision simulée"),E("p",device.project_priority?"Équipement sensible du projet : revue humaine prioritaire et plan de continuité à confirmer.":"Équipement du parc : revue planifiée selon le contexte et les droits.","muted"),planning,E("h4","Risque futur · projection du rejeu uniquement"),future,A(E("details",null,"chart-info"),E("summary","ⓘ Événement et périmètre"),E("p","Dernier événement simulé · "+last.log),E("p","Aucun diagnostic ou réglage automatique. Prévision de panne réelle non validée.")));
   const header = E("tr");
   for (const label of ["Point", "Émis (UTC)", "Reçu (UTC)", "Délai simulé (ms)", "Indice", "État simulé"]) {
    const th = E("th", label);

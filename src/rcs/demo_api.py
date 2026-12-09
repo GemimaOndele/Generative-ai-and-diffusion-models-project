@@ -1264,6 +1264,17 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             except (OSError, ValueError, UnicodeError):
                 return reply("503 Service Unavailable", {"error":"snapshot_unavailable","status":"unknown"})
             return reply("200 OK", result)
+        if path=="/api/lab/fleet" or path.startswith("/api/lab/fleet/"):
+            if principal.role not in {Role.ADMIN,Role.MANAGER,Role.TECHNICIAN} or principal.organisation!="DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            if method!="GET":return reply("405 Method Not Allowed",{"error":"read_only"})
+            from .fleet_scenarios import catalogue,scenario,evaluate
+            try:
+                if path=="/api/lab/fleet":return reply("200 OK",catalogue())
+                if path=="/api/lab/fleet/evaluation":return reply("200 OK",evaluate())
+                _,_,_,_,device,label,variant=path.split("/")
+                return reply("200 OK",scenario(device,label,int(variant)))
+            except (ValueError,TypeError):return reply("400 Bad Request",{"error":"invalid_scenario"})
         if path=="/api/lab/multimodal" or path.startswith("/api/lab/multimodal/"):
             if principal.role not in {Role.ADMIN,Role.MANAGER,Role.TECHNICIAN} or principal.organisation!="DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden",{"error":"operation_denied"})

@@ -29,7 +29,7 @@ def _png(pixels):
     rows=b"".join(b"\0"+pixels[i:i+SIZE*3] for i in range(0,len(pixels),SIZE*3))
     return b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",SIZE,SIZE,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(rows))+chunk(b"IEND",b"")
 
-def _frame(rng,severity,tick=0):
+def _frame(rng,severity,tick=0,family_variant=0):
     # Original schematic of a fictitious instrument, not a medical photograph.
     x0=8+rng.randint(-2,2);y0=7+rng.randint(-1,1)
     defect=0 if severity<.25 else int(2+severity*11)
@@ -39,7 +39,7 @@ def _frame(rng,severity,tick=0):
             noise=rng.randint(-8,8)
             rgb=(215,224,230)
             if x0<=x<x0+32 and y0<=y<y0+33:
-                rgb=(104,131,144)
+                rgb=(104+family_variant*3,131-family_variant*2,144)
             if x0+4<=x<x0+28 and y0+4<=y<y0+14:
                 rgb=(26,72,83)
                 if abs(y-(y0+8+int(2*math.sin((x+tick)/4))))<=1:
@@ -61,7 +61,7 @@ def _measurements(rng,severity):
             max(0,min(1.5,.18+.66*severity+rng.gauss(0,.08))),
             max(0,min(1.5,.15+.70*severity+rng.gauss(0,.07)))]
 
-def sample(modality,label,split,index):
+def sample(modality,label,split,index,*,scenario=None):
     if modality not in MODALITIES or label not in LABELS or split not in ("train","test"):
         raise ValueError("invalid sample")
     count=TRAIN_N if split=="train" else TEST_N
@@ -70,6 +70,12 @@ def sample(modality,label,split,index):
     seed=1000000*(1 if split=="train" else 2)+10000*MODALITIES.index(modality)+100*i+index
     rng=random.Random(seed)
     severity=[.14,.48,.85][i]+rng.uniform(-.13,.13)
+    family_variant=0
+    if scenario is not None:
+        seed=scenario["seed"]+10000*MODALITIES.index(modality)
+        rng=random.Random(seed)
+        severity=scenario["severity"]
+        family_variant=scenario["device_index"]
     if modality=="measurements":
         v=_measurements(rng,severity)
         obj=dict(temperature_index=v[0],vibration_index=v[1],load_index=v[2])
@@ -83,7 +89,7 @@ def sample(modality,label,split,index):
         # Synthetic mechanical hum with increasing irregular noise/harmonics.
         for n in range(1600):
             t=n/rate
-            v=900*math.sin(2*math.pi*220*t)+(150+3600*severity)*math.sin(2*math.pi*680*t)+rng.gauss(0,150+800*severity)
+            v=900*math.sin(2*math.pi*(220+family_variant*12)*t)+(150+3600*severity)*math.sin(2*math.pi*(680+family_variant*20)*t)+rng.gauss(0,150+800*severity)
             frames.append(int(max(-32768,min(32767,v))))
         buf=io.BytesIO()
         with wave.open(buf,"wb") as w:
@@ -91,9 +97,9 @@ def sample(modality,label,split,index):
             w.writeframes(struct.pack("<"+"h"*len(frames),*frames))
         raw=buf.getvalue();f=[math.sqrt(sum(x*x for x in frames)/len(frames))/32768,sum(a*b<0 for a,b in zip(frames,frames[1:]))/(len(frames)-1)];mime="audio/wav"
     elif modality=="image":
-        pix=_frame(rng,severity);raw=_png(pix);f=_features_image(pix);mime="image/png"
+        pix=_frame(rng,severity,family_variant=family_variant);raw=_png(pix);f=_features_image(pix);mime="image/png"
     elif modality=="video_frames":
-        frames=[_frame(rng,severity,n) for n in range(6)]
+        frames=[_frame(rng,severity,n,family_variant) for n in range(6)]
         # A generated six-frame animation, not hospital camera footage.
         obj={"fps":3,"frames":[base64.b64encode(_png(p)).decode("ascii") for p in frames]}
         raw=json.dumps(obj,separators=(",",":")).encode()
@@ -112,7 +118,7 @@ def sample(modality,label,split,index):
         if modality=="logs":f=[raw.count(b"retry")/8,sum(float(x.split(b"=")[1]) for x in raw.splitlines())/8]
         else:f=[raw.count("interruption".encode())/8,raw.count("continue".encode())/8]
         mime="text/plain"
-    return {"id":f"{modality}-{split}-{label}-{index}","modality":modality,"label":label,"split":split,
+    return {"id":f"{modality}-{split}-{label}-{index}" if scenario is None else scenario["id"]+"-"+modality,"modality":modality,"label":label,"split":split,
             "source":"original_synthetic_v2","seed":seed,"mime":mime,"raw":raw,"sha256":sha(raw),"features":f}
 
 def _fit(rows):

@@ -24,5 +24,7 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_rcs_long_answer.py' -v
       - name: Entraîner et évaluer les classifieurs multimodaux synthétiques
         run: python -m unittest discover -s tests -p 'test_rcs_multimodal_training_lab.py' -v
+      - name: Vérifier la banque multimodale alignée du parc
+        run: python -m unittest discover -s tests -p 'test_rcs_fleet_scenarios.py' -v
       - name: Vérifier le contrat existant
         run: python -m unittest discover -s tests -p 'test_rcs38_monitoring.py' -v
