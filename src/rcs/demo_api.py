@@ -801,6 +801,21 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return reply("403 Forbidden", {"error":"operation_denied"})
             from .public_vigilance import vigilance
             return reply("200 OK", vigilance(ident))
+        if path == "/api/assistant/public-research":
+            if principal.organisation!="DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            if method!="POST":
+                return reply("405 Method Not Allowed",{"error":"method_not_allowed"})
+            try:
+                data=json_body(1024)
+                if set(data)!={"query","confirm_public"} or data["confirm_public"] is not True:
+                    raise ValueError()
+                from .public_research import search
+                return reply("200 OK",search(data["query"]))
+            except (TypeError,ValueError,UnicodeError):
+                return reply("400 Bad Request",{"error":"public_keywords_required"})
+            except OSError:
+                return reply("503 Service Unavailable",{"error":"public_source_unavailable"})
         if path == "/api/assistant/search":
             if principal.organisation != "DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden", {"error":"operation_denied"})

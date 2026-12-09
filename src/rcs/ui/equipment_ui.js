@@ -424,6 +424,11 @@ window.mountRoboCareChat=function(opts={}){
    const direct=normalized.match(/^(?:(?:peux-tu|pouvez-vous) )?(?:ouvre|ouvrir|affiche|montre) (?:le |la |les |mon |mes |l')?(.*?)[ ?!.]*$/);
    const target=direct&&opts.resolveAction?.(direct[1]);
    if(target){const done=opts.act(target);const reply=done?"Écran ouvert.":"Cet écran n’est pas accessible à votre compte.";history.append(E("p",reply));lastReply={text:reply,language:responseLanguage};if(live){const cycle=voiceEpoch;if(!speakReply(lastReply,()=>setTimeout(()=>{if(live&&cycle===voiceEpoch)startRecording(true);},150)))stopLive();}return;}
+   const publicCommand=question.match(/^(?:recherche(?:r)? (?:sur internet|publique)|cherche sur internet|search the web|public research)\s*[:：]\s*(.+)$/i);
+   if(publicCommand&&opts.publicResearch){
+    stopLive();const query=publicCommand[1].trim();const card=E("div",null,"assistant-results");card.append(E("strong","Recherche bibliographique publique"),E("p",query),E("p","Seuls ces mots-clés seront envoyés à Crossref. N’incluez aucune donnée personnelle, patient ou établissement confidentiel."));
+    const confirm=B("Confirmer la recherche publique",async()=>{if(closed||stamp!==chatEpoch)return;confirm.disabled=true;try{const data=await opts.publicResearch(query);if(closed||stamp!==chatEpoch)return;card.append(E("p",data.results.length+" référence(s) bibliographique(s). Les titres ne constituent pas une validation clinique."));for(const row of data.results){const a=E("a",row.title+(row.year?" · "+row.year:""));a.href=row.url;a.target="_blank";a.rel="noopener noreferrer";card.append(A(E("p"),a));}}catch(err){if(!closed&&stamp===chatEpoch)card.append(E("p","Recherche publique indisponible ou mots-clés non autorisés."));}});card.append(confirm);history.append(card);return;
+   }
    const searchCommand=question.match(/^(?:(?:peux-tu|pouvez-vous)\s+)?(?:rechercher?|cherche|trouve[r]?|search|find)(?:\s*[:：])?\s+(.+?)\s*[?]?$/i);
    if(searchCommand&&opts.search){
     const data=await opts.search(searchCommand[1].slice(0,120));
@@ -446,6 +451,7 @@ window.mountRoboCareChat=function(opts={}){
     const preview=E("div",null,"assistant-results");
     preview.append(E("strong","Signalement de démonstration à vérifier"),E("p",description),E("p","Aucune création automatique. Ne saisir aucune donnée personnelle ou patient."));
     preview.append(B("Préparer le formulaire",()=>{if(!closed&&stamp===chatEpoch){opts.draftIncident(description);toggle(false);}}));
+    if(opts.createIncident){const confirm=B("Confirmer et créer le ticket",async()=>{if(closed||stamp!==chatEpoch)return;confirm.disabled=true;try{const event=await opts.createIncident(description);if(!closed&&stamp===chatEpoch){preview.append(E("p","Ticket enregistré : "+event.resource_id));lastReply={text:"Votre ticket a été enregistré.",language:responseLanguage};speakReply(lastReply);}}catch(err){if(!closed&&stamp===chatEpoch)preview.append(E("p",err.message));}});preview.append(confirm);}
     history.append(preview);return;
    }
    const submit = () => opts.chat(device?.id ?? null, point, question, exchanges.slice(-2), responseLanguage.slice(0, 2));

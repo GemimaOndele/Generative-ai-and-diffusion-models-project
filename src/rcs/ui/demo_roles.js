@@ -787,6 +787,13 @@ async function openSession(candidate,username,password,openedOverride=null){
       chat:(equipment_id,step,question,previous,language)=>request("/api/assistant/chat",{equipment_id,step,question,previous,language}),
       poll:id=>request("/api/assistant/jobs/"+id),
       search:query=>request("/api/assistant/search",{query}),
+      publicResearch:query=>request("/api/assistant/public-research",{query,confirm_public:true}),
+      createIncident:["clinical_staff","operator","midwife"].includes(me.role)?async description=>{
+        if(g!==generation||!token)throw Error("Session expirée");
+        const result=await request("/api/tickets",{description});
+        if(g===generation)await refresh(g);
+        return result.event;
+      }:null,
       feedback:(receipt,rating)=>request("/api/assistant/feedback",{receipt,rating}),
       study:()=>request("/api/assistant/study"),
       vote:(case_id,choice)=>request("/api/assistant/study",{case_id,choice}),

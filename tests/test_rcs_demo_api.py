@@ -589,6 +589,16 @@ class APITests(unittest.TestCase):
             self.assertEqual(self.call("/api/auth/email/reset",body={"email":email,"otp":"123456","password":"new-password-1234"})[0],200)
             self.assertEqual(self.call("/api/me",token=login["session_token"])[0],401)
 
+    def test_public_research_requires_explicit_consent(self):
+        from unittest.mock import patch
+        with patch("rcs.public_research.search",return_value={"source":"Crossref","results":[]}) as search:
+            body={"query":"ventilator predictive maintenance","confirm_public":True}
+            self.assertEqual(self.call("/api/assistant/public-research",body=body)[0],401)
+            self.assertEqual(self.call("/api/assistant/public-research",Role.CLINICAL,{**body,"confirm_public":False})[0],400)
+            search.assert_not_called()
+            self.assertEqual(self.call("/api/assistant/public-research",Role.CLINICAL,body)[0],200)
+            search.assert_called_once_with(body["query"])
+
     def test_account_request_requires_admin_approval(self):
         self.tokens, identities=make_credentials()
         self.app=validator(make_app(identities,demo_password_login=True))
