@@ -26,7 +26,7 @@ def run(host,passwords,instance):
             headers["Authorization"]="Bearer "+token
         req=Request(origin+path,data=json.dumps(body).encode() if body is not None else None,headers=headers,method=method)
         try:
-            with opener.open(req,timeout=15) as response:
+            with opener.open(req,timeout=30 if path=="/api/lab/multimodal" else 15) as response:
                 raw=response.read(262145)
                 if len(raw)>262144:
                     raise ValueError("response limit")
@@ -53,25 +53,32 @@ def run(host,passwords,instance):
         client=opener()
         token=None
         started=monotonic()
+        stage="login"
         try:
+            stage="/connexion/api/login"
             status,_,raw=call(client,"/connexion/api/login","POST",{"username":username,"password":passwords[username]})
             if status!=200:
                 raise ValueError("login")
             token=json.loads(raw)["session_token"]
+            stage="/api/me"
             status,_,raw=call(client,"/api/me",token=token)
             if status!=200 or json.loads(raw)["role"]!=role:
                 raise ValueError("identity")
+            stage="/api/profile/account"
             status,_,raw=call(client,"/api/profile/account",token=token)
             account=json.loads(raw)
             if status!=200 or account["role"]!=role or account["username"]!=username:
                 raise ValueError("own account")
+            stage="/api/profile/preferences"
             status,_,raw=call(client,"/api/profile/preferences",token=token)
             prefs=json.loads(raw)
             if status!=200 or not {"alert_volume","turn_pause","ui_locale","notice_level","notice_filter"}<=set(prefs["preferences"]):
                 raise ValueError("settings")
+            stage="/api/profile/photo"
             status,_,raw=call(client,"/api/profile/photo",token=token)
             if status!=200 or "photo" not in json.loads(raw):
                 raise ValueError("profile photo")
+            stage="/api/dashboard"
             status,_,raw=call(client,"/api/dashboard",token=token)
             if status!=200:
                 raise ValueError("dashboard")
@@ -79,6 +86,7 @@ def run(host,passwords,instance):
             if not metrics or any(type(m["value"]) not in (int,float) for m in metrics):
                 raise ValueError("dashboard metrics")
             if role in {"it_admin","biomedical_manager","biomedical_technician"}:
+                stage="/api/quality/status"
                 status,_,raw=call(client,"/api/quality/status",token=token)
                 if status!=200:
                     raise ValueError("quality center")
@@ -87,36 +95,45 @@ def run(host,passwords,instance):
                     raise ValueError("audio source integrity")
                 if {r["id"] for r in quality["research"]}!={"mimii","yvent"}:
                     raise ValueError("research evidence")
+                stage="/api/lab/multimodal"
                 status,_,raw=call(client,"/api/lab/multimodal",token=token)
                 if status!=200 or json.loads(raw)["test_total"]!=126:
                     raise ValueError("multimodal lab")
+                stage="/api/ai4i"
                 status,_,raw=call(client,"/api/ai4i",token=token)
                 if status!=200 or json.loads(raw)["rows"]!=10000:
                     raise ValueError("AI4I source")
+            stage="/api/notifications"
             status,_,raw=call(client,"/api/notifications",token=token)
             if status!=200 or json.loads(raw)["scope"]!="authorized_demo_snapshot":
                 raise ValueError("notifications")
+            stage="/api/profile/premium"
             status,_,raw=call(client,"/api/profile/premium",token=token)
             if status!=200 or json.loads(raw)["live_billing"] or json.loads(raw)["premium_entitlement"]:
                 raise ValueError("premium boundary")
+            stage="/api/assistant/study/readiness"
             status,_,raw=call(client,"/api/assistant/study/readiness",token=token)
             if status!=(200 if role=="it_admin" else 403):
                 raise ValueError("reward readiness")
+            stage="/api/inventory"
             status,_,_=call(client,"/api/inventory",token=token)
             if status!=(200 if role in inventory_roles else 403):
                 raise ValueError("inventory")
+            stage="/api/accounts"
             status,_,_=call(client,"/api/accounts",token=token)
             if status!=(200 if role=="it_admin" else 403):
                 raise ValueError("directory")
+            stage="/api/session"
             status,_,_=call(client,"/api/session","DELETE",token=token)
             if status!=200:
                 raise ValueError("logout")
+            stage="/api/me"
             status,_,_=call(client,"/api/me",token=token)
             if status!=401:
                 raise ValueError("revocation")
             checks.append({"role":role,"status":"PASS","elapsed_ms":round((monotonic()-started)*1000)})
         except (OSError,ValueError,KeyError,TypeError):
-            checks.append({"role":role,"status":"FAIL"})
+            checks.append({"role":role,"status":"FAIL","stage":stage,"elapsed_ms":round((monotonic()-started)*1000)})
         finally:
             if token:
                 try:

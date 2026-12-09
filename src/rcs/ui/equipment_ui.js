@@ -271,7 +271,7 @@ window.mountRoboCareChat=function(opts={}){
  history.setAttribute("aria-live", "polite");
  const input = E("textarea");
  input.rows=2;
- input.maxLength = 3000;
+ // Preserve pasted text even if the bounded server turn limit is exceeded.
  input.placeholder = "Écrivez votre message";
  input.setAttribute("aria-label", "Message à RoboCare AI");
  const language = E("select");
@@ -340,7 +340,7 @@ window.mountRoboCareChat=function(opts={}){
     if(closed||stamp!==chatEpoch||cycle!==voiceEpoch||dictation!==recognizer)return;
     segment=Array.from(event.results).map(row=>row[0].transcript).join(" ").trim();hadResult=!!segment;quietRestarts=0;
     input.value=[baseText,segment].filter(Boolean).join(" ");
-    if(input.value.length>input.maxLength)voiceNotice.textContent="Message supérieur à 3 000 caractères : le texte reste disponible.";
+    if(input.value.length>3000)voiceNotice.textContent="Message supérieur à 3 000 caractères : le texte reste disponible.";
     clearTimeout(turnTimer);
     if(conversation&&segment&&Array.from(event.results).every(r=>r.isFinal!==false))scheduleTurn(cycle);
    };

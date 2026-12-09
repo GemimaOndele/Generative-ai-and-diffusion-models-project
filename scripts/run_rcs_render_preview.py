@@ -85,6 +85,11 @@ def main():
             print('Private synthetic preview configuration checked.', flush=True)
             if args.prepare_only:
                 return
+            # Warm the bounded synthetic training cache before the first role request.
+            # This avoids training inside an authenticated request on the free CPU.
+            from rcs.multimodal_training_lab import evaluate
+            lab=evaluate()
+            print(f"RCS multimodal lab: {lab['train_total']} train, {lab['test_total']} test examples.",flush=True)
             with make_server('0.0.0.0', port, gateway, handler_class=QuietHandler) as server:
                 if engine:
                     engine.start()

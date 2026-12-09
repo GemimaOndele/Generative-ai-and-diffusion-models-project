@@ -378,13 +378,13 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                     if set(data)!={"email","otp","password"}:raise ValueError()
                     result=managed_auth.call(operation,{"email":email,"otp":otp_value(data["otp"]),"password":password_value(data["password"])})
                     if result.get("status") is not True and result.get("success") is not True:raise AuthRejected("reset")
-                    owners={invited[r["account"]] for r in managed_accounts.values() if r["email_digest"]==digest(email) and r["account"] in invited}
+                    owners={invited[r["account"]] for r in managed_accounts.values() if r["email_digest"]==hashlib.sha256(email.encode("utf-8")).hexdigest() and r["account"] in invited}
                     for key,(owner,_) in list(sessions.items()):
                         if owner in owners:sessions.pop(key,None)
                     return reply("200 OK",{"status":"password_reset"})
                 if set(data)!={"email","password","requested_role"}:raise ValueError()
                 result=managed_auth.call("login",{"email":email,"password":password_value(data["password"])})
-                subject=digest(verified_subject(result,email))
+                subject=hashlib.sha256(verified_subject(result,email).encode("utf-8")).hexdigest()
                 linked=managed_accounts.get(subject)
                 if linked is None:
                     role=Role(data["requested_role"])
@@ -393,13 +393,13 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                     if pending is None:
                         if len(account_requests)>=50:return reply("503 Service Unavailable",{"error":"request_limit"})
                         pending=uuid4().hex
-                        account_requests[pending]={"username":"email-"+subject[:16],"role":role,"managed_subject":subject,"email_digest":digest(email)}
+                        account_requests[pending]={"username":"email-"+subject[:16],"role":role,"managed_subject":subject,"email_digest":hashlib.sha256(email.encode("utf-8")).hexdigest()}
                     return reply("202 Accepted",{"status":"pending_admin_approval","request_reference":pending})
                 identity_key=invited.get(linked["account"])
                 principal=identities.get(identity_key)
                 if principal is None or identity_key in suspended or not principal.active:
                     return reply("403 Forbidden",{"error":"operation_denied"})
-                linked["email_digest"]=digest(email)
+                linked["email_digest"]=hashlib.sha256(email.encode("utf-8")).hexdigest()
                 current=clock()
                 for key,(_,expiry) in list(sessions.items()):
                     if expiry<=current:sessions.pop(key,None)
@@ -471,6 +471,8 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             except (ValueError,TypeError,UnicodeError):
                 return reply("400 Bad Request", {"error":"invalid_request"})
             # Same response for duplicate usernames; no account enumeration.
+            if username.startswith("email-"):
+                return reply("400 Bad Request",{"error":"reserved_username"})
             if username not in passwords and not any(r["username"]==username for r in account_requests.values()):
                 if len(account_requests)>=50:
                     return reply("503 Service Unavailable", {"error":"request_limit"})
@@ -490,7 +492,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                     if not named_login or not isinstance(data["username"],str) or not isinstance(data["password"],str):
                         raise ValueError()
                     username=data["username"].strip().lower()
-                    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{2,39}",username) or username in passwords or not 12<=len(data["password"])<=128 or (private_preview and data["password"]==DEMO_PASSWORD):
+                    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{2,39}",username) or username.startswith("email-") or username in passwords or not 12<=len(data["password"])<=128 or (private_preview and data["password"]==DEMO_PASSWORD):
                         raise ValueError()
                 key=digest(data["invitation"])
             except (ValueError,TypeError,UnicodeError):
@@ -577,8 +579,9 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return reply("403 Forbidden",{"error":"operation_denied"})
             username=next((name for name,(key,_,_) in passwords.items() if key==identity_key),None)
             can_change=entry is not None and username is not None and username not in base_passwords and principal.identity in invited
+            managed=next((subject for subject,r in managed_accounts.items() if r["account"]==principal.identity),None)
             if path=="/api/profile/account" and method=="GET":
-                return reply("200 OK",{"username":username,"role":principal.role.value,"active_sessions":sum(key==identity_key for key,_ in sessions.values()),"session_expires_in":max(0,int(entry[1]-now)) if entry else None,"password_change_available":can_change,"plan":"synthetic_demo_only"})
+                return reply("200 OK",{"username":username if managed is None else "email-"+managed[:16],"role":principal.role.value,"active_sessions":sum(key==identity_key for key,_ in sessions.values()),"session_expires_in":max(0,int(entry[1]-now)) if entry else None,"password_change_available":can_change,"plan":"synthetic_demo_only"})
             if path=="/api/profile/sessions" and method=="DELETE":
                 if entry is None:
                     return reply("403 Forbidden",{"error":"session_required"})

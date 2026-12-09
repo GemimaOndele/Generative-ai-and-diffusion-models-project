@@ -47,7 +47,8 @@ def _frame(rng,severity,tick=0):
             if x0+5<=x<x0+5+defect and y0+19<=y<y0+19+defect:
                 rgb=(181,55,47)
             if y>=y0+33 and y<y0+36 and x0+4<=x<x0+28:rgb=(62,79,91)
-            pixels.extend(max(0,min(255,n+noise)) for n in rgb)
+            # All palette components are in [26,230]; noise is bounded to ±8.
+            pixels.extend((rgb[0]+noise,rgb[1]+noise,rgb[2]+noise))
     return bytes(pixels)
 
 def _features_image(pixels):
@@ -132,13 +133,17 @@ def _predict(features,model,method):
         return min(LABELS,key=lambda label:sum(((x-m)/s)**2 for x,m,s in zip(features,centers[label],scales)))
     return min(LABELS,key=lambda label:sum(math.log(v)+(x-m)**2/v for x,m,v in zip(features,centers[label],variances[label])))
 
+@lru_cache(maxsize=len(MODALITIES))
+def fitted_training(modality):
+    rows=[sample(modality,label,"train",i) for label in LABELS for i in range(TRAIN_N)]
+    return _fit(rows),len(rows),sha("".join(r["sha256"] for r in rows).encode())
+
 @lru_cache(maxsize=1)
 def evaluate():
     result=[]
     for modality in MODALITIES:
-        train=[sample(modality,label,"train",i) for label in LABELS for i in range(TRAIN_N)]
+        model,train_count,train_sha=fitted_training(modality)
         test=[sample(modality,label,"test",i) for label in LABELS for i in range(TEST_N)]
-        model=_fit(train)
         methods=[]
         for method in ("centroid","gaussian_nb"):
             confusion=[[0]*3 for _ in LABELS]
@@ -146,14 +151,13 @@ def evaluate():
                 guess=_predict(row["features"],model,method)
                 confusion[LABELS.index(row["label"])][LABELS.index(guess)]+=1
             methods.append({"method":method,"accuracy":sum(confusion[i][i] for i in range(3))/len(test),"confusion":confusion})
-        result.append({"modality":modality,"train":len(train),"test":len(test),"models":methods,
-                       "train_sha256":sha("".join(r["sha256"] for r in train).encode()),"test_sha256":sha("".join(r["sha256"] for r in test).encode())})
+        result.append({"modality":modality,"train":train_count,"test":len(test),"models":methods,
+                       "train_sha256":train_sha,"test_sha256":sha("".join(r["sha256"] for r in test).encode())})
     return {"scope":"synthetic_multimodal_training_lab","labels":list(LABELS),"modalities":result,"train_total":sum(r["train"] for r in result),"test_total":sum(r["test"] for r in result),"clinical_validation":False,"llm_weights_changed":False}
 
 def example(modality,label,index):
     row=sample(modality,label,"test",index)
-    train=[sample(modality,l,"train",i) for l in LABELS for i in range(TRAIN_N)]
-    model=_fit(train)
+    model,_,_=fitted_training(modality)
     raw=row.pop("raw")
     return dict(row,base64=base64.b64encode(raw).decode("ascii"),
                 predictions={m:_predict(row["features"],model,m) for m in ("centroid","gaussian_nb")})
