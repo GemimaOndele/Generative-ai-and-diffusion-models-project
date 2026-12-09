@@ -1142,7 +1142,13 @@ el("ai4i").addEventListener("click",async()=>{
 el("sources").addEventListener("click",async()=>{
  const g=generation,root=el("sources-table");root.replaceChildren();
  try{const r=await request("/api/sources");if(g!==generation)return;
-  for(const s of r.sources){const row=document.createElement("article");const h=document.createElement("h3");h.textContent=s.name+" · "+s.modality;const p=document.createElement("p");p.textContent=s.status+" — "+s.volume+" — "+s.rights;row.append(h,p);if(s.url){const a=document.createElement("a");a.href=s.url;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Consulter la source";row.append(a)}root.append(row)}
+  const groups=[["integrated","Données et médias intégrés"],["evidence","Rapports et résultats documentaires"],["reference","Bibliothèque de références externes"]];
+  for(const [key,label] of groups){
+   const section=document.createElement("section"),title=document.createElement("h3");title.textContent=label;section.append(title);
+   if(key==="reference"){const note=document.createElement("p");note.className="muted";note.textContent="Références conservées pour la recherche et la provenance ; elles ne sont pas présentées comme des données disponibles dans le logiciel.";section.append(note);}
+   for(const s of r.sources.filter(row=>(row.catalog_group||"reference")===key)){const row=document.createElement("article"),h=document.createElement("h4"),p=document.createElement("p");h.textContent=s.name+" · "+s.modality;p.textContent=s.status+" — "+s.volume+" — "+s.rights;row.append(h,p);if(s.url){const a=document.createElement("a");a.href=s.url;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Consulter la source";row.append(a)}section.append(row);}
+   root.append(section);
+  }
  }catch(e){if(g===generation)root.textContent="Catalogue indisponible ou accès refusé."}
 });
 

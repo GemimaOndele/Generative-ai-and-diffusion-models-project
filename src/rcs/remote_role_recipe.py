@@ -47,6 +47,28 @@ def run(host,passwords,instance):
     else:
         print("RCS HTTPS role recipe: instance not reachable.",flush=True)
         return
+    # No account is created, no email sent and no provider secret is logged.
+    # Verify the real configured e-mail entry point and initiation of Google.
+    external={"email_configured":False,"google_configured":False,"google_start":False}
+    try:
+        client=opener()
+        status,_,raw=call(client,"/connexion/api/auth/email/status","POST",{})
+        if status==200:
+            config=json.loads(raw)
+            external["email_configured"]=config.get("configured") is True
+            external["google_configured"]="google" in config.get("social_providers",[])
+        if external["email_configured"] and external["google_configured"]:
+            status,headers,raw=call(client,"/connexion/api/auth/email/social-start","POST",{"provider":"google","requested_role":"operator"})
+            if status==200:
+                from urllib.parse import urlsplit
+                url=urlsplit(json.loads(raw)["url"])
+                cookie=headers.get("Set-Cookie","")
+                external["google_start"]=url.scheme=="https" and bool(url.hostname) and "rcs_oauth_state=" in cookie and "HttpOnly" in cookie and "SameSite=Lax" in cookie
+            else:
+                external["google_start_http"]=status
+    except (OSError,ValueError,TypeError,KeyError):
+        external["probe_error"]=True
+    print("RCS external auth initiation: "+json.dumps(external),flush=True)
     inventory_roles={"it_admin","biomedical_manager","biomedical_technician","finance","procurement"}
     checks=[]
     for role,username in DEMO_USERNAMES.items():
