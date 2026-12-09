@@ -1,6 +1,7 @@
 """Tests HTTP RCS-92 : aucune sortie réseau distante ni inférence réelle."""
 import json
 import os
+import socket
 import sys
 import tempfile
 import threading
@@ -169,6 +170,33 @@ class TestRCS92Service(unittest.TestCase):
             self.assertNotIn(FakeResult.answer, evidence_text)
             self.assertNotIn("Pompe à perfusion", evidence_text)
             self.assertIn("cpu_logical_count", evidence["hardware"])
+
+    def test_ambiguous_http_framing_is_rejected_before_body_processing(self):
+        port = self.server.server_address[1]
+        cases = (
+            (
+                "Transfer-Encoding: chunked\\r\\nContent-Length: 0\\r\\n",
+                "ambiguous_http_framing",
+            ),
+            (
+                "Content-Length: 0\\r\\nContent-Length: 0\\r\\n",
+                "ambiguous_http_framing",
+            ),
+        )
+        for headers, reason in cases:
+            with self.subTest(headers=headers):
+                request = (
+                    f"POST /v1/generate HTTP/1.1\\r\\n"
+                    f"Host: 127.0.0.1:{port}\\r\\n"
+                    "Content-Type: application/json\\r\\n"
+                    f"{headers}\\r\\n"
+                ).encode("ascii")
+                with socket.create_connection(("127.0.0.1", port), timeout=3) as client:
+                    client.sendall(request)
+                    response = client.recv(4096)
+                self.assertIn(b"400 Bad Request", response)
+                self.assertIn(reason.encode("ascii"), response)
+        self.assertEqual(self.orchestrator.calls, 0)
 
     def test_free_text_payload_is_rejected_before_runtime(self):
         status, _ = self.request(
