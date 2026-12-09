@@ -167,7 +167,7 @@ if(id==="session-overview")loadSessionOverview(generation);
 if(id==="messages-panel")loadDiscussion();else if(discussionRecorder)resetDiscussionMedia();
 if(id==="monitor-panel")showMetrics(generation);
 if(id==="inventory-panel")showInventory(generation);
-if(id==="data-panel"){showSourceQuality(generation);setupGuidedVisit();}else el("guided-video").pause();
+if(id==="data-panel"){showSourceQuality(generation);setupGuidedVisit();loadLab(generation);}else{el("guided-video").pause();labSeq++;clearLabSample();}
 window.scrollTo({top:0,behavior:"instant"});}
 el("workspace").querySelector("nav").addEventListener("click",e=>{const a=e.target.closest("a");if(!a)return;e.preventDefault();navigateWorkspace(a.getAttribute("href").slice(1));});
 document.querySelector(".header-help").addEventListener("click",()=>{el("help-center").open=true;});
@@ -377,7 +377,7 @@ function clearSession(){
  el("profile-menu").open=false;el("profile-menu").hidden=true;el("settings-menu").open=false;el("settings-menu").hidden=true;el("profile-role").textContent="";el("profile-account-name").textContent="";clearProfilePhoto();el("premium-checkout").replaceChildren();el("premium-status").textContent="";el("premium-start").hidden=true;el("premium-start").disabled=false;el("profile-photo-file").value="";el("profile-photo-status").textContent="";el("profile-photo-upload").disabled=false;el("profile-photo-remove").disabled=true;el("profile-avatar-badge").textContent="RC";el("profile-account-sync").textContent="";el("profile-security-status").textContent="";el("profile-sessions").textContent="";el("profile-password-form").reset();el("profile-password-form").hidden=true;el("profile-revoke").disabled=true;preferenceSaving=false;el("profile-avatar-save").disabled=false;accountPreferences={...defaultAccountPreferences};profileInitials="RC";el("profile-avatar").hidden=true;el("profile-avatar").textContent="";el("nav-assistant").hidden=true;
  if(stopEquipment){stopEquipment();stopEquipment=null;}el("equipment-monitor").replaceChildren();el("equipment-monitor").hidden=true;el("nav-equipment").hidden=true;
   document.body.classList.remove("signed-in");el("login-fields").hidden=false;el("logout").hidden=true;el("session-title").textContent=T("Connexion");el("password").value="";el("register-password").value="";el("register-confirm-password").value="";el("register-username").value="";
-  el("biomedical-library").replaceChildren();el("guided-video").pause();el("guided-video").removeAttribute("src");el("guided-video").load();el("guided-steps").replaceChildren();el("guided-caption").textContent="";clearVideo();clearAudio();el("real-audio").disabled=true;
+  el("biomedical-library").replaceChildren();labSeq++;clearLabSample();el("lab-metrics").replaceChildren();el("lab-charts").replaceChildren();el("guided-video").pause();el("guided-video").removeAttribute("src");el("guided-video").load();el("guided-steps").replaceChildren();el("guided-caption").textContent="";clearVideo();clearAudio();el("real-audio").disabled=true;
   generation++;el("workspace").hidden=true;el("role-description").textContent="";el("registered-list").replaceChildren();el("account-requests").replaceChildren();el("invite-code").value="";el("invite-output").hidden=true;el("invite-status").textContent="";el("invitation").value="";el("new-credential").value="";el("credential-panel").hidden=true;el("registration-status").textContent="";el("account-panel").hidden=true;el("account-list").replaceChildren();el("account-status").textContent="";el("session-metrics").textContent="";el("session-log").textContent="";token="";el("token").value="";el("identity").textContent=T("Non connecté");
   inventoryRequest++;inventoryCart.clear();el("inventory-panel").hidden=true;el("nav-inventory").hidden=true;for(const id of ["inventory-kpis","inventory-catalog","inventory-cart","inventory-orders","inventory-log","inventory-status"])el(id).replaceChildren();
   el("tasks").replaceChildren();el("status").textContent="";el("result").textContent="";el("quality").disabled=true;sourceQualityRequest++;el("source-quality-status").replaceChildren();el("source-quality-chart").replaceChildren();el("source-research-evidence").replaceChildren();el("source-quality-time").textContent=T("Contrôle à lancer.");el("monitor").disabled=true;el("probe").disabled=true;el("metrics").replaceChildren();el("traces").textContent="";el("multimodal").disabled=true;el("lake-status").textContent=T("Gris — données non consultées");el("lake-metrics").replaceChildren();el("lake-proof").textContent="";el("sources").disabled=true;el("sources-table").replaceChildren();el("ai4i").disabled=true;el("ai4i-metrics").textContent="";el("ai4i-table").replaceChildren();el("ai4i-proof").textContent="";
@@ -831,6 +831,36 @@ async function openSession(candidate,username,password){
 el("login").addEventListener("click",()=>openSession(el("token").value.trim(),null,null));
 el("password-form").addEventListener("submit",e=>{e.preventDefault();openSession(null,el("username").value.trim(),el("password").value)});
 el("logout").addEventListener("click",()=>{const old=token;clearSession();if(old)request("/api/session",null,old,"DELETE").catch(()=>{});});
+let labSeq=0,labUrl=null,labTimer=null,labFrames=[];
+function clearLabSample(){if(labUrl)URL.revokeObjectURL(labUrl);labUrl=null;clearInterval(labTimer);labTimer=null;for(const url of labFrames)URL.revokeObjectURL(url);labFrames=[];el("lab-sample-output").replaceChildren();}
+async function loadLab(g){
+ if(g!==generation||!token||el("data-panel").hidden)return;
+ try{const r=await request("/api/lab/multimodal");if(g!==generation)return;
+  el("lab-metrics").replaceChildren(dashboardCard("Exemples entraînement",r.train_total,"Corpus synthétique reproductible"),dashboardCard("Exemples test",r.test_total,"Graines indépendantes"),dashboardCard("Modalités",r.modalities.length,"Classifieurs spécialisés"));
+  const charts=el("lab-charts");charts.replaceChildren();
+  for(const method of ["centroid","gaussian_nb"]){charts.append(dashboardChart(method==="centroid"?"Accuracy · centroïdes":"Accuracy · Bayes gaussien",r.modalities.map(m=>[m.modality,100*m.models.find(x=>x.method===method).accuracy]),"bars","Évaluation synthétique, pas de validation biomédicale",v=>v.toFixed(1)+" %"));}
+ }catch{if(g===generation)el("lab-metrics").textContent="Laboratoire temporairement indisponible.";}
+}
+el("lab-sample").addEventListener("click",async()=>{
+ const g=generation,seq=++labSeq,root=el("lab-sample-output");clearLabSample();
+ try{
+  const path="/api/lab/multimodal/"+[el("lab-modality").value,el("lab-label").value,el("lab-index").value].join("/");
+  const r=await request(path);if(g!==generation||seq!==labSeq)return;
+  const bytes=Uint8Array.from(atob(r.base64),c=>c.charCodeAt(0));
+  const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");
+  if(g!==generation||seq!==labSeq)return;
+  if(digest!==r.sha256)throw Error("integrity");
+  root.append(dashboardCard("Étiquette synthétique",r.label,"Étiquette du scénario généré"),dashboardCard("Modèle centroïdes",r.predictions.centroid,"Prédiction sur test"),dashboardCard("Modèle Bayes gaussien",r.predictions.gaussian_nb,"Prédiction sur test"));
+  if(r.mime==="audio/wav"||r.mime==="image/png"){labUrl=URL.createObjectURL(new Blob([bytes],{type:r.mime}));const player=document.createElement(r.mime==="audio/wav"?"audio":"img");player.src=labUrl;if(player.tagName==="AUDIO")player.controls=true;else player.alt="Schéma de machine synthétique";root.append(player);}
+  else if(r.modality==="video_frames"){
+   const data=JSON.parse(new TextDecoder().decode(bytes));labFrames=data.frames.map(f=>URL.createObjectURL(new Blob([Uint8Array.from(atob(f),c=>c.charCodeAt(0))],{type:"image/png"})));
+   const image=document.createElement("img");image.alt="Animation de machine synthétique";image.src=labFrames[0];root.append(image);let frame=0;const b=document.createElement("button");b.type="button";b.textContent="Lire / mettre en pause l’animation";b.addEventListener("click",()=>{if(labTimer){clearInterval(labTimer);labTimer=null;}else labTimer=setInterval(()=>{frame=(frame+1)%labFrames.length;image.src=labFrames[frame];},1000/data.fps);});root.append(b);
+  }else if(r.modality==="series"){
+   const rows=new TextDecoder().decode(bytes).trim().split("\n").slice(1).map(x=>x.split(",")).map(([k,v])=>[k,Number(v)]);root.append(dashboardChart("Signal synthétique",rows,"line","Indice abstrait, pas de seuil fabricant"));
+  }else{const pre=document.createElement("pre");pre.textContent=new TextDecoder().decode(bytes);root.append(pre);}
+  const proof=document.createElement("small");proof.textContent="SHA-256 : "+r.sha256+" · "+r.id;root.append(proof);
+ }catch{if(g===generation&&seq===labSeq)root.textContent="Exemple indisponible ou intégrité non vérifiée.";}
+});
 let sourceQualityRequest=0;
 async function showSourceQuality(g){
  if(g!==generation||!token||el("sources").disabled)return;

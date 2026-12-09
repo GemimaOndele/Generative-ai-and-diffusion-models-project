@@ -622,3 +622,5 @@ html[data-theme=dark] .inventory-item,html[data-theme=dark] .inventory-order,htm
 .signed-in .brandbar :is(#profile-menu,#settings-menu,#notifications-menu):not([hidden]){display:block;visibility:visible;flex-shrink:0}.signed-in .brandbar{overflow:visible}.signed-in .brandbar .profile-menu-content{z-index:60}.assistant-history p{white-space:pre-wrap;overflow-wrap:anywhere}#session-overview .role-kpis{margin:12px 0}
 
 #discussion-log :is(audio,video,img){display:block;max-width:100%;margin:8px 0;border-radius:8px}#discussion-log video{width:min(100%,480px)}#discussion-log li p{white-space:pre-wrap;overflow-wrap:anywhere}#discussion-media-status{font-size:.85rem}
+
+#lab-sample-output{display:grid;gap:8px;margin-top:12px}#lab-sample-output img{width:min(100%,300px);image-rendering:auto;aspect-ratio:1;object-fit:contain}#lab-sample-output audio{width:100%;max-width:480px}#lab-sample-output pre{white-space:pre-wrap;overflow-wrap:anywhere} .maintenance-chat-log p{white-space:pre-wrap;overflow-wrap:anywhere}

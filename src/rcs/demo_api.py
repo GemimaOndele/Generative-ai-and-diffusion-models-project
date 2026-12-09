@@ -39,6 +39,7 @@ from .stripe_sandbox import Sandbox, PremiumSandbox
 from .data_preflight import inspect_batch
 from .ingestion import SOURCE_AI4I
 from . import multimodal_demo
+from . import multimodal_training_lab
 from .ai4i_snapshot import read_ai4i_snapshot
 from .mimii_snapshot import read_mimii_samples
 from .research_evidence import research_evidence
@@ -1157,6 +1158,18 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             except (OSError, ValueError, UnicodeError):
                 return reply("503 Service Unavailable", {"error":"snapshot_unavailable","status":"unknown"})
             return reply("200 OK", result)
+        if path=="/api/lab/multimodal" or path.startswith("/api/lab/multimodal/"):
+            if principal.role not in {Role.ADMIN,Role.MANAGER,Role.TECHNICIAN} or principal.organisation!="DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            if method!="GET":
+                return reply("405 Method Not Allowed",{"error":"read_only"})
+            try:
+                if path=="/api/lab/multimodal":
+                    return reply("200 OK",multimodal_training_lab.evaluate())
+                modality,label,index=path.split("/")[-3:]
+                return reply("200 OK",multimodal_training_lab.example(modality,label,int(index)))
+            except (ValueError,TypeError):
+                return reply("400 Bad Request",{"error":"invalid_sample"})
         if path == "/api/quality/status":
             if principal.role not in {Role.TECHNICIAN, Role.MANAGER, Role.ADMIN} or principal.organisation != "DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden", {"error":"operation_denied"})

@@ -87,6 +87,9 @@ def run(host,passwords,instance):
                     raise ValueError("audio source integrity")
                 if {r["id"] for r in quality["research"]}!={"mimii","yvent"}:
                     raise ValueError("research evidence")
+                status,_,raw=call(client,"/api/lab/multimodal",token=token)
+                if status!=200 or json.loads(raw)["test_total"]!=126:
+                    raise ValueError("multimodal lab")
                 status,_,raw=call(client,"/api/ai4i",token=token)
                 if status!=200 or json.loads(raw)["rows"]!=10000:
                     raise ValueError("AI4I source")

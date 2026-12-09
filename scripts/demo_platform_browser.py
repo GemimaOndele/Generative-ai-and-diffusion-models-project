@@ -42,7 +42,7 @@ def run():
                         expect(page.locator("#identity")).to_have_text(label)
                         expect(page.locator("#token")).to_have_value("")
                         expect(page.locator("#tasks")).not_to_be_empty()
-                        for chart in ("ring","bars","pie","radar","triangle"):
+                        for chart in ("ring","bars","pie","radar","triangle","line"):
                             expect(page.locator(f'#dash-distribution figure[data-chart-type="{chart}"]').first).to_be_visible()
                     def shot(name):
                         expect(page.locator("#token")).to_have_value("")
@@ -68,7 +68,7 @@ def run():
                     expect(page.locator("#role-kpis > article").filter(has_text="Avis sur l’IA")).to_be_visible()
                     expect(page.locator(".dashboard-coverage > summary")).to_be_visible()
                     assert page.locator("#role-kpis > article").count() >= 5
-                    expect(page.locator("#dash-distribution figure")).to_have_count(6)
+                    expect(page.locator("#dash-distribution figure")).to_have_count(8)
                     page.locator("#role-shortcuts").get_by_role("button",name="Machines : images, vidéos, sons et flux").click()
                     expect(page.locator("#nav-current")).to_have_text("Parc & flux")
                     page.locator("#nav-back").click()
@@ -86,6 +86,7 @@ def run():
                     page.locator("#invitation").fill(invitation)
                     page.locator("#register-username").fill("manip-demo")
                     page.locator("#register-password").fill("LocalTest2026!x")
+                    page.locator("#register-confirm-password").fill("LocalTest2026!x")
                     page.locator("#register").click()
                     expect(page.locator("#registration-status")).to_contain_text("créé")
                     page.locator("#username").fill("manip-demo")
