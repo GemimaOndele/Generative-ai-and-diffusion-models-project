@@ -24,6 +24,7 @@ from .access_policy import Principal, Resource, Role, allowed
 from .demo_workflow import DemoWorkflow
 from .ticket_photo import PHOTO_BODY_LIMIT, normalize_ticket_photo
 from .demo_persistence import SQLiteDemoWorkflow
+from .profile_preferences import Preferences
 from .demo_telemetry import DemoTelemetry
 from .inventory_demo import Inventory
 from .data_preflight import inspect_batch
@@ -95,6 +96,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
         if getattr(workflow, 'persistence', None) == 'cloud_postgresql':
             raise ValueError('persistent inventory repository required')
         inventory = Inventory(workflow.path.with_name('rcs_inventory_demo.sqlite') if isinstance(workflow, SQLiteDemoWorkflow) else None)
+    preferences = Preferences(workflow)
     identities = dict(identities)
     # This directory is deliberately limited to server-issued synthetic accounts.
     # No token, digest, or untrusted identity is returned by the admin endpoints.
@@ -374,6 +376,20 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
         principal = identities.get(identity_key)
         if principal is None or principal.active is not True or identity_key in suspended:
             return reply("401 Unauthorized", {"error":"authentication_required"})
+        if path == "/api/profile/preferences":
+            if principal.organisation!="DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            durable = directory.get(principal.role.value)==identity_key
+            try:
+                if method=="GET":
+                    return reply("200 OK",preferences.get(principal.identity,durable))
+                if method=="POST":
+                    return reply("200 OK",preferences.save(principal.identity,durable,json_body(1024)))
+                return reply("405 Method Not Allowed",{"error":"method_not_allowed"})
+            except (ValueError,TypeError):
+                return reply("400 Bad Request",{"error":"invalid_preferences"})
+            except (sqlite3.Error,OSError):
+                return reply("503 Service Unavailable",{"error":"preferences_unavailable"})
         if path in {"/api/inventory", "/api/inventory/requisitions", "/api/inventory/advance"}:
             try:
                 if path == "/api/inventory" and method == "GET":

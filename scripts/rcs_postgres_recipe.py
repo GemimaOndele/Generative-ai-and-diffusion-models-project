@@ -93,6 +93,18 @@ class CloudPersistenceRecipe(unittest.TestCase):
         self.assertEqual(get("/api/inventory")[0],401)
         self.assertEqual(get("/api/inventory",Role.CLINICAL)[0],403)
         self.assertEqual(get("/api/inventory",Role.ADMIN)[1]["persistence"],"cloud_postgresql")
+        from rcs.profile_preferences import Preferences, DEFAULT
+        prefs=Preferences(workflow)
+        self.assertEqual(prefs.get(principal(Role.ADMIN).identity,True)["preferences"],DEFAULT)
+        chosen={"avatar":"◆","language":"en-US","speed":125,"theme":"dark"}
+        prefs.save(principal(Role.ADMIN).identity,True,chosen)
+        self.assertEqual(Preferences(PostgresDemoWorkflow(store)).get(principal(Role.ADMIN).identity,True)["preferences"],chosen)
+        self.assertEqual(get("/api/profile/preferences",Role.ADMIN)[1]["preferences"],chosen)
+        self.assertEqual(get("/api/profile/preferences",Role.CLINICAL)[1]["preferences"],DEFAULT)
+        self.assertEqual(get("/api/profile/preferences")[0],401)
+        with self.assertRaises(ValueError):
+            prefs.save(principal(Role.ADMIN).identity,True,dict(chosen,speed=999))
+
 
 if __name__=="__main__":
     unittest.main(verbosity=2)
