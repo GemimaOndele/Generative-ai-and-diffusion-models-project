@@ -89,9 +89,12 @@ def read_multimodal_snapshot(root):
 
 
 def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=None, demo_password_login=False,
-             private_preview_passwords=None, hosted_assistant=None, pilot_receipts_path=None):
+             private_preview_passwords=None, hosted_assistant=None, pilot_receipts_path=None, inventory=None):
     workflow = workflow if workflow is not None else DemoWorkflow()
-    inventory = Inventory(workflow.path.with_name('rcs_inventory_demo.sqlite') if isinstance(workflow, SQLiteDemoWorkflow) else None)
+    if inventory is None:
+        if getattr(workflow, 'persistence', None) == 'cloud_postgresql':
+            raise ValueError('persistent inventory repository required')
+        inventory = Inventory(workflow.path.with_name('rcs_inventory_demo.sqlite') if isinstance(workflow, SQLiteDemoWorkflow) else None)
     identities = dict(identities)
     # This directory is deliberately limited to server-issued synthetic accounts.
     # No token, digest, or untrusted identity is returned by the admin endpoints.
@@ -238,9 +241,11 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
         if method == "GET" and path == "/readyz":
             try:
                 workflow.event_count()
+                if hasattr(inventory, "ready") and not inventory.ready():
+                    raise OSError("inventory unavailable")
             except (sqlite3.Error, OSError):
                 return reply("503 Service Unavailable", {"status":"not_ready"})
-            return reply("200 OK", {"status":"ready","scope":"workflow_only_not_llm"})
+            return reply("200 OK", {"status":"ready","scope":"workflow_only_not_llm","persistence":getattr(workflow,"persistence","local_demo")})
         def json_body(limit=MAX_BODY):
             if env.get("CONTENT_TYPE","").split(";")[0] != "application/json":
                 raise ValueError("json_required")
