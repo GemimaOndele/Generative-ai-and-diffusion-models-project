@@ -449,6 +449,8 @@ window.mountRoboCareChat=function(opts={}){
   const question = raw.trim();
   if (closed || pending || !question) return;
   if(question.length>3000){voiceNotice.textContent="Le moteur de démonstration accepte 3 000 caractères par tour. Votre texte est conservé.";return;}
+  // A shortcut or typed message must never leave the microphone listening while a reply is produced.
+  if(recording||speechPlaying)stopSpeech();
   const device = current, stamp = chatEpoch, sentAt=performance.now();
   turnLatency.textContent="";
   const point = device?.events.at(-1)?.sequence ?? null;
@@ -475,9 +477,9 @@ window.mountRoboCareChat=function(opts={}){
     card.append(desc,next);history.append(card);desc.textContent="Explorez "+steps.length+" modules autorisés, étape par étape.";
     lastReply={text:desc.textContent,language:responseLanguage};if(live){const cycle=voiceEpoch;if(!speakReply(lastReply,()=>resumeAfterSpeech(cycle)))stopLive();}return;
    }
-   const direct=normalized.match(/^(?:(?:peux-tu|pouvez-vous) )?(?:ouvre|ouvrir|affiche|montre) (?:le |la |les |mon |mes |l')?(.*?)[ ?!.]*$/);
+   const direct=normalized.match(/^(?:(?:peux-tu|pouvez-vous|please|can you) )?(?:ouvre|ouvrir|affiche|montre|open|show) (?:le |la |les |mon |mes |l'|my |the )?(.*?)[ ?!.]*$/);
    const target=direct&&opts.resolveAction?.(direct[1]);
-   if(target){const done=opts.act(target);const reply=done?"Écran ouvert.":"Cet écran n’est pas accessible à votre compte.";history.append(E("p",reply));lastReply={text:reply,language:responseLanguage};if(live){const cycle=voiceEpoch;if(!speakReply(lastReply,()=>resumeAfterSpeech(cycle)))stopLive();}return;}
+   if(target){const done=opts.act(target);const reply=responseLanguage.startsWith("en")?(done?"Workspace opened.":"This workspace is not available to your account."):(done?"Écran ouvert.":"Cet écran n’est pas accessible à votre compte.");history.append(E("p",reply));lastReply={text:reply,language:responseLanguage};if(live){const cycle=voiceEpoch;if(!speakReply(lastReply,()=>resumeAfterSpeech(cycle)))stopLive();}return;}
    const publicCommand=question.match(/^(?:recherche(?:r)? (?:sur internet|publique)|cherche sur internet|search the web|public research)\s*[:：]\s*(.+)$/i);
    if(publicCommand&&opts.publicResearch){
     stopLive();const query=publicCommand[1].trim();const card=E("div",null,"assistant-results");card.append(E("strong","Recherche bibliographique publique"),E("p",query),E("p","Seuls ces mots-clés seront envoyés à Crossref. N’incluez aucune donnée personnelle, patient ou établissement confidentiel."));
