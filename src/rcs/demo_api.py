@@ -26,6 +26,7 @@ from .ticket_photo import PHOTO_BODY_LIMIT, normalize_ticket_photo
 from .demo_persistence import SQLiteDemoWorkflow
 from .profile_preferences import Preferences
 from .preference_study import Study
+from .identity_state import IdentityState
 from .demo_telemetry import DemoTelemetry
 from .inventory_demo import Inventory
 from .data_preflight import inspect_batch
@@ -127,6 +128,59 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
     sessions = {}
     session_ttl = 1800
     session_events = []
+    identity_state = IdentityState(workflow.store) if private_preview and getattr(workflow,"persistence",None)=="cloud_postgresql" else None
+    persistence_label = "cloud_postgresql" if identity_state else "memory_until_restart"
+    clock = time.time if identity_state else time.monotonic
+    base_identities=dict(identities)
+    base_passwords=dict(passwords)
+    identity_lock=Lock()
+
+    def encode_identity_state():
+        return {
+            "version":1,
+            "accounts":[{"account":account,"key":key,"role":identities[key].role.value}
+                        for account,key in sorted(invited.items())],
+            "passwords":{name:[identities[key].identity,salt.hex(),expected.hex()]
+                         for name,(key,salt,expected) in passwords.items() if name not in base_passwords},
+            "requests":{key:{"username":r["username"],"role":r["role"].value,
+                             "password_record":[v.hex() for v in r["password_record"]]}
+                        for key,r in account_requests.items()},
+            "invitations":{key:[role.value,expiry] for key,(role,expiry) in invitations.items()},
+            "suspended":sorted(identities[key].identity for key in suspended),
+            "sessions":{key:[identities[account_key].identity,expiry]
+                        for key,(account_key,expiry) in sessions.items()},
+            "events":session_events[-100:],
+        }
+
+    def restore_identity_state(state):
+        identities.clear(); identities.update(base_identities)
+        passwords.clear(); passwords.update(base_passwords)
+        invited.clear(); account_requests.clear(); invitations.clear()
+        suspended.clear(); sessions.clear(); session_events.clear()
+        if not state:
+            return
+        if state.get("version")!=1:
+            raise ValueError("identity state version")
+        for a in state["accounts"]:
+            role=Role(a["role"])
+            if role in {Role.ADMIN,Role.SUPPLIER} or not re.fullmatch(r"DEMO-NEW-[0-9a-f]{12}",a["account"]) or not re.fullmatch(r"[a-f0-9]{64}",a["key"]) or a["key"] in identities:
+                raise ValueError("invalid stored account")
+            identities[a["key"]]=Principal(a["account"],"DEMO",frozenset({"RAD"}),role)
+            invited[a["account"]]=a["key"]
+        by_identity={p.identity:key for key,p in identities.items()}
+        for name,(account,salt,expected) in state["passwords"].items():
+            if name in passwords or account not in invited:
+                raise ValueError("invalid stored login")
+            passwords[name]=(by_identity[account],bytes.fromhex(salt),bytes.fromhex(expected))
+        for key,r in state["requests"].items():
+            account_requests[key]={"username":r["username"],"role":Role(r["role"]),
+                                   "password_record":tuple(bytes.fromhex(v) for v in r["password_record"])}
+        invitations.update({key:(Role(role),expiry) for key,(role,expiry) in state["invitations"].items() if expiry>clock()})
+        suspended.update(by_identity[account] for account in state["suspended"] if account in by_identity and identities[by_identity[account]].role!=Role.ADMIN)
+        sessions.update({key:(by_identity[account],expiry) for key,(account,expiry) in state["sessions"].items()
+                         if account in by_identity and by_identity[account] not in suspended and expiry>clock()})
+        session_events.extend(state["events"][-100:])
+
     def record_session(action, principal):
         session_events.append({"action":action,"account":principal.identity,"role":principal.role.value,"timestamp_utc":datetime.now(timezone.utc).isoformat()})
         del session_events[:-100]
@@ -287,6 +341,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if not secrets.compare_digest(actual,expected) or principal is None or principal.active is not True or key in suspended:
                 failed_logins.append(now)
                 return reply("401 Unauthorized", {"error":"authentication_required"})
+            now=clock()
             for session_key,pair in list(sessions.items()):
                 if pair[1]<=now:
                     sessions.pop(session_key,None)
@@ -321,7 +376,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 if len(account_requests)>=50:
                     return reply("503 Service Unavailable", {"error":"request_limit"})
                 account_requests[uuid4().hex]={"username":username,"role":role,"password_record":password_record(password)}
-            return reply("202 Accepted", {"status":"pending_admin_approval","persistence":"memory_until_restart"})
+            return reply("202 Accepted", {"status":"pending_admin_approval","persistence":persistence_label})
         if path == "/api/register":
             if method != "POST":
                 return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
@@ -342,7 +397,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             except (ValueError,TypeError,UnicodeError):
                 return reply("400 Bad Request", {"error":"invalid_request"})
             invite=invitations.get(key)
-            if invite is None or invite[1]<=time.monotonic():
+            if invite is None or invite[1]<=clock():
                 invitations.pop(key,None)
                 return reply("403 Forbidden", {"error":"invalid_invitation"})
             if len(invited)>=50:
@@ -367,7 +422,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             auth_key = digest(auth[7:])
         except (UnicodeError, ValueError):
             return reply("401 Unauthorized", {"error":"authentication_required"})
-        now = time.monotonic()
+        now = clock()
         for key, entry in list(sessions.items()):
             if entry[1] <= now:
                 sessions.pop(key, None)
@@ -402,7 +457,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
         if path == "/api/profile/preferences":
             if principal.organisation!="DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden",{"error":"operation_denied"})
-            durable = directory.get(principal.role.value)==identity_key
+            durable = directory.get(principal.role.value)==identity_key or (identity_state is not None and principal.identity in invited)
             try:
                 if method=="GET":
                     return reply("200 OK",preferences.get(principal.identity,durable))
@@ -686,7 +741,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if not allowed(principal,"manage",admin_resource):
                 return reply("403 Forbidden", {"error":"operation_denied"})
             if method == "GET":
-                return reply("200 OK", {"requests":[{"id":key,"username":r["username"],"requested_role":r["role"].value} for key,r in account_requests.items()],"persistence":"memory_until_restart"})
+                return reply("200 OK", {"requests":[{"id":key,"username":r["username"],"requested_role":r["role"].value} for key,r in account_requests.items()],"persistence":persistence_label})
             return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
         if path == "/api/account-decisions":
             if not allowed(principal,"manage",admin_resource):
@@ -984,7 +1039,36 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return reply("503 Service Unavailable", {"error":"workflow_unavailable"})
             return reply("200 OK", {"event":asdict(event)})
         return reply("404 Not Found", {"error":"not_found"})
-    return app
+    if identity_state is None:
+        return app
+
+    # Load authorization state before each API call, including after a
+    # redeploy. Persist identity mutations before exposing their response.
+    mutation_paths={"/api/login","/api/register","/api/account-requests",
+                    "/api/account-decisions","/api/invitations",
+                    "/api/registered-accounts","/api/session","/api/accounts"}
+    def durable_app(env,start_response):
+        path=env.get("PATH_INFO","")
+        if not path.startswith("/api/"):
+            return app(env,start_response)
+        with identity_lock:
+            try:
+                revision,state=identity_state.load()
+                restore_identity_state(state)
+                before=encode_identity_state()
+                response=[]
+                payload=list(app(env,lambda status,headers:response.append((status,headers))))
+                if path in mutation_paths and env.get("REQUEST_METHOD")!="GET":
+                    after=encode_identity_state()
+                    if after!=before:
+                        identity_state.save(revision,after)
+            except (sqlite3.Error,OSError,ValueError,TypeError,KeyError):
+                body=b'{"error":"identity_state_unavailable"}'
+                start_response("503 Service Unavailable",[("Content-Type","application/json"),("Content-Length",str(len(body))),("Cache-Control","no-store"),("X-Content-Type-Options","nosniff")])
+                return [body]
+            start_response(*response[0])
+            return payload
+    return durable_app
 
 class QuietHandler(WSGIRequestHandler):
     def log_message(self, format, *args):

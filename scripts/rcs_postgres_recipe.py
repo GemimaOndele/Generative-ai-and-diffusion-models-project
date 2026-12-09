@@ -116,6 +116,61 @@ class CloudPersistenceRecipe(unittest.TestCase):
         self.assertEqual(get("/api/assistant/study/export",Role.ADMIN)[1]["cases"][0]["counts"],{"A":1,"B":0,"tie":0})
         self.assertNotIn(principal(Role.CLINICAL).identity,json.dumps(get("/api/assistant/study/export",Role.ADMIN)[1]))
         self.assertEqual(Study(workflow).votes(principal(Role.ADMIN).identity),{})
+        # Independent recreation of the API, with new bootstrap tokens.
+        import secrets
+        from rcs.demo_api import DEMO_USERNAMES
+        pw={name:secrets.token_urlsafe(36) for name in DEMO_USERNAMES.values()}
+        def reopen():
+            _,ids=make_credentials()
+            return make_app(ids,PostgresDemoWorkflow(store),inventory=PostgresInventory(store),private_preview_passwords=pw)
+        private=reopen()
+        def login(application,name,password):
+            code,result=request(application,"/api/login",None,{"username":name,"password":password})
+            self.assertEqual(code,200)
+            return result["session_token"]
+        admin=login(private,"admin",pw["admin"])
+        for role,name in DEMO_USERNAMES.items():
+            token=login(private,name,pw[name])
+            self.assertEqual(request(private,"/api/me",token)[1]["role"],role)
+        new_password=secrets.token_urlsafe(36)
+        self.assertEqual(request(private,"/api/account-requests",None,{"username":"ci-reviewer","password":new_password,"requested_role":Role.TECHNICIAN.value})[0],202)
+        private=reopen()
+        self.assertEqual(request(private,"/api/me",admin)[0],200)
+        code,waiting=request(private,"/api/account-requests",admin)
+        self.assertEqual(code,200)
+        self.assertEqual(waiting["persistence"],"cloud_postgresql")
+        self.assertEqual(request(private,"/api/account-decisions",admin,{"request_id":waiting["requests"][0]["id"],"approve":True})[0],200)
+        private=reopen()
+        user=login(private,"ci-reviewer",new_password)
+        self.assertEqual(request(private,"/api/me",user)[1]["role"],Role.TECHNICIAN.value)
+        self.assertEqual(request(private,"/api/accounts",user)[0],403)
+        self.assertEqual(request(private,"/api/profile/preferences",user,chosen)[1]["persistence"],"cloud_postgresql")
+        code,accounts=request(private,"/api/registered-accounts",admin)
+        account=accounts["accounts"][0]["account"]
+        self.assertEqual(request(private,"/api/registered-accounts",admin,{"account":account,"active":False})[0],200)
+        private=reopen()
+        self.assertEqual(request(private,"/api/me",user)[0],401)
+        self.assertEqual(request(private,"/api/login",None,{"username":"ci-reviewer","password":new_password})[0],401)
+        self.assertEqual(request(private,"/api/registered-accounts",admin,{"account":account,"active":True})[0],200)
+        user=login(reopen(),"ci-reviewer",new_password)
+        self.assertEqual(request(reopen(),"/api/profile/preferences",user)[1]["preferences"],chosen)
+        code,inv=request(private,"/api/invitations",admin,{"role":Role.OPERATOR.value})
+        self.assertEqual(code,201)
+        registration={"invitation":inv["invitation"],"username":"ci-invited","password":secrets.token_urlsafe(36)}
+        self.assertEqual(request(reopen(),"/api/register",None,registration)[0],201)
+        self.assertIn(request(reopen(),"/api/register",None,registration)[0],(400,403))
+        from rcs.identity_state import IdentityState
+        identity=IdentityState(store)
+        revision,state=identity.load()
+        saved=json.dumps(state)
+        self.assertNotIn(new_password,saved)
+        self.assertNotIn(admin,saved)
+        self.assertNotIn(user,saved)
+        self.assertNotIn(inv["invitation"],saved)
+        identity.save(revision,state)
+        with self.assertRaises(sqlite3.Error):
+            identity.save(revision,state)
+
 
 
 

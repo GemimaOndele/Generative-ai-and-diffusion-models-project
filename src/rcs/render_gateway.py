@@ -47,7 +47,8 @@ def make_render_gateway(app, host, access_key, assistant_state=None):
     if not isinstance(access_key, str) or not re.fullmatch(r'[A-Za-z0-9_-]{43,100}', access_key):
         raise ValueError('Generated access key required')
     edge = secrets.token_urlsafe(32)
-    signing = secrets.token_bytes(32)
+    # Stable only for the same operator secret; rotation invalidates gate cookies.
+    signing = hmac.new(access_key.encode('ascii'), b'rcs-preview-gate-v1', hashlib.sha256).digest()
     internal = make_preview_gateway(app, host, edge)
     origin = 'https://' + host
     failures = deque(maxlen=20)
