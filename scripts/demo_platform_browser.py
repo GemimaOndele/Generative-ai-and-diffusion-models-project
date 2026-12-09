@@ -273,9 +273,11 @@ def run():
                     page.locator("#nav-monitor").click()
                     page.locator("#monitor").click()
                     expect(page.locator("#metrics")).to_contain_text("P95 API")
-                    expect(page.locator("#metrics .telemetry-charts figure")).to_have_count(4)
+                    expect(page.locator("#metrics .telemetry-charts figure")).to_have_count(6)
                     expect(page.locator("#metrics .telemetry-charts")).to_contain_text("Distribution des latences")
-                    expect(page.locator("#metrics .telemetry-charts figure > svg")).to_have_count(4)
+                    for figure in page.locator("#metrics .telemetry-charts figure").all()[:4]:
+                        expect(figure.locator("svg").first).to_be_visible()
+                    expect(page.locator("#metrics .telemetry-charts")).to_contain_text("Répartition des réponses IA")
                     expect(page.locator("#metrics .telemetry-charts polyline")).to_be_visible()
                     shot("05_monitoring")
                     moved=store.path.with_suffix(".offline")
