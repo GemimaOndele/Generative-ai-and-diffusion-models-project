@@ -20,5 +20,7 @@ jobs:
           python-version: '3.12'
       - name: Tests du serveur HTTP/SQLite
         run: python -m unittest discover -s tests -p 'test_rcs38_api.py' -v
+      - name: Vérifier les continuations de réponse
+        run: python -m unittest discover -s tests -p 'test_rcs_long_answer.py' -v
       - name: Vérifier le contrat existant
         run: python -m unittest discover -s tests -p 'test_rcs38_monitoring.py' -v

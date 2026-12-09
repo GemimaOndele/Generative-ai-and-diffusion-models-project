@@ -11,6 +11,7 @@ import json
 from uuid import uuid4
 
 from .access_policy import Principal, Resource, allowed
+from .discussion_media import metadata, encoded, TOTAL_LIMIT
 from .demo_workflow import (EDGES, Event, new_ticket, may_view_ticket_photo, validate_quote_amount,
                             may_view_quote, discussion_channel, dossier_message)
 
@@ -87,6 +88,11 @@ class SQLiteDemoWorkflow:
                 resource_id TEXT NOT NULL REFERENCES demo_resource(resource_id),
                 channel TEXT NOT NULL, role TEXT NOT NULL, text TEXT NOT NULL, timestamp_utc TEXT NOT NULL
             )""")
+            db.execute("""CREATE TABLE IF NOT EXISTS demo_dossier_media (
+                message_id TEXT PRIMARY KEY REFERENCES demo_dossier_message(id),
+                mime TEXT NOT NULL, payload BLOB NOT NULL, bytes INTEGER NOT NULL,
+                sha256 TEXT NOT NULL
+            )""")
             db.execute("""CREATE TABLE IF NOT EXISTS demo_assistant_feedback (
                 receipt TEXT PRIMARY KEY NOT NULL, role TEXT NOT NULL, model TEXT NOT NULL,
                 rating TEXT NOT NULL CHECK(rating IN ('helpful','unhelpful')),
@@ -154,7 +160,7 @@ class SQLiteDemoWorkflow:
                 raise PermissionError("operation denied")
             return row["png"]
 
-    def discussion(self, principal, resource_id, text=None):
+    def discussion(self, principal, resource_id, text=None, attachment=None):
         with self._connection() as db:
             db.execute("BEGIN IMMEDIATE" if text is not None else "BEGIN")
             row = db.execute("SELECT * FROM demo_resource WHERE resource_id=?", (resource_id,)).fetchone()
@@ -164,15 +170,42 @@ class SQLiteDemoWorkflow:
             rows = [dict(message) for message in db.execute(
                 "SELECT id,role,text,timestamp_utc FROM demo_dossier_message "
                 "WHERE resource_id=? AND channel=? ORDER BY rowid", (resource_id, channel))]
+            for message in rows:
+                media=db.execute("SELECT mime,bytes,sha256 FROM demo_dossier_media WHERE message_id=?",(message["id"],)).fetchone()
+                if media:
+                    from .discussion_media import TYPES
+                    message["media"]={"mime":media[0],"kind":TYPES[media[0]],"bytes":media[1],"sha256":media[2]}
             if text is not None:
                 if len(rows) >= 100:
                     raise OverflowError("message limit")
                 message = dossier_message(principal, text)
                 db.execute("INSERT INTO demo_dossier_message (id,resource_id,channel,role,text,timestamp_utc) VALUES (?,?,?,?,?,?)",
                            (message["id"], resource_id, channel, message["role"], message["text"], message["timestamp_utc"]))
+                if attachment is not None:
+                    mime,raw=attachment
+                    if db.execute("SELECT COALESCE(SUM(bytes),0) FROM demo_dossier_media").fetchone()[0]+len(raw)>TOTAL_LIMIT:
+                        raise OverflowError("media quota")
+                    meta=metadata(mime,raw)
+                    db.execute("INSERT INTO demo_dossier_media(message_id,mime,payload,bytes,sha256) VALUES (?,?,?,?,?)",
+                               (message["id"],mime,raw,meta["bytes"],meta["sha256"]))
+                    message["media"]=meta
                 rows.append(message)
             db.commit()
             return {"channel": channel, "messages": rows}
+
+    def discussion_media(self,principal,resource_id,message_id):
+        with self._connection() as db:
+            row=db.execute("SELECT * FROM demo_resource WHERE resource_id=?",(resource_id,)).fetchone()
+            channel=discussion_channel(principal,self._resource(row) if row is not None else None)
+            if channel is None:
+                raise PermissionError("operation denied")
+            media=db.execute("SELECT m.mime,m.payload,m.sha256 FROM demo_dossier_media m JOIN demo_dossier_message d ON d.id=m.message_id WHERE d.resource_id=? AND d.channel=? AND d.id=?",(resource_id,channel,message_id)).fetchone()
+            if media is None:
+                raise PermissionError("operation denied")
+            result=encoded(media[0],bytes(media[1]))
+            if result["sha256"]!=media[2]:
+                raise ValueError("media integrity")
+            return result
 
     def advance(self, principal: Principal, resource_id: str, action: str, quote_cents=None):
         validate_quote_amount(action, quote_cents)

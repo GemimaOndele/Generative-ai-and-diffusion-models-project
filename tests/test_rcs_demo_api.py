@@ -59,6 +59,28 @@ class APITests(unittest.TestCase):
             self.assertEqual(self.advance(role, action, "DEMO-REPLACEMENT")[0], 200)
         code, discussion = self.call(purchase, Role.SUPPLIER)
         self.assertEqual((code, discussion), (200, {"channel": "achats", "messages": []}))
+    def test_private_dossier_media(self):
+        import base64,io,wave
+        buf=io.BytesIO()
+        with wave.open(buf,"wb") as w:
+            w.setparams((1,2,8000,0,"NONE","not compressed"))
+            w.writeframes(b"\x00\x00"*80)
+        media={"mime":"audio/wav","base64":base64.b64encode(buf.getvalue()).decode()}
+        code,result=self.call("/api/tickets",Role.CLINICAL,{})
+        resource=result["event"]["resource_id"]
+        path=f"/api/dossiers/{resource}/messages"
+        code,result=self.call(path,Role.CLINICAL,{"text":"", "media":media})
+        self.assertEqual(code,201)
+        msg=result["messages"][0]
+        self.assertNotIn("base64",msg["media"])
+        url=path+"/"+msg["id"]+"/media"
+        self.assertEqual(self.call(url,Role.CLINICAL)[1]["base64"],media["base64"])
+        self.assertEqual(self.call(url,Role.TECHNICIAN)[0],403)
+        self.assertEqual(self.advance(Role.OPERATOR,"triage",resource)[0],200)
+        self.assertEqual(self.call(url,Role.TECHNICIAN)[0],200)
+        self.assertEqual(self.call(url,Role.FINANCE)[0],403)
+        self.assertEqual(self.call(path,Role.CLINICAL,{"text":"", "media":{"mime":"text/html","base64":media["base64"]}})[0],400)
+
     def test_named_password_login_and_invitation(self):
         from rcs.demo_api import DEMO_PASSWORD
         self.assertEqual(self.call("/api/login",body={"username":"admin","password":DEMO_PASSWORD})[0],403)

@@ -23,6 +23,7 @@ from wsgiref.simple_server import make_server, WSGIRequestHandler
 
 from .access_policy import Principal, Resource, Role, allowed
 from .demo_workflow import DemoWorkflow
+from .discussion_media import validate_media, BODY_LIMIT as MEDIA_BODY_LIMIT
 from .ticket_photo import PHOTO_BODY_LIMIT, normalize_ticket_photo
 from .demo_persistence import SQLiteDemoWorkflow
 from .profile_preferences import Preferences
@@ -1027,17 +1028,31 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                         sessions.pop(session_key, None)
                 record_session("suspend", identities[key])
             return reply("200 OK", {"role":role,"active":data["active"],"scope":"synthetic_session_directory"})
+        if re.fullmatch(r"/api/dossiers/(?:TICKET-[0-9a-f]{32}|DEMO-INCIDENT|DEMO-REPLACEMENT)/messages/[0-9a-f]{32}/media",path):
+            if method!="GET":
+                return reply("405 Method Not Allowed",{"error":"read_only"})
+            try:
+                return reply("200 OK",workflow.discussion_media(principal,path.split("/")[3],path.split("/")[5]))
+            except PermissionError:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            except (ValueError,TypeError,KeyError,sqlite3.Error,OSError):
+                return reply("503 Service Unavailable",{"error":"media_unavailable"})
         if re.fullmatch(r"/api/dossiers/(?:TICKET-[0-9a-f]{32}|DEMO-INCIDENT|DEMO-REPLACEMENT)/messages", path):
             if method not in {"GET", "POST"}:
                 return reply("405 Method Not Allowed", {"error": "method_not_allowed"})
             try:
                 text = None
+                attachment=None
                 if method == "POST":
-                    payload = json_body(6200)
-                    if set(payload) != {"text"} or not isinstance(payload["text"], str):
+                    payload = json_body(MEDIA_BODY_LIMIT)
+                    if set(payload) not in ({"text"},{"text","media"}) or not isinstance(payload["text"], str):
                         raise ValueError("invalid message")
-                    text = payload["text"]
-                result = workflow.discussion(principal, path.split("/")[3], text)
+                    text=payload["text"]
+                    if "media" in payload:
+                        attachment=validate_media(payload["media"])
+                        if not text.strip():
+                            text={"audio":"[Audio]","video":"[Vidéo]","image":"[Image]"}[attachment[0].split("/")[0]]
+                result = workflow.discussion(principal, path.split("/")[3], text, attachment)
             except PermissionError:
                 return reply("403 Forbidden", {"error": "operation_denied"})
             except (ValueError, TypeError, UnicodeError):

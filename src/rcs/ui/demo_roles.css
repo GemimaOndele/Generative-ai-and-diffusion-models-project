@@ -620,3 +620,5 @@ html[data-theme=dark] .inventory-item,html[data-theme=dark] .inventory-order,htm
 #guided-visit video{display:block;width:100%;max-width:800px;background:#142332;border-radius:12px;aspect-ratio:16/9}#guided-visit{margin-top:20px}#premium-checkout{display:grid;gap:6px;overflow-wrap:anywhere}
 
 .signed-in .brandbar :is(#profile-menu,#settings-menu,#notifications-menu):not([hidden]){display:block;visibility:visible;flex-shrink:0}.signed-in .brandbar{overflow:visible}.signed-in .brandbar .profile-menu-content{z-index:60}.assistant-history p{white-space:pre-wrap;overflow-wrap:anywhere}#session-overview .role-kpis{margin:12px 0}
+
+#discussion-log :is(audio,video,img){display:block;max-width:100%;margin:8px 0;border-radius:8px}#discussion-log video{width:min(100%,480px)}#discussion-log li p{white-space:pre-wrap;overflow-wrap:anywhere}#discussion-media-status{font-size:.85rem}

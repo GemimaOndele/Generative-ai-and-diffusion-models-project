@@ -164,7 +164,7 @@ assistant?.setEquipment(id==="equipment-monitor"?focusedEquipment:null);
 for(const page of el("workspace").querySelectorAll(".workspace-content > section, .workspace-content > #data-panel"))page.classList.toggle("page-inactive",page.id!==id);
 el("session-panel").classList.remove("page-inactive");
 if(id==="session-overview")loadSessionOverview(generation);
-if(id==="messages-panel")loadDiscussion();
+if(id==="messages-panel")loadDiscussion();else if(discussionRecorder)resetDiscussionMedia();
 if(id==="monitor-panel")showMetrics(generation);
 if(id==="inventory-panel")showInventory(generation);
 if(id==="data-panel"){showSourceQuality(generation);setupGuidedVisit();}else el("guided-video").pause();
@@ -368,7 +368,7 @@ function initDashboard(dash,role){showDashboard(dash,role);
  const root=el("role-shortcuts");root.replaceChildren();for(const [id,label] of [["equipment-monitor","Machines : images, vidéos, sons et flux"],["maintenance-assistant","Assistant maintenance"],["business-panel",role==="finance"?"Budgets et validations":role==="procurement"||role==="supplier"?"Achats et devis":"Dossiers et interventions"],["inventory-panel","Stock et achats"],["account-panel","Comptes et sessions"],["data-panel","Bibliothèque multimodale"],["monitor-panel","Latences et traces"]]){if(!navAllowed(id))continue;const b=document.createElement("button");b.type="button";b.textContent=T(label);b.addEventListener("click",()=>navigateWorkspace(id));root.append(b);}navTrail=["role-dashboard"];navPosition=0;navigateWorkspace("role-dashboard",false);}
 function clearSession(){
  assistant?.dispose(); assistant=null; currentRole=null; focusedEquipment=null;lastDashboard=null;notificationSequence++;notificationSnapshot=null;el("notifications-menu").open=false;el("notifications-menu").hidden=true;el("notification-count").textContent="0";el("notification-status").textContent="";el("notification-list").replaceChildren();
- updateDiscussions([]);
+ resetDiscussionMedia();clearDiscussionPlayers();updateDiscussions([]);
  clearTicketPhoto();
  clearTicketText();
  clearAttachmentUrls();
@@ -475,9 +475,45 @@ el("new-ticket").addEventListener("click", async () => {
   }
 });
 let discussionEpoch=0;
+let discussionMedia=null,discussionRecorder=null,discussionStream=null,discussionRecordTimer=null;
+const discussionUrls=new Set();
 function showDiscussionFor(task){
   if(["finance","procurement","supplier"].includes(currentRole))return ["replacement","quote","purchase"].includes(task.kind);
   return Boolean(currentRole)&&currentRole!=="it_admin";
+}
+function stopDiscussionRecording(){
+ clearTimeout(discussionRecordTimer);discussionRecordTimer=null;
+ if(discussionRecorder&&discussionRecorder.state!=="inactive")discussionRecorder.stop();
+ discussionStream?.getTracks().forEach(track=>track.stop());discussionStream=null;
+}
+function resetDiscussionMedia(){
+ if(discussionRecorder)discussionRecorder.onstop=null;
+ stopDiscussionRecording();discussionRecorder=null;discussionMedia=null;
+ el("discussion-media").value="";el("discussion-media-status").textContent="";el("discussion-record").textContent="Enregistrer un message vocal";
+}
+function clearDiscussionPlayers(){for(const url of discussionUrls)URL.revokeObjectURL(url);discussionUrls.clear();}
+el("discussion-remove").addEventListener("click",resetDiscussionMedia);
+el("discussion-media").addEventListener("change",()=>{const file=el("discussion-media").files[0];discussionMedia=file||null;el("discussion-media-status").textContent=file?file.name:"";});
+el("discussion-record").addEventListener("click",async()=>{
+ if(discussionRecorder&&discussionRecorder.state!=="inactive"){stopDiscussionRecording();return;}
+ const g=generation,dossier=el("discussion-dossier").value;
+ try{
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error("recording unsupported");
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  if(g!==generation||dossier!==el("discussion-dossier").value){stream.getTracks().forEach(track=>track.stop());return;}
+  discussionStream=stream;const recorder=new MediaRecorder(stream);discussionRecorder=recorder;const parts=[];
+  recorder.ondataavailable=event=>{if(event.data.size)parts.push(event.data);};
+  recorder.onstop=()=>{if(g!==generation||dossier!==el("discussion-dossier").value||discussionRecorder!==recorder)return;const type=recorder.mimeType.split(";")[0];discussionMedia=new Blob(parts,{type});el("discussion-media-status").textContent="Message vocal · "+Math.round(discussionMedia.size/1024)+" Ko";el("discussion-record").textContent="Enregistrer un message vocal";discussionRecorder=null;};
+  recorder.start();el("discussion-record").textContent="Arrêter l’enregistrement";el("discussion-media-status").textContent="Enregistrement en cours (60 secondes maximum).";
+  discussionRecordTimer=setTimeout(stopDiscussionRecording,60000);
+ }catch{stopDiscussionRecording();el("discussion-media-status").textContent="Microphone indisponible ou refusé.";}
+});
+async function encodeDiscussionMedia(file){
+ if(!file)return null;
+ if(file.size>2000000)throw Error("Le média dépasse 2 Mo.");
+ if(file.type.startsWith("image/"))return {mime:"image/png",base64:await encodeTicketPhoto(file)};
+ const mime=file.type.split(";")[0];if(!["audio/wav","audio/webm","audio/ogg","audio/mp4","video/webm","video/mp4"].includes(mime))throw Error("Format média non pris en charge.");
+ const bytes=new Uint8Array(await file.arrayBuffer());let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return {mime,base64:btoa(binary)};
 }
 function updateDiscussions(tasks){
   const picker=el("discussion-dossier"),current=picker.value;
@@ -495,36 +531,53 @@ function updateDiscussions(tasks){
     el("discussion-text").value="";el("discussion-status").textContent="";
   }
 }
-async function loadDiscussion(text){
+async function loadDiscussion(text,media=null){
   const dossier=el("discussion-dossier").value,g=generation;
   if(!dossier||!token)return;
   const turn=++discussionEpoch, status=el("discussion-status"),log=el("discussion-log"),form=el("discussion-form");
-  const submit=form.querySelector("button");
+  const submit=form.querySelector("button[type=submit]");
   submit.disabled=true;
-  if(text===undefined){log.replaceChildren();status.textContent="Chargement…";form.hidden=true;}
+  if(text===undefined&&!log.childElementCount){status.textContent="Chargement…";}
   try{
-    const result=await request("/api/dossiers/"+dossier+"/messages",text===undefined?null:{text});
+    const result=await request("/api/dossiers/"+dossier+"/messages",text===undefined?null:media?{text,media}:{text});
     if(g!==generation||turn!==discussionEpoch)return;
     const nodes=result.messages.map(message=>{
       const item=document.createElement("li"),meta=document.createElement("strong"),time=document.createElement("time"),body=document.createElement("p");
       meta.textContent=roleNames[message.role]||message.role;
       time.dateTime=message.timestamp_utc;time.textContent=new Date(message.timestamp_utc).toLocaleString(uiLocale);
-      body.textContent=message.text;item.append(meta,time,body);return item;
+      body.textContent=message.text;item.append(meta,time,body);
+      if(message.media){
+       const button=document.createElement("button");button.type="button";button.textContent="Lire le média · "+Math.round(message.media.bytes/1024)+" Ko";
+       button.addEventListener("click",async()=>{button.disabled=true;try{
+        const r=await request("/api/dossiers/"+dossier+"/messages/"+message.id+"/media");
+        if(g!==generation||turn!==discussionEpoch||!item.isConnected)return;
+        if(r.sha256!==message.media.sha256||r.mime!==message.media.mime)throw Error("intégrité");
+        const bytes=Uint8Array.from(atob(r.base64),c=>c.charCodeAt(0));
+        const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("");
+        if(digest!==r.sha256||g!==generation||turn!==discussionEpoch)throw Error("intégrité");
+        const url=URL.createObjectURL(new Blob([bytes],{type:r.mime}));discussionUrls.add(url);
+        const player=document.createElement(r.kind==="image"?"img":r.kind);player.src=url;if(r.kind!=="image"){player.controls=true;player.preload="metadata";}else player.alt="Pièce jointe du dossier";item.append(player);button.remove();
+       }catch{if(g===generation){button.disabled=false;button.textContent="Média indisponible · réessayer";}}});item.append(button);
+      }
+      return item;
     });
-    log.replaceChildren(...nodes);
+    clearDiscussionPlayers();log.replaceChildren(...nodes);
     status.textContent=(result.channel==="achats"?"Échanges achats":"Échanges biomédicaux")+(nodes.length?"":" · aucun message");
-    if(text!==undefined)el("discussion-text").value="";
+    if(text!==undefined){el("discussion-text").value="";resetDiscussionMedia();}
     form.hidden=false;
   }catch(error){if(g===generation&&turn===discussionEpoch)status.textContent=error.message;}
   finally{if(g===generation&&turn===discussionEpoch)submit.disabled=false;}
 }
 el("discussion-refresh").addEventListener("click",()=>loadDiscussion());
-el("discussion-dossier").addEventListener("change",()=>{el("discussion-text").value="";loadDiscussion();});
-setInterval(()=>{if(token&&document.visibilityState==="visible"&&navTrail[navPosition]==="messages-panel"&&!el("discussion-form").querySelector("button").disabled)loadDiscussion();},30000);
-el("discussion-form").addEventListener("submit",event=>{
-  event.preventDefault();
-  const text=el("discussion-text").value.trim();
-  if(text)loadDiscussion(text);
+el("discussion-dossier").addEventListener("change",()=>{resetDiscussionMedia();clearDiscussionPlayers();el("discussion-log").replaceChildren();el("discussion-text").value="";loadDiscussion();});
+setInterval(()=>{if(token&&document.visibilityState==="visible"&&navTrail[navPosition]==="messages-panel"&&!el("discussion-form").querySelector("button[type=submit]").disabled&&!el("discussion-log").querySelector("audio,video,img")&&!discussionMedia&&!discussionRecorder)loadDiscussion();},30000);
+el("discussion-form").addEventListener("submit",async event=>{
+  event.preventDefault();const g=generation,dossier=el("discussion-dossier").value;
+  const text=el("discussion-text").value.trim(),button=event.target.querySelector("button[type=submit]");
+  if(discussionRecorder)return;
+  button.disabled=true;
+  try{const media=await encodeDiscussionMedia(discussionMedia);if(g!==generation||dossier!==el("discussion-dossier").value)return;if(text||media)await loadDiscussion(text,media);}
+  catch(error){if(g===generation)el("discussion-media-status").textContent=error.message;}finally{if(g===generation)button.disabled=false;}
 });
 
 let inventoryRequest=0;
@@ -957,7 +1010,7 @@ el("create-invite").addEventListener("click",async()=>{
 });
 el("clear-invite").addEventListener("click",()=>{el("invite-code").value="";el("invite-output").hidden=true;});
 el("register").addEventListener("click",async()=>{
- const g=generation,invitation=el("invitation").value.trim(),username=el("register-username").value.trim(),password=el("register-password").value;el("register-password").value="";el("invitation").value="";el("new-credential").value="";el("credential-panel").hidden=true;el("registration-status").textContent="Création en cours…";el("register").disabled=true;
+ const g=generation,invitation=el("invitation").value.trim(),username=el("register-username").value.trim(),password=el("register-password").value;if(password!==el("register-confirm-password").value){el("registration-status").textContent="Les deux mots de passe doivent correspondre.";return;}el("register-password").value="";el("register-confirm-password").value="";el("invitation").value="";el("new-credential").value="";el("credential-panel").hidden=true;el("registration-status").textContent="Création en cours…";el("register").disabled=true;
  try{const r=await request("/api/register",username||password?{invitation,username,password}:{invitation},"");if(g!==generation)return;if(r.username){el("username").value=r.username;el("registration-status").textContent="Compte "+r.username+" créé · "+roleNames[r.role]+". Connectez-vous avec votre mot de passe.";}else{el("new-credential").value=r.bootstrap_token;el("credential-panel").hidden=false;el("registration-status").textContent="Compte "+r.account+" créé · "+roleNames[r.role]+". Conservez le jeton localement.";}}catch(e){if(g===generation)el("registration-status").textContent=e.message;}finally{el("register").disabled=false;}
 });
 el("use-credential").addEventListener("click",()=>{el("token").value=el("new-credential").value;el("new-credential").value="";el("credential-panel").hidden=true;el("legacy-login").open=true;el("token").focus();});
@@ -1001,6 +1054,6 @@ el("av-clear").addEventListener("click",clearVideo);
 window.addEventListener("pagehide",clearVideo);
 
 for(const [role,label] of Object.entries(roleNames)){if(["it_admin","supplier"].includes(role))continue;const option=document.createElement("option");option.value=role;option.textContent=label;el("requested-role").append(option);}
-el("request-account").addEventListener("click",async()=>{const g=generation;const password=el("register-password").value;el("register-password").value="";try{const result=await request("/api/account-requests",{username:el("register-username").value.trim().toLowerCase(),password,requested_role:el("requested-role").value},"");if(g===generation)el("registration-status").textContent="Demande reçue. Connexion possible après validation administrative. "+(result.persistence==="cloud_postgresql"?"Demande conservée dans le cloud.":"Demande temporaire : perdue au redémarrage.");}catch(e){if(g===generation)el("registration-status").textContent=e.message;}});
+el("request-account").addEventListener("click",async()=>{const g=generation;const password=el("register-password").value;if(password!==el("register-confirm-password").value){el("registration-status").textContent="Les deux mots de passe doivent correspondre.";return;}el("register-password").value="";el("register-confirm-password").value="";try{const result=await request("/api/account-requests",{username:el("register-username").value.trim().toLowerCase(),password,requested_role:el("requested-role").value},"");if(g===generation)el("registration-status").textContent="Demande reçue. Connexion possible après validation administrative. "+(result.persistence==="cloud_postgresql"?"Demande conservée dans le cloud.":"Demande temporaire : perdue au redémarrage.");}catch(e){if(g===generation)el("registration-status").textContent=e.message;}});
 async function showAccountRequests(){const g=generation;try{const result=await request("/api/account-requests");if(g!==generation)return;el("account-requests").replaceChildren();for(const item of result.requests){const row=document.createElement("article"),label=document.createElement("p");label.textContent=item.username+" · rôle demandé : "+roleNames[item.requested_role];row.append(label);for(const [approve,text] of [[true,"Approuver"],[false,"Refuser"]]){const button=document.createElement("button");button.textContent=text;button.addEventListener("click",async()=>{try{await request("/api/account-decisions",{request_id:item.id,approve});if(g===generation){await showAccountRequests();await showAccounts(g);}}catch(e){if(g===generation)el("account-status").textContent=e.message;}});row.append(button);}el("account-requests").append(row);}if(!result.requests.length)el("account-requests").textContent="Aucune demande en attente.";}catch(e){if(g===generation)el("account-status").textContent=e.message;}}
 el("requests-refresh").addEventListener("click",showAccountRequests);
