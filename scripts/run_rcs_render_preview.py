@@ -16,6 +16,7 @@ from rcs.demo_api import make_app, make_credentials, QuietHandler
 from rcs.demo_persistence import SQLiteDemoWorkflow
 from rcs.hosted_assistant import HostedAssistant
 from rcs.multimodal_demo import run as build_lake
+from rcs.ai4i_snapshot import acquire_ai4i_snapshot
 from rcs.render_gateway import make_render_gateway
 
 
@@ -69,7 +70,16 @@ def main():
                 raise ValueError('state and receipt paths must be absolute')
             engine = None if args.prepare_only or os.environ.get('RCS_HOSTED_CHAT') == 'off' else HostedAssistant(root / 'assistant')
             workflow, inventory = repositories(root, state_dir, os.environ.get('RCS_POSTGRES_URL'))
-            app = make_app(identities, workflow, lake_dir=lake, inventory=inventory,
+            ai4i=root/"ai4i2020.csv"
+            # Start from an exact, public approved dataset. A failed retrieval
+            # never substitutes synthetic values for the UCI observations.
+            if not args.prepare_only:
+                try:
+                    snapshot=acquire_ai4i_snapshot(ai4i)
+                    print(f"RCS AI4I: {snapshot['rows']} pinned observations verified.",flush=True)
+                except (OSError,ValueError,TypeError,KeyError):
+                    print("RCS AI4I: retrieval unavailable; no unverified data accepted.",flush=True)
+            app = make_app(identities, workflow, lake_dir=lake, ai4i_csv=ai4i, inventory=inventory,
                            private_preview_passwords=passwords, hosted_assistant=engine, pilot_receipts_path=receipts)
             gateway = make_render_gateway(app, host, key, engine.readiness if engine else None)
             print('Private synthetic preview configuration checked.', flush=True)
@@ -78,6 +88,21 @@ def main():
             with make_server('0.0.0.0', port, gateway, handler_class=QuietHandler) as server:
                 if engine:
                     engine.start()
+                # Retry only the same pinned public source, and stop after
+                # three attempts. No user/clinical data and no indefinite job.
+                if not ai4i.exists():
+                    def retry_ai4i():
+                        from time import sleep
+                        for _ in range(3):
+                            sleep(20)
+                            try:
+                                snapshot=acquire_ai4i_snapshot(ai4i)
+                                print(f"RCS AI4I: {snapshot['rows']} pinned observations verified on retry.",flush=True)
+                                return
+                            except (OSError,ValueError,TypeError,KeyError):
+                                pass
+                        print("RCS AI4I: retries exhausted; source not admitted.",flush=True)
+                    Thread(target=retry_ai4i,daemon=True,name="rcs-ai4i-source").start()
                 if os.environ.get('RCS_REMOTE_RECIPE') == os.environ.get('RENDER_GIT_COMMIT') and os.environ.get('RCS_REMOTE_RECIPE'):
                     from rcs.remote_role_recipe import run
                     Thread(target=run,args=(host,passwords,gateway.instance),daemon=True,name='rcs-https-recipe').start()

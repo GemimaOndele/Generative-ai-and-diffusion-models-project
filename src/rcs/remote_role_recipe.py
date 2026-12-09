@@ -78,6 +78,18 @@ def run(host,passwords,instance):
             metrics=json.loads(raw)["operational_metrics"]
             if not metrics or any(type(m["value"]) not in (int,float) for m in metrics):
                 raise ValueError("dashboard metrics")
+            if role in {"it_admin","biomedical_manager","biomedical_technician"}:
+                status,_,raw=call(client,"/api/quality/status",token=token)
+                if status!=200:
+                    raise ValueError("quality center")
+                quality=json.loads(raw)
+                if not any(s["source"].startswith("MIMII") and s["state"]=="verified" for s in quality["sources"]):
+                    raise ValueError("audio source integrity")
+                if {r["id"] for r in quality["research"]}!={"mimii","yvent"}:
+                    raise ValueError("research evidence")
+                status,_,raw=call(client,"/api/ai4i",token=token)
+                if status!=200 or json.loads(raw)["rows"]!=10000:
+                    raise ValueError("AI4I source")
             status,_,_=call(client,"/api/inventory",token=token)
             if status!=(200 if role in inventory_roles else 403):
                 raise ValueError("inventory")

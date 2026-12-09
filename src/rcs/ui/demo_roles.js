@@ -256,7 +256,7 @@ function showDashboard(dash,role){el("role-dashboard-title").textContent=roleDas
  const receipts=dash.team_alert_latency;
  if(receipts?.p95_ms!=null)el("role-kpis").prepend(dashboardCard("Réception des alertes · P95",receipts.p95_ms.toLocaleString("fr-FR")+" ms",receipts.received+" / "+receipts.events+" réceptions"));
  const units={count:"",percent:" %",ms:" ms",h:" h",s:" s",wh:" Wh"};
- const provenance={workflow_demo:"Dossiers de démonstration",inventory_demo:"Stock et transactions de démonstration",synthetic_replay:"Rejeu synthétique",maintenance_scenario:"Scénario de maintenance fictif",planning_scenario:"Hypothèse de planification fictive",observed_http:"Mesure HTTP",observed_ai:"Mesure IA",energy_estimate:"Estimation énergétique"};
+ const provenance={workflow_demo:"Dossiers de démonstration",inventory_demo:"Stock et transactions de démonstration",synthetic_replay:"Rejeu synthétique",maintenance_scenario:"Scénario de maintenance fictif",planning_scenario:"Hypothèse de planification fictive",observed_http:"Mesure HTTP",observed_ai:"Mesure IA",energy_estimate:"Estimation énergétique",versioned_research_evidence:"Résultat expérimental versionné"};
  for(const metric of dash.operational_metrics||[]){
   if(typeof metric.value!=="number"||!Number.isFinite(metric.value)||!Object.hasOwn(provenance,metric.source))continue;
   const value=metric.unit==="cents"?euro.format(metric.value/100):metric.value.toLocaleString("fr-FR",{maximumFractionDigits:6})+(units[metric.unit]||"");
@@ -292,7 +292,7 @@ function clearSession(){
   el("biomedical-library").replaceChildren();clearVideo();clearAudio();el("real-audio").disabled=true;
   generation++;el("workspace").hidden=true;el("role-description").textContent="";el("registered-list").replaceChildren();el("account-requests").replaceChildren();el("invite-code").value="";el("invite-output").hidden=true;el("invite-status").textContent="";el("invitation").value="";el("new-credential").value="";el("credential-panel").hidden=true;el("registration-status").textContent="";el("account-panel").hidden=true;el("account-list").replaceChildren();el("account-status").textContent="";el("session-metrics").textContent="";el("session-log").textContent="";token="";el("token").value="";el("identity").textContent="Non connecté";
   inventoryRequest++;inventoryCart.clear();el("inventory-panel").hidden=true;el("nav-inventory").hidden=true;for(const id of ["inventory-kpis","inventory-catalog","inventory-cart","inventory-orders","inventory-log","inventory-status"])el(id).replaceChildren();
-  el("tasks").replaceChildren();el("status").textContent="";el("result").textContent="";el("quality").disabled=true;sourceQualityRequest++;el("source-quality-status").replaceChildren();el("source-quality-chart").replaceChildren();el("source-quality-time").textContent="Contrôle à lancer.";el("monitor").disabled=true;el("probe").disabled=true;el("metrics").replaceChildren();el("traces").textContent="";el("multimodal").disabled=true;el("lake-status").textContent="Gris — données non consultées";el("lake-metrics").replaceChildren();el("lake-proof").textContent="";el("sources").disabled=true;el("sources-table").replaceChildren();el("ai4i").disabled=true;el("ai4i-metrics").textContent="";el("ai4i-table").replaceChildren();el("ai4i-proof").textContent="";
+  el("tasks").replaceChildren();el("status").textContent="";el("result").textContent="";el("quality").disabled=true;sourceQualityRequest++;el("source-quality-status").replaceChildren();el("source-quality-chart").replaceChildren();el("source-research-evidence").replaceChildren();el("source-quality-time").textContent="Contrôle à lancer.";el("monitor").disabled=true;el("probe").disabled=true;el("metrics").replaceChildren();el("traces").textContent="";el("multimodal").disabled=true;el("lake-status").textContent="Gris — données non consultées";el("lake-metrics").replaceChildren();el("lake-proof").textContent="";el("sources").disabled=true;el("sources-table").replaceChildren();el("ai4i").disabled=true;el("ai4i-metrics").textContent="";el("ai4i-table").replaceChildren();el("ai4i-proof").textContent="";
 }
 let ticketPhotoUrl;
 let ticketPhotoFile;
@@ -622,7 +622,7 @@ async function openSession(candidate,username,password){
     el("data-panel").hidden=el("sources").disabled;
     el("nav-data").hidden=el("data-panel").hidden;
     if(!el("data-panel").hidden)buildVideoLibrary(el("biomedical-library"));
-    el("quality-panel").hidden=el("quality").disabled;
+    el("quality-panel").hidden=el("sources").disabled;el("quality").hidden=el("quality").disabled;
     el("lake-panel").hidden=el("multimodal").disabled;
     el("monitor-panel").hidden=el("monitor").disabled;
     el("nav-monitor").hidden=el("monitor-panel").hidden;
@@ -688,7 +688,7 @@ el("password-form").addEventListener("submit",e=>{e.preventDefault();openSession
 el("logout").addEventListener("click",()=>{const old=token;clearSession();if(old)request("/api/session",null,old,"DELETE").catch(()=>{});});
 let sourceQualityRequest=0;
 async function showSourceQuality(g){
- if(g!==generation||!token||el("quality").disabled)return;
+ if(g!==generation||!token||el("sources").disabled)return;
  const seq=++sourceQualityRequest;
  try{
   const result=await request("/api/quality/status");
@@ -705,11 +705,18 @@ async function showSourceQuality(g){
    root.append(card);
   }
   el("source-quality-chart").replaceChildren(dashboardChart("Couverture des sources",Object.entries(counts).map(([k,v])=>[states[k],v]),"ring","Contrôle des sources de démonstration configurées"));
+  const research=el("source-research-evidence");research.replaceChildren();
+  for(const report of result.research||[]){
+   const heading=document.createElement("h3");heading.textContent=report.title;const note=document.createElement("p");note.className="muted";note.textContent=report.scope+" · "+report.license;
+   const metrics=document.createElement("div");metrics.className="role-kpis";
+   for(const m of report.metrics||[]){if(typeof m.value!=="number"||!Number.isFinite(m.value))continue;metrics.append(dashboardCard(m.label,m.value.toLocaleString("fr-FR",{maximumFractionDigits:2})+(m.unit==="percent"?" %":""),"Rapport expérimental versionné · "+report.scope));}
+   const details=document.createElement("details"),summary=document.createElement("summary"),proof=document.createElement("p");summary.textContent="Provenance du rapport";proof.textContent="Révision : "+report.revision+" · SHA-256 : "+report.sha256;details.append(summary,proof);research.append(heading,note,metrics,details);
+  }
   el("source-quality-time").textContent="Dernier contrôle : "+new Date(result.checked_utc).toLocaleString("fr-FR")+" · Périmètre académique." ;
  }catch{
   if(g===generation&&seq===sourceQualityRequest){
    el("source-quality-status").replaceChildren();
-   el("source-quality-chart").replaceChildren();
+   el("source-quality-chart").replaceChildren();el("source-research-evidence").replaceChildren();
    el("source-quality-time").textContent="Contrôle temporairement indisponible.";
   }
  }

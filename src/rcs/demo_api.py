@@ -37,6 +37,7 @@ from .ingestion import SOURCE_AI4I
 from . import multimodal_demo
 from .ai4i_snapshot import read_ai4i_snapshot
 from .mimii_snapshot import read_mimii_samples
+from .research_evidence import research_evidence
 from .equipment_monitor import replay, ROLE_FOCUS, PHOTOS, visible
 from .assistant_llm import configured_models, converse, prepare_conversation
 from .pilot_receipts import receipt_metrics
@@ -1073,7 +1074,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return reply("503 Service Unavailable", {"error":"snapshot_unavailable","status":"unknown"})
             return reply("200 OK", result)
         if path == "/api/quality/status":
-            if principal.role not in {Role.TECHNICIAN, Role.MANAGER} or principal.organisation != "DEMO" or "RAD" not in principal.services:
+            if principal.role not in {Role.TECHNICIAN, Role.MANAGER, Role.ADMIN} or principal.organisation != "DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden", {"error":"operation_denied"})
             if method != "GET":
                 return reply("405 Method Not Allowed", {"error":"read_only"})
@@ -1090,8 +1091,15 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                     except (OSError,ValueError,TypeError,UnicodeError,KeyError):
                         row["state"] = "rejected"
                 sources.append(row)
+            audio={"source":"MIMII · audio industriel","scope":"industrial_fan_non_medical","state":"rejected","count":None}
+            try:
+                recordings=read_mimii_samples()
+                audio.update(state="verified",count=len(recordings["samples"]))
+            except (OSError,ValueError,TypeError,KeyError):
+                pass
+            sources.append(audio)
             return reply("200 OK", {"checked_utc":datetime.now(timezone.utc).isoformat(),
-                                   "sources":sources,"live_medical_connected":False,
+                                   "sources":sources,"research":research_evidence(),"live_medical_connected":False,
                                    "training_approved":False})
         if method == "GET" and path == "/api/quality":
             if principal.role not in {Role.TECHNICIAN, Role.MANAGER} or principal.organisation != "DEMO" or "RAD" not in principal.services:

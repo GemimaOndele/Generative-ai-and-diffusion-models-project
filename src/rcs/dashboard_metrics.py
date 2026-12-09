@@ -9,6 +9,7 @@ from math import ceil
 from .access_policy import Role
 from .equipment_monitor import replay
 from .inventory_demo import READ_ROLES
+from .research_evidence import research_evidence
 
 # Deterministic teaching scenario: each equipment has a 720-hour observation
 # window, with completed repair durations (hours) and fictional repair costs
@@ -92,4 +93,9 @@ def dashboard_metrics(principal, tasks, inventory, telemetry):
         if ai["cpu_total_ms"] is not None:
             add("cpu_time","CPU cumulé des générations",round(ai["cpu_total_ms"]/1000,3),"s","observed_ai","Temps CPU mesuré, pas une consommation électrique.")
             add("energy_estimate","Énergie CPU · estimation",round(ai["cpu_total_ms"]*15*1.2/3600000,6),"wh","energy_estimate","Hypothèses: 15 W et PUE 1,2. Pas une mesure physique.")
+    if principal.role in {Role.ADMIN,Role.MANAGER,Role.TECHNICIAN}:
+        for report in research_evidence():
+            for metric in report["metrics"]:
+                add(metric["key"],metric["label"],metric["value"],metric["unit"],
+                    "versioned_research_evidence",report["scope"]+" SHA-256 du rapport : "+report["sha256"])
     return result

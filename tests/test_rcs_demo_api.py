@@ -296,6 +296,10 @@ class APITests(unittest.TestCase):
             if role in {Role.ADMIN,Role.MANAGER,Role.TECHNICIAN}:
                 self.assertEqual(metrics["mttr"]["value"],2.59)
                 self.assertEqual(metrics["availability"]["source"],"maintenance_scenario")
+                self.assertEqual(metrics["mimii_accuracy"]["source"],"versioned_research_evidence")
+                self.assertEqual(metrics["yvent_accuracy"]["value"],93.33)
+            else:
+                self.assertNotIn("yvent_accuracy",metrics)
             profile=d["task_profile"]
             self.assertEqual(sum(profile["kinds"].values()),profile["total"])
             self.assertTrue(0 <= profile["actionable"] <= profile["total"])
@@ -625,8 +629,15 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.call(path,Role.TECHNICIAN,{"query":"bad"})[0],405)
         code, result=self.call(path,Role.TECHNICIAN)
         self.assertEqual(code,200)
-        self.assertEqual(len(result["sources"]),2)
-        self.assertTrue(all(x["state"]=="not_connected" for x in result["sources"]))
+        self.assertEqual(len(result["sources"]),3)
+        self.assertTrue(all(x["state"]=="not_connected" for x in result["sources"][:2]))
+        self.assertEqual(result["sources"][2]["state"],"verified")
+        self.assertEqual(result["sources"][2]["count"],2)
+        self.assertEqual(self.call(path,Role.ADMIN)[0],200)
+        evidence={r["id"]:r for r in result["research"]}
+        self.assertEqual(set(evidence),{"mimii","yvent"})
+        self.assertEqual(next(m["value"] for m in evidence["mimii"]["metrics"] if m["key"]=="mimii_accuracy"),85)
+        self.assertEqual(next(m["value"] for m in evidence["yvent"]["metrics"] if m["key"]=="yvent_rows"),11171)
         self.assertFalse(result["live_medical_connected"])
         self.assertFalse(result["training_approved"])
 
