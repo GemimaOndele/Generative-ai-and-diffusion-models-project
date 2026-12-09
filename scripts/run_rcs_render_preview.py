@@ -4,6 +4,7 @@ import json
 import importlib.util
 import os
 import subprocess
+import sqlite3
 from pathlib import Path
 import sys
 import tempfile
@@ -81,8 +82,8 @@ def main():
                 finally:
                     if engine:
                         engine.close()
-    except (KeyError, ValueError, TypeError, OSError, subprocess.SubprocessError):
-        parser.error('Render preview refused: approval, hostname, access key and nine unique private credentials required.')
+    except (KeyError, ValueError, TypeError, OSError, sqlite3.Error, subprocess.SubprocessError):
+        parser.error('Render preview refused: check private preview configuration and persistent storage readiness.')
 
 if __name__ == '__main__':
     main()
