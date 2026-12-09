@@ -8,6 +8,7 @@ from dataclasses import asdict
 from collections import Counter, deque
 from threading import Lock
 import argparse
+import os
 import sqlite3
 import time
 from uuid import uuid4
@@ -29,6 +30,7 @@ from .preference_study import Study
 from .identity_state import IdentityState
 from .demo_telemetry import DemoTelemetry
 from .inventory_demo import Inventory
+from .stripe_sandbox import Sandbox
 from .data_preflight import inspect_batch
 from .ingestion import SOURCE_AI4I
 from . import multimodal_demo
@@ -98,6 +100,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
         if getattr(workflow, 'persistence', None) == 'cloud_postgresql':
             raise ValueError('persistent inventory repository required')
         inventory = Inventory(workflow.path.with_name('rcs_inventory_demo.sqlite') if isinstance(workflow, SQLiteDemoWorkflow) else None)
+    sandbox = Sandbox(os.environ.get('RCS_STRIPE_TEST_KEY',''))
     preferences = Preferences(workflow)
     preference_study = Study(workflow)
     identities = dict(identities)
@@ -469,10 +472,26 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return reply("400 Bad Request",{"error":"invalid_preferences"})
             except (sqlite3.Error,OSError):
                 return reply("503 Service Unavailable",{"error":"preferences_unavailable"})
+        if path == "/api/inventory/sandbox-checkout":
+            if method!="POST":
+                return reply("405 Method Not Allowed",{"error":"method_not_allowed"})
+            try:
+                data=json_body(1024)
+                if set(data) not in ({"id"},{"id","session_id"}) or ("session_id" in data and not isinstance(data["session_id"],str)):
+                    raise ValueError("invalid checkout")
+                return reply("200 OK",sandbox.checkout(principal,inventory,data["id"],data.get("session_id")))
+            except PermissionError:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            except RuntimeError:
+                return reply("503 Service Unavailable",{"error":"sandbox_not_configured"})
+            except (ValueError,TypeError,KeyError,AttributeError):
+                return reply("400 Bad Request",{"error":"invalid_checkout"})
+            except (OSError,sqlite3.Error):
+                return reply("503 Service Unavailable",{"error":"sandbox_unavailable"})
         if path in {"/api/inventory", "/api/inventory/requisitions", "/api/inventory/advance"}:
             try:
                 if path == "/api/inventory" and method == "GET":
-                    return reply("200 OK", inventory.snapshot(principal))
+                    return reply("200 OK", dict(inventory.snapshot(principal),sandbox_checkout_configured=sandbox.configured))
                 if method != "POST" or path == "/api/inventory":
                     return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
                 data = json_body(4096)

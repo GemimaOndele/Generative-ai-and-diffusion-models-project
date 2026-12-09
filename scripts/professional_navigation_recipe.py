@@ -135,6 +135,9 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
             expect(pause).to_have_value('2000')
             pause.select_option('1200')
             assert page.evaluate("localStorage.getItem('rcs-turn-pause')")=='1200'
+            pause.select_option('manual')
+            assert page.evaluate("localStorage.getItem('rcs-turn-pause')")=='manual'
+            expect(chat.get_by_role('button',name='Interrompre la lecture')).to_be_visible()
             pause.select_option('2000')
             chat.locator('.assistant-voice-settings > summary').filter(has_text='Langue, voix et vitesse').click()
             study=chat.locator('.assistant-voice-settings > summary').filter(has_text='Évaluation volontaire')
