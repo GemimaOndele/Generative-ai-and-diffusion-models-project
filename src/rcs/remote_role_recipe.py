@@ -1,0 +1,88 @@
+"""Operator-enabled, bounded HTTPS self-check of the deployed synthetic preview.
+Credentials never leave the exact configured first-party TLS origin.
+No redirects, no mutations apart from login/logout, no response bodies logged.
+"""
+import json
+import re
+from http.cookiejar import CookieJar
+from time import monotonic,sleep
+from urllib.request import Request, build_opener, ProxyHandler, HTTPCookieProcessor, HTTPRedirectHandler
+from urllib.error import HTTPError
+from .demo_api import DEMO_USERNAMES
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self,*args,**kwargs):
+        return None
+
+def run(host,passwords,instance):
+    if host!="robotcare-sentinel.onrender.com" or not re.fullmatch(r"[a-f0-9]{32}",instance):
+        raise ValueError("unexpected recipe origin")
+    origin="https://"+host
+    def call(opener,path,method="GET",body=None,token=None):
+        headers={"Origin":origin,"Accept":"application/json","User-Agent":"RCS-Deployment-Recipe/1.0"}
+        if body is not None:
+            headers["Content-Type"]="application/json"
+        if token:
+            headers["Authorization"]="Bearer "+token
+        req=Request(origin+path,data=json.dumps(body).encode() if body is not None else None,headers=headers,method=method)
+        try:
+            with opener.open(req,timeout=15) as response:
+                raw=response.read(262145)
+                if len(raw)>262144:
+                    raise ValueError("response limit")
+                return response.status,response.headers,raw
+        except HTTPError as error:
+            return error.code,error.headers,b""
+    def opener():
+        return build_opener(ProxyHandler({}),NoRedirect(),HTTPCookieProcessor(CookieJar()))
+    deadline=monotonic()+120
+    while monotonic()<deadline:
+        try:
+            status,headers,_=call(opener(),"/healthz")
+            if status==200 and headers.get("X-RCS-Instance")==instance:
+                break
+        except OSError:
+            pass
+        sleep(3)
+    else:
+        print("RCS HTTPS role recipe: instance not reachable.",flush=True)
+        return
+    inventory_roles={"it_admin","biomedical_manager","biomedical_technician","finance","procurement"}
+    checks=[]
+    for role,username in DEMO_USERNAMES.items():
+        client=opener()
+        token=None
+        started=monotonic()
+        try:
+            status,_,raw=call(client,"/connexion/api/login","POST",{"username":username,"password":passwords[username]})
+            if status!=200:
+                raise ValueError("login")
+            token=json.loads(raw)["session_token"]
+            status,_,raw=call(client,"/api/me",token=token)
+            if status!=200 or json.loads(raw)["role"]!=role:
+                raise ValueError("identity")
+            status,_,_=call(client,"/api/dashboard",token=token)
+            if status!=200:
+                raise ValueError("dashboard")
+            status,_,_=call(client,"/api/inventory",token=token)
+            if status!=(200 if role in inventory_roles else 403):
+                raise ValueError("inventory")
+            status,_,_=call(client,"/api/accounts",token=token)
+            if status!=(200 if role=="it_admin" else 403):
+                raise ValueError("directory")
+            status,_,_=call(client,"/api/session","DELETE",token=token)
+            if status!=200:
+                raise ValueError("logout")
+            status,_,_=call(client,"/api/me",token=token)
+            if status!=401:
+                raise ValueError("revocation")
+            checks.append({"role":role,"status":"PASS","elapsed_ms":round((monotonic()-started)*1000)})
+        except (OSError,ValueError,KeyError,TypeError):
+            checks.append({"role":role,"status":"FAIL"})
+        finally:
+            if token:
+                try:
+                    call(client,"/api/session","DELETE",token=token)
+                except (OSError,ValueError):
+                    pass
+    print("RCS HTTPS role recipe: "+json.dumps({"scope":"remote_tls_synthetic_read_only","passed":sum(c["status"]=="PASS" for c in checks),"total":len(checks),"checks":checks}),flush=True)
