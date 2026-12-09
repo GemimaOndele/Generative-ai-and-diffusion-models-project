@@ -123,6 +123,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
         passwords = {DEMO_USERNAMES[role]:(key,*password_record(DEMO_PASSWORD)) for role,key in directory.items()} if demo_password_login else {}
     named_login = demo_password_login or private_preview
     failed_logins = []
+    password_attempts = {}
     invited = {}
     invitations = {}
     account_requests = {}
@@ -458,6 +459,48 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return reply("400 Bad Request",{"error":"invalid_preference"})
             except (sqlite3.Error,OSError):
                 return reply("503 Service Unavailable",{"error":"study_unavailable"})
+        if path in {"/api/profile/account","/api/profile/sessions","/api/profile/password"}:
+            if principal.organisation!="DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            username=next((name for name,(key,_,_) in passwords.items() if key==identity_key),None)
+            can_change=entry is not None and username is not None and username not in base_passwords and principal.identity in invited
+            if path=="/api/profile/account" and method=="GET":
+                return reply("200 OK",{"username":username,"role":principal.role.value,"active_sessions":sum(key==identity_key for key,_ in sessions.values()),"session_expires_in":max(0,int(entry[1]-now)) if entry else None,"password_change_available":can_change,"plan":"synthetic_demo_only"})
+            if path=="/api/profile/sessions" and method=="DELETE":
+                if entry is None:
+                    return reply("403 Forbidden",{"error":"session_required"})
+                others=[key for key,(owner,_) in sessions.items() if owner==identity_key and key!=auth_key]
+                for key in others:
+                    sessions.pop(key,None)
+                if others:
+                    record_session("revoke_other_sessions",principal)
+                return reply("200 OK",{"revoked":len(others)})
+            if path=="/api/profile/password" and method=="POST":
+                if not can_change:
+                    return reply("403 Forbidden",{"error":"password_managed_separately"})
+                attempts=password_attempts.setdefault(principal.identity,[])
+                attempts[:]=[t for t in attempts if now-t<60]
+                if len(attempts)>=5:
+                    return reply("429 Too Many Requests",{"error":"rate_limited"})
+                try:
+                    data=json_body(2048)
+                    if set(data)!={"current_password","new_password"} or not all(isinstance(v,str) for v in data.values()) or not 1<=len(data["current_password"])<=128 or not 12<=len(data["new_password"])<=128 or data["new_password"] in (DEMO_PASSWORD,data["current_password"]):
+                        raise ValueError()
+                except (ValueError,TypeError):
+                    return reply("400 Bad Request",{"error":"invalid_password"})
+                _,salt,expected=passwords[username]
+                actual=hashlib.pbkdf2_hmac("sha256",data["current_password"].encode("utf-8"),salt,600000)
+                if not secrets.compare_digest(actual,expected):
+                    attempts.append(now)
+                    return reply("403 Forbidden",{"error":"current_password_refused"})
+                passwords[username]=(identity_key,*password_record(data["new_password"]))
+                password_attempts.pop(principal.identity,None)
+                for key,(owner,_) in list(sessions.items()):
+                    if owner==identity_key:
+                        sessions.pop(key,None)
+                record_session("password_changed",principal)
+                return reply("200 OK",{"status":"password_changed"})
+            return reply("405 Method Not Allowed",{"error":"method_not_allowed"})
         if path == "/api/profile/preferences":
             if principal.organisation!="DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden",{"error":"operation_denied"})
@@ -1066,7 +1109,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
     # redeploy. Persist identity mutations before exposing their response.
     mutation_paths={"/api/login","/api/register","/api/account-requests",
                     "/api/account-decisions","/api/invitations",
-                    "/api/registered-accounts","/api/session","/api/accounts"}
+                    "/api/registered-accounts","/api/session","/api/accounts","/api/profile/sessions","/api/profile/password"}
     def durable_app(env,start_response):
         path=env.get("PATH_INFO","")
         if not path.startswith("/api/"):

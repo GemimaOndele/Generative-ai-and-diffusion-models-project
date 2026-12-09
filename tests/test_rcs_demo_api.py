@@ -85,6 +85,45 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.call("/api/login",body={"username":"manip-demo","password":"LocalTest2026!x"})[0],401)
         self.assertEqual(self.call("/api/session",token=admin,REQUEST_METHOD="DELETE")[0],200)
         self.assertEqual(self.call("/api/me",token=admin)[0],401)
+    def test_own_account_settings_and_session_security(self):
+        from rcs.demo_api import DEMO_PASSWORD
+        from rcs.profile_preferences import DEFAULT
+        self.assertEqual(self.call("/api/profile/account")[0],401)
+        self.assertEqual(self.call("/api/profile/account",token="wrong-service")[0],403)
+        for role in Role:
+            self.assertEqual(self.call("/api/profile/account",role)[1]["role"],role.value)
+            self.assertEqual(self.call("/api/profile/preferences",role)[1]["preferences"],DEFAULT)
+        chosen=dict(DEFAULT,avatar="◆",theme="dark",alert_volume=45,turn_pause="manual")
+        self.assertEqual(self.call("/api/profile/preferences",Role.CLINICAL,chosen)[1]["preferences"],chosen)
+        self.assertEqual(self.call("/api/profile/preferences",Role.FINANCE)[1]["preferences"],DEFAULT)
+        self.assertEqual(self.call("/api/profile/preferences",Role.CLINICAL,dict(chosen,alert_volume=101))[0],400)
+        self.tokens,identities=make_credentials()
+        self.app=validator(make_app(identities,demo_password_login=True))
+        def login(name,pw):
+            code,result=self.call("/api/login",body={"username":name,"password":pw})
+            self.assertEqual(code,200)
+            return result["session_token"]
+        admin=login("admin",DEMO_PASSWORD)
+        invite=self.call("/api/invitations",token=admin,body={"role":Role.OPERATOR.value})[1]["invitation"]
+        old="LocalTest2026!x"
+        new="LocalTest2026!y"
+        self.assertEqual(self.call("/api/register",body={"invitation":invite,"username":"account-test","password":old})[0],201)
+        first=login("account-test",old)
+        second=login("account-test",old)
+        own=self.call("/api/profile/account",token=first)[1]
+        self.assertEqual(own["active_sessions"],2)
+        self.assertTrue(own["password_change_available"])
+        self.assertEqual(own["username"],"account-test")
+        self.assertEqual(self.call("/api/profile/sessions",token=first,REQUEST_METHOD="DELETE"),(200,{"revoked":1}))
+        self.assertEqual(self.call("/api/me",token=second)[0],401)
+        self.assertEqual(self.call("/api/me",token=admin)[0],200)
+        self.assertEqual(self.call("/api/profile/password",token=admin,body={"current_password":DEMO_PASSWORD,"new_password":new})[0],403)
+        self.assertEqual(self.call("/api/profile/password",token=first,body={"current_password":"wrong","new_password":new})[0],403)
+        self.assertEqual(self.call("/api/profile/password",token=first,body={"current_password":old,"new_password":new})[0],200)
+        self.assertEqual(self.call("/api/me",token=first)[0],401)
+        self.assertEqual(self.call("/api/login",body={"username":"account-test","password":old})[0],401)
+        self.assertEqual(self.call("/api/profile/account",token=login("account-test",new))[1]["username"],"account-test")
+
     def test_inventory_permissions_and_transaction(self):
         path = "/api/inventory"
         self.assertEqual(self.call(path)[0],401)

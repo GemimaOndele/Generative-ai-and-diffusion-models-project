@@ -96,12 +96,15 @@ class CloudPersistenceRecipe(unittest.TestCase):
         from rcs.profile_preferences import Preferences, DEFAULT
         prefs=Preferences(workflow)
         self.assertEqual(prefs.get(principal(Role.ADMIN).identity,True)["preferences"],DEFAULT)
-        chosen={"avatar":"◆","language":"en-US","speed":125,"theme":"dark"}
+        chosen=dict(DEFAULT,avatar="◆",language="en-US",speed=125,theme="dark",alert_volume=65,turn_pause="manual")
         prefs.save(principal(Role.ADMIN).identity,True,chosen)
         self.assertEqual(Preferences(PostgresDemoWorkflow(store)).get(principal(Role.ADMIN).identity,True)["preferences"],chosen)
         self.assertEqual(get("/api/profile/preferences",Role.ADMIN)[1]["preferences"],chosen)
         self.assertEqual(get("/api/profile/preferences",Role.CLINICAL)[1]["preferences"],DEFAULT)
         self.assertEqual(get("/api/profile/preferences")[0],401)
+        self.assertEqual(prefs.save(principal(Role.ADMIN).identity,True,{k:chosen[k] for k in ("avatar","language","speed","theme")})["preferences"],chosen)
+        with self.assertRaises(ValueError):
+            prefs.save(principal(Role.ADMIN).identity,True,dict(chosen,alert_volume=101))
         with self.assertRaises(ValueError):
             prefs.save(principal(Role.ADMIN).identity,True,dict(chosen,speed=999))
         from rcs.preference_study import Study

@@ -517,7 +517,7 @@ window.mountRoboCareChat=function(opts={}){
  document.body.append(chat, chatToggle);
  return {
   open() { toggle(true); },
-  setPreferences(lang,speed){if(["fr-FR","en-US"].includes(lang)&&lang!==language.value){stopSpeech();language.value=lang;loadVoices();}if(Number.isFinite(speed))rate.value=String(Math.min(1.35,Math.max(.85,speed)));},
+  setPreferences(lang,speed,turn){if(["fr-FR","en-US"].includes(lang)&&lang!==language.value){stopSpeech();language.value=lang;loadVoices();}if(Number.isFinite(speed))rate.value=String(Math.min(1.35,Math.max(.85,speed)));if(["manual","1200","2000","3500"].includes(turn)&&turnPause.value!==turn){clearTimeout(turnTimer);turnPause.value=turn;if(recording&&live)scheduleTurn(voiceEpoch);}},
   setEquipment(device) {
    current = device;
    scope.textContent = device ? device.family + " · " + device.id + " · rejeu" : "Assistance à votre espace de travail";
