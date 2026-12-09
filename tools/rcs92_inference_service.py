@@ -368,7 +368,13 @@ def make_handler(runtime_loader=load_runtime):
                 return self._json(404, {"status": "error", "reason": "not_found"})
             if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
                 return self._json(415, {"status": "error", "reason": "application_json_required"})
-            length = self.headers.get("Content-Length", "")
+            # Reject ambiguous HTTP/1.1 framing instead of trying to interpret it.
+            # This endpoint accepts one bounded Content-Length only; chunked bodies
+            # and duplicate Content-Length headers are deliberately unsupported.
+            content_lengths = self.headers.get_all("Content-Length", [])
+            if self.headers.get("Transfer-Encoding") is not None or len(content_lengths) != 1:
+                return self._json(400, {"status": "error", "reason": "ambiguous_http_framing"})
+            length = content_lengths[0]
             if not length.isdigit() or len(length) > 8 or int(length) > MAX_BODY:
                 return self._json(413, {"status": "error", "reason": "invalid_or_oversized_body"})
             try:
