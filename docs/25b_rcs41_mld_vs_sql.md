@@ -199,3 +199,34 @@ Aminata a effectué la revue documentaire sur le HEAD `7ee245562d26581536f2631e3
 - **Validation non revendiquée** : Aminata ne certifie pas l'ouverture du binaire ni l'inspection visuelle indépendante des 22 cardinalités dans JMerise.
 
 **Statut** : revue documentaire Aminata terminée avec réserves explicites ; revue visuelle indépendante d'Elias toujours attendue. La revue d'Aminata est un commentaire, pas une approbation finale. Ne pas fusionner la PR #18 ni clôturer RCS-42 avant la confirmation visuelle d'Elias et la dernière vérification des preuves sur le HEAD courant.
+
+
+## 8.8 Grille de vérification visuelle Elias — à renseigner sur le HEAD contrôlé
+
+Cette grille transforme le contrôle visuel attendu en points vérifiables. Elle décrit les résultats attendus à comparer dans JMerise ; **elle ne constitue pas une preuve que l'inspection visuelle a déjà été réalisée**.
+
+| # | Association | Patte côté entité A | Patte côté entité B | Contrôle du MLD / SQL attendu |
+|---:|---|---|---|---|
+| 1 | FOURNIT | SOURCE_DONNEES 0,n | LOT_IMPORT 1,1 | `lot_import.source_id` NOT NULL |
+| 2 | CONTIENT | LOT_IMPORT 0,n | OBSERVATION 1,1 | `observation.lot_id` NOT NULL |
+| 3 | MESURE | EQUIPEMENT 0,n | OBSERVATION 1,1 | `observation.equipement_id` NOT NULL |
+| 4 | SCORE | OBSERVATION 0,n | ANALYSE_MODELE 1,1 | `analyse_modele.observation_id` NOT NULL |
+| 5 | PRODUIT | ANALYSE_MODELE 0,1 | ALERTE 1,1 | `alerte.analyse_id` NOT NULL et UNIQUE |
+| 6 | CONCERNE | EQUIPEMENT 0,n | ALERTE 1,1 | `alerte.equipement_id` NOT NULL |
+| 7 | DECIDE | UTILISATEUR 0,n | ALERTE 0,1 | `alerte.decide_par` nullable ; `decide_le` et `commentaire` migrés |
+| 8 | OUVRE | ALERTE 0,n | INTERVENTION 0,1 | `intervention.alerte_id` nullable |
+| 9 | RESPONSABLE | UTILISATEUR 0,n | INTERVENTION 1,1 | `intervention.responsable_id` NOT NULL |
+| 10 | CIBLE | EQUIPEMENT 0,n | INTERVENTION 1,1 | `intervention.equipement_id` NOT NULL |
+| 11 | EVALUE | EXPERIMENT_RUN 1,n | EXPERIMENT_METRIC (1,1) relatif | `experiment_metric.run_id` NOT NULL et inclus dans PK (`run_id, nom, split`) |
+
+### Cases de contrôle à compléter après ouverture de JMerise
+
+- [ ] Le fichier `.mcd` s'ouvre sans erreur dans JMerise 0.6.3 ; les 11 entités et 11 associations sont présentes.
+- [ ] Les 22 pattes ci-dessus correspondent aux cardinalités affichées, sans inversion de côté ni cardinalité manquante.
+- [ ] DECIDE et OUVRE sont bien facultatives du côté ALERTE / INTERVENTION indiqué (minimum 0) ; RESPONSABLE et CIBLE sont obligatoires du côté INTERVENTION.
+- [ ] EVALUE conserve l'identification relative de EXPERIMENT_METRIC ; la PK composée est bien (`id_run, nom, split`).
+- [ ] Le MLD généré comporte les 11 tables et les 11 FK attendues ; les captures complémentaires couvrent les tables non visibles sur l'image tronquée.
+- [ ] Les FK facultatives/obligatoires concordent avec les colonnes SQL décrites ci-dessus et dans la section 8.5.
+- [ ] Les écarts métier/physiques RG6, RG7, RG8, RG10 et audit append-only restent présentés comme tels, sans les attribuer à des garanties du MLD.
+
+**Preuves à joindre pour lever la réserve :** capture de JMerise avec le MCD ouvert et lisible (toutes les associations/cardinalités, éventuellement plusieurs vues), capture(s) de la fenêtre MLD montrant les 11 tables et les clés, version JMerise affichée, et SHA du commit examiné. Ajouter les fichiers dans `docs/jmerise/`, puis renseigner ici la date, le SHA, le résultat de chaque case et le nom des captures. Tant que ces éléments ne sont pas joints et vérifiés, la revue visuelle reste en attente.
