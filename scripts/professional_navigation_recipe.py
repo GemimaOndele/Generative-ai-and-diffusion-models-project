@@ -160,6 +160,17 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
             chat.get_by_role('button',name='Envoyer',exact=True).click()
             expect(chat.locator('.maintenance-chat-log')).to_contain_text('Bonjour ! Je suis RoboCare AI')
             expect(chat.get_by_label('Délai du dernier tour')).to_contain_text('Dernier tour :')
+            composer=chat.get_by_role('textbox',name='Message à RoboCare AI')
+            oversized='x'*3001
+            composer.fill(oversized)
+            chat.get_by_role('button',name='Envoyer',exact=True).click()
+            expect(composer).to_have_value(oversized)
+            # Exercise the former 30-DOM-element truncation through the real UI.
+            for _ in range(17):
+                composer.fill('Bonjour')
+                chat.get_by_role('button',name='Envoyer',exact=True).click()
+            expect(chat.locator('.maintenance-chat-log')).to_contain_text('Recherche interne')
+            expect(chat.locator('.maintenance-chat-log .assistant-question')).to_have_count(19)
             chat.locator('.assistant-voice-settings > summary').filter(has_text='Langue, voix et vitesse').click()
             pause=chat.get_by_label('Pause avant réponse automatique')
             expect(pause).to_have_value('2000')

@@ -284,7 +284,7 @@ window.mountRoboCareChat=function(opts={}){
  language.value = "fr-FR";try{if(localStorage.getItem("rcs-ai-language")==="en-US")language.value="en-US";}catch{}
  const voiceNotice = E("p", "", "assistant-mode");
  voiceNotice.setAttribute("role", "status");
- let dictation=null,lastReply=null,speechPlaying=false,live=false,voiceEpoch=0;
+ let dictation=null,lastReply=null,speechPlaying=false,live=false,voiceEpoch=0,speechSequence=0;
  let browserSpeechApproved=false,recording=false,restartTimer=null,turnTimer=null,quietRestarts=0,stopRequested=false,baseText="";
  function permitBrowserSpeech(){if(browserSpeechApproved)return true;browserSpeechApproved=window.confirm("Le service vocal du navigateur peut traiter la voix ou le texte à distance. Ne communiquez aucune donnée patient, personnelle ou confidentielle. Autoriser pour cette session de démonstration ?");return browserSpeechApproved;}
  const rate=E("input");rate.type="range";rate.min=".85";rate.max="1.35";rate.step=".05";rate.value="1.1";try{const saved=localStorage.getItem("rcs-ai-rate");if(saved!==null&&Number.isFinite(Number(saved)))rate.value=String(Math.min(1.35,Math.max(.85,Number(saved))));}catch{}rate.addEventListener("input",()=>{try{localStorage.setItem("rcs-ai-rate",rate.value);}catch{}});rate.setAttribute("aria-label","Vitesse de lecture");
@@ -297,7 +297,7 @@ window.mountRoboCareChat=function(opts={}){
  function speechVoice(synth,lang){const candidates=(synth?.getVoices()||[]).filter(v=>v.lang.toLowerCase().startsWith(lang.toLowerCase().slice(0,2)));return candidates.find(v=>v.voiceURI===voiceChoice.value)||candidates.find(v=>v.localService&&/natural|neural|premium|enhanced/i.test(v.name))||candidates.find(v=>/natural|neural|premium|enhanced/i.test(v.name))||candidates.find(v=>v.localService)||candidates[0]||null;}
  function syncSpeech(){voice.textContent=live?"◼ Arrêter la conversation":"◉ Conversation vocale";voice.setAttribute("aria-pressed",String(live));record.textContent=recording&&!live?"■ Terminer la dictée":"🎙 Dicter";record.setAttribute("aria-label",recording&&!live?"Terminer la dictée":"Dicter");record.setAttribute("aria-pressed",String(recording&&!live));finishTurn.hidden=!live||!recording;}
  function clearSpeechTimers(){clearTimeout(restartTimer);clearTimeout(turnTimer);restartTimer=turnTimer=null;}
- function stopSpeech(){voiceEpoch++;clearSpeechTimers();live=false;recording=false;stopRequested=false;if(dictation){const r=dictation;dictation=null;try{r.abort();}catch{}}if(speechPlaying)window.speechSynthesis?.cancel();speechPlaying=false;syncSpeech();}
+ function stopSpeech(){voiceEpoch++;speechSequence++;clearSpeechTimers();live=false;recording=false;stopRequested=false;if(dictation){const r=dictation;dictation=null;try{r.abort();}catch{}}if(speechPlaying)window.speechSynthesis?.cancel();speechPlaying=false;syncSpeech();}
  function stopLive(){stopSpeech();}
  function scheduleTurn(cycle){clearTimeout(turnTimer);if(turnPause.value!=="manual")turnTimer=setTimeout(()=>{if(recording&&live&&cycle===voiceEpoch)finishRecording();},Number(turnPause.value));}
  function finishRecording(){if(!recording)return;stopRequested=true;clearSpeechTimers();if(dictation){try{dictation.stop();return;}catch{dictation=null;}}completeRecording();}
@@ -310,21 +310,23 @@ window.mountRoboCareChat=function(opts={}){
  function speakReply(reply,onDone){
   const synth=window.speechSynthesis,Voice=window.SpeechSynthesisUtterance,selected=speechVoice(synth,reply.language);
   if(!Voice||!synth||((!selected||!selected.localService)&&!permitBrowserSpeech())){voiceNotice.textContent="Lecture vocale indisponible ou non autorisée. Réponse accessible à l’écran.";return false;}
-  if(speechPlaying)synth.cancel();
+  // Invalidate old onend/onerror callbacks before cancelling a prior reading.
+  const sequence=++speechSequence;
+  if(speechPlaying){speechPlaying=false;synth.cancel();}
   // Chunk at punctuation or spaces for long utterances. Preserve every word.
   const chunks=[];let remaining=reply.text.trim();
   while(remaining.length>220){let cut=Math.max(remaining.lastIndexOf(". ",220),remaining.lastIndexOf("! ",220),remaining.lastIndexOf("? ",220));if(cut<80)cut=remaining.lastIndexOf(" ",220);if(cut<1)cut=220;else cut+=1;chunks.push(remaining.slice(0,cut));remaining=remaining.slice(cut);}
   if(remaining)chunks.push(remaining);
   if(!chunks.length)return false;
   const speechCycle=voiceEpoch;let index=0;speechPlaying=true;
-  const next=()=>{if(speechCycle!==voiceEpoch||!speechPlaying)return;if(index===chunks.length){speechPlaying=false;onDone?.();return;}
+  const next=()=>{if(speechCycle!==voiceEpoch||sequence!==speechSequence||!speechPlaying)return;if(index===chunks.length){speechPlaying=false;onDone?.();return;}
    const reading=new Voice(chunks[index++]);if(selected)reading.voice=selected;reading.lang=reply.language;reading.rate=Number(rate.value);reading.pitch=1.04;reading.volume=1;
-   reading.onend=()=>{if(speechCycle===voiceEpoch)next();};
-   reading.onerror=()=>{if(speechCycle!==voiceEpoch)return;speechPlaying=false;stopSpeech();voiceNotice.textContent="Lecture interrompue ; le texte complet reste à l’écran.";};
+   reading.onend=()=>{if(speechCycle===voiceEpoch&&sequence===speechSequence)next();};
+   reading.onerror=()=>{if(speechCycle!==voiceEpoch||sequence!==speechSequence)return;speechPlaying=false;stopSpeech();voiceNotice.textContent="Lecture interrompue ; le texte complet reste à l’écran.";};
    synth.speak(reading);
   };next();return true;
  }
- const listen=B(rcsTranslate("Lire la réponse"),()=>{if(!lastReply){voiceNotice.textContent="Aucune réponse à lire.";return;}speakReply(lastReply);});
+ const listen=B(rcsTranslate("Lire la réponse"),()=>{if(!lastReply){voiceNotice.textContent="Aucune réponse à lire.";return;}if(pending)return;if(recording||live)stopSpeech();speakReply(lastReply);});
  function startRecording(conversation){if(closed||pending)return;recording=true;stopRequested=false;quietRestarts=0;baseText=conversation?"":input.value.trim();if(conversation)input.value="";syncSpeech();beginRecognition(conversation);}
  async function beginRecognition(conversation){
   if(closed||!recording||dictation||stopRequested)return;
@@ -401,6 +403,7 @@ window.mountRoboCareChat=function(opts={}){
   const point = device?.events.at(-1)?.sequence ?? null;
   const responseLanguage = language.value;
   pending = true;
+  for(const button of history.querySelectorAll(".assistant-continue"))button.disabled=true;
   send.disabled = true;
   busyNote.textContent = "Réponse en cours…";
   input.value = "";
@@ -486,7 +489,7 @@ window.mountRoboCareChat=function(opts={}){
     const spokenPlan=Array.isArray(result.agent_plan)?result.agent_plan.map((step,i)=>(i+1)+". "+step.label+" : "+step.detail).join("\n"):"";
     if(result.answer_complete===false){
      const note=E("p",responseLanguage.startsWith("en")?"The demo engine reached a resource limit; the answer is not complete.":"Le moteur de démonstration a atteint sa limite de ressources ; la réponse est incomplète.");
-     const more=B(responseLanguage.startsWith("en")?"Continue":"Continuer",()=>{if(!pending)ask(responseLanguage.startsWith("en")?"Continue the previous answer from where you stopped.":"Continue la réponse précédente là où tu t’es arrêté, sans te répéter.");});history.append(note,more);
+     const more=B(responseLanguage.startsWith("en")?"Continue":"Continuer",()=>{if(!pending){stopSpeech();ask(responseLanguage.startsWith("en")?"Continue the previous answer from where you stopped.":"Continue la réponse précédente là où tu t’es arrêté, sans te répéter.");}});more.classList.add("assistant-continue");history.append(note,more);
     }
     lastReply = {text: [result.text,spokenPlan].filter(Boolean).join("\n"), language: responseLanguage};
     modelMode.textContent = result.llm_model;
@@ -507,7 +510,8 @@ window.mountRoboCareChat=function(opts={}){
      opts.act(result.workspace_action);
     }));
    }
-   while (history.childElementCount > 30) history.firstChild.remove();
+   // The visible transcript belongs to this session until explicitly cleared.
+   // Only the context sent to the model is bounded; do not delete displayed answers.
    history.scrollTop = history.scrollHeight;
   } catch {
    if (!closed && stamp === chatEpoch) stopLive();
