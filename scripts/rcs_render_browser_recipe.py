@@ -130,6 +130,8 @@ with tempfile.TemporaryDirectory() as tmp:
                     expect(chat).to_be_visible()
                     chat.get_by_role("button",name="Mes indicateurs",exact=True).click()
                     expect(chat.locator(".maintenance-chat-log")).to_contain_text("Données de démonstration du périmètre autorisé")
+                    # Browser speech text is distinct from the on-screen answer.
+                    assert direct.evaluate("window.RCSSpeech.text('## Titre\\n**Important**\\n- Suite','fr-FR')") == "Titre. Important. Suite"
                     chat.get_by_role("button",name="Fermer",exact=True).click()
                     direct.locator("#logout").click()
                     expect(direct.locator("#password-form")).to_be_visible()

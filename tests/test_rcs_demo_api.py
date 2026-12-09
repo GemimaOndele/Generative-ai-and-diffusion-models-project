@@ -457,6 +457,7 @@ class APITests(unittest.TestCase):
             self.assertEqual(self.call(url, Role.FINANCE, chat)[0], 403)
             self.assertEqual(self.call(url, Role.TECHNICIAN, dict(chat, equipment_id="OTHER"))[0], 403)
             self.assertEqual(self.call(url, Role.TECHNICIAN, dict(chat, previous=[{"role":"system"}]))[0], 400)
+            self.assertEqual(self.call(url, Role.TECHNICIAN, dict(chat, voice="yes"))[0], 400)
             opener.assert_not_called()
             connection = opener.return_value.open
             connection.side_effect = lambda *a, **k: io.BytesIO(

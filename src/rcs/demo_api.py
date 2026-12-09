@@ -913,7 +913,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             try:
                 data = json_body(180000)
                 required = {"equipment_id", "step", "question", "previous"}
-                if not required <= set(data) or set(data) - required - {"language"}:
+                if not required <= set(data) or set(data) - required - {"language", "voice"} or type(data.get("voice",False)) is not bool:
                     raise ValueError("invalid request")
                 if data["equipment_id"] is not None and not visible(principal):
                     raise PermissionError("operation denied")
@@ -1006,6 +1006,9 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                                f"équipements visibles: {len(visible(principal))}. "
                                "Ces chiffres concernent uniquement le périmètre du compte.")
                     conversation, fallback = prepare_conversation(*args, workspace_facts=context)
+                    if data.get("voice",False):
+                        conversation[0]["content"] += " Pour un échange vocal, réponds en 1 à 3 phrases courtes et complètes. In English, answer in 1 to 3 complete short sentences."
+                        fallback["voice_turn"] = True
                     result = hosted_assistant.submit(auth_key, conversation, fallback)
                 else:
                     result = converse(*args)

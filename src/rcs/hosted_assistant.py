@@ -251,11 +251,11 @@ class HostedAssistant:
     def _url(self, path):
         return f"http://127.0.0.1:{self.port}{path}"
 
-    def generate_part(self, messages, max_tokens=160):
+    def generate_part(self, messages, max_tokens=160, timeout=55):
         data = {"messages": messages, "max_tokens": max_tokens, "temperature": 0.2, "stream": False}
         request = Request(self._url("/v1/chat/completions"), json.dumps(data).encode(),
                           {"Content-Type": "application/json"})
-        with self._opener.open(request, timeout=55) as response:
+        with self._opener.open(request, timeout=timeout) as response:
             payload = json.loads(response.read(65537))
         choice = payload["choices"][0]
         answer = choice["message"]["content"]
@@ -314,7 +314,11 @@ class HostedAssistant:
                 with self._lock:
                     if ident in self._jobs:
                         self._jobs[ident]=(owner,monotonic(),{"llm_status":"pending","job_id":ident,"partial_text":text})
-            answer,complete,reason=complete_answer(prompt,self.generate_part,on_progress=progress)
+            if result.get("voice_turn") is True:
+                # Voice exchanges favour short replies and a single bounded generation.
+                answer,complete,reason=complete_answer(prompt,lambda m:self.generate_part(m,max_tokens=80,timeout=35),max_parts=1,on_progress=progress)
+            else:
+                answer,complete,reason=complete_answer(prompt,self.generate_part,on_progress=progress)
             cpu_after = process_cpu_ms(pid) if pid is not None else None
             cpu_delta = round(cpu_after - cpu_before, 1) if cpu_before is not None and cpu_after is not None and cpu_after >= cpu_before else None
             result = dict(result, llm_status="generated", llm_model=model, text=answer,
