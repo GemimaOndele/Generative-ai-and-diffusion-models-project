@@ -760,7 +760,8 @@ class APITests(unittest.TestCase):
         self.assertEqual(result["sources"][2]["count"],2)
         self.assertEqual(self.call(path,Role.ADMIN)[0],200)
         evidence={r["id"]:r for r in result["research"]}
-        self.assertEqual(set(evidence),{"mimii","yvent"})
+        self.assertEqual(set(evidence),{"mimii","yvent","respiraworks"})
+        self.assertEqual(next(m["value"] for m in evidence["respiraworks"]["metrics"] if m["key"]=="respiraworks_rows"),2035)
         self.assertEqual(next(m["value"] for m in evidence["mimii"]["metrics"] if m["key"]=="mimii_accuracy"),85)
         self.assertEqual(next(m["value"] for m in evidence["yvent"]["metrics"] if m["key"]=="yvent_rows"),11171)
         self.assertFalse(result["live_medical_connected"])

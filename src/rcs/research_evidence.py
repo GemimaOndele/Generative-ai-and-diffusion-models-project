@@ -73,9 +73,27 @@ def _yvent():
                        _metric("yvent_files","Enregistrements yVent évalués",len(files),"count"),
                        _metric("yvent_accuracy","Accuracy yVent · configurations",round(100*accuracy,2),"percent")]}
 
+def _respiraworks():
+    obj,sha=_load("rcs_respiraworks_blower.json")
+    if obj["scope"]!="respiraworks_blower_bench_sensor_agreement_not_fault_prediction" or obj["clinical_validation"] is not False or obj["fault_labels"] is not False:
+        raise ValueError("RespiraWorks scope")
+    runs=obj["runs"];folds=obj["folds"]
+    if {r["rpm"] for r in runs}!={21818,24000,26666} or len(runs)!=3 or len(folds)!=3 or sum(r["rows"] for r in runs)!=obj["total_rows"]:
+        raise ValueError("RespiraWorks counts")
+    for key in ("baseline","adjusted"):
+        if not math.isclose(sum(f[key+"_mae_kpa"] for f in folds)/3,obj["macro_"+key+"_mae_kpa"],abs_tol=1e-6):
+            raise ValueError("RespiraWorks MAE")
+    return {"id":"respiraworks","title":"RespiraWorks · cohérence des capteurs d'un souffleur",
+            "source":"versioned_research_evidence","sha256":sha,"revision":obj["source"]["revision"],
+            "license":"Apache-2.0 (dépôt source)","scope":"Banc de caractérisation d'un prototype de respirateur ; trois vitesses, sans labels de panne ni patient.",
+            "metrics":[_metric("respiraworks_rows","Observations RespiraWorks",obj["total_rows"],"count"),
+                       _metric("respiraworks_runs","Enregistrements de banc",len(runs),"count"),
+                       _metric("respiraworks_mae","MAE capteurs sans correction (kPa)",obj["macro_baseline_mae_kpa"],"kPa"),
+                       _metric("respiraworks_adjusted_mae","MAE après correction de biais (kPa)",obj["macro_adjusted_mae_kpa"],"kPa")]}
+
 def research_evidence():
     result=[]
-    for reader in (_mimii,_yvent):
+    for reader in (_mimii,_yvent,_respiraworks):
         try:
             result.append(reader())
         except (OSError,ValueError,TypeError,KeyError,ZeroDivisionError):

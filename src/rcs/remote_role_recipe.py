@@ -123,7 +123,7 @@ def run(host,passwords,instance):
                 quality=json.loads(raw)
                 if not any(s["source"].startswith("MIMII") and s["state"]=="verified" for s in quality["sources"]):
                     raise ValueError("audio source integrity")
-                if {r["id"] for r in quality["research"]}!={"mimii","yvent"}:
+                if {r["id"] for r in quality["research"]}!={"mimii","yvent","respiraworks"}:
                     raise ValueError("research evidence")
                 stage="/api/lab/multimodal"
                 status,_,raw=call(client,"/api/lab/multimodal",token=token)
