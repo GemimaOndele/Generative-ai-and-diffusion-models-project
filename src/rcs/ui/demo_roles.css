@@ -647,7 +647,7 @@ body:not(.signed-in) #session-panel{align-self:center;width:100%;max-width:460px
 body:not(.signed-in) #session-panel .login-brand{display:none}
 body:not(.signed-in) #session-title{font-size:clamp(23px,2.4vw,30px);letter-spacing:-.03em;line-height:1.2;margin:0 0 6px}
 body:not(.signed-in) #login-intro{margin:0 0 18px;font-size:.86rem}
-.auth-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border:1px solid var(--surface-line);border-radius:10px;background:var(--surface-inset);margin:0 0 16px}
+.auth-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border:1px solid var(--surface-line);border-radius:10px;background:var(--surface-inset);margin:0 0 16px}
 .auth-switch button{margin:0;min-height:40px;padding:8px;font-size:.86rem;line-height:1.2;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--text-secondary)}
 .auth-switch button[aria-pressed=true]{background:var(--surface-panel);border-color:var(--surface-line);box-shadow:0 1px 5px #10233414;color:var(--text-primary)}
 .auth-switch button:hover:not(:disabled){background:var(--surface-panel);color:var(--text-primary)}
@@ -684,3 +684,5 @@ body:not(.signed-in) footer.app-footer{grid-column:1/-1;width:100%;margin:0;padd
 
 /* Decision dashboard: consistent title, refresh, and provenance on every role. */
 .dashboard-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:0 0 12px}.dashboard-heading h2{margin:4px 0}.dashboard-eyebrow{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;margin:0;font-weight:650;color:var(--text-secondary)}#dashboard-freshness{font-size:.78rem;color:var(--text-secondary);margin:4px 0}.dashboard-heading button{margin:0;min-height:40px}.chart-provenance{font-size:.73rem;color:var(--text-secondary);display:block;margin:0 0 6px}#dash-distribution .operation-chart{min-width:0;overflow-wrap:break-word}#role-kpis article>span{-webkit-line-clamp:unset;display:block;overflow:visible;overflow-wrap:break-word}.assistant-prompts{display:flex;flex-wrap:wrap;gap:6px}.assistant-voix .assistant-conversation{font-weight:700;border-width:2px}.assistant-voix .assistant-dictation{font-weight:650}@media(max-width:600px){.dashboard-heading{gap:8px}.dashboard-heading button{width:100%}#role-kpis article>strong{font-size:clamp(1rem,5vw,1.35rem)}}
+
+#demo-account-select{width:100%;max-width:100%;box-sizing:border-box}#demo-account-help{margin:6px 0 12px;line-height:1.45}#auth-demo-section label{overflow-wrap:anywhere}

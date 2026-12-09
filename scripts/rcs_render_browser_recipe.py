@@ -52,6 +52,11 @@ with tempfile.TemporaryDirectory() as tmp:
                 direct.goto(url + "/connexion")
                 expect(direct.locator("#password-form")).to_be_visible(timeout=15000)
                 expect(direct.locator("#key")).to_have_count(0)
+                expect(direct.locator("#demo-account-select option")).to_have_count(10)
+                direct.locator("#auth-show-login").click()
+                expect(direct.locator("#email-login-form")).to_be_visible()
+                direct.locator("#auth-show-demo").click()
+                expect(direct.locator("#password-form")).to_be_visible()
                 expect(direct.locator("#login-scene-video")).to_have_js_property("videoWidth", 470)
                 manifest = direct.request.get(url + "/connexion/manifest.webmanifest")
                 assert manifest.ok and manifest.json()["start_url"] == "/connexion"
@@ -77,7 +82,9 @@ with tempfile.TemporaryDirectory() as tmp:
                 # Exercise all nine private accounts through the actual login UI.
                 for role, username in DEMO_USERNAMES.items():
                     direct.set_viewport_size({"width":1440,"height":900})
-                    direct.locator("#username").fill(username)
+                    direct.locator("#demo-account-select").select_option(username)
+                    expect(direct.locator("#username")).to_have_value(username)
+                    expect(direct.locator("#password")).to_have_value("")
                     direct.locator("#password").fill(passwords[username])
                     direct.locator("#password-login").click()
                     expect(direct.locator("body")).to_have_attribute("data-role",role)

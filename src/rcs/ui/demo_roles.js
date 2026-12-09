@@ -864,7 +864,7 @@ function emailForm(id,action){
 for(const [role,label] of Object.entries(roleNames)){if(!["it_admin","supplier"].includes(role)){const o=document.createElement("option");o.value=role;o.textContent=label;el("email-role").append(o);}}
 const providerStatus=el("email-provider-status");
 const authPanels={login:"email-login-section",signup:"email-signup-section",verify:"email-verify-section",recover:"email-recover-section",reset:"email-reset-section"};
-let authMode=location.hostname==="robotcare-sentinel.onrender.com"?"login":"demo";
+let authMode="demo";
 function showAuthMode(mode,{keepStatus=false}={}){
  if(mode!=="demo"&&!Object.hasOwn(authPanels,mode))return;
  authMode=mode;
@@ -879,6 +879,8 @@ function showAuthMode(mode,{keepStatus=false}={}){
  if(!keepStatus){authStatus.textContent="";el("status").textContent="";}
 }
 showAuthMode(authMode);
+el("demo-account-select").addEventListener("change",()=>{const name=el("demo-account-select").value;if(!name)return;el("username").value=name;el("password").value="";el("status").textContent="";el("password").focus();});
+el("username").addEventListener("input",()=>{if(el("demo-account-select").value!==el("username").value)el("demo-account-select").value="";});
 for(const [id,mode] of [["auth-show-login","login"],["email-show-signup","signup"],["email-show-recover","recover"],["auth-show-demo","demo"],["auth-show-verify","verify"],["auth-back-signup","signup"],["auth-show-reset","reset"],["auth-back-recover","recover"]])el(id).addEventListener("click",()=>showAuthMode(mode));
 function setEmailAvailability(configured,message,providers=[]){providerStatus.textContent=message;for(const control of el("email-auth").querySelectorAll("form button,form input,form select"))control.disabled=!configured;for(const name of ["google","microsoft"])el("social-"+name).disabled=!configured||!providers.includes(name);el("social-auth-status").textContent=configured?(providers.includes("microsoft")?"Fournisseurs configurés.":"Microsoft : connexion à configurer avec les identifiants de l’application."):"Connexion externe non configurée dans ce mode.";}
 

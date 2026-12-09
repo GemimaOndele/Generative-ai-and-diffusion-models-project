@@ -110,6 +110,10 @@ class RenderPreview(unittest.TestCase):
         code, raw, _ = self.call('/connexion')
         self.assertEqual(code, 200)
         self.assertIn(b'/connexion/demo.js', raw)
+        self.assertIn(b'id="demo-account-select"', raw)
+        for name in DEMO_USERNAMES.values():
+            self.assertIn(('value="'+name+'"').encode(), raw)
+            self.assertNotIn(self.passwords[name].encode(), raw)
         self.assertNotIn(DEMO_PASSWORD.encode(), raw)
         self.assertEqual(self.call('/connexion/demo.js')[0], 200)
         self.assertEqual(self.call('/connexion/api/accounts')[0], 401)
