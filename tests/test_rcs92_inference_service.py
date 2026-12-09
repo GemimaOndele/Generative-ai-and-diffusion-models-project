@@ -175,21 +175,21 @@ class TestRCS92Service(unittest.TestCase):
         port = self.server.server_address[1]
         cases = (
             (
-                "Transfer-Encoding: chunked\\r\\nContent-Length: 0\\r\\n",
+                "Transfer-Encoding: chunked\r\nContent-Length: 0\r\n",
                 "ambiguous_http_framing",
             ),
             (
-                "Content-Length: 0\\r\\nContent-Length: 0\\r\\n",
+                "Content-Length: 0\r\nContent-Length: 0\r\n",
                 "ambiguous_http_framing",
             ),
         )
         for headers, reason in cases:
             with self.subTest(headers=headers):
                 request = (
-                    f"POST /v1/generate HTTP/1.1\\r\\n"
-                    f"Host: 127.0.0.1:{port}\\r\\n"
-                    "Content-Type: application/json\\r\\n"
-                    f"{headers}\\r\\n"
+                    f"POST /v1/generate HTTP/1.1\r\n"
+                    f"Host: 127.0.0.1:{port}\r\n"
+                    "Content-Type: application/json\r\n"
+                    f"{headers}\r\n"
                 ).encode("ascii")
                 with socket.create_connection(("127.0.0.1", port), timeout=3) as client:
                     client.sendall(request)
