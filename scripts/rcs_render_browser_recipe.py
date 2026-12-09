@@ -1,5 +1,5 @@
 """Real Chromium form submission through local TLS; no production secrets."""
-import os, secrets, ssl, subprocess, tempfile, threading, sys
+import os, secrets, ssl, subprocess, tempfile, threading, sys, time
 from pathlib import Path
 from wsgiref.simple_server import make_server, WSGIRequestHandler
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"src"))
@@ -12,6 +12,24 @@ passwords={n:secrets.token_urlsafe(32) for n in DEMO_USERNAMES.values()}
 _,identities=make_credentials()
 gateway=make_render_gateway(make_app(identities,private_preview_passwords=passwords),HOST,key)
 observed=[]
+def verify_video_playback(player, label):
+    # Poll through the locator; wait_for_function uses eval, prohibited by CSP.
+    deadline=time.monotonic()+15
+    while time.monotonic()<deadline:
+        state=player.evaluate("(v) => ({width:v.videoWidth,duration:Number.isFinite(v.duration)?v.duration:0,error:v.error?v.error.code:0})")
+        assert not state["error"], (label,state)
+        if state["width"]>0 and state["duration"]>0:break
+        time.sleep(.1)
+    else:raise AssertionError((label,"metadata timeout",state))
+    player.evaluate("(v) => {v.muted=true;return v.play()}")
+    deadline=time.monotonic()+15
+    try:
+        while time.monotonic()<deadline:
+            if player.evaluate("(v) => v.currentTime")>.1:break
+            time.sleep(.1)
+        else:raise AssertionError((label,"playback did not advance"))
+    finally:player.evaluate("(v) => v.pause()")
+    print("PASS video:",label,state["width"],state["duration"])
 class Ingress(WSGIRequestHandler):
     def log_message(self,*args):pass
     def get_environ(self):
@@ -82,11 +100,11 @@ with tempfile.TemporaryDirectory() as tmp:
                 guided=direct.locator("#guided-video")
                 expect(guided).to_be_visible()
                 expect(guided).to_have_attribute("src","/connexion/media/PORTAL-BIOMED-01.webm")
-                expect(guided).to_have_js_property("error",None,timeout=15000)
-                direct.wait_for_function("() => {const v=document.getElementById('guided-video'); return v.videoWidth>0 && Number.isFinite(v.duration) && v.duration>0;}",timeout=15000)
-                guided.evaluate("(v) => v.play()")
-                direct.wait_for_function("() => document.getElementById('guided-video').currentTime > 0.1",timeout=15000)
-                guided.evaluate("(v) => v.pause()")
+                verify_video_playback(guided,"atelier biomédical")
+                for ident in ("US-PHANTOM-01","CT-VID-01","MRI-PHANTOM-01"):
+                    native=direct.locator('#biomedical-library video[data-video-id="'+ident+'"]')
+                    expect(native).to_be_visible()
+                    verify_video_playback(native,ident)
                 expect(direct.locator("#guided-video-retry")).to_be_hidden()
                 direct.screenshot(path=str(output / "guided-video-playback.png"))
                 direct.locator("#logout").click()

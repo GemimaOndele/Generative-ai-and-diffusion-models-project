@@ -184,7 +184,8 @@ function media(root, audioScope, device, openAudioLibrary) {
   video.setAttribute("aria-label", "Vidéo documentaire " + reference.id);
   const caption = E("p", reference.nature, "muted");
   const notice=E("p","","media-status");notice.setAttribute("role","status");
-  video.addEventListener("error", () => { notice.textContent = "Vidéo indisponible."; });
+  video.addEventListener("loadedmetadata", () => { notice.textContent = "Vidéo prête · "+Math.ceil(video.duration)+" s"; });
+  video.addEventListener("error", () => { notice.textContent = "Vidéo indisponible. Rechargez le média ou reconnectez-vous si votre session a expiré."; });
   const canvas = E("canvas");
   canvas.hidden = true;
   canvas.setAttribute("aria-label", "Image documentaire extraite du média " + reference.id);

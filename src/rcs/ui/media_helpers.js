@@ -28,7 +28,16 @@ function buildVideoLibrary(root){
   if(entry.kind==="embed")continue; // Narration/content not independently verified.
   const card=document.createElement("article"),h=document.createElement("h3"),meta=document.createElement("p"),description=document.createElement("p"),button=document.createElement("button"),stage=document.createElement("div"),ref=document.createElement("a");
   card.className="biomedical-video-card";h.textContent=entry.title;meta.textContent=entry.brand+" · "+entry.source;description.textContent=entry.description;button.type="button";button.textContent="Lire dans RoboCare";button.dataset.videoId=entry.id;stage.className="biomedical-video-stage";ref.href=entry.url;ref.target="_blank";ref.rel="noopener noreferrer";ref.textContent="Source / attribution";
-  if(entry.kind==="native"){const player=document.createElement("video");player.controls=true;player.preload="metadata";player.playsInline=true;player.src=entry.embed;player.dataset.videoId=entry.id;player.setAttribute("aria-label",entry.title);player.volume=0.5;stage.append(player);button.hidden=true;}
+  if(entry.kind==="native"){
+   const player=document.createElement("video"),status=document.createElement("p"),retry=document.createElement("button");
+   player.controls=true;player.preload="metadata";player.playsInline=true;player.dataset.videoId=entry.id;player.setAttribute("aria-label",entry.title);player.volume=0.5;
+   status.className="media-status";status.setAttribute("role","status");status.textContent="Chargement de la vidéo…";
+   retry.type="button";retry.textContent="Recharger la vidéo";retry.hidden=true;
+   const load=()=>{status.textContent="Chargement de la vidéo…";retry.hidden=true;player.src=entry.embed;player.load();};
+   player.addEventListener("loadedmetadata",()=>{status.textContent="Vidéo prête · "+Math.ceil(player.duration)+" s";retry.hidden=true;});
+   player.addEventListener("error",()=>{status.textContent="Vidéo indisponible. Vérifiez votre session et réessayez.";retry.hidden=false;});
+   retry.addEventListener("click",load);stage.append(player,status,retry);button.hidden=true;load();
+  }
   button.addEventListener("click",()=>{
    if(stage.childElementCount){stage.replaceChildren();button.textContent="Lire dans RoboCare";return;}
    // Explicit user action only; no external media loaded during ordinary navigation.
