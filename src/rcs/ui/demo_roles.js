@@ -89,7 +89,7 @@ window.scrollTo({top:0,behavior:"instant"});}
 el("workspace").querySelector("nav").addEventListener("click",e=>{const a=e.target.closest("a");if(!a)return;e.preventDefault();navigateWorkspace(a.getAttribute("href").slice(1));});
 document.querySelector(".header-help").addEventListener("click",()=>{el("help-center").open=true;});
 for(const [id,direction] of [["nav-back",-1],["nav-forward",1]])el(id).addEventListener("click",()=>{const next=navPosition+direction;if(next<0||next>=navTrail.length||!navAllowed(navTrail[next]))return;navPosition=next;navigateWorkspace(navTrail[next],false);});
-function dashboardCard(label,value,note){const a=document.createElement("article"),h=document.createElement("span"),v=document.createElement("strong"),info=document.createElement("details"),trigger=document.createElement("summary"),n=document.createElement("small");const absent=value==null||value==="ND";h.textContent=label;v.textContent=absent?"Source à connecter":String(value);if(absent)a.dataset.coverage="missing";info.className="kpi-info";trigger.textContent="ⓘ Détails";trigger.setAttribute("aria-label","Détails : "+label);n.textContent=note;info.append(trigger,n);a.append(h,v,info);return a;}
+function dashboardCard(label,value,note){const a=document.createElement("article"),h=document.createElement("span"),v=document.createElement("strong"),info=document.createElement("details"),trigger=document.createElement("summary"),n=document.createElement("small");const absent=value==null||value==="ND";h.textContent=label;if(absent)return document.createDocumentFragment();v.textContent=String(value);info.className="kpi-info";trigger.textContent="ⓘ Détails";trigger.setAttribute("aria-label","Détails : "+label);n.textContent=note;info.append(trigger,n);a.append(h,v,info);return a;}
 // Compact navigation icons, no external assets or tracking.
 const navPaths={"inventory-panel":"M3 4h2l2 12h13l2-9H6 M9 21h.1 M18 21h.1","session-panel":"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2","role-dashboard":"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z","business-panel":"M3 7h18v14H3z M8 7V3h8v4 M3 13h18","messages-panel":"M3 4h18v13H9l-6 4z M7 9h10 M7 13h7","equipment-monitor":"M3 4h18v14H3z M8 22h8 M12 18v4 M5 11h4l2-4 3 8 2-4h3","maintenance-assistant":"M5 5h14v14H5z M12 1v4 M9 10h.1 M15 10h.1 M9 15h6","data-panel":"M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0 M4 6v12a8 3 0 1 0 16 0V6 M4 12a8 3 0 0 0 16 0","monitor-panel":"M3 12h4l3-7 4 14 3-7h4","account-panel":"M12 3l8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6z M9 12l2 2 4-5"};
 for(const link of el("workspace").querySelectorAll("aside nav a")){const path=navPaths[link.getAttribute("href").slice(1)];if(!path)continue;const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");svg.setAttribute("class","nav-symbol");const p=document.createElementNS(svg.namespaceURI,"path");p.setAttribute("d",path);svg.append(p);link.prepend(svg);}
@@ -236,10 +236,10 @@ function renderDistribution(dash, role) {
   const purchases=(k.replacement||0)+(k.budget||0)+(k.quote||0)+(k.purchase||0);
   const scope=role==="it_admin"?"Vue transverse · action possible dans au moins un métier":"Périmètre du compte · action permise";
   const percent=v=>v.toLocaleString("fr-FR")+" %";
-  const axes=valid&&n>0?[["1 · Avec action",pct(profile.actionable)],["2 · Signalements",pct(k.incoming||0)],["3 · Incidents",pct(k.incident||0)],["4 · Interventions",pct(k.intervention||0)],["5 · Achats et devis",pct(purchases)]]:[];
-  panel.append(dashboardChart("Profil d’activité — radar",axes,"radar",scope+" · part des dossiers, pas une note de qualité",percent));
-  const triangle=valid&&n>0?[["1 · Avec action",pct(profile.actionable)],["2 · Maintenance",pct((k.incoming||0)+(k.incident||0)+(k.intervention||0))],["3 · Achats et devis",pct(purchases)]]:[];
-  panel.append(dashboardChart("Profil métier — triangle",triangle,"triangle","Axes indépendants de 0 à 100 % · pas un score clinique",percent));
+  const axes=valid&&n>0?[["1 · Avec action",pct(profile.actionable)],["2 · Signalements",pct(k.incoming||0)],["3 · Incidents",pct(k.incident||0)],["4 · Interventions",pct(k.intervention||0)],["5 · Achats et devis",pct(purchases)]]:valid?[["1 · Dossiers avec action",0],["2 · Signalements",0],["3 · Incidents",0],["4 · Interventions",0],["5 · Achats et devis",0]]:[];
+  panel.append(dashboardChart("Profil d’activité — radar",axes,"radar",scope+(n===0?" · aucun dossier, convention graphique à zéro":" · part des dossiers, pas une note de qualité"),percent));
+  const triangle=valid&&n>0?[["1 · Avec action",pct(profile.actionable)],["2 · Maintenance",pct((k.incoming||0)+(k.incident||0)+(k.intervention||0))],["3 · Achats et devis",pct(purchases)]]:valid?[["1 · Dossiers avec action",0],["2 · Maintenance",0],["3 · Achats et devis",0]]:[];
+  panel.append(dashboardChart("Profil métier — triangle",triangle,"triangle",n===0?"Aucun dossier · convention graphique à zéro":"Axes indépendants de 0 à 100 % · pas un score clinique",percent));
   if (Object.keys(dash.purchase_amounts || {}).length) {
     panel.append(dashboardChart("Montants de devis suivis", stateSeries(dash.purchase_amounts), "bars",
       "Montants saisis dans les dossiers · hors paiements", cents=>euro.format(cents/100)));
@@ -253,12 +253,16 @@ function showDashboard(dash,role){el("role-dashboard-title").textContent=roleDas
   const kindLabels={incoming:"Signalements",incident:"Incidents",intervention:"Interventions",replacement:"Remplacements",budget:"Budgets",quote:"Devis",purchase:"Commandes"};
   for(const [kind,count] of Object.entries(profile.kinds||{}))if(Number.isSafeInteger(count)&&count>=0)el("role-kpis").append(dashboardCard(kindLabels[kind]||kind,count,"Dossiers distincts enregistrés"));
  }
- const pendingIndicators={it_admin:["Disponibilité du parc","Budget mensuel","Coût complet / PASS humain (€)","Énergie locale (kWh)","Empreinte carbone (kg CO₂e)","Latence d’inférence p95 (s)","Succès métier (PASS humains)","Couverture instrumentée"],biomedical_manager:["Disponibilité du parc","MTTR","MTBF","Coût de maintenance"],biomedical_technician:["MTTR","MTBF","Temps d’inférence","Dérive du modèle"],clinical_staff:["Disponibilité clinique"],operator:["Disponibilité des équipements","Temps de prise en charge"],midwife:["Disponibilité maternité"],finance:["Budget mensuel (€)","Dépenses (€)","Prévision (€)","Écart budgétaire (€)"],procurement:["Commandes réelles","Délai de livraison","Coût de remplacement (€)"],supplier:["Commandes attribuées","Délai de livraison"]};
  const receipts=dash.team_alert_latency;
- const pending=[...(pendingIndicators[role]||[])];
  if(receipts?.p95_ms!=null)el("role-kpis").prepend(dashboardCard("Réception des alertes · P95",receipts.p95_ms.toLocaleString("fr-FR")+" ms",receipts.received+" / "+receipts.events+" réceptions"));
- else pending.unshift("Latence machine → équipe");
- const coverage=document.createElement("details");coverage.className="dashboard-coverage";const summary=document.createElement("summary");summary.textContent="Couverture des données · "+pending.length+" indicateurs à instrumenter";const explanation=document.createElement("p");explanation.textContent="Ces mesures nécessitent des sources métier validées. Elles ne sont pas assimilées à zéro ni à des résultats hospitaliers.";const missing=document.createElement("div");missing.className="role-kpis coverage-grid";for(const name of pending)missing.append(dashboardCard(name,null,"Source métier non raccordée"));coverage.append(summary,explanation,missing);el("role-kpis").append(coverage);
+ const units={count:"",percent:" %",ms:" ms",h:" h",s:" s",wh:" Wh"};
+ const provenance={workflow_demo:"Dossiers de démonstration",inventory_demo:"Stock et transactions de démonstration",synthetic_replay:"Rejeu synthétique",maintenance_scenario:"Scénario de maintenance fictif",planning_scenario:"Hypothèse de planification fictive",observed_http:"Mesure HTTP",observed_ai:"Mesure IA",energy_estimate:"Estimation énergétique"};
+ for(const metric of dash.operational_metrics||[]){
+  if(typeof metric.value!=="number"||!Number.isFinite(metric.value)||!Object.hasOwn(provenance,metric.source))continue;
+  const value=metric.unit==="cents"?euro.format(metric.value/100):metric.value.toLocaleString("fr-FR",{maximumFractionDigits:6})+(units[metric.unit]||"");
+  const card=dashboardCard(metric.label,value,provenance[metric.source]+" · "+metric.note);card.dataset.source=metric.source;el("role-kpis").append(card);
+ }
+ const coverage=document.createElement("details");coverage.className="dashboard-coverage";const summary=document.createElement("summary");summary.textContent="Origine et périmètre des indicateurs";const explanation=document.createElement("p");explanation.textContent="Les dossiers et stocks sont des transactions de démonstration. Les indicateurs de rejeu et les scénarios de maintenance sont synthétiques. Les mesures HTTP et IA sont observées sur le serveur. Les résultats hospitaliers, factures et consommations électriques réelles ne sont pas déduits de ces chiffres.";coverage.append(summary,explanation);el("role-kpis").append(coverage);
  if(role==="it_admin"&&dash.assistant_feedback_summary){
   const models=Object.values(dash.assistant_feedback_summary);
   const helpful=models.reduce((sum,m)=>sum+(Number.isSafeInteger(m.helpful)?m.helpful:0),0);
@@ -691,7 +695,7 @@ async function showSourceQuality(g){
   if(g!==generation||seq!==sourceQualityRequest)return;
   const root=el("source-quality-status");
   root.replaceChildren();
-  const states={verified:"Intégrité vérifiée",rejected:"Source refusée",not_connected:"À connecter"};
+  const states={verified:"Intégrité vérifiée",rejected:"Source refusée",not_connected:"Hors périmètre de démonstration"};
   const counts={verified:0,rejected:0,not_connected:0};
   for(const item of result.sources||[]){
    if(!Object.hasOwn(states,item.state))continue;
@@ -701,7 +705,7 @@ async function showSourceQuality(g){
    root.append(card);
   }
   el("source-quality-chart").replaceChildren(dashboardChart("Couverture des sources",Object.entries(counts).map(([k,v])=>[states[k],v]),"ring","Contrôle des sources de démonstration configurées"));
-  el("source-quality-time").textContent="Dernier contrôle : "+new Date(result.checked_utc).toLocaleString("fr-FR")+" · Flux hospitalier non raccordé.";
+  el("source-quality-time").textContent="Dernier contrôle : "+new Date(result.checked_utc).toLocaleString("fr-FR")+" · Périmètre académique." ;
  }catch{
   if(g===generation&&seq===sourceQualityRequest){
    el("source-quality-status").replaceChildren();

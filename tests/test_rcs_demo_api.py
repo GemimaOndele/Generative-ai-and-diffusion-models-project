@@ -280,6 +280,22 @@ class APITests(unittest.TestCase):
             self.assertEqual(code,200)
             self.assertEqual(d["role"],role.value)
             self.assertEqual("transversal" in d,role==Role.ADMIN)
+            metrics={m["key"]:m for m in d["operational_metrics"]}
+            self.assertTrue(all(type(m["value"]) in (int,float) and m["source"] for m in metrics.values()))
+            self.assertEqual(len(metrics),len(d["operational_metrics"]))
+            if role in {Role.FINANCE,Role.PROCUREMENT,Role.SUPPLIER}:
+                self.assertNotIn("replay_p95",metrics)
+                self.assertIn("quote_total",metrics)
+            else:
+                self.assertGreater(metrics["expected"]["value"],0)
+                self.assertEqual(metrics["coverage"]["source"],"synthetic_replay")
+                self.assertLessEqual(metrics["received"]["value"],metrics["expected"]["value"])
+            if role==Role.SUPPLIER:
+                self.assertNotIn("stock_units",metrics)
+                self.assertNotIn("committed",metrics)
+            if role in {Role.ADMIN,Role.MANAGER,Role.TECHNICIAN}:
+                self.assertEqual(metrics["mttr"]["value"],2.59)
+                self.assertEqual(metrics["availability"]["source"],"maintenance_scenario")
             profile=d["task_profile"]
             self.assertEqual(sum(profile["kinds"].values()),profile["total"])
             self.assertTrue(0 <= profile["actionable"] <= profile["total"])

@@ -72,9 +72,12 @@ def run(host,passwords,instance):
             status,_,raw=call(client,"/api/profile/photo",token=token)
             if status!=200 or "photo" not in json.loads(raw):
                 raise ValueError("profile photo")
-            status,_,_=call(client,"/api/dashboard",token=token)
+            status,_,raw=call(client,"/api/dashboard",token=token)
             if status!=200:
                 raise ValueError("dashboard")
+            metrics=json.loads(raw)["operational_metrics"]
+            if not metrics or any(type(m["value"]) not in (int,float) for m in metrics):
+                raise ValueError("dashboard metrics")
             status,_,_=call(client,"/api/inventory",token=token)
             if status!=(200 if role in inventory_roles else 403):
                 raise ValueError("inventory")

@@ -29,6 +29,7 @@ from .profile_preferences import Preferences
 from .preference_study import Study
 from .identity_state import IdentityState
 from .demo_telemetry import DemoTelemetry
+from .dashboard_metrics import dashboard_metrics
 from .inventory_demo import Inventory
 from .stripe_sandbox import Sandbox
 from .data_preflight import inspect_batch
@@ -622,6 +623,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 "kinds": dict(Counter(row["kind"] for row in profile.values())),
                 "actionable": sum(row["actionable"] for row in profile.values()),
             }
+            result["operational_metrics"] = dashboard_metrics(principal,tasks,inventory,telemetry)
             return reply("200 OK",result)
         if path.startswith("/api/equipment/replay/"):
             if method!="GET":
