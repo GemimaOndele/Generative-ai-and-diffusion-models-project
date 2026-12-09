@@ -186,4 +186,16 @@ Ajouts physiques présents dans le SQL mais absents du MLD, attendus car hors du
 
 - L'optionalité (NOT NULL) des FK n'apparaît pas sur l'image du MLD, et le script SQL JMerise est coupé après LOT_IMPORT : pour ALERTE et INTERVENTION, la nullabilité est déduite des cardinalités 0,1 (règle 2 de la section 1), pas lue dans un export JMerise.
 - Le script JMerise est en dialecte MySQL (`ENGINE=InnoDB`, `TINYINT(1)`) : il sert de preuve de génération, pas de schéma à exécuter.
-- À faire par Elias : contrôle visuel des cardinalités et du MLD. À faire par Aminata : reprise des critères d'acceptation RCS-42.
+- À faire par Elias : contrôle visuel indépendant des cardinalités et du MLD dans JMerise, sur le HEAD courant.
+
+## 8.7 Revue documentaire des critères RCS-42 (09/12/2026)
+
+Aminata a effectué la revue documentaire sur le HEAD `7ee245562d26581536f2631e3b3eec9d2650dbfc` (revue GitHub du 09/12/2026) :
+
+- **Confirmé** : la documentation décrit la génération du MLD dans JMerise 0.6.3, le relevé des 22 cardinalités et la comparaison avec le SQL canonique.
+- **Confirmé** : la matrice distingue les garanties SQL testées des règles métier/applicatives ou non implémentées (RG6 à RG10 et audit append-only).
+- **Confirmé** : les 27 workflows associés au HEAD sont réussis.
+- **Réserves maintenues** : l'image du MLD est limitée à 8 tables sur 11 par la version étudiante ; les captures AUDIT et EXPERIMENT_* complètent la preuve. Le SQL MySQL exporté est tronqué après la 6e table. Les 11 tables, 11 FK et la clé composée sont donc documentées à partir du MLD, des captures et de la comparaison, et non démontrées intégralement par le script SQL.
+- **Validation non revendiquée** : Aminata ne certifie pas l'ouverture du binaire ni l'inspection visuelle indépendante des 22 cardinalités dans JMerise.
+
+**Statut** : revue documentaire Aminata terminée avec réserves explicites ; revue visuelle indépendante d'Elias toujours attendue. La revue d'Aminata est un commentaire, pas une approbation finale. Ne pas fusionner la PR #18 ni clôturer RCS-42 avant la confirmation visuelle d'Elias et la dernière vérification des preuves sur le HEAD courant.
