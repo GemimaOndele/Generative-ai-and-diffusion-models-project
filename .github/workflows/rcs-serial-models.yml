@@ -1,0 +1,24 @@
+name: RCS — two-model serial CPU inference
+on:
+  pull_request:
+    paths:
+      - 'src/rcs/hosted_assistant.py'
+      - 'tests/test_rcs_serial_model_routing.py'
+      - 'scripts/rcs_serial_model_recipe.py'
+      - '.github/workflows/rcs-serial-models.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  serial-models:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_rcs_serial_model_routing.py -v
+      - run: python scripts/rcs_serial_model_recipe.py

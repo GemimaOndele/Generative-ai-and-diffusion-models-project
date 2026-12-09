@@ -23,6 +23,23 @@ WEIGHTS = (
     219_306_944, "8e3ebc1c608dc8683adf8c3b3e6a40e2f4eab22aa33b908bff2ac03a1c16d796",
 )
 MODEL = "LFM2-350M (CPU)"
+SECONDARY_MODEL = "SmolLM2-135M (CPU)"
+SECONDARY_WEIGHTS = (
+    "https://huggingface.co/unsloth/SmolLM2-135M-Instruct-GGUF/resolve/9e6855bc4be717fca1ef21360a1db4b29d5c559a/SmolLM2-135M-Instruct-Q4_K_M.gguf",
+    105_454_144, "ed5fa30c487b282ec156c29062f1222e5c20875a944ac98289dbd242e947f747",
+)
+
+def select_model(messages, result, secondary_ready):
+    """Only explicit, narrow English product-introduction prompts use B."""
+    if not secondary_ready or result.get("scope") != "role_navigation" or len(messages) != 2:
+        return MODEL
+    question = messages[-1].get("content","").strip().casefold().rstrip("?.!")
+    if "In English." in messages[0].get("content","") and question in {
+        "what is robocare ai","tell me about robocare","introduce yourself","who are you"
+    }:
+        return SECONDARY_MODEL
+    return MODEL
+
 
 
 def process_cpu_ms(pid):
@@ -62,6 +79,10 @@ class HostedAssistant:
         self._jobs = {}
         self._busy = False
         self._closed = False
+        self._binary = None
+        self._model_paths = {}
+        self._active_model = MODEL
+        self.secondary_state = "disabled"
         self._opener = build_opener(ProxyHandler({}), NoRedirect())
 
     def start(self):
@@ -77,6 +98,8 @@ class HostedAssistant:
             with tarfile.open(archive, "r:gz") as release:
                 release.extractall(self.directory / "runtime", filter="data")
             binary, = (self.directory / "runtime").rglob("llama-server")
+            self._binary=binary
+            self._model_paths[MODEL]=weights
             self.launch(binary, weights)
             deadline = monotonic() + 90
             while not self._closed and self.process.poll() is None and monotonic() < deadline:
@@ -93,10 +116,83 @@ class HostedAssistant:
             self.generate([{"role": "user", "content": "Reply with a short greeting."}], max_tokens=8)
             self.state = "ready"
             print("RoboCare AI: CPU model generated a startup response.", flush=True)
+            if os.environ.get("RCS_HOSTED_SECONDARY")=="yes":
+                self._prepare_secondary()
         except (OSError, ValueError, RuntimeError, TypeError, KeyError, IndexError, tarfile.TarError):
             self.state = "unavailable"
             self.close()
             print("RoboCare AI: CPU model startup unsuccessful.", flush=True)
+
+    def _stop_active(self):
+        with self._lock:
+            process, self.process = self.process, None
+        if process is not None and process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+
+    def _activate(self, model):
+        if self._closed:
+            raise RuntimeError("model stopped")
+        if self._active_model == model and self.process is not None and self.process.poll() is None:
+            return
+        self._stop_active()
+        self.launch(self._binary,self._model_paths[model])
+        self._active_model=model
+        deadline=monotonic()+25
+        while not self._closed and self.process is not None and self.process.poll() is None and monotonic()<deadline:
+            try:
+                with self._opener.open(self._url("/health"),timeout=1) as response:
+                    if json.loads(response.read(4096)).get("status")=="ok":
+                        return
+            except (OSError,ValueError):
+                pass
+            sleep(.25)
+        self._stop_active()
+        raise RuntimeError("model switch unsuccessful")
+
+    def _prepare_secondary(self):
+        self.secondary_state="starting"
+        secondary=self.directory/"secondary.gguf"
+        try:
+            download(SECONDARY_WEIGHTS,secondary)
+        except (OSError,ValueError):
+            self.secondary_state="unavailable"
+            print("RoboCare AI: optional CPU weights unavailable.",flush=True)
+            return
+        self._model_paths[SECONDARY_MODEL]=secondary
+        deadline=monotonic()+30
+        acquired=False
+        while not self._closed and monotonic()<deadline:
+            with self._lock:
+                if not self._busy:
+                    self._busy=True
+                    acquired=True
+                    break
+            sleep(.5)
+        if not acquired:
+            self.secondary_state="unavailable"
+            return
+        try:
+            self._activate(SECONDARY_MODEL)
+            self.generate([{"role":"user","content":"Reply with a short greeting."}],max_tokens=8)
+            self.secondary_state="ready"
+            print("RoboCare AI: second CPU model generated a startup response.",flush=True)
+        except (OSError,ValueError,RuntimeError,TypeError,KeyError,IndexError):
+            self.secondary_state="unavailable"
+            print("RoboCare AI: optional CPU model unavailable.",flush=True)
+        finally:
+            try:
+                self._activate(MODEL)
+            except (OSError,ValueError,RuntimeError,TypeError,KeyError,IndexError):
+                self.state="unavailable"
+                self._stop_active()
+            finally:
+                with self._lock:
+                    self._busy=False
 
     def launch(self, binary, weights):
         child_env = {key: os.environ[key] for key in ("PATH", "SystemRoot", "WINDIR") if key in os.environ}
@@ -134,7 +230,9 @@ class HostedAssistant:
         return answer
 
     def readiness(self):
-        if self.state == "ready" and self.process.poll() is not None:
+        if self._closed:
+            return "unavailable"
+        if self.state == "ready" and not self._busy and (self.process is None or self.process.poll() is not None):
             return "unavailable"
         return self.state
 
@@ -156,18 +254,29 @@ class HostedAssistant:
 
     def _run(self, ident, owner, messages, result):
         started = monotonic()
-        pid = getattr(self.process, 'pid', None)
-        cpu_before = process_cpu_ms(pid) if pid is not None else None
+        model=select_model(messages,result,self.secondary_state=="ready")
         try:
+            if model!=self._active_model or self.process is None or self.process.poll() is not None:
+                try:
+                    self._activate(model)
+                except (OSError,ValueError,RuntimeError,TypeError,KeyError,IndexError):
+                    if model==MODEL:
+                        raise
+                    self.secondary_state="unavailable"
+                    model=MODEL
+                    self._activate(MODEL)
+            pid = getattr(self.process, 'pid', None)
+            cpu_before = process_cpu_ms(pid) if pid is not None else None
             # Keep one recent exchange within the tiny model's context.
             prompt = [messages[0], *messages[1:-1][-2:], messages[-1]]
             answer = self.generate(prompt)
             cpu_after = process_cpu_ms(pid) if pid is not None else None
             cpu_delta = round(cpu_after - cpu_before, 1) if cpu_before is not None and cpu_after is not None and cpu_after >= cpu_before else None
-            result = dict(result, llm_status="generated", llm_model=MODEL, text=answer,
+            result = dict(result, llm_status="generated", llm_model=model, text=answer,
                           llm_latency_ms=round((monotonic() - started) * 1000, 1), llm_cpu_ms=cpu_delta)
-        except (OSError, ValueError, TypeError, KeyError, IndexError):
-            pass
+        except (OSError, ValueError, RuntimeError, TypeError, KeyError, IndexError):
+            if self.process is None or self.process.poll() is not None:
+                self.state="unavailable"
         finally:
             with self._lock:
                 self._jobs[ident] = (owner, monotonic(), result)
@@ -184,12 +293,5 @@ class HostedAssistant:
 
     def close(self):
         with self._lock:
-            self._closed = True
-            process = self.process
-        if process is not None and process.poll() is None:
-            process.terminate()
-            try:
-                process.wait(timeout=3)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait()
+            self._closed=True
+        self._stop_active()
