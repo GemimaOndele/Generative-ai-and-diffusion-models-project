@@ -123,6 +123,15 @@ class RenderPreview(unittest.TestCase):
         self.assertIn(b'/connexion/media/PORTAL-CT.webm',raw)
         self.assertEqual(self.call('/connexion/media/PORTAL-MRI.webm')[0],200)
         self.assertEqual(self.call('/connexion/media/PORTAL-CT.webm')[0],200)
+        status, video, headers = self.call('/connexion/media/PORTAL-BIOMED-01.webm')
+        self.assertEqual(status, 200)
+        self.assertEqual(headers['Content-Type'], 'video/webm')
+        self.assertEqual(len(video), 123842)
+        self.assertEqual(headers['Accept-Ranges'], 'bytes')
+        status, part, headers = self.call('/connexion/media/PORTAL-BIOMED-01.webm', HTTP_RANGE='bytes=0-31')
+        self.assertEqual(status, 206)
+        self.assertEqual(part, video[:32])
+        self.assertEqual(headers['Content-Range'], 'bytes 0-31/123842')
         body = {'username':'admin', 'password':self.passwords['admin']}
         for origin in ('https://other.invalid', 'null', ''):
             self.assertEqual(self.call('/connexion/api/login', body, HTTP_ORIGIN=origin)[0], 403)

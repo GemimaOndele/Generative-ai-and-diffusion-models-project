@@ -145,9 +145,19 @@ const roleDashboardTitles=translatedMap({it_admin:"Console administrateur — su
 let navTrail=[],navPosition=-1;
 function navAllowed(id){const link=Array.from(el("workspace").querySelectorAll("nav a")).find(a=>a.getAttribute("href")==="#"+id);const target=el(id);return !!token&&!!link&&!link.hidden&&!!target&&!target.closest("[hidden]");}
 function syncNavigation(){el("nav-back").disabled=navPosition<=0;el("nav-forward").disabled=navPosition>=navTrail.length-1;const id=navTrail[navPosition];const links=Array.from(el("workspace").querySelectorAll("nav a"));for(const a of links){if(a.getAttribute("href")==="#"+id)a.setAttribute("aria-current","location");else a.removeAttribute("aria-current");}el("nav-current").textContent=links.find(a=>a.getAttribute("href")==="#"+id)?.textContent||"Tableau de bord";}
+function guidedMediaPath(){return location.pathname==="/connexion"||location.hostname==="robotcare-sentinel.onrender.com"?"/connexion/media/PORTAL-BIOMED-01.webm":"/media/PORTAL-BIOMED-01.webm";}
+function loadGuidedVideo(force=false){
+ const video=el("guided-video"),status=el("guided-media-status"),retry=el("guided-video-retry"),src=guidedMediaPath();
+ if(!force&&video.getAttribute("src")===src&&!video.error){if(video.readyState>=1&&Number.isFinite(video.duration))status.textContent=T("Vidéo prête")+" · "+Math.ceil(video.duration)+" s";return;}
+ video.pause();retry.hidden=true;status.textContent=T("Chargement de la vidéo…");video.src=src;video.load();
+}
+const guidedPlayer=el("guided-video");
+guidedPlayer.addEventListener("loadedmetadata",()=>{if(!token||!guidedPlayer.getAttribute("src"))return;el("guided-media-status").textContent=T("Vidéo prête")+" · "+Math.ceil(guidedPlayer.duration)+" s";el("guided-video-retry").hidden=true;});
+guidedPlayer.addEventListener("error",()=>{if(!token||!guidedPlayer.getAttribute("src"))return;el("guided-media-status").textContent=T("La vidéo n’a pas pu être chargée. Réessayez ou contactez le support.");el("guided-video-retry").hidden=false;});
+el("guided-video-retry").addEventListener("click",()=>{if(token)loadGuidedVideo(true);});
 function setupGuidedVisit(){
  const video=el("guided-video"),root=el("guided-steps"),caption=el("guided-caption");
- if(video.getAttribute("src")!=="/media/PORTAL-BIOMED-01.webm")video.src="/media/PORTAL-BIOMED-01.webm";
+ loadGuidedVideo();
  root.replaceChildren();
  for(const [label,detail,dest] of [
  ["1 · Observer","Observer le contexte documentaire sans interpréter une panne.","equipment-monitor"],
@@ -393,7 +403,7 @@ function clearSession(){
  metricsRequest++;metricsBusy=false;el("monitor-status").textContent="";el("metrics").replaceChildren();el("traces").replaceChildren();
  if(stopEquipment){stopEquipment();stopEquipment=null;}el("equipment-monitor").replaceChildren();el("equipment-monitor").hidden=true;el("nav-equipment").hidden=true;
   document.body.classList.remove("signed-in");el("login-fields").hidden=false;el("logout").hidden=true;showAuthMode(authMode==="demo"?"demo":"login");el("password").value="";el("register-password").value="";el("register-confirm-password").value="";el("register-username").value="";
-  el("biomedical-library").replaceChildren();clearFleetLab();el("fleet-lab-device").replaceChildren();el("fleet-lab-counts").replaceChildren();labSeq++;clearLabSample();el("lab-metrics").replaceChildren();el("lab-charts").replaceChildren();el("guided-video").pause();el("guided-video").removeAttribute("src");el("guided-video").load();el("guided-steps").replaceChildren();el("guided-caption").textContent="";clearVideo();clearAudio();el("real-audio").disabled=true;
+  el("biomedical-library").replaceChildren();clearFleetLab();el("fleet-lab-device").replaceChildren();el("fleet-lab-counts").replaceChildren();labSeq++;clearLabSample();el("lab-metrics").replaceChildren();el("lab-charts").replaceChildren();el("guided-video").pause();el("guided-video").removeAttribute("src");el("guided-video").load();el("guided-steps").replaceChildren();el("guided-caption").textContent="";el("guided-media-status").textContent="";el("guided-video-retry").hidden=true;clearVideo();clearAudio();el("real-audio").disabled=true;
   generation++;el("workspace").hidden=true;el("role-description").textContent="";el("registered-list").replaceChildren();el("account-requests").replaceChildren();el("invite-code").value="";el("invite-output").hidden=true;el("invite-status").textContent="";el("invitation").value="";el("new-credential").value="";el("credential-panel").hidden=true;el("registration-status").textContent="";el("account-panel").hidden=true;el("account-list").replaceChildren();el("account-status").textContent="";el("session-metrics").textContent="";el("session-log").textContent="";token="";el("token").value="";el("identity").textContent=T("Non connecté");
   inventoryRequest++;inventoryCart.clear();el("inventory-panel").hidden=true;el("nav-inventory").hidden=true;for(const id of ["inventory-kpis","inventory-catalog","inventory-cart","inventory-orders","inventory-log","inventory-status"])el(id).replaceChildren();
   el("tasks").replaceChildren();el("status").textContent="";el("result").textContent="";el("quality").disabled=true;sourceQualityRequest++;el("source-quality-status").replaceChildren();el("source-quality-chart").replaceChildren();el("source-research-evidence").replaceChildren();el("source-quality-time").textContent=T("Contrôle à lancer.");el("monitor").disabled=true;el("probe").disabled=true;el("metrics").replaceChildren();el("traces").textContent="";el("multimodal").disabled=true;el("lake-status").textContent=T("Gris — données non consultées");el("lake-metrics").replaceChildren();el("lake-proof").textContent="";el("sources").disabled=true;el("sources-table").replaceChildren();el("ai4i").disabled=true;el("ai4i-metrics").textContent="";el("ai4i-table").replaceChildren();el("ai4i-proof").textContent="";

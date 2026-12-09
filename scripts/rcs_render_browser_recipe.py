@@ -77,6 +77,18 @@ with tempfile.TemporaryDirectory() as tmp:
                 expect(direct.locator('#dash-distribution figure[data-chart-type="line"]:not([data-decision-chart])')).to_be_visible()
                 expect(direct.locator('#dash-distribution figure[data-chart-type="radar"]')).to_be_visible()
                 expect(direct.locator("#dash-distribution")).to_contain_text("Dossiers visibles par métier")
+                # Validate actual decoding and playback, not merely the presence of a video tag.
+                direct.locator("#nav-data").click()
+                guided=direct.locator("#guided-video")
+                expect(guided).to_be_visible()
+                expect(guided).to_have_attribute("src","/connexion/media/PORTAL-BIOMED-01.webm")
+                expect(guided).to_have_js_property("error",None,timeout=15000)
+                direct.wait_for_function("() => {const v=document.getElementById('guided-video'); return v.videoWidth>0 && Number.isFinite(v.duration) && v.duration>0;}",timeout=15000)
+                guided.evaluate("(v) => v.play()")
+                direct.wait_for_function("() => document.getElementById('guided-video').currentTime > 0.1",timeout=15000)
+                guided.evaluate("(v) => v.pause()")
+                expect(direct.locator("#guided-video-retry")).to_be_hidden()
+                direct.screenshot(path=str(output / "guided-video-playback.png"))
                 direct.locator("#logout").click()
                 expect(direct.locator("#password-form")).to_be_visible()
                 # Exercise all nine private accounts through the actual login UI.
