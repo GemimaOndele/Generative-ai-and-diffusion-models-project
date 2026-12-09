@@ -52,6 +52,28 @@ def process_cpu_ms(pid):
         return None
 
 
+def release_cached_file(path):
+    """Best-effort eviction of the inactive artifact, never global drop_caches."""
+    if path is None or not hasattr(os,"posix_fadvise"):
+        return
+    try:
+        with Path(path).open("rb") as f:
+            os.posix_fadvise(f.fileno(),0,0,os.POSIX_FADV_DONTNEED)
+    except (OSError,ValueError,AttributeError):
+        pass
+
+
+def cgroup_budget():
+    """Only finite Linux cgroup-v2 limits. No invented measurements."""
+    try:
+        root=Path("/sys/fs/cgroup")
+        current=int((root/"memory.current").read_text().strip())
+        maximum=int((root/"memory.max").read_text().strip())
+        return (current,maximum) if maximum>0 and current>=0 else None
+    except (OSError,ValueError):
+        return None
+
+
 def download(spec, destination):
     url, size, expected = spec
     digest = hashlib.sha256()
@@ -65,6 +87,14 @@ def download(spec, destination):
                 raise ValueError("unexpected artifact download")
             digest.update(chunk)
             output.write(chunk)
+            if hasattr(os,"posix_fadvise") and (size-remaining)%(8*1024*1024)==0:
+                output.flush()
+                try:
+                    os.fdatasync(output.fileno())
+                    os.posix_fadvise(output.fileno(),0,0,os.POSIX_FADV_DONTNEED)
+                except (OSError,AttributeError):
+                    pass
+    release_cached_file(destination)
     if remaining != 0 or digest.hexdigest() != expected:
         raise ValueError("artifact digest mismatch")
 
@@ -97,6 +127,7 @@ class HostedAssistant:
             download(WEIGHTS, weights)
             with tarfile.open(archive, "r:gz") as release:
                 release.extractall(self.directory / "runtime", filter="data")
+            release_cached_file(archive)
             binary, = (self.directory / "runtime").rglob("llama-server")
             self._binary=binary
             self._model_paths[MODEL]=weights
@@ -139,7 +170,15 @@ class HostedAssistant:
             raise RuntimeError("model stopped")
         if self._active_model == model and self.process is not None and self.process.poll() is None:
             return
+        old=self._model_paths.get(self._active_model)
         self._stop_active()
+        release_cached_file(old)
+        release_cached_file(self._model_paths[model])
+        if model==SECONDARY_MODEL:
+            budget=cgroup_budget()
+            # Keep at least 220 MiB for the 105 MB weights, runtime and burst.
+            if budget is not None and budget[1]-budget[0]<220*1024*1024:
+                raise RuntimeError("secondary memory budget insufficient")
         self.launch(self._binary,self._model_paths[model])
         self._active_model=model
         deadline=monotonic()+25

@@ -12,3 +12,6 @@
 - Conditions de qualification commerciale : finalité définie, analyse réglementaire et des risques, validation des données et des modèles, sécurité/IAM et accès, sauvegarde indépendante et test de reprise, validation humaine, revue des licences, fournisseur de paiement et cadre contractuel. Aucune certification ni conformité réglementaire revendiquée.
 
 Les tickets concernés restent ouverts lorsqu'une preuve externe manque. Aucun forfait payant ni donnée patient.
+
+## Relevé du second déploiement
+Render LIVE cbc2e098 le 09/12 à 04:48:52 CET ; générations de démarrage LFM2 et SmolLM2 observées à 04:49:01 et 04:49:09 CET. Pic sur cinq échantillons de 30 secondes : 516 120 580 / 536 870 900 octets (96,1 %), CPU 0,15 / 0,15 vCPU. Marge faible, aucune garantie de charge. Le nouveau garde-fou évacue au mieux le cache des poids inactifs, et refuse le modèle secondaire si un budget cgroup-v2 mesurable est inférieur à 220 Mio après arrêt de l'autre moteur. Il revient au modèle principal ; cette heuristique n'est pas une garantie contre les OOM. La mesure d'énergie n'est pas possible sans puissance réelle ou modèle de consommation calibré.
