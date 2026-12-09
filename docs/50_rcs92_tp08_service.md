@@ -101,6 +101,7 @@ Contrôles supplémentaires :
 - La réponse backend est plafonnée à 1 Mo.
 - L'adaptateur exige que le modèle renvoyé corresponde exactement au modèle configuré, que la génération soit terminée et que le nombre de tokens de sortie soit un entier compris entre 1 et 64.
 - Les droits d'usage A et B doivent être attestés explicitement par `RCS92_MODEL_A_RIGHTS_VERIFIED=1` et `RCS92_MODEL_B_RIGHTS_VERIFIED=1` ; une simple chaîne de licence ne suffit pas.
+- Les digests de manifeste A et B doivent être différents : deux tags Ollama distincts qui pointent vers les mêmes poids ne constituent pas deux modèles distincts.
 - Les digests exacts A/B sont revérifiés après la génération. Si l'identité change pendant l'appel, le résultat n'est pas renvoyé et le service répond NO-GO.
 - Le smoke ne transmet qu'un identifiant de fixture (`T01`) et une stratégie ; il n'accepte ni prompt libre ni contenu client. Le JSON ne conserve ni prompt ni réponse, uniquement les métadonnées et la preuve de résultat.
 
