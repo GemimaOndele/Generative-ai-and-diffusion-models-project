@@ -230,3 +230,40 @@ Cette grille transforme le contrôle visuel attendu en points vérifiables. Elle
 - [ ] Les écarts métier/physiques RG6, RG7, RG8, RG10 et audit append-only restent présentés comme tels, sans les attribuer à des garanties du MLD.
 
 **Preuves à joindre pour lever la réserve :** capture de JMerise avec le MCD ouvert et lisible (toutes les associations/cardinalités, éventuellement plusieurs vues), capture(s) de la fenêtre MLD montrant les 11 tables et les clés, version JMerise affichée, et SHA du commit examiné. Ajouter les fichiers dans `docs/jmerise/`, puis renseigner ici la date, le SHA, le résultat de chaque case et le nom des captures. Tant que ces éléments ne sont pas joints et vérifiés, la revue visuelle reste en attente.
+
+
+## 8.9 Contrôle visuel indépendant des exports MCD / MLD (09/12/2026)
+
+Contrôle réalisé sur les artefacts graphiques versionnés au HEAD `99a61e53c9ba73f7aa5579ed5f8bab58e5552547` (sans prétendre avoir relancé l'application JMerise sur le poste de revue).
+
+### MCD — export PNG
+
+L'export `RCS41_MCD_RoboCare.png` a été inspecté visuellement. Les 11 entités et les 11 associations attendues sont visibles. Les cardinalités lues sur les deux extrémités correspondent à la matrice §8.2 :
+
+- FOURNIT : SOURCE_DONNEES (0,n) — LOT_IMPORT (1,1) ;
+- CONTIENT : LOT_IMPORT (0,n) — OBSERVATION (1,1) ;
+- MESURE : EQUIPEMENT (0,n) — OBSERVATION (1,1) ;
+- SCORE : OBSERVATION (0,n) — ANALYSE_MODELE (1,1) ;
+- PRODUIT : ANALYSE_MODELE (0,1) — ALERTE (1,1) ;
+- CONCERNE : EQUIPEMENT (0,n) — ALERTE (1,1) ;
+- DECIDE : UTILISATEUR (0,n) — ALERTE (0,1), avec decide_le et commentaire portés par l'association ;
+- OUVRE : ALERTE (0,n) — INTERVENTION (0,1) ;
+- RESPONSABLE : UTILISATEUR (0,n) — INTERVENTION (1,1) ;
+- CIBLE : EQUIPEMENT (0,n) — INTERVENTION (1,1) ;
+- EVALUE : EXPERIMENT_RUN (1,n) — EXPERIMENT_METRIC ((1,1) relatif).
+
+Aucune inversion de côté ni cardinalité contradictoire n'a été relevée sur l'export. L'identification relative d'EXPERIMENT_METRIC est cohérente avec sa clé composée visible dans le MLD.
+
+### MLD — export et vues complémentaires
+
+L'image principale du MLD montre 8 tables ; les deux vues complémentaires montrent AUDIT (1 table) et EXPERIMENT_RUN / EXPERIMENT_METRIC (2 tables). Le total visuellement recoupé est donc de 11 tables. Les clés étrangères visibles se décomposent ainsi : LOT_IMPORT (1), OBSERVATION (2), ANALYSE_MODELE (1), ALERTE (3), INTERVENTION (3), EXPERIMENT_METRIC (1), soit 11 FK. Les attributs decide_le et commentaire sont bien reportés dans ALERTE ; la clé de EXPERIMENT_METRIC est composée de id_run, nom et split.
+
+### Concordance avec le SQL canonique
+
+La lecture de `sql/001_init_schema.sql` confirme les FK obligatoires pour LOT_IMPORT, OBSERVATION, ANALYSE_MODELE, ALERTE.analyse_id, ALERTE.equipement_id, INTERVENTION.equipement_id, INTERVENTION.responsable_id et EXPERIMENT_METRIC.run_id. Les deux relations facultatives sont bien représentées par des colonnes nullable : `alerte.decide_par` (DECIDE 0,1) et `intervention.alerte_id` (OUVRE 0,1). `alerte.analyse_id` est en outre UNIQUE, ce qui traduit la borne maximale 1 du côté ALERTE. La PK SQL d'EXPERIMENT_METRIC est `(run_id, nom, split)`.
+
+### Résultat et limite résiduelle
+
+**Contrôle visuel des exports PNG : conforme sur les 11 associations / 22 cardinalités, les 11 tables / 11 FK, les deux optionalités et l'identification relative.**
+
+Cette revue porte sur les exports PNG/JPG et sur le DDL SQLite versionné. Elle ne constitue pas une nouvelle ouverture du binaire `.mcd` dans JMerise 0.6.3, ni une nouvelle génération du MLD depuis ce binaire. La preuve d'ouverture du binaire et l'affichage de la version JMerise sur une capture restent donc à joindre par un opérateur disposant de l'application. La réserve est circonscrite à cette manipulation reproductible ; elle ne remet pas en cause les constats visuels effectués sur les exports présents.
