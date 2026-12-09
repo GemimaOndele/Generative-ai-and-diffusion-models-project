@@ -1,7 +1,9 @@
 """Render managed HTTPS preview, enabled only by operator-approved secret config."""
 import argparse
 import json
+import importlib.util
 import os
+import subprocess
 from pathlib import Path
 import sys
 import tempfile
@@ -13,6 +15,30 @@ from rcs.demo_persistence import SQLiteDemoWorkflow
 from rcs.hosted_assistant import HostedAssistant
 from rcs.multimodal_demo import run as build_lake
 from rcs.render_gateway import make_render_gateway
+
+
+def repositories(root, state_dir, dsn):
+    if not dsn:
+        return SQLiteDemoWorkflow(state_dir), None
+    # The existing Render build command is compileall only. Install the exact
+    # verified Linux wheel into a private temporary directory when necessary.
+    # No application secrets are passed to the package installer.
+    if importlib.util.find_spec("psycopg2") is None:
+        deps = root / "pgdeps"
+        subprocess.run(
+            [sys.executable, "-m", "pip", "--isolated", "install", "--no-input",
+             "--disable-pip-version-check", "--no-deps", "--require-hashes",
+             "--index-url", "https://pypi.org/simple", "--target", str(deps),
+             "-r", str(ROOT / "requirements-rcs-postgres-linux.txt")],
+            env={"PATH": os.environ.get("PATH", ""), "HOME": str(root),
+                 "PIP_CONFIG_FILE": os.devnull}, timeout=90, check=True,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        sys.path.insert(0, str(deps))
+    from rcs.postgres_demo import PostgresStore, PostgresDemoWorkflow, PostgresInventory
+    store = PostgresStore(dsn)
+    workflow, inventory = PostgresDemoWorkflow(store), PostgresInventory(store)
+    print("RCS PostgreSQL: synthetic workflow and inventory schema checked.", flush=True)
+    return workflow, inventory
 
 
 def main():
@@ -40,7 +66,8 @@ def main():
             if not Path(state_dir).is_absolute() or (receipts and not Path(receipts).is_absolute()):
                 raise ValueError('state and receipt paths must be absolute')
             engine = None if args.prepare_only or os.environ.get('RCS_HOSTED_CHAT') == 'off' else HostedAssistant(root / 'assistant')
-            app = make_app(identities, SQLiteDemoWorkflow(state_dir), lake_dir=lake,
+            workflow, inventory = repositories(root, state_dir, os.environ.get('RCS_POSTGRES_URL'))
+            app = make_app(identities, workflow, lake_dir=lake, inventory=inventory,
                            private_preview_passwords=passwords, hosted_assistant=engine, pilot_receipts_path=receipts)
             gateway = make_render_gateway(app, host, key, engine.readiness if engine else None)
             print('Private synthetic preview configuration checked.', flush=True)
@@ -54,7 +81,7 @@ def main():
                 finally:
                     if engine:
                         engine.close()
-    except (KeyError, ValueError, TypeError):
+    except (KeyError, ValueError, TypeError, OSError, subprocess.SubprocessError):
         parser.error('Render preview refused: approval, hostname, access key and nine unique private credentials required.')
 
 if __name__ == '__main__':
