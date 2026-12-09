@@ -266,6 +266,26 @@ class TestRCS92Service(unittest.TestCase):
         self.assertEqual(runtime.model_a["provider"], "ollama-local")
         self.assertEqual(runtime.model_b["provider"], "ollama-local")
 
+    def test_runtime_rejects_distinct_tags_with_identical_model_digests(self):
+        env = {
+            "RCS92_LIVE_INFERENCE_ENABLED": "1",
+            "RCS92_DATA_AUTHORIZED": "1",
+            "RCS92_OLLAMA_URL": "http://127.0.0.1:11434",
+            "RCS92_MODEL_A": "model-a:alias",
+            "RCS92_MODEL_A_VERSION": "version-a",
+            "RCS92_MODEL_A_DIGEST": "a" * 64,
+            "RCS92_MODEL_A_LICENSE": "license-a",
+            "RCS92_MODEL_A_RIGHTS_VERIFIED": "1",
+            "RCS92_MODEL_B": "model-b:alias",
+            "RCS92_MODEL_B_VERSION": "version-b",
+            "RCS92_MODEL_B_DIGEST": "a" * 64,
+            "RCS92_MODEL_B_LICENSE": "license-b",
+            "RCS92_MODEL_B_RIGHTS_VERIFIED": "1",
+        }
+        with patch.dict(os.environ, env, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "models_must_have_distinct_digests"):
+                load_runtime()
+
     def test_runtime_requires_explicit_model_rights_verification(self):
         env = {
             "RCS92_LIVE_INFERENCE_ENABLED": "1",
