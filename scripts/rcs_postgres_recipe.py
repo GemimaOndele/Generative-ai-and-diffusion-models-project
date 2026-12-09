@@ -104,6 +104,19 @@ class CloudPersistenceRecipe(unittest.TestCase):
         self.assertEqual(get("/api/profile/preferences")[0],401)
         with self.assertRaises(ValueError):
             prefs.save(principal(Role.ADMIN).identity,True,dict(chosen,speed=999))
+        from rcs.preference_study import Study
+        from rcs_hosted_chat_recipe import request
+        study=Study(workflow)
+        self.assertEqual(study.export()["reviewer_accounts"],0)
+        code, result=request(app,"/api/assistant/study",tokens[Role.CLINICAL.value],{"case_id":"missing","choice":"A"})
+        self.assertEqual(code,201)
+        self.assertEqual(Study(PostgresDemoWorkflow(store)).votes(principal(Role.CLINICAL).identity),{"missing":"A"})
+        self.assertEqual(request(app,"/api/assistant/study",tokens[Role.CLINICAL.value],{"case_id":"missing","choice":"B"})[0],409)
+        self.assertEqual(get("/api/assistant/study/export",Role.CLINICAL)[0],403)
+        self.assertEqual(get("/api/assistant/study/export",Role.ADMIN)[1]["cases"][0]["counts"],{"A":1,"B":0,"tie":0})
+        self.assertNotIn(principal(Role.CLINICAL).identity,json.dumps(get("/api/assistant/study/export",Role.ADMIN)[1]))
+        self.assertEqual(Study(workflow).votes(principal(Role.ADMIN).identity),{})
+
 
 
 if __name__=="__main__":

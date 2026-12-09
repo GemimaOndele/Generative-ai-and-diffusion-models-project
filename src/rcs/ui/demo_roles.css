@@ -607,3 +607,5 @@ html[data-theme=dark] .inventory-item,html[data-theme=dark] .inventory-order,htm
 .forecast-cards article[data-forecast-state=green]{border-left:3px solid #26996b}.forecast-cards article[data-forecast-state=orange]{border-left:3px solid #d59b37}.forecast-cards article[data-forecast-state=red]{border-left:3px solid #a52c39}.forecast-cards article[data-forecast-state=gray]{border-left:3px solid #8794a0}
 
 .forecast-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:8px;margin:6px 0 12px}.forecast-cards article{margin:0;padding:10px;border:1px solid var(--surface-line);border-radius:8px;background:var(--surface-panel);display:grid;gap:4px}.forecast-cards article span{font-size:.76rem;color:var(--text-secondary)}.forecast-cards article strong{font-size:1.05rem}
+
+.assistant-study{display:grid;gap:8px;padding:8px 0}.assistant-study p{margin:0;white-space:normal;overflow-wrap:anywhere;font-size:.82rem}.assistant-study strong{font-size:.88rem}.assistant-study .assistant-prompts{flex-wrap:wrap}

@@ -604,6 +604,9 @@ async function openSession(candidate,username,password){
       poll:id=>request("/api/assistant/jobs/"+id),
       search:query=>request("/api/assistant/search",{query}),
       feedback:(receipt,rating)=>request("/api/assistant/feedback",{receipt,rating}),
+      study:()=>request("/api/assistant/study"),
+      vote:(case_id,choice)=>request("/api/assistant/study",{case_id,choice}),
+      exportStudy:me.role==="it_admin"?()=>request("/api/assistant/study/export"):null,
       draftIncident:["clinical_staff","operator","midwife"].includes(me.role)?description=>{
         if(g!==generation||!navAllowed("business-panel")||el("ticket-report").hidden)return;
         navigateWorkspace("business-panel");

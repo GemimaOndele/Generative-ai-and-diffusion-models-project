@@ -488,8 +488,27 @@ window.mountRoboCareChat=function(opts={}){
  const search=B("Rechercher",()=>{stopLive();input.value="rechercher : ";input.focus();});
  const tools=A(E("div",null,"assistant-prompts"),search,B("Mes dossiers",()=>ask("Ouvre mes dossiers")),B("Mes indicateurs",()=>ask("Mes indicateurs")),B("Visite guidée",()=>ask("Présente-moi l’application")));
  reset.className = "assistant-reset";
+ const studyPanel=A(E("details",null,"assistant-voice-settings"),E("summary","Évaluation volontaire de RoboCare AI"));
+ const studyBody=E("div",null,"assistant-study");studyPanel.append(studyBody);
+ function displayStudy(data){
+  if(closed)return;
+  studyBody.replaceChildren(E("p","Scénarios fictifs, réponses préparées. Aucun texte de conversation enregistré. Pas de réentraînement automatique."));
+  const todo=data.cases.find(c=>!c.vote);
+  studyBody.append(E("p",data.cases.filter(c=>c.vote).length+" / "+data.cases.length+" évaluations enregistrées"));
+  if(todo){
+   studyBody.append(E("strong",todo.question),E("p","A · "+todo.A),E("p","B · "+todo.B));
+   const actions=A(E("div",null,"assistant-prompts"));
+   for(const [choice,label] of [["A","Préférer A"],["B","Préférer B"],["tie","Équivalentes"]]){
+    actions.append(B(label,async()=>{for(const b of actions.querySelectorAll("button"))b.disabled=true;try{displayStudy(await opts.vote(todo.id,choice));}catch{await loadStudy();}}));
+   }studyBody.append(actions);
+  }
+  if(opts.exportStudy)studyBody.append(B("Exporter les votes anonymisés",async()=>{try{const data=await opts.exportStudy();if(closed)return;const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));const a=E("a");a.href=url;a.download="robocare-preferences.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch{if(!closed)studyBody.append(E("p","Export indisponible."));}}));
+ }
+ async function loadStudy(){try{displayStudy(await opts.study());}catch{if(!closed)studyBody.replaceChildren(E("p","Évaluation réservée aux comptes initiaux autorisés."));}}
+ studyPanel.addEventListener("toggle",()=>{if(studyPanel.open&&opts.study)loadStudy();});
+ if(!opts.study)studyPanel.hidden=true;
  history.append(welcome());
- chat.append(header, B("Fermer", () => toggle(false)), scope, history, tools, composer, voiceControls, voiceSettings, voiceNotice, busyNote, turnLatency, reset);
+ chat.append(header, B("Fermer", () => toggle(false)), scope, history, tools, composer, voiceControls, voiceSettings, voiceNotice, busyNote, turnLatency, studyPanel, reset);
 
  document.body.append(chat, chatToggle);
  return {

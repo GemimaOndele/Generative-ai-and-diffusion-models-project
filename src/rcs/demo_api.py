@@ -25,6 +25,7 @@ from .demo_workflow import DemoWorkflow
 from .ticket_photo import PHOTO_BODY_LIMIT, normalize_ticket_photo
 from .demo_persistence import SQLiteDemoWorkflow
 from .profile_preferences import Preferences
+from .preference_study import Study
 from .demo_telemetry import DemoTelemetry
 from .inventory_demo import Inventory
 from .data_preflight import inspect_batch
@@ -97,6 +98,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             raise ValueError('persistent inventory repository required')
         inventory = Inventory(workflow.path.with_name('rcs_inventory_demo.sqlite') if isinstance(workflow, SQLiteDemoWorkflow) else None)
     preferences = Preferences(workflow)
+    preference_study = Study(workflow)
     identities = dict(identities)
     # This directory is deliberately limited to server-issued synthetic accounts.
     # No token, digest, or untrusted identity is returned by the admin endpoints.
@@ -376,6 +378,27 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
         principal = identities.get(identity_key)
         if principal is None or principal.active is not True or identity_key in suspended:
             return reply("401 Unauthorized", {"error":"authentication_required"})
+        if path in {"/api/assistant/study","/api/assistant/study/export"}:
+            if principal.organisation!="DEMO" or "RAD" not in principal.services or directory.get(principal.role.value)!=identity_key:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            try:
+                if path.endswith("/export"):
+                    if principal.role!=Role.ADMIN:
+                        return reply("403 Forbidden",{"error":"operation_denied"})
+                    if method!="GET":
+                        return reply("405 Method Not Allowed",{"error":"method_not_allowed"})
+                    return reply("200 OK",preference_study.export())
+                if method=="GET":
+                    return reply("200 OK",preference_study.view(principal.identity))
+                if method=="POST":
+                    return reply("201 Created",preference_study.vote(principal.identity,json_body(512)))
+                return reply("405 Method Not Allowed",{"error":"method_not_allowed"})
+            except OverflowError:
+                return reply("409 Conflict",{"error":"already_voted"})
+            except (ValueError,TypeError):
+                return reply("400 Bad Request",{"error":"invalid_preference"})
+            except (sqlite3.Error,OSError):
+                return reply("503 Service Unavailable",{"error":"study_unavailable"})
         if path == "/api/profile/preferences":
             if principal.organisation!="DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden",{"error":"operation_denied"})
