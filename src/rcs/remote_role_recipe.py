@@ -93,6 +93,12 @@ def run(host,passwords,instance):
             status,_,raw=call(client,"/api/notifications",token=token)
             if status!=200 or json.loads(raw)["scope"]!="authorized_demo_snapshot":
                 raise ValueError("notifications")
+            status,_,raw=call(client,"/api/profile/premium",token=token)
+            if status!=200 or json.loads(raw)["live_billing"] or json.loads(raw)["premium_entitlement"]:
+                raise ValueError("premium boundary")
+            status,_,raw=call(client,"/api/assistant/study/readiness",token=token)
+            if status!=(200 if role=="it_admin" else 403):
+                raise ValueError("reward readiness")
             status,_,_=call(client,"/api/inventory",token=token)
             if status!=(200 if role in inventory_roles else 403):
                 raise ValueError("inventory")

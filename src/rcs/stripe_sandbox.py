@@ -3,6 +3,9 @@ Never accepts a live credential or card data. No dependency or secret in Git.
 """
 import json
 import re
+import hashlib
+import hmac
+import secrets
 from urllib.parse import urlencode,urlsplit
 from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
 from .access_policy import Role
@@ -60,6 +63,56 @@ class Sandbox:
         status=result.get("payment_status")
         if status not in {"paid","unpaid","no_payment_required"}: raise ValueError("unexpected payment status")
         output={"scope":"stripe_sandbox_only","session_id":sid,"payment_status":status,"order_id":ident,"amount_cents":amount,"fulfillment":False}
+        if session is None:
+            url=result.get("url","")
+            parts=urlsplit(url)
+            if parts.scheme!="https" or parts.netloc!="checkout.stripe.com" or not parts.path.startswith("/c/pay/"):
+                raise ValueError("unexpected checkout origin")
+            output["checkout_url"]=url
+        return output
+
+class PremiumSandbox(Sandbox):
+    """Subscription checkout verification. No live credentials or entitlements."""
+    def __init__(self,key="",price="",transport=None):
+        super().__init__(key,transport)
+        self.price=price if isinstance(price,str) and re.fullmatch(r"price_[A-Za-z0-9]{8,100}",price) else None
+
+    @property
+    def configured(self):
+        return super().configured and self.price is not None
+
+    def info(self):
+        return {"scope":"premium_test_only","checkout_configured":self.configured,
+                "live_billing":False,"premium_entitlement":False}
+
+    def subscription(self,principal,session=None):
+        if not principal.active or principal.organisation!="DEMO" or "RAD" not in principal.services:
+            raise PermissionError("operation denied")
+        if not self.configured:
+            raise RuntimeError("sandbox not configured")
+        reference=hmac.new(self.key.encode("ascii"),("premium:"+principal.identity).encode("utf-8"),hashlib.sha256).hexdigest()
+        if session is None:
+            fields={"mode":"subscription","payment_method_types[0]":"card","line_items[0][price]":self.price,
+                    "line_items[0][quantity]":"1","success_url":ORIGIN+"/connexion","cancel_url":ORIGIN+"/connexion",
+                    "client_reference_id":reference,"metadata[rcs_scope]":"premium_test_only",
+                    "metadata[rcs_price]":self.price}
+            result=self.transport("POST","",fields,"rcs-premium-test-"+secrets.token_hex(16))
+        else:
+            if not isinstance(session,str) or not re.fullmatch(r"cs_test_[A-Za-z0-9]{10,200}",session):
+                raise ValueError("invalid session")
+            result=self.transport("GET","/"+session)
+        sid=result.get("id","")
+        if (result.get("livemode") is not False or result.get("mode")!="subscription" or
+            result.get("client_reference_id")!=reference or result.get("metadata",{}).get("rcs_scope")!="premium_test_only" or
+            result.get("metadata",{}).get("rcs_price")!=self.price or
+            not re.fullmatch(r"cs_test_[A-Za-z0-9]{10,200}",sid) or (session is not None and sid!=session)):
+            raise ValueError("unverified provider response")
+        payment=result.get("payment_status")
+        state=result.get("status")
+        if payment not in {"paid","unpaid","no_payment_required"} or state not in {"open","complete","expired"}:
+            raise ValueError("unexpected provider state")
+        output=dict(self.info(),session_id=sid,payment_status=payment,checkout_status=state,
+                    test_checkout_complete=state=="complete" and payment in {"paid","no_payment_required"})
         if session is None:
             url=result.get("url","")
             parts=urlsplit(url)

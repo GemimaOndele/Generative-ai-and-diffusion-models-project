@@ -163,6 +163,35 @@ class APITests(unittest.TestCase):
         v5={k:chosen[k] for k in ("avatar","language","speed","theme","alert_volume","turn_pause")}
         self.assertEqual(self.call("/api/profile/preferences",Role.CLINICAL,v5)[1]["preferences"],chosen)
 
+    def test_agent_briefing_and_reward_readiness(self):
+        body={"equipment_id":None,"step":None,"question":"Plan de travail","previous":[]}
+        for role in Role:
+            code,result=self.call("/api/assistant/chat",role,body)
+            self.assertEqual(code,200)
+            self.assertEqual(result["llm_status"],"tool_result")
+            self.assertFalse(result["mutation_executed"])
+            self.assertEqual(result["actions"],[])
+            self.assertLessEqual(len(result["agent_plan"]),8)
+            if role in {Role.FINANCE,Role.PROCUREMENT,Role.SUPPLIER}:
+                self.assertFalse(any(s["source"]=="replay" for s in result["agent_plan"]))
+            if role==Role.SUPPLIER:
+                self.assertFalse(any(s["source"]=="stock" for s in result["agent_plan"]))
+        path="/api/assistant/study/readiness"
+        self.assertEqual(self.call(path)[0],401)
+        self.assertEqual(self.call(path,Role.CLINICAL)[0],403)
+        code,progress=self.call(path,Role.ADMIN)
+        self.assertEqual(code,200)
+        self.assertEqual(progress["total_votes"],0)
+        self.assertFalse(progress["ready_for_offline_fit"])
+        self.assertEqual(self.call("/api/assistant/study/fit",Role.ADMIN,{"confirm_offline":True})[0],409)
+        self.assertEqual(self.call("/api/assistant/study/fit",Role.ADMIN,{"confirm_offline":False})[0],400)
+        self.assertEqual(self.call("/api/assistant/study/fit",Role.CLINICAL,{"confirm_offline":True})[0],403)
+        premium=self.call("/api/profile/premium",Role.CLINICAL)[1]
+        self.assertFalse(premium["live_billing"])
+        self.assertFalse(premium["premium_entitlement"])
+        self.assertEqual(self.call("/api/profile/premium")[0],401)
+        self.assertEqual(self.call("/api/profile/premium",Role.CLINICAL,{"confirm_test":False})[0],400)
+
     def test_inventory_permissions_and_transaction(self):
         path = "/api/inventory"
         self.assertEqual(self.call(path)[0],401)

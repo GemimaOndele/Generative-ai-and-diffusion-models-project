@@ -34,3 +34,34 @@ class SandboxTests(unittest.TestCase):
         result["url"]="https://checkout.stripe.com/c/pay/test"
         result["livemode"]=True
         with self.assertRaises(ValueError): s.checkout(buyer,inv,ident)
+
+    def test_premium_subscription_test_only(self):
+        import hashlib,hmac
+        from rcs.stripe_sandbox import PremiumSandbox
+        key="sk_test_abcdefghijklmnop"
+        price="price_abcdefghijklmnop"
+        buyer=Principal("demo","DEMO",frozenset({"RAD"}),Role.CLINICAL)
+        other=Principal("other","DEMO",frozenset({"RAD"}),Role.CLINICAL)
+        reference=hmac.new(key.encode(),b"premium:demo",hashlib.sha256).hexdigest()
+        result={"livemode":False,"mode":"subscription","client_reference_id":reference,
+                "metadata":{"rcs_scope":"premium_test_only","rcs_price":price},
+                "id":"cs_test_abcdefghijklmnop","payment_status":"unpaid","status":"open",
+                "url":"https://checkout.stripe.com/c/pay/cs_test_abcdefghijklmnop"}
+        calls=[]
+        def fake(*args):
+            calls.append(args)
+            return dict(result)
+        self.assertFalse(PremiumSandbox("sk_live_abcdefghijklmnop",price,fake).configured)
+        self.assertFalse(PremiumSandbox(key,"",fake).configured)
+        sandbox=PremiumSandbox(key,price,fake)
+        opened=sandbox.subscription(buyer)
+        self.assertFalse(opened["premium_entitlement"])
+        self.assertEqual(calls[-1][2]["mode"],"subscription")
+        self.assertEqual(calls[-1][2]["line_items[0][price]"],price)
+        result.update(status="complete",payment_status="paid")
+        checked=sandbox.subscription(buyer,result["id"])
+        self.assertTrue(checked["test_checkout_complete"])
+        self.assertFalse(checked["premium_entitlement"])
+        with self.assertRaises(ValueError):sandbox.subscription(other,result["id"])
+        result["livemode"]=True
+        with self.assertRaises(ValueError):sandbox.subscription(buyer,result["id"])

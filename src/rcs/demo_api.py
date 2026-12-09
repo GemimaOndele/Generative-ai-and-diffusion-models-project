@@ -27,12 +27,14 @@ from .ticket_photo import PHOTO_BODY_LIMIT, normalize_ticket_photo
 from .demo_persistence import SQLiteDemoWorkflow
 from .profile_preferences import Preferences
 from .preference_study import Study
+from .reward_learning import readiness as reward_readiness, fit as fit_reward
 from .identity_state import IdentityState
 from .demo_telemetry import DemoTelemetry
 from .dashboard_metrics import dashboard_metrics
 from .notification_center import notifications
+from .agent_briefing import briefing
 from .inventory_demo import Inventory
-from .stripe_sandbox import Sandbox
+from .stripe_sandbox import Sandbox, PremiumSandbox
 from .data_preflight import inspect_batch
 from .ingestion import SOURCE_AI4I
 from . import multimodal_demo
@@ -104,6 +106,8 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             raise ValueError('persistent inventory repository required')
         inventory = Inventory(workflow.path.with_name('rcs_inventory_demo.sqlite') if isinstance(workflow, SQLiteDemoWorkflow) else None)
     sandbox = Sandbox(os.environ.get('RCS_STRIPE_TEST_KEY',''))
+    premium = PremiumSandbox(os.environ.get('RCS_STRIPE_TEST_KEY',''),os.environ.get('RCS_STRIPE_TEST_PRICE',''))
+    premium_attempts={}
     preferences = Preferences(workflow)
     preference_study = Study(workflow)
     identities = dict(identities)
@@ -441,6 +445,25 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
         principal = identities.get(identity_key)
         if principal is None or principal.active is not True or identity_key in suspended:
             return reply("401 Unauthorized", {"error":"authentication_required"})
+        if path in {"/api/assistant/study/readiness","/api/assistant/study/fit"}:
+            if principal.organisation!="DEMO" or "RAD" not in principal.services or principal.role!=Role.ADMIN or directory.get(principal.role.value)!=identity_key:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            try:
+                exported=preference_study.export()
+                progress=reward_readiness(exported)
+                if path.endswith("/readiness") and method=="GET":
+                    return reply("200 OK",progress)
+                if path.endswith("/fit") and method=="POST":
+                    if json_body(512)!={"confirm_offline":True}:
+                        return reply("400 Bad Request",{"error":"explicit_confirmation_required"})
+                    if not progress["ready_for_offline_fit"]:
+                        return reply("409 Conflict",{"error":"insufficient_recorded_votes","progress":progress})
+                    return reply("200 OK",{"progress":progress,"result":fit_reward(exported)})
+                return reply("405 Method Not Allowed",{"error":"method_not_allowed"})
+            except (ValueError,TypeError,KeyError):
+                return reply("400 Bad Request",{"error":"invalid_study"})
+            except (sqlite3.Error,OSError):
+                return reply("503 Service Unavailable",{"error":"study_unavailable"})
         if path in {"/api/assistant/study","/api/assistant/study/export"}:
             if principal.organisation!="DEMO" or "RAD" not in principal.services or directory.get(principal.role.value)!=identity_key:
                 return reply("403 Forbidden",{"error":"operation_denied"})
@@ -504,6 +527,36 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 record_session("password_changed",principal)
                 return reply("200 OK",{"status":"password_changed"})
             return reply("405 Method Not Allowed",{"error":"method_not_allowed"})
+        if path == "/api/profile/premium":
+            if principal.organisation!="DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            if method=="GET":
+                return reply("200 OK",premium.info())
+            if method!="POST":
+                return reply("405 Method Not Allowed",{"error":"method_not_allowed"})
+            try:
+                data=json_body(1024)
+                if set(data)=={"confirm_test"} and data["confirm_test"] is True:
+                    if not premium.configured:
+                        return reply("503 Service Unavailable",{"error":"sandbox_not_configured"})
+                    attempts=premium_attempts.setdefault(principal.identity,[])
+                    now_mono=time.monotonic()
+                    attempts[:]=[v for v in attempts if now_mono-v<60]
+                    if len(attempts)>=2:
+                        return reply("429 Too Many Requests",{"error":"rate_limited"})
+                    attempts.append(now_mono)
+                    return reply("200 OK",premium.subscription(principal))
+                if set(data)=={"session_id"} and isinstance(data["session_id"],str):
+                    return reply("200 OK",premium.subscription(principal,data["session_id"]))
+                raise ValueError("invalid subscription request")
+            except PermissionError:
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            except RuntimeError:
+                return reply("503 Service Unavailable",{"error":"sandbox_not_configured"})
+            except (ValueError,TypeError,KeyError,AttributeError):
+                return reply("400 Bad Request",{"error":"invalid_checkout"})
+            except OSError:
+                return reply("503 Service Unavailable",{"error":"sandbox_unavailable"})
         if path == "/api/profile/photo":
             if principal.organisation!="DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden",{"error":"operation_denied"})
@@ -742,6 +795,12 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                     task_count = re.fullmatch(r"combien de (?:dossiers|tickets)(?: (?:sont visibles|ai-je|dans mon espace|sont accessibles))?", intent)
                     summary = intent in {"mes indicateurs", "resume mes indicateurs", "affiche mes indicateurs", "bilan de mon espace", "mon tableau de bord"}
                     stock_query = intent in {"etat du stock", "resume le stock", "resume du stock", "quelles pieces manquent", "quels articles manquent", "besoins de reapprovisionnement", "stock bas"}
+                    if intent in {"plan de travail","priorites du jour","bilan des priorites","que dois-je traiter","work plan","daily priorities","what should i review"}:
+                        _, safe = prepare_conversation(*args)
+                        result=dict(safe)
+                        result.update(briefing(principal,workflow,inventory,telemetry,data.get("language","fr")))
+                        result.update(llm_status="tool_result",llm_model="RoboCare tools")
+                        return reply("200 OK",attach_feedback(result,auth_key,principal))
                     if stock_query:
                         _, safe = prepare_conversation(*args)
                         data_stock = inventory.snapshot(principal)
