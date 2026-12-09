@@ -3,7 +3,7 @@ MAX_QUESTION=3000
 MAX_HISTORY_REPLY=12000
 MAX_PARTS=4
 
-def complete_answer(messages, generate_part, max_parts=MAX_PARTS):
+def complete_answer(messages, generate_part, max_parts=MAX_PARTS, on_progress=None):
     parts=[]
     current=messages
     for _ in range(max_parts):
@@ -21,6 +21,8 @@ def complete_answer(messages, generate_part, max_parts=MAX_PARTS):
         if any(text.strip()==p.strip() for p in parts):
             return "\n".join(parts),False,"repeated_continuation"
         parts.append(text.strip())
+        if on_progress is not None:
+            on_progress("\n".join(parts))
         if reason=="stop":
             return "\n".join(parts),True,"stop"
         if reason!="length":
@@ -28,5 +30,5 @@ def complete_answer(messages, generate_part, max_parts=MAX_PARTS):
         # Reuse the trusted system instructions, the original question and the
         # end of the last passage. Do not copy the growing answer into context.
         current=[messages[0],messages[-1],{"role":"assistant","content":parts[-1][-900:]},
-                 {"role":"user","content":"Continue exactly where you stopped, in the requested language. Do not repeat earlier passages. Finish the requested answer."}]
+                 {"role":"user","content":"Continue exactly where you stopped, in the requested language. Finish any interrupted list item and then the remaining items. Do not repeat earlier passages. Use complete words and sentences. Finish the requested answer."}]
     return "\n".join(parts),False,"resource_budget"

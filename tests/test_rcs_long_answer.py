@@ -20,3 +20,10 @@ class LongAnswerTests(unittest.TestCase):
             if len(messages)==2:return "first","length"
             raise OSError()
         self.assertEqual(complete_answer(self.messages,generate),("first",False,"engine_error"))
+
+    def test_partial_progress_is_monotonic(self):
+        outputs=iter([("first step","length"),("last step","stop")])
+        progress=[]
+        result=complete_answer(self.messages,lambda _:next(outputs),on_progress=progress.append)
+        self.assertEqual(progress,["first step","first step\nlast step"])
+        self.assertEqual(result,("first step\nlast step",True,"stop"))

@@ -251,6 +251,38 @@ function loginScene() {
 }
 loginScene();
 
+function robocareSpeechText(value,lang){
+ return String(value??"").replace(/\r\n/g,"\n")
+  .replace(/^\s*\x60{3}[^\n]*$/gm,"")
+  .replace(/!\[([^\]]*)\]\([^)\n]+\)/g,"$1")
+  .replace(/\[([^\]]+)\]\([^)\n]+\)/g,"$1")
+  .replace(/^\s{0,3}#{1,6}\s+/gm,"")
+  .replace(/^\s{0,3}>\s?/gm,"")
+  .replace(/^\s*[-*_]{3,}\s*$/gm,"")
+  .replace(/^\s*[-*+]\s+/gm,"")
+  .replace(/\*\*([^*\n]+)\*\*|__([^_\n]+)__/g,(_,a,b)=>a??b)
+  .replace(/\*([^*\n]+)\*|_([^_\n]+)_/g,(_,a,b)=>a??b)
+  .replace(/\x60([^\x60\n]+)\x60/g,"$1")
+  .replace(/^\s*\d+[.)]\s+/gm,m=>m.trim().replace(/[.)]$/,"")+". ")
+  .replace(/\n+/g,". ").replace(/\.\s*\./g,". ").replace(/\s+/g," ").trim();
+}
+function robocareSpeechChunks(text){
+ const chunks=[];let remaining=text.trim();
+ while(remaining.length>220){
+  let cut=Math.max(remaining.lastIndexOf(". ",220),remaining.lastIndexOf("! ",220),remaining.lastIndexOf("? ",220));
+  if(cut<80)cut=remaining.lastIndexOf(" ",220);
+  if(cut<1){cut=remaining.indexOf(" ",220);if(cut<0)break;}
+  chunks.push(remaining.slice(0,cut+1).trim());remaining=remaining.slice(cut+1).trimStart();
+ }
+ if(remaining)chunks.push(remaining);
+ return chunks.filter(Boolean);
+}
+function robocareSpeechKey(value){return String(value??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();}
+function robocareLikelyEcho(input,spoken){
+ const a=robocareSpeechKey(input),b=robocareSpeechKey(spoken);
+ return a.length>=24&&b.includes(a);
+}
+
 window.mountRoboCareChat=function(opts={}){
  let current=null, closed=false, chatEpoch=0;
  const chat = E("section", null, "maintenance-chat");
@@ -284,7 +316,7 @@ window.mountRoboCareChat=function(opts={}){
  language.value = "fr-FR";try{if(localStorage.getItem("rcs-ai-language")==="en-US")language.value="en-US";}catch{}
  const voiceNotice = E("p", "", "assistant-mode");
  voiceNotice.setAttribute("role", "status");
- let dictation=null,lastReply=null,speechPlaying=false,live=false,voiceEpoch=0,speechSequence=0;
+ let dictation=null,lastReply=null,speechPlaying=false,live=false,voiceEpoch=0,speechSequence=0,lastSpoken="",echoUntil=0;
  let browserSpeechApproved=false,recording=false,restartTimer=null,turnTimer=null,quietRestarts=0,stopRequested=false,baseText="";
  function permitBrowserSpeech(){if(browserSpeechApproved)return true;browserSpeechApproved=window.confirm("Le service vocal du navigateur peut traiter la voix ou le texte à distance. Ne communiquez aucune donnée patient, personnelle ou confidentielle. Autoriser pour cette session de démonstration ?");return browserSpeechApproved;}
  const rate=E("input");rate.type="range";rate.min=".85";rate.max="1.35";rate.step=".05";rate.value="1.1";try{const saved=localStorage.getItem("rcs-ai-rate");if(saved!==null&&Number.isFinite(Number(saved)))rate.value=String(Math.min(1.35,Math.max(.85,Number(saved))));}catch{}rate.addEventListener("input",()=>{try{localStorage.setItem("rcs-ai-rate",rate.value);}catch{}});rate.setAttribute("aria-label","Vitesse de lecture");
@@ -301,7 +333,7 @@ window.mountRoboCareChat=function(opts={}){
  function stopLive(){stopSpeech();}
  function scheduleTurn(cycle){clearTimeout(turnTimer);if(turnPause.value!=="manual")turnTimer=setTimeout(()=>{if(recording&&live&&cycle===voiceEpoch)finishRecording();},Number(turnPause.value));}
  function finishRecording(){if(!recording)return;stopRequested=true;clearSpeechTimers();if(dictation){try{dictation.stop();return;}catch{dictation=null;}}completeRecording();}
- function completeRecording(){const conversational=live;recording=false;stopRequested=false;syncSpeech();if(conversational){const text=input.value.trim();if(text&&text.length<=3000)ask(text);else{stopSpeech();voiceNotice.textContent=text?"Message supérieur à 3 000 caractères : votre dictée est conservée.":"Aucune parole reconnue."}}else voiceNotice.textContent="Dictée terminée. Relisez puis envoyez.";}
+ function completeRecording(){const conversational=live;recording=false;stopRequested=false;syncSpeech();if(conversational){const text=input.value.trim();if(performance.now()<echoUntil&&robocareLikelyEcho(text,lastSpoken)){input.value="";voiceNotice.textContent="Écho ignoré. À vous de parler.";if(live)startRecording(true);return;}if(text&&text.length<=3000)ask(text);else{stopSpeech();voiceNotice.textContent=text?"Message supérieur à 3 000 caractères : votre dictée est conservée.":"Aucune parole reconnue."}}else voiceNotice.textContent="Dictée terminée. Relisez puis envoyez.";}
  const voice=B(rcsTranslate("◉ Conversation vocale"),()=>{if(live){stopSpeech();voiceNotice.textContent="Conversation arrêtée.";return;}if(pending)return;stopSpeech();live=true;startRecording(true);});
  voice.setAttribute("aria-pressed","false");
  const finishTurn=B(rcsTranslate("Terminer le tour"),finishRecording);finishTurn.hidden=true;
@@ -313,20 +345,21 @@ window.mountRoboCareChat=function(opts={}){
   // Invalidate old onend/onerror callbacks before cancelling a prior reading.
   const sequence=++speechSequence;
   if(speechPlaying){speechPlaying=false;synth.cancel();}
-  // Chunk at punctuation or spaces for long utterances. Preserve every word.
-  const chunks=[];let remaining=reply.text.trim();
-  while(remaining.length>220){let cut=Math.max(remaining.lastIndexOf(". ",220),remaining.lastIndexOf("! ",220),remaining.lastIndexOf("? ",220));if(cut<80)cut=remaining.lastIndexOf(" ",220);if(cut<1)cut=220;else cut+=1;chunks.push(remaining.slice(0,cut));remaining=remaining.slice(cut);}
-  if(remaining)chunks.push(remaining);
+  // A rendered answer and its spoken form are deliberately separate.
+  const chunks=robocareSpeechChunks(robocareSpeechText(reply.text,reply.language));
+  lastSpoken=chunks.join(" ");
+  echoUntil=0;
   if(!chunks.length)return false;
   const speechCycle=voiceEpoch;let index=0;speechPlaying=true;
-  const next=()=>{if(speechCycle!==voiceEpoch||sequence!==speechSequence||!speechPlaying)return;if(index===chunks.length){speechPlaying=false;onDone?.();return;}
+  const next=()=>{if(speechCycle!==voiceEpoch||sequence!==speechSequence||!speechPlaying)return;if(index===chunks.length){speechPlaying=false;echoUntil=performance.now()+8000;voiceNotice.textContent=reply.language.startsWith("en")?"Reading finished.":"Lecture terminée.";onDone?.();return;}
    const reading=new Voice(chunks[index++]);if(selected)reading.voice=selected;reading.lang=reply.language;reading.rate=Number(rate.value);reading.pitch=1.04;reading.volume=1;
-   reading.onend=()=>{if(speechCycle===voiceEpoch&&sequence===speechSequence)next();};
-   reading.onerror=()=>{if(speechCycle!==voiceEpoch||sequence!==speechSequence)return;speechPlaying=false;stopSpeech();voiceNotice.textContent="Lecture interrompue ; le texte complet reste à l’écran.";};
+   let settled=false;
+   reading.onend=()=>{if(settled)return;settled=true;if(speechCycle===voiceEpoch&&sequence===speechSequence)next();};
+   reading.onerror=()=>{if(settled)return;settled=true;if(speechCycle!==voiceEpoch||sequence!==speechSequence)return;speechPlaying=false;stopSpeech();voiceNotice.textContent="Lecture interrompue ; le texte complet reste à l’écran.";};
    synth.speak(reading);
   };next();return true;
  }
- const listen=B(rcsTranslate("Lire la réponse"),()=>{if(!lastReply){voiceNotice.textContent="Aucune réponse à lire.";return;}if(pending)return;if(recording||live)stopSpeech();speakReply(lastReply);});
+ const listen=B(rcsTranslate("Lire la réponse"),()=>{if(!lastReply){voiceNotice.textContent="Aucune réponse à lire.";return;}if(pending)return;if(recording||live||speechPlaying)stopSpeech();speakReply(lastReply);});
  function startRecording(conversation){if(closed||pending)return;recording=true;stopRequested=false;quietRestarts=0;baseText=conversation?"":input.value.trim();if(conversation)input.value="";syncSpeech();beginRecognition(conversation);}
  async function beginRecognition(conversation){
   if(closed||!recording||dictation||stopRequested)return;
@@ -460,18 +493,20 @@ window.mountRoboCareChat=function(opts={}){
    const submit = () => opts.chat(device?.id ?? null, point, question, exchanges.slice(-2), responseLanguage.slice(0, 2));
    result = await submit();
    const deadline = Date.now() + 260000;
+   let draft=null;
    while (["starting","pending","busy"].includes(result.llm_status) && Date.now() < deadline) {
     busyNote.textContent = result.llm_status === "starting" ? "Démarrage du moteur serveur…" : result.llm_status === "busy" ? "Moteur occupé, nouvelle tentative…" : "RoboCare AI rédige…";
     await new Promise(resolve => setTimeout(resolve, result.llm_status==="busy"?2500:1400));
     if (closed || stamp !== chatEpoch) return;
     result = result.llm_status === "pending" ? await opts.poll(result.job_id) : await submit();
+    if(result.llm_status==="pending"&&typeof result.partial_text==="string"&&result.partial_text){if(!draft){draft=E("p","","assistant-answer assistant-preview");history.append(draft);}draft.textContent=result.partial_text;history.scrollTop=history.scrollHeight;busyNote.textContent=responseLanguage.startsWith("en")?"Continuing the answer…":"Suite de la réponse en cours…";}
    }
    if (closed || stamp !== chatEpoch) return;
    if (["generated","tool_result"].includes(result.llm_status)) {
     const source = A(E("details", null, "assistant-source"), E("summary", "À propos de la réponse"),
      E("p", result.llm_model + (result.llm_status==="tool_result"?" · calcul serveur à partir des données autorisées.":" · génération à vérifier.")+" Aucune modification exécutée."));
     for(const doc of result.sources||[]){if(typeof doc.document==="string"&&typeof doc.section==="string")source.append(E("p",doc.document+" · "+doc.section));}
-    history.append(E("p", result.text), source);
+    if(draft){draft.textContent=result.text;draft.classList.remove("assistant-preview");}else history.append(E("p",result.text,"assistant-answer"));history.append(source);
     if(Array.isArray(result.agent_plan)&&result.agent_plan.length){
       const plan=E("div",null,"assistant-results");
       plan.append(E("strong",responseLanguage.startsWith("en")?"Review plan":"Plan de travail à vérifier"));
@@ -495,12 +530,12 @@ window.mountRoboCareChat=function(opts={}){
     modelMode.textContent = result.llm_model;
     exchanges.push({question, reply: result.text});
     if (exchanges.length > 2) exchanges.shift();
-    if(live){const cycle=voiceEpoch;if(!speakReply(lastReply,()=>{if(live&&cycle===voiceEpoch)setTimeout(()=>{if(live&&cycle===voiceEpoch)startRecording(true);},150);}))stopLive();}
+    if(live){const cycle=voiceEpoch;if(!speakReply(lastReply,()=>{if(live&&cycle===voiceEpoch){const resume=()=>{if(!live||cycle!==voiceEpoch||closed)return;if(window.speechSynthesis?.speaking||window.speechSynthesis?.pending){restartTimer=setTimeout(resume,300);return;}startRecording(true);};restartTimer=setTimeout(resume,950);}}))stopLive();}
    } else {
     const text = result.llm_status === "busy" ? "Une génération est déjà en cours. Tu peux renvoyer ton message dans quelques instants." :
      result.llm_status === "starting" || result.llm_status === "pending" ? "Le délai de réponse a été dépassé." :
      "Le moteur de conversation est indisponible sur ce service pour le moment.";
-    history.append(E("p", text));
+    if(draft)draft.classList.remove("assistant-preview");history.append(E("p", text));
     input.value = question;stopLive();
    }
    const actionLabels = {open_inventory:"Ouvrir le stock",open_cases:"Ouvrir les dossiers",open_fleet:"Ouvrir le parc",open_dashboard:"Ouvrir le tableau de bord",open_messages:"Ouvrir la messagerie",draft_incident:"Ouvrir un brouillon"};
@@ -530,13 +565,13 @@ window.mountRoboCareChat=function(opts={}){
  const search=B("Rechercher",()=>{stopLive();input.value="rechercher : ";input.focus();});
  const tools=A(E("div",null,"assistant-prompts"),search,B("Mes dossiers",()=>ask("Ouvre mes dossiers")),B("Mes indicateurs",()=>ask("Mes indicateurs")),B("Visite guidée",()=>ask("Présente-moi l’application")));
  reset.className = "assistant-reset";
- const studyPanel=A(E("details",null,"assistant-voice-settings"),E("summary","Évaluation volontaire de RoboCare AI"));
+ const studyPanel=A(E("details",null,"assistant-study-panel"),E("summary","Évaluation volontaire de RoboCare AI"));
  const studyBody=E("div",null,"assistant-study");studyPanel.append(studyBody);
  function displayStudy(data){
   if(closed)return;
   studyBody.replaceChildren(E("p","Scénarios fictifs, réponses préparées. Aucun texte de conversation enregistré. Pas de réentraînement automatique."));
   const todo=data.cases.find(c=>!c.vote);
-  studyBody.append(E("p",data.cases.filter(c=>c.vote).length+" / "+data.cases.length+" évaluations enregistrées"));
+  studyBody.append(E("p",data.cases.filter(c=>c.vote).length+" / "+data.cases.length+" évaluations enregistrées","assistant-study-progress"));
   if(todo){
    studyBody.append(E("strong",todo.question),E("p","A · "+todo.A),E("p","B · "+todo.B));
    const actions=A(E("div",null,"assistant-prompts"));

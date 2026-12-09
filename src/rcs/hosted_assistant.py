@@ -310,7 +310,11 @@ class HostedAssistant:
             history=messages[1:-1][-2:] if len(messages[-1]["content"])<1200 else []
             recent=[dict(m,content=m["content"][-700:]) for m in history]
             prompt=[messages[0],*recent,messages[-1]]
-            answer,complete,reason=complete_answer(prompt,self.generate_part)
+            def progress(text):
+                with self._lock:
+                    if ident in self._jobs:
+                        self._jobs[ident]=(owner,monotonic(),{"llm_status":"pending","job_id":ident,"partial_text":text})
+            answer,complete,reason=complete_answer(prompt,self.generate_part,on_progress=progress)
             cpu_after = process_cpu_ms(pid) if pid is not None else None
             cpu_delta = round(cpu_after - cpu_before, 1) if cpu_before is not None and cpu_after is not None and cpu_after >= cpu_before else None
             result = dict(result, llm_status="generated", llm_model=model, text=answer,
