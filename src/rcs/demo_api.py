@@ -32,7 +32,7 @@ from .reward_learning import readiness as reward_readiness, fit as fit_reward, c
 from .identity_state import IdentityState
 from .managed_email_auth import ManagedEmailAuth, AuthRejected, email_value, password_value, name_value, otp_value, verified_subject
 from .demo_telemetry import DemoTelemetry
-from .dashboard_metrics import dashboard_metrics
+from .dashboard_metrics import dashboard_metrics, decision_charts
 from .notification_center import notifications
 from .agent_briefing import briefing
 from .inventory_demo import Inventory
@@ -813,6 +813,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 "actionable": sum(row["actionable"] for row in profile.values()),
             }
             result["operational_metrics"] = dashboard_metrics(principal,tasks,inventory,telemetry)
+            result["decision_charts"] = decision_charts(principal,tasks,result["operational_metrics"],inventory,telemetry)
             return reply("200 OK",result)
         if path.startswith("/api/equipment/replay/"):
             if method!="GET":

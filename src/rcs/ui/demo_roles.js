@@ -260,8 +260,8 @@ function dashboardChart(title, values, type, note, format=String) {
     }
     if(values.length>1)shape("polyline",{points:values.map(([,v],i)=>`${x(i)},${y(v)}`).join(" "),fill:"none",stroke:colorAt(0),"stroke-width":2.5,"stroke-linejoin":"round"});
     values.forEach(([,v],i)=>shape("circle",{cx:x(i),cy:y(v),r:3,fill:colorAt(0)}));
-    shape("text",{x:24,y:146,"font-size":10,fill:"currentColor"},"1");
-    if(values.length>1)shape("text",{x:294,y:146,"text-anchor":"end","font-size":10,fill:"currentColor"},String(values.length));
+    shape("text",{x:24,y:146,"font-size":10,fill:"currentColor"},String(values[0][0]).slice(0,20));
+    if(values.length>1)shape("text",{x:294,y:146,"text-anchor":"end","font-size":10,fill:"currentColor"},String(values.at(-1)[0]).slice(0,20));
   } else {
     const scale = Math.max(1, ...values.map(([, value]) => value));
     const step = 284 / Math.max(1, values.length);
@@ -344,7 +344,7 @@ function renderDistribution(dash, role) {
       "Montants saisis dans les dossiers · hors paiements", cents=>euro.format(cents/100)));
   }
 }
-function showDashboard(dash,role){lastDashboard=dash;el("role-dashboard-title").textContent=roleDashboardTitles[role]||"Mon tableau de bord";el("role-kpis").replaceChildren(dashboardCard(dash.transversal?"Dossiers transverses":"Dossiers visibles",dash.transversal?Object.values(dash.transversal.ticket_states).reduce((sum,n)=>sum+n,0):dash.tasks_visible,"Périmètre du compte"),dashboardCard("Actions autorisées",dash.actions_available,"Droits serveur"));if(dash.transversal)el("role-kpis").append(dashboardCard("Métiers supervisés",dash.transversal.roles.length,"Consultation transverse"),dashboardCard("Événements métier",dash.transversal.workflow_events,"Journal serveur"));
+function showDashboard(dash,role){lastDashboard=dash;el("dashboard-freshness").textContent="Actualisé le "+new Date().toLocaleString(uiLocale);el("role-dashboard-title").textContent=roleDashboardTitles[role]||"Mon tableau de bord";el("role-kpis").replaceChildren(dashboardCard(dash.transversal?"Dossiers transverses":"Dossiers visibles",dash.transversal?Object.values(dash.transversal.ticket_states).reduce((sum,n)=>sum+n,0):dash.tasks_visible,"Périmètre du compte"),dashboardCard("Actions autorisées",dash.actions_available,"Droits serveur"));if(dash.transversal)el("role-kpis").append(dashboardCard("Métiers supervisés",dash.transversal.roles.length,"Consultation transverse"),dashboardCard("Événements métier",dash.transversal.workflow_events,"Journal serveur"));
  if (Number.isSafeInteger(dash.equipment_count)) el("role-kpis").append(dashboardCard("Parc visible",dash.equipment_count,"Équipements du périmètre"));
  const profile=dash.task_profile;
  if(Number.isSafeInteger(profile?.total)&&Number.isSafeInteger(profile?.actionable)){
@@ -371,9 +371,13 @@ function showDashboard(dash,role){lastDashboard=dash;el("role-dashboard-title").
   el("role-kpis").insertBefore(dashboardCard("Avis à améliorer",unhelpful,"Candidats à la revue"),coverage);
  }
  renderDistribution(dash,role);
+ const grid=el("dash-distribution");
+ const chartSources={workflow_demo:"Dossiers de démonstration",inventory_demo:"Stock de démonstration",synthetic_replay:"Rejeu synthétique",maintenance_scenario:"Maintenance fictive",observed_http:"Mesures HTTP",observed_ai:"Mesures IA"};
+ for(const series of dash.decision_charts||[]){if(!Object.hasOwn(chartSources,series.source)||!["ring","bars","line"].includes(series.type)||!Array.isArray(series.values))continue;const format=series.unit==="cents"?v=>euro.format(v/100):series.unit==="count"?String:v=>v.toLocaleString(uiLocale,{maximumFractionDigits:2})+" "+series.unit;const fig=dashboardChart(series.title,series.values,series.type,chartSources[series.source]+" · "+series.note,format);fig.dataset.decisionChart=series.key;const origin=document.createElement("small");origin.className="chart-provenance";origin.textContent=chartSources[series.source];fig.querySelector("figcaption").after(origin);grid.append(fig);}
 }
+el("dashboard-refresh").addEventListener("click",async()=>{if(!currentRole||!token)return;const g=generation,role=currentRole,button=el("dashboard-refresh");button.disabled=true;try{const dash=await request("/api/dashboard");if(g===generation&&role===currentRole)showDashboard(dash,role);}catch(error){if(g===generation)el("dashboard-freshness").textContent="Derniers indicateurs conservés : "+error.message;}finally{button.disabled=false;}});
 function initDashboard(dash,role){showDashboard(dash,role);
- let tabs=el("dashboard-views");if(!tabs){tabs=document.createElement("nav");tabs.id="dashboard-views";tabs.className="dashboard-views";tabs.setAttribute("aria-label","Vues du tableau de bord");el("role-dashboard-title").after(tabs);}
+ let tabs=el("dashboard-views");if(!tabs){tabs=document.createElement("nav");tabs.id="dashboard-views";tabs.className="dashboard-views";tabs.setAttribute("aria-label","Vues du tableau de bord");el("role-dashboard-title").closest(".dashboard-heading").after(tabs);}
  tabs.replaceChildren();const setView=(view)=>{el("role-kpis").hidden=view==="charts";el("dash-distribution").hidden=view==="kpis";el("role-shortcuts").hidden=view!=="overview";for(const b of tabs.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.view===view));};
  for(const [view,label] of [["overview","Vue d’ensemble"],["kpis","Indicateurs"],["charts","Analyses graphiques"]]){const b=document.createElement("button");b.type="button";b.dataset.view=view;b.textContent=T(label);b.addEventListener("click",()=>setView(view));tabs.append(b);}setView("overview");
  const root=el("role-shortcuts");root.replaceChildren();for(const [id,label] of [["equipment-monitor","Machines : images, vidéos, sons et flux"],["maintenance-assistant","Assistant maintenance"],["business-panel",role==="finance"?"Budgets et validations":role==="procurement"||role==="supplier"?"Achats et devis":"Dossiers et interventions"],["inventory-panel","Stock et achats"],["account-panel","Comptes et sessions"],["data-panel","Bibliothèque multimodale"],["monitor-panel","Latences et traces"]]){if(!navAllowed(id))continue;const b=document.createElement("button");b.type="button";b.textContent=T(label);b.addEventListener("click",()=>navigateWorkspace(id));root.append(b);}navTrail=["role-dashboard"];navPosition=0;navigateWorkspace("role-dashboard",false);}
@@ -821,6 +825,7 @@ async function openSession(candidate,username,password,openedOverride=null){
       }:null,
       resolveAction:name=>{const n=name.replace(/[’']/g," ").trim();if(/^(?:tableau de bord|dashboard)$/.test(n))return "open_dashboard";if(/^(?:parc|machines|equipements|supervision)$/.test(n))return "open_fleet";if(/^(?:achats|commandes|stock)$/.test(n))return "open_inventory";if(/^(?:dossiers|interventions)$/.test(n))return "open_cases";if(/^(?:messagerie|messages)$/.test(n))return "open_messages";if(/^(?:donnees|catalogue|datasets)$/.test(n))return "open_data";if(/^(?:monitoring|journal|observabilite)$/.test(n))return "open_monitor";if(/^(?:comptes|utilisateurs|administration)$/.test(n))return "open_accounts";return null;},
       tour:()=>tourSteps.filter(([action])=>navAllowed(destinations[action])).map(([action,text])=>({action,text})),
+      canAct:action=>Object.hasOwn(destinations,action)&&navAllowed(destinations[action]),
       act:action=>{
         if(g!==generation||!Object.hasOwn(destinations,action)||!navAllowed(destinations[action]))return false;
         if(action==="draft_incident"&&el("ticket-report").hidden)return false;

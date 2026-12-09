@@ -45,9 +45,11 @@ def dashboard_metrics(principal, tasks, inventory, telemetry):
         add("normal","Équipements normaux · rejeu",counts["green"],"count",source,"Dernier point du scénario synthétique.")
         add("watch","Équipements en vigilance · rejeu",counts["orange"],"count",source,"Dernier point du scénario synthétique.")
         add("critical","Équipements critiques · rejeu",counts["red"],"count",source,"Dernier point du scénario synthétique.")
+        add("unobserved","Équipements sans mesure au dernier point",counts["gray"],"count",source,"Absence réelle dans le rejeu : ne pas assimiler à un équipement normal.")
         add("coverage","Réception des signaux · rejeu",round(100*len(received)/len(events),1),"percent",source,"Points reçus / points attendus, pas disponibilité clinique.")
         add("received","Signaux reçus · rejeu",len(received),"count",source,"Nombre de points avec réception dans le scénario.")
         add("expected","Signaux attendus · rejeu",len(events),"count",source,"Huit points par équipement visible.")
+        add("missing_signals","Signaux non reçus · rejeu",len(events)-len(received),"count",source,"Points attendus moins points reçus ; mesure de couverture du scénario.")
         if received:
             durations=sorted(e["simulated_latency_ms"] for e in received)
             add("replay_p95","Délai de réception P95 · rejeu",durations[ceil(.95*len(durations))-1],"ms",source,"Délais synthétiques, distincts des mesures réseau réelles.")
@@ -99,3 +101,60 @@ def dashboard_metrics(principal, tasks, inventory, telemetry):
                 add(metric["key"],metric["label"],metric["value"],metric["unit"],
                     "versioned_research_evidence",report["scope"]+" SHA-256 du rapport : "+report["sha256"])
     return result
+
+def decision_charts(principal, tasks, metrics, inventory, telemetry):
+    """Graphs from the same authorized sources as the KPIs, never inferred missing values."""
+    out=[]
+    def chart(key,title,values,kind,unit,source,note):
+        out.append({"key":key,"title":title,"values":values,"type":kind,"unit":unit,"source":source,"note":note})
+    by_key={m["key"]:m for m in metrics}
+    if principal.role not in {Role.FINANCE,Role.PROCUREMENT,Role.SUPPLIER}:
+        snap=replay(principal,7)
+        devices=snap["devices"]
+        counts=Counter(d["status"] for d in devices)
+        chart("fleet_states","État des équipements au dernier point",
+              [["Normal",counts["green"]],["Vigilance",counts["orange"]],["Critique",counts["red"]],["Sans mesure",counts["gray"]]],
+              "ring","count","synthetic_replay","Dernier point du rejeu ; sans mesure ne signifie pas normal.")
+        if devices:
+            events=[d["events"] for d in devices]
+            # Each aligned synthetic observation has its own actual replay timestamp.
+            received=[[f"{i*2}s",sum(row[i]["received_utc"] is not None for row in events)] for i in range(8)]
+            chart("signal_history","Réception des signaux au fil du rejeu",received,"line","count","synthetic_replay",
+                  "Chronologie du scénario, pas la télémétrie hospitalière. Un point toutes les deux secondes.")
+            chart("signal_coverage","Couverture des signaux",
+                  [["Reçus",by_key["received"]["value"]],["Non reçus",by_key["missing_signals"]["value"]]],
+                  "ring","count","synthetic_replay","Réception des points attendus sur les équipements visibles.")
+        if principal.role in {Role.ADMIN,Role.MANAGER,Role.TECHNICIAN}:
+            chart("repair_hours","Durées de réparation par équipement · scénario",
+                  [[d["family"],round(sum(r[0] for r in MAINTENANCE_SCENARIO[d["id"]]),2)] for d in devices],
+                  "bars","h","maintenance_scenario","Somme des heures fictives de réparation, fenêtre pédagogique de 720 h par équipement.")
+    if principal.role in READ_ROLES:
+        stock=inventory.snapshot(principal)
+        quantities=[i for i in stock["items"] if i["quantity"] is not None]
+        chart("stock_threshold","Couverture des seuils de stock",
+              [["Au-dessus du seuil",sum(i["quantity"]>i["minimum"] for i in quantities)],
+               ["Au seuil ou en dessous",sum(i["quantity"]<=i["minimum"] for i in quantities)]],
+              "ring","count","inventory_demo","Références avec quantité enregistrée, seuils du catalogue de démonstration.")
+        if principal.role in {Role.ADMIN,Role.FINANCE,Role.PROCUREMENT,Role.MANAGER}:
+            states=Counter(r["state"] for r in stock["requests"])
+            chart("stock_orders","Demandes de stock par étape",
+                  [[state,states[state]] for state in ("submitted","approved","ordered","received")],
+                  "bars","count","inventory_demo","Transactions de démonstration enregistrées, sans achat réel.")
+            amounts=[["Approuvées",sum(r["total_cents"] for r in stock["requests"] if r["state"]=="approved")],
+                     ["Commandées",sum(r["total_cents"] for r in stock["requests"] if r["state"]=="ordered")],
+                     ["Réceptionnées",sum(r["total_cents"] for r in stock["requests"] if r["state"]=="received")]]
+            chart("stock_amounts","Montants par état de commande",amounts,"bars","cents","inventory_demo","Valeur catalogue par état exclusif ; ni facture ni paiement.")
+    if principal.role in {Role.FINANCE,Role.PROCUREMENT,Role.SUPPLIER}:
+        quoted=[t for t in tasks if type(t.get("quote_cents")) is int]
+        chart("quote_coverage","Dossiers d’achat avec devis chiffré",
+              [["Chiffrés",len(quoted)],["Sans devis chiffré",sum(t["kind"] in {"replacement","budget","quote","purchase"} and type(t.get("quote_cents")) is not int for t in tasks)]],
+              "ring","count","workflow_demo","Uniquement les dossiers d'achat autorisés.")
+    if principal.role==Role.ADMIN:
+        tech=telemetry.snapshot()
+        chart("http_history","Latence HTTP observée · dernières requêtes",
+              [[r["utc"][11:19],r["duration_ms"]] for r in tech["recent_requests"]],
+              "line","ms","observed_http","Ordre réel des requêtes de cette instance ; fenêtre bornée, remise à zéro au redémarrage.")
+        ai=tech["assistant"]
+        chart("ai_status","Activité IA observée",[[k,v] for k,v in sorted(ai["statuses"].items())],
+              "bars","count","observed_ai","Réponses et états réellement comptabilisés, pas un score de qualité.")
+    return out

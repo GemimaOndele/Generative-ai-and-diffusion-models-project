@@ -356,6 +356,20 @@ class APITests(unittest.TestCase):
             metrics={m["key"]:m for m in d["operational_metrics"]}
             self.assertTrue(all(type(m["value"]) in (int,float) and m["source"] for m in metrics.values()))
             self.assertEqual(len(metrics),len(d["operational_metrics"]))
+            charts={x["key"]:x for x in d["decision_charts"]}
+            self.assertEqual(len(charts),len(d["decision_charts"]))
+            self.assertTrue(all(x["source"] and all(type(v) in (int,float) and v>=0 for _,v in x["values"]) for x in charts.values()))
+            if role in {Role.FINANCE,Role.PROCUREMENT,Role.SUPPLIER}:
+                self.assertNotIn("fleet_states",charts)
+                self.assertIn("quote_coverage",charts)
+            else:
+                self.assertEqual(len(charts["signal_history"]["values"]),8)
+                self.assertEqual(charts["signal_history"]["values"][0][0],"0s")
+                self.assertEqual(charts["signal_history"]["values"][-1][0],"14s")
+                self.assertEqual(sum(v for _,v in charts["signal_coverage"]["values"]),metrics["expected"]["value"])
+            if role==Role.ADMIN:self.assertIn("http_history",charts)
+            else:self.assertNotIn("http_history",charts)
+            if role==Role.SUPPLIER:self.assertNotIn("stock_amounts",charts)
             if role in {Role.FINANCE,Role.PROCUREMENT,Role.SUPPLIER}:
                 self.assertNotIn("replay_p95",metrics)
                 self.assertIn("quote_total",metrics)
