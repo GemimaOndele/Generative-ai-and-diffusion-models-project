@@ -633,3 +633,5 @@ html[data-theme=dark] .inventory-item,html[data-theme=dark] .inventory-order,htm
 .login-scene.scene-playing img{opacity:0;animation:none}.login-scene.scene-playing video{opacity:.62}.login-scene-controls{margin-top:12px;padding:8px;border:1px solid var(--surface-line);border-radius:8px}.login-scene-controls p{font-size:.78rem;margin:0 0 6px}.login-scene-controls button{font-size:.72rem;white-space:normal}.signed-in .login-scene-controls{display:none!important}
 
 #fleet-lab-samples canvas{width:240px;max-width:100%;height:auto;display:block;margin:8px 0}
+
+#monitor-status{margin:8px 0;min-height:1.5em}#monitor-panel .telemetry-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}#monitor-panel .operation-chart{min-width:0;margin:0}#monitor-panel .operation-chart svg{max-width:100%}#email-auth{display:block;margin:12px 0;padding:12px;border:1px solid var(--surface-line);border-radius:8px}#email-auth form{display:grid;gap:8px}#email-auth .role-shortcuts button{white-space:normal}#email-provider-status{font-size:.86rem}#email-auth-status{overflow-wrap:anywhere}

@@ -74,6 +74,14 @@ def run(host,passwords,instance):
             prefs=json.loads(raw)
             if status!=200 or not {"alert_volume","turn_pause","ui_locale","notice_level","notice_filter"}<=set(prefs["preferences"]):
                 raise ValueError("settings")
+            stage="/api/profile/preferences/roundtrip"
+            current_prefs=prefs["preferences"]
+            status,_,raw=call(client,"/api/profile/preferences","POST",current_prefs,token=token)
+            if status!=200 or json.loads(raw)["preferences"]!=current_prefs or json.loads(raw)["persistence"]!="cloud_postgresql":
+                raise ValueError("settings save")
+            status,_,raw=call(client,"/api/profile/preferences",token=token)
+            if status!=200 or json.loads(raw)["preferences"]!=current_prefs:
+                raise ValueError("settings readback")
             stage="/api/profile/photo"
             status,_,raw=call(client,"/api/profile/photo",token=token)
             if status!=200 or "photo" not in json.loads(raw):
@@ -99,10 +107,26 @@ def run(host,passwords,instance):
                 status,_,raw=call(client,"/api/lab/multimodal",token=token)
                 if status!=200 or json.loads(raw)["test_total"]!=126:
                     raise ValueError("multimodal lab")
+                stage="/api/lab/fleet"
+                status,_,raw=call(client,"/api/lab/fleet",token=token)
+                if status!=200 or json.loads(raw)["objects"]!=504:
+                    raise ValueError("fleet catalogue")
+                stage="/api/quality"
+                status,_,raw=call(client,"/api/quality",token=token)
+                if status!=200:raise ValueError("quality test")
+                stage="/api/multimodal"
+                status,_,raw=call(client,"/api/multimodal",token=token)
+                if status!=200:raise ValueError("medallion read")
                 stage="/api/ai4i"
                 status,_,raw=call(client,"/api/ai4i",token=token)
                 if status!=200 or json.loads(raw)["rows"]!=10000:
                     raise ValueError("AI4I source")
+            stage="/api/monitoring"
+            status,_,raw=call(client,"/api/monitoring",token=token)
+            if status!=(200 if role in {"it_admin","biomedical_manager"} else 403):
+                raise ValueError("monitor scope")
+            if status==200 and not {"recent_requests","statuses","assistant"}<=set(json.loads(raw)):
+                raise ValueError("monitor data")
             stage="/api/notifications"
             status,_,raw=call(client,"/api/notifications",token=token)
             if status!=200 or json.loads(raw)["scope"]!="authorized_demo_snapshot":
@@ -140,4 +164,4 @@ def run(host,passwords,instance):
                     call(client,"/api/session","DELETE",token=token)
                 except (OSError,ValueError):
                     pass
-    print("RCS HTTPS role recipe: "+json.dumps({"scope":"remote_tls_synthetic_read_only","passed":sum(c["status"]=="PASS" for c in checks),"total":len(checks),"checks":checks}),flush=True)
+    print("RCS HTTPS role recipe: "+json.dumps({"scope":"remote_tls_synthetic_preferences_same_value_roundtrip","passed":sum(c["status"]=="PASS" for c in checks),"total":len(checks),"checks":checks}),flush=True)

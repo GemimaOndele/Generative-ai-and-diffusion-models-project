@@ -756,6 +756,7 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.call("/api/tasks",token="wrong-service")[1]["tasks"],[])
         self.assertEqual(self.call("/api/quality",token="wrong-service")[0],403)
         self.assertEqual(self.call("/api/quality",Role.CLINICAL)[0],403)
+        self.assertEqual(self.call("/api/quality",Role.ADMIN)[0],200)
         r=self.call("/api/quality",Role.TECHNICIAN)[1]
         self.assertEqual(r["counts"],{"accepted":1,"duplicate":1,"rejected":1})
         self.assertFalse(r["ingested"])
@@ -768,7 +769,7 @@ class APITests(unittest.TestCase):
             self.assertEqual(self.call("/api/multimodal")[0],401)
             for role in Role:
                 code, payload = self.call("/api/multimodal",role)
-                if role in {Role.TECHNICIAN, Role.MANAGER}:
+                if role in {Role.TECHNICIAN, Role.MANAGER, Role.ADMIN}:
                     self.assertEqual(code,200)
                     self.assertEqual(payload,expected)
                     self.assertEqual(payload["clinical_status"],"ND")

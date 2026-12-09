@@ -47,11 +47,15 @@ class Preferences:
                 fields=",".join(columns)
                 placeholders=",".join("?" for _ in range(len(columns)+1))
                 updates=",".join(name+"=EXCLUDED."+name for name in columns)
-                db.execute("INSERT INTO demo_profile_preference (identity,"+fields+") VALUES ("+placeholders+") ON CONFLICT (identity) DO UPDATE SET "+updates,(identity,*(data[name] for name in columns)))
+                row=db.execute("INSERT INTO demo_profile_preference (identity,"+fields+") VALUES ("+placeholders+") ON CONFLICT (identity) DO UPDATE SET "+updates+" RETURNING "+",".join(DEFAULT),(identity,*(data[name] for name in columns))).fetchone()
+                if row is None:
+                    raise OSError("preference write not confirmed")
+                result={"preferences":dict(row),"persistence":"cloud_postgresql"}
+            return result
         else:
             with self.lock:
                 self.local[identity]={**self.local.get(identity,DEFAULT),**data}
-        return self.get(identity,durable)
+                return {"preferences":dict(self.local[identity]),"persistence":"memory_until_restart"}
 
     def get_photo(self,identity,durable):
         if self.store is not None and durable:
@@ -84,4 +88,4 @@ class Preferences:
                     self.photos.pop(identity,None)
                 else:
                     self.photos[identity]=payload
-        return self.get_photo(identity,durable)
+        return {"photo":base64.b64encode(payload).decode("ascii") if payload else None,"persistence":"cloud_postgresql" if self.store is not None and durable else "memory_until_restart"}

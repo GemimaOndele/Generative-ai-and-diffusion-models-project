@@ -1259,7 +1259,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return reply("503 Service Unavailable", {"error":"approved_source_unavailable"})
             return reply("200 OK", result)
         if path == "/api/multimodal":
-            if principal.role not in {Role.TECHNICIAN, Role.MANAGER} or principal.organisation != "DEMO" or "RAD" not in principal.services:
+            if principal.role not in {Role.TECHNICIAN, Role.MANAGER, Role.ADMIN} or principal.organisation != "DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden", {"error":"operation_denied"})
             if method != "GET":
                 return reply("405 Method Not Allowed", {"error":"read_only"})
@@ -1322,7 +1322,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                                    "sources":sources,"research":research_evidence(),"live_medical_connected":False,
                                    "training_approved":False})
         if method == "GET" and path == "/api/quality":
-            if principal.role not in {Role.TECHNICIAN, Role.MANAGER} or principal.organisation != "DEMO" or "RAD" not in principal.services:
+            if principal.role not in {Role.TECHNICIAN, Role.MANAGER, Role.ADMIN} or principal.organisation != "DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden", {"error":"operation_denied"})
             return reply("200 OK", inspect_batch([FIXTURE,dict(FIXTURE),{**FIXTURE,"Torque [Nm]":"invalid"}],SOURCE_AI4I))
         if method == "POST" and path == "/api/advance":
@@ -1359,7 +1359,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                     "/api/registered-accounts","/api/session","/api/accounts","/api/profile/sessions","/api/profile/password"}
     def durable_app(env,start_response):
         path=env.get("PATH_INFO","")
-        if not path.startswith("/api/"):
+        if not path.startswith("/api/") or path=="/api/auth/email/status":
             return app(env,start_response)
         with identity_lock:
             try:

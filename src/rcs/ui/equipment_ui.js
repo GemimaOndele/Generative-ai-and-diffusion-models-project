@@ -634,13 +634,13 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
  const picker=E("select");picker.id="equipment-monitor-select";picker.setAttribute("aria-label","Machine à surveiller");
  const stage=E("div"),mediaRoot=E("div"),status=E("p","Gris — aucun flux consulté","muted");status.id="equipment-monitor-status";status.setAttribute("role","status");
  stage.id="equipment-flow";mediaRoot.id="equipment-media";
- const time = E("p", "Temps et latence : ND");
+ const time = E("p", "Mesures de latence au premier flux reçu.");
  time.id = "equipment-monitor-time";
  const next = B("Point suivant", tick);
  let paused=false;const pause=B("Pause",()=>{paused=!paused;pause.textContent=paused?"Reprendre":"Pause";pause.setAttribute("aria-pressed",String(paused));});pause.setAttribute("aria-pressed","false");
  function tick() {
   if (!root.isConnected) { dispose(); return; }
-  if (busy || document.visibilityState === "hidden") return;
+  if (busy || document.visibilityState === "hidden" || root.classList.contains("page-inactive") || root.hidden) return;
   seq = (seq + 1) % 8;
   load();
  }
@@ -790,7 +790,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
    const item = E("tr");
    item.append(E("td", String(row.sequence + 1)));
    for (const timestamp of [row.event_utc, row.received_utc]) {
-    const cell = E("td", timestamp ? null : "ND");
+    const cell = E("td", timestamp ? null : "Heure non enregistrée");
     if (timestamp) {
      const utc = new Date(timestamp).toISOString();
      const timeLabel = E("time", utc.slice(11, 23));
@@ -800,7 +800,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
     }
     item.append(cell);
    }
-   for (const value of [row.simulated_latency_ms ?? "ND", row.value ?? "ND", labels[row.status] + " · " + row.log])
+   for (const value of [row.simulated_latency_ms ?? "Non mesuré", row.value ?? "Non mesuré", labels[row.status] + " · " + row.log])
     item.append(E("td", String(value)));
    body.append(item);
   }
@@ -819,9 +819,13 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
   const request = ++epoch, started = performance.now();
   try {
    const snapshot = await fetchSnapshot(seq);
-   if (!closed && request === epoch) show(snapshot, performance.now() - started);
-  } catch {
+   if (!closed && request === epoch) {show(snapshot, performance.now() - started);root.dataset.lastSnapshot=new Date().toLocaleString("fr-FR");}
+  } catch(error) {
    if (!closed) {
+    if(root.dataset.lastSnapshot&&![401,403].includes(error.status)){
+     alerts.reset();opts.onDevice?.(null);status.textContent="Gris — actualisation interrompue ; dernière vue conservée.";status.dataset.health="gray";time.textContent="Dernier flux vérifié : "+root.dataset.lastSnapshot+" · données non actualisées";return;
+    }
+    delete root.dataset.lastSnapshot;
     clearMedia();
     opts.onDevice?.(null);
     alerts.reset();
@@ -830,7 +834,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
     fleetOverview.replaceChildren(fleetDistribution([]));
     status.textContent = "Gris — flux inaccessible";
     status.dataset.health = "gray";
-    time.textContent = "Latence et fraîcheur : ND";
+    time.textContent = "Aucun nouveau flux mesuré.";
     stage.replaceChildren();
     mediaRoot.replaceChildren();
     audioScope.hidden = true;

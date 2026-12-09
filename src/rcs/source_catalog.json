@@ -12,9 +12,9 @@
     "id": "S05",
     "name": "MIMII DUE — Hitachi",
     "modality": "Audio industriel",
-    "status": "Référencé, non ingéré",
-    "volume": "Environ 9,4 Go selon la fiche RCS-25",
-    "rights": "CC BY-NC-SA 4.0 à vérifier avant acquisition",
+    "status": "Sous-ensemble audio vérifié ; corpus de recherche complet référencé séparément",
+    "volume": "Deux enregistrements intégrés ; corpus complet décrit dans la référence",
+    "rights": "Sous-ensemble utilisé dans le périmètre académique ; voir preuves de licence et provenance",
     "url": "https://zenodo.org/records/4740355"
   },
   {
@@ -31,7 +31,7 @@
     "name": "openFDA Recalls",
     "modality": "Rappels documentaires",
     "status": "Référencé, ingestion non attestée",
-    "volume": "ND",
+    "volume": "Volume non audité pour cette source documentaire",
     "rights": "Droits et contenu à auditer",
     "url": "https://open.fda.gov/apis/device/recall/"
   },
@@ -40,7 +40,7 @@
     "name": "AccessGUDID",
     "modality": "Métadonnées équipements",
     "status": "Référencé, ingestion non attestée",
-    "volume": "ND",
+    "volume": "Volume non audité pour cette source documentaire",
     "rights": "Pas une télémétrie de machine",
     "url": "https://accessgudid.nlm.nih.gov/"
   },
@@ -175,7 +175,7 @@
     "name": "IRM — sons en salle d’examen",
     "modality": "Vidéo documentaire + son",
     "status": "Lecteur officiel intégré sur demande ; non ingéré",
-    "volume": "ND",
+    "volume": "Volume non audité pour cette source documentaire",
     "rights": "Intégration officielle YouTube ; aucune copie. Modèle exact de chaque séquence et bruit non certifiés.",
     "url": "https://www.youtube.com/watch?v=tHdIv0sUJRI"
   },
@@ -184,7 +184,7 @@
     "name": "B. Braun Infusomat Space — alarme",
     "modality": "Vidéo documentaire + son",
     "status": "Lecteur officiel intégré sur demande ; non ingéré",
-    "volume": "ND",
+    "volume": "Volume non audité pour cette source documentaire",
     "rights": "B. Braun Colombia ; intégration officielle, aucune copie. Pas de dataset de panne.",
     "url": "https://www.youtube.com/watch?v=tXhrgg35F_4"
   },
