@@ -168,7 +168,7 @@ class SQLiteDemoWorkflow:
                 if len(rows) >= 100:
                     raise OverflowError("message limit")
                 message = dossier_message(principal, text)
-                db.execute("INSERT INTO demo_dossier_message VALUES (?,?,?,?,?,?)",
+                db.execute("INSERT INTO demo_dossier_message (id,resource_id,channel,role,text,timestamp_utc) VALUES (?,?,?,?,?,?)",
                            (message["id"], resource_id, channel, message["role"], message["text"], message["timestamp_utc"]))
                 rows.append(message)
             db.commit()
