@@ -36,6 +36,38 @@ class RenderPreview(unittest.TestCase):
         self.assertIn('Secure; HttpOnly; SameSite=Strict', headers['Set-Cookie'])
         return headers['Set-Cookie'].split(';')[0]
 
+    def test_social_callback_is_bound_to_browser_and_one_time(self):
+        from unittest.mock import patch
+        _,identities=make_credentials()
+        with patch("rcs.demo_api.ManagedEmailAuth") as factory:
+            provider=factory.return_value
+            provider.configured=True
+            provider.start_social.return_value="https://accounts.google.com/o/oauth2/v2/auth"
+            provider.exchange_social.return_value={"user":{"id":"subject-social","email":"social@example.invalid","emailVerified":True},"token":"provider-token"}
+            app=make_render_gateway(make_app(identities,private_preview_passwords=self.passwords),"rcs-test.onrender.com",self.key)
+            with patch.object(type(self),"app",app):
+                code,raw,_=self.call("/connexion/api/auth/email/status",{})
+                self.assertEqual(code,200)
+                self.assertIn("google",json.loads(raw)["social_providers"])
+                self.assertEqual(self.call("/connexion/api/auth/email/social-start",{"provider":"google","requested_role":"it_admin"})[0],403)
+                code,raw,headers=self.call("/connexion/api/auth/email/social-start",{"provider":"google","requested_role":"operator"})
+                self.assertEqual(code,200)
+                cookie=headers["Set-Cookie"].split(";")[0]
+                self.assertIn("HttpOnly; SameSite=Lax",headers["Set-Cookie"])
+                state=cookie.split("=",1)[1]
+                query=urlencode({"rcs_oauth_state":state,"neon_auth_session_verifier":"opaque-test-verifier-123"})
+                self.assertEqual(self.call("/connexion",QUERY_STRING=query)[0],403)
+                self.assertEqual(self.call("/connexion",cookie=cookie,QUERY_STRING=query)[0],200)
+                body={"state":state,"verifier":"opaque-test-verifier-123"}
+                self.assertEqual(self.call("/connexion/api/auth/email/social-finish",body)[0],403)
+                self.assertEqual(self.call("/connexion/api/auth/email/social-finish",{**body,"state":"a"*43},cookie=cookie)[0],403)
+                code,raw,_=self.call("/connexion/api/auth/email/social-finish",body,cookie=cookie)
+                self.assertEqual(code,202)
+                self.assertEqual(json.loads(raw)["status"],"pending_admin_approval")
+                self.assertNotIn("session_token",json.loads(raw))
+                self.assertEqual(self.call("/connexion/api/auth/email/social-finish",body,cookie=cookie)[0],401)
+                provider.exchange_social.assert_called_once_with("opaque-test-verifier-123")
+
     def test_gate_blocks_every_private_route(self):
         self.assertEqual(self.call('/healthz')[0], 200)
         self.assertIn('Clé de test'.encode(), self.call()[1])

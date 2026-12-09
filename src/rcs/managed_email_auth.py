@@ -1,7 +1,7 @@
 """Bounded server-side Neon Auth email adapter. Never logs credentials or OTPs."""
 import json
 import re
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlencode
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.error import HTTPError, URLError
 
@@ -33,12 +33,42 @@ class ManagedEmailAuth:
         self.opener = build_opener(NoRedirect())
 
     def call(self, operation, data):
+        return self._request("POST",ENDPOINTS[operation],data)
+
+    def start_social(self,provider,callback):
+        if provider not in {"google","microsoft"}:
+            raise ValueError("provider")
+        if not callback.startswith(ORIGIN+"/connexion?rcs_oauth_state="):
+            raise ValueError("callback")
+        result=self._request("POST","/sign-in/social",{"provider":provider,"callbackURL":callback,"disableRedirect":True})
+        url=result.get("url")
+        if not isinstance(url,str) or len(url)>8192:
+            raise AuthRejected("provider redirect refused")
+        p=urlsplit(url)
+        allowed={"google":{"accounts.google.com"},"microsoft":{"login.microsoftonline.com"}}[provider]
+        # The managed provider may route the first hop through its own exact origin.
+        allowed.add(urlsplit(self.base).hostname)
+        if p.scheme!="https" or p.hostname not in allowed or p.netloc!=p.hostname or not p.path:
+            raise AuthRejected("provider redirect refused")
+        return url
+
+    def exchange_social(self,verifier):
+        if not isinstance(verifier,str) or not re.fullmatch(r"[A-Za-z0-9._~+/=-]{16,2048}",verifier):
+            raise ValueError("verifier")
+        result=self._request("GET","/get-session?"+urlencode({"neon_auth_session_verifier":verifier}))
+        user=result.get("user")
+        session=result.get("session")
+        if not isinstance(user,dict) or not isinstance(session,dict) or session.get("userId")!=user.get("id"):
+            raise AuthRejected("provider session refused")
+        return {"user":user,"token":session.get("token")}
+
+    def _request(self,method,path,data=None):
         if not self.configured:
             raise OSError("provider unavailable")
-        req = Request(self.base + ENDPOINTS[operation],
-            data=json.dumps(data, ensure_ascii=False).encode("utf-8"),
+        req = Request(self.base + path,
+            data=json.dumps(data,ensure_ascii=False).encode("utf-8") if data is not None else None,
             headers={"Content-Type":"application/json","Accept":"application/json","Origin":ORIGIN},
-            method="POST")
+            method=method)
         try:
             with self.opener.open(req, timeout=12) as res:
                 raw = res.read(65537)

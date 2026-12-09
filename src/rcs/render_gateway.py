@@ -68,7 +68,7 @@ def make_render_gateway(app, host, access_key, assistant_state=None):
         '/connexion/api/account-requests': '/api/account-requests',
     }
 
-    connection_actions.update({'/connexion/api/auth/email/'+op:'/api/auth/email/'+op for op in ('status','signup','verify','resend','login','recover','reset')})
+    connection_actions.update({'/connexion/api/auth/email/'+op:'/api/auth/email/'+op for op in ('status','signup','verify','resend','login','recover','reset','social-start','social-finish')})
 
     def through(env, start, path, direct_page=False):
         # The public allowlist enters the same protected application boundary.
@@ -115,6 +115,15 @@ def make_render_gateway(app, host, access_key, assistant_state=None):
             return int(body.split('.', 1)[0]) > int(time.time()) and hmac.compare_digest(sign(body), signature)
         except (CookieError, ValueError, UnicodeError):
             return False
+    def oauth_state(env):
+        try:
+            raw=env.get("HTTP_COOKIE","")
+            if len(raw)>4096:return ""
+            item=SimpleCookie(raw).get("rcs_oauth_state")
+            return item.value if item and re.fullmatch(r"[A-Za-z0-9_-]{43}",item.value) else ""
+        except (CookieError,ValueError):
+            return ""
+
     def gateway(env, start):
         path = env.get('PATH_INFO', '')
         method = env.get('REQUEST_METHOD', '')
@@ -127,6 +136,19 @@ def make_render_gateway(app, host, access_key, assistant_state=None):
             return reply(start, '403 Forbidden', b'Access denied')
         query = env.get('QUERY_STRING', '')
         if query:
+            # One exact OAuth callback, bound to a short-lived SameSite=Lax cookie.
+            if method=="GET" and path=="/connexion" and len(query)<=4096:
+                try:
+                    fields=parse_qs(query,strict_parsing=True,max_num_fields=4)
+                    if set(fields)=={"rcs_oauth_state","neon_auth_session_verifier"} and all(len(v)==1 for v in fields.values()):
+                        state=fields["rcs_oauth_state"][0]
+                        verifier=fields["neon_auth_session_verifier"][0]
+                        if oauth_state(env) and hmac.compare_digest(state,oauth_state(env)) and re.fullmatch(r"[A-Za-z0-9._~+/=-]{16,2048}",verifier):
+                            clean=dict(env,QUERY_STRING="")
+                            return through(clean,start,"/",direct_page=True)
+                        return reply(start,"403 Forbidden",b"Invalid or expired sign-in state")
+                except ValueError:
+                    pass
             if method == 'GET' and path in ('/', '/connexion') and len(query) <= 1024:
                 try:
                     pairs = parse_qs(query, strict_parsing=True, max_num_fields=8, keep_blank_values=True)
@@ -141,7 +163,13 @@ def make_render_gateway(app, host, access_key, assistant_state=None):
             if env.get('HTTP_ORIGIN') != origin or env.get('CONTENT_TYPE', '').split(';')[0] != 'application/json':
                 return reply(start, '403 Forbidden', b'Access denied')
             action = connection_actions[path]
-            return through(env, after_named_login(start) if action in ('/api/login','/api/auth/email/login') else start, action)
+            if action=="/api/auth/email/social-finish":
+                state=oauth_state(env)
+                if not state:return reply(start,"403 Forbidden",b"Invalid sign-in state")
+                env=dict(env,HTTP_X_RCS_SOCIAL_STATE=state)
+            return through(env, after_named_login(start) if action in ('/api/login','/api/auth/email/login','/api/auth/email/social-finish') else start, action)
+        if path in {"/api/auth/email/social-start","/api/auth/email/social-finish"}:
+            return reply(start,"403 Forbidden",b"Use the dedicated sign-in route")
         if path == '/preview/access' and method == 'POST':
             if env.get('HTTP_ORIGIN') != origin or env.get('CONTENT_TYPE', '').split(';')[0] != 'application/x-www-form-urlencoded':
                 return reply(start, '403 Forbidden', b'Access denied')

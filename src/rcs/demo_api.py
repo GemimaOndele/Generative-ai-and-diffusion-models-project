@@ -140,6 +140,8 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
     managed_accounts = {}
     managed_auth = ManagedEmailAuth(os.environ.get("RCS_NEON_AUTH_URL",""))
     managed_attempts = deque()
+    social_pending={}
+    social_providers=tuple(p for p in ("google","microsoft") if p in os.environ.get("RCS_NEON_AUTH_SOCIAL","google").split(",")) if private_preview else ()
     request_times = []
     suspended = set()
     sessions = {}
@@ -310,7 +312,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             content=filename.read_bytes()
             if private_preview and path=="/":
                 content=content.replace(b"MVP LOCAL",b"MVP PREPRODUCTION").replace(b"SERVEUR LOCAL",b"TEST PRIVE")
-                content=content.replace(b'<p class="demo-hint">Compte local de d\xc3\xa9monstration : <strong>admin</strong> \xc2\xb7 <code>RoboCareDemo2026!</code></p>',b'<p class="demo-hint">Identifiants de test prives fournis par le responsable. Ne saisir aucune donnee personnelle.</p>')
+                content=content.replace(b'<p class="demo-hint">Compte local de d\xc3\xa9monstration : <strong>admin</strong> \xc2\xb7 <code>RoboCareDemo2026!</code></p>',b'<p class="demo-hint">Identifiants de test prives fournis par le responsable. Pour une inscription par e-mail, utilisez une adresse a laquelle vous avez acces. Aucune donnee patient.</p>')
                 content=content.replace(b'<details id="legacy-login">',b'<details id="legacy-login" hidden>')
                 if b"RoboCareDemo2026!" in content:
                     return reply("503 Service Unavailable", {"error":"preview_ui_misconfigured"})
@@ -348,8 +350,8 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if method!="POST":
                 return reply("405 Method Not Allowed",{"error":"method_not_allowed"})
             if operation=="status":
-                return reply("200 OK",{"configured":managed_auth.configured,"role_approval_required":True})
-            if operation not in {"signup","verify","resend","login","recover","reset"} or not managed_auth.configured:
+                return reply("200 OK",{"configured":managed_auth.configured,"role_approval_required":True,"social_providers":list(social_providers) if managed_auth.configured else []})
+            if operation not in {"signup","verify","resend","login","recover","reset","social-start","social-finish"} or not managed_auth.configured:
                 return reply("503 Service Unavailable",{"error":"managed_auth_unavailable"})
             now_mono=time.monotonic()
             while managed_attempts and now_mono-managed_attempts[0]>=60:
@@ -359,7 +361,33 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             managed_attempts.append(now_mono)
             try:
                 data=json_body(4096)
-                email=email_value(data.get("email"))
+                if operation=="social-start":
+                    if not private_preview or set(data)!={"provider","requested_role"} or data["provider"] not in social_providers:
+                        raise ValueError("social provider not configured")
+                    role=Role(data["requested_role"])
+                    if role in {Role.ADMIN,Role.SUPPLIER}:return reply("403 Forbidden",{"error":"separate_assignment_required"})
+                    for key,entry in list(social_pending.items()):
+                        if entry["expires"]<=now_mono:social_pending.pop(key,None)
+                    if len(social_pending)>=100:return reply("429 Too Many Requests",{"error":"rate_limited"})
+                    state=secrets.token_urlsafe(32)
+                    callback="https://robotcare-sentinel.onrender.com/connexion?rcs_oauth_state="+state
+                    url=managed_auth.start_social(data["provider"],callback)
+                    social_pending[digest(state)]={"role":role,"expires":now_mono+600}
+                    return reply("200 OK",{"url":url},extra_headers=[("Set-Cookie","rcs_oauth_state="+state+"; Path=/connexion; Max-Age=600; Secure; HttpOnly; SameSite=Lax")])
+                if operation=="social-finish":
+                    if not private_preview or set(data)!={"state","verifier"} or not isinstance(data["state"],str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}",data["state"]):
+                        raise ValueError("social callback")
+                    trusted_state=env.get("HTTP_X_RCS_SOCIAL_STATE","")
+                    if not secrets.compare_digest(data["state"],trusted_state):
+                        return reply("403 Forbidden",{"error":"social_state_mismatch"})
+                    entry=social_pending.pop(digest(data["state"]),None)
+                    if entry is None or entry["expires"]<=now_mono:
+                        return reply("401 Unauthorized",{"error":"social_state_expired"})
+                    result=managed_auth.exchange_social(data["verifier"])
+                    email=email_value(result.get("user",{}).get("email"))
+                    role=entry["role"]
+                else:
+                    email=email_value(data.get("email"))
                 if operation=="signup":
                     if set(data)!={"email","first_name","last_name","password"}:raise ValueError()
                     name=name_value(data["first_name"])+" "+name_value(data["last_name"])
@@ -384,12 +412,13 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                     for key,(owner,_) in list(sessions.items()):
                         if owner in owners:sessions.pop(key,None)
                     return reply("200 OK",{"status":"password_reset"})
-                if set(data)!={"email","password","requested_role"}:raise ValueError()
-                result=managed_auth.call("login",{"email":email,"password":password_value(data["password"])})
+                if operation!="social-finish":
+                    if set(data)!={"email","password","requested_role"}:raise ValueError()
+                    result=managed_auth.call("login",{"email":email,"password":password_value(data["password"])})
+                    role=Role(data["requested_role"])
                 subject=hashlib.sha256(verified_subject(result,email).encode("utf-8")).hexdigest()
                 linked=managed_accounts.get(subject)
                 if linked is None:
-                    role=Role(data["requested_role"])
                     if role in {Role.ADMIN,Role.SUPPLIER}:return reply("403 Forbidden",{"error":"separate_assignment_required"})
                     pending=next((k for k,r in account_requests.items() if r.get("managed_subject")==subject),None)
                     if pending is None:

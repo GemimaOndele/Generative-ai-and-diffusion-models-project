@@ -124,7 +124,7 @@ async function request(path, data, session=token, method=null) {
   const options={headers:{Authorization:"Bearer "+session},cache:"no-store"};
   if(method)options.method=method;
   if(data){options.method="POST";options.headers["Content-Type"]="application/json";options.body=JSON.stringify(data);}
-  if (location.pathname === "/connexion" && data &&
+  if ((location.pathname === "/connexion"||location.hostname==="robotcare-sentinel.onrender.com") && data &&
       (["/api/login", "/api/account-requests", "/api/register"].includes(path)||path.startsWith("/api/auth/email/"))) path = "/connexion" + path;
   const controller=new AbortController();options.signal=controller.signal;
   const timeout=setTimeout(()=>controller.abort(),path.includes("/api/lab/fleet/")?120000:60000);
@@ -858,11 +858,14 @@ function emailForm(id,action){
 }
 for(const [role,label] of Object.entries(roleNames)){if(!["it_admin","supplier"].includes(role)){const o=document.createElement("option");o.value=role;o.textContent=label;el("email-role").append(o);}}
 const providerStatus=el("email-provider-status");
-function setEmailAvailability(configured,message){providerStatus.textContent=message;for(const control of el("email-auth").querySelectorAll("form button,form input,form select"))control.disabled=!configured;}
+function setEmailAvailability(configured,message,providers=[]){providerStatus.textContent=message;for(const control of el("email-auth").querySelectorAll("form button,form input,form select"))control.disabled=!configured;for(const name of ["google","microsoft"])el("social-"+name).disabled=!configured||!providers.includes(name);el("social-auth-status").textContent=configured?(providers.includes("microsoft")?"Fournisseurs configurés.":"Microsoft : connexion à configurer avec les identifiants de l’application."):"Connexion externe non configurée dans ce mode.";}
 el("email-show-signup").addEventListener("click",()=>{el("email-signup-section").open=true;el("email-signup-section").scrollIntoView({block:"start"});});
 el("email-show-recover").addEventListener("click",()=>{el("email-recover-section").open=true;el("email-recover-section").scrollIntoView({block:"start"});});
-async function checkEmailProvider(){try{const r=await managedEmailAction("status",{});setEmailAvailability(r.configured,r.configured?"Inscription et connexion par adresse vérifiée.":"Mode local : utilisez un compte de démonstration ou une invitation.");}catch(error){setEmailAvailability(false,"Vérification du service e-mail non confirmée. "+error.message);}}
+async function checkEmailProvider(){try{const r=await managedEmailAction("status",{});setEmailAvailability(r.configured,r.configured?"Inscription et connexion par adresse vérifiée.":"Mode local : utilisez un compte de démonstration ou une invitation.",r.social_providers||[]);}catch(error){setEmailAvailability(false,"Vérification du service e-mail non confirmée. "+error.message);}}
 checkEmailProvider();
+for(const provider of ["google","microsoft"]){const button=el("social-"+provider);button.addEventListener("click",async()=>{button.disabled=true;authStatus.textContent="Ouverture du fournisseur de connexion…";try{const r=await managedEmailAction("social-start",{provider,requested_role:el("email-role").value});const url=new URL(r.url);if(url.protocol!=="https:")throw Error("Adresse de connexion non valide.");location.assign(url.href);}catch(error){authStatus.textContent=error.message;button.disabled=false;}});}
+async function completeSocialLogin(){const params=new URLSearchParams(location.search),state=params.get("rcs_oauth_state"),verifier=params.get("neon_auth_session_verifier");if(!state||!verifier||location.pathname!=="/connexion")return;history.replaceState(null,"","/connexion");authStatus.textContent="Vérification du compte externe…";try{const r=await managedEmailAction("social-finish",{state,verifier});if(r.session_token){await openSession(null,"Compte e-mail",null,r);authStatus.textContent="";}else authStatus.textContent="Identité vérifiée. Demande métier en attente de validation administrative. Référence : "+r.request_reference;}catch(error){authStatus.textContent=error.message+" Recommencez depuis le bouton du fournisseur.";}}
+completeSocialLogin();
 emailForm("email-login-form",async()=>{const email=el("email-login").value.trim(),password=el("email-login-password").value;el("email-login-password").value="";
  const r=await managedEmailAction("login",{email,password,requested_role:el("email-role").value});
  if(r.session_token){await openSession(null,email,null,r);authStatus.textContent="";}else authStatus.textContent="Adresse vérifiée. Demande métier en attente de validation administrative. Référence : "+r.request_reference;

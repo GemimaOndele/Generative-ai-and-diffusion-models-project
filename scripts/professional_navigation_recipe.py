@@ -38,6 +38,8 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
             page.goto('http://127.0.0.1:8765/')
             print('login loaded',flush=True)
             expect(page.locator('#email-auth')).to_be_visible()
+            expect(page.locator('#social-google')).to_be_visible()
+            expect(page.locator('#social-microsoft')).to_be_visible()
             page.locator('#email-show-signup').click()
             expect(page.locator('#email-signup')).to_be_visible()
             expect(page.locator('#email-signup-confirm')).to_be_visible()
