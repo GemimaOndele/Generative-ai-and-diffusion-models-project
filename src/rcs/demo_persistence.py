@@ -217,9 +217,9 @@ class SQLiteDemoWorkflow:
             if row is None:
                 raise PermissionError("operation denied")
             resource = self._resource(row)
+            check_expected_state(principal, action, resource, expected_state)
             if not allowed(principal, action, resource):
                 raise PermissionError("operation denied")
-            check_expected_state(resource, expected_state)
             edge = EDGES.get((resource.kind, action, resource.state))
             if edge is None:
                 raise PermissionError("operation denied")

@@ -71,6 +71,12 @@ class WorkflowHistoryMixin:
         self.assertEqual(self.w.event_count(), before)
         self.assertEqual(self.incident(Role.TECHNICIAN)["state"], "reported")
 
+    def test_stale_screen_is_reported_even_when_action_no_longer_applies(self):
+        self.w.advance(principal(Role.CLINICAL), "DEMO-INCIDENT", "report")
+        self.w.advance(principal(Role.TECHNICIAN), "DEMO-INCIDENT", "qualify")
+        with self.assertRaises(StaleState):
+            self.w.advance(principal(Role.TECHNICIAN), "DEMO-INCIDENT", "qualify", expected_state="reported")
+
     def test_unauthorised_role_gets_denial_not_state_hint(self):
         with self.assertRaises(PermissionError) as ctx:
             self.w.advance(principal(Role.FINANCE), "DEMO-INCIDENT", "qualify", expected_state="wrong")

@@ -98,8 +98,16 @@ class StaleState(PermissionError):
     """The dossier changed since the client displayed it; nothing was written."""
 
 
-def check_expected_state(resource, expected_state):
-    if expected_state is not None and expected_state != resource.state:
+def check_expected_state(principal, action, resource, expected_state):
+    """Refuse an action sent from an outdated screen, without leaking scope.
+
+    Only a principal who may view the dossier, or who could have taken this
+    action on it in the state they displayed, learns that the state changed;
+    everyone else gets the ordinary denial.
+    """
+    if expected_state is None or expected_state == resource.state:
+        return
+    if allowed(principal, "view", resource) or allowed(principal, action, replace(resource, state=expected_state)):
         raise StaleState("dossier changed")
 
 
@@ -187,9 +195,11 @@ class DemoWorkflow:
         validate_quote_amount(action, quote_cents)
         with self._lock:
             resource = self._resources.get(resource_id)
-            if resource is None or not allowed(principal, action, resource):
+            if resource is None:
                 raise PermissionError("operation denied")
-            check_expected_state(resource, expected_state)
+            check_expected_state(principal, action, resource, expected_state)
+            if not allowed(principal, action, resource):
+                raise PermissionError("operation denied")
             edge = EDGES.get((resource.kind, action, resource.state))
             if edge is None:
                 raise PermissionError("transition denied")
