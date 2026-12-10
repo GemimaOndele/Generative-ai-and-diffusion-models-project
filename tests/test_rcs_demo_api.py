@@ -687,8 +687,11 @@ class APITests(unittest.TestCase):
     def test_financial_separation(self):
         r="DEMO-REPLACEMENT"
         self.assertEqual(self.advance(Role.FINANCE,"financial_approve",r)[0],403)
-        for role,action in [(Role.MANAGER,"propose"),(Role.FINANCE,"financial_approve"),(Role.PROCUREMENT,"request_quote"),(Role.SUPPLIER,"submit")]:
+        for role,action in [(Role.MANAGER,"propose"),(Role.FINANCE,"financial_approve"),(Role.PROCUREMENT,"request_quote")]:
             self.assertEqual(self.advance(role,action,r)[0],200)
+        # UX-01: a quote must carry its amount; the refusal writes nothing.
+        self.assertEqual(self.advance(Role.SUPPLIER,"submit",r),(400,{"error":"quote_amount_required"}))
+        self.assertEqual(self.call("/api/advance",Role.SUPPLIER,{"resource_id":r,"action":"submit","quote_cents":49950})[0],200)
     def test_eight_documentary_photos_and_provenance(self):
         import hashlib
         from rcs.equipment_monitor import PHOTOS

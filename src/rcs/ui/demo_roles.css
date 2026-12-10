@@ -748,3 +748,5 @@ body:not(.signed-in) footer.app-footer{grid-column:1/-1;width:100%;margin:0;padd
  #role-kpis .kpi-group-title p{flex-basis:100%}
 }
 @media(prefers-reduced-motion:reduce){.dossier-steps span{transition:none}}
+/* UX-01 a11y : libellé « NAVIGATION » lisible en thème sombre (WCAG 1.4.3). */
+[data-theme=dark] .signed-in .workspace aside .eyebrow{color:var(--text-secondary)}

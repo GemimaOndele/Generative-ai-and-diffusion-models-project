@@ -35,6 +35,7 @@ Jira : aucun ticket UX dédié identifié (recherche JQL du 10/12) ; rattachemen
 - `GET /api/tasks` : chaque dossier porte `history` (20 dernières transitions : `trace_id`, `action`, `before`, `after`, `role`, `timestamp_utc`). Aucune identité, photo, observation ni montant. La vue transverse administrateur ne l’expose pas.
 - `POST /api/advance` : champ facultatif `expected_state`. S’il diffère de l’état courant → `409 {"error":"stale_state"}`, rien n’est écrit. Un rôle qui ne peut ni voir le dossier ni agir depuis l’état annoncé reçoit le refus habituel (pas d’indice sur l’état). Sans ce champ, comportement inchangé.
 - `GET /api/dashboard` : `generated_at_utc` (heure de calcul serveur).
+- **Changement de contrat (volontaire, validé par la demande du 10/12)** : `POST /api/advance` avec `action=submit` (devis fournisseur) exige désormais `quote_cents` ; sans montant → `400 {"error":"quote_amount_required"}`, rien n'est écrit. L'interface envoyait déjà toujours un montant ; seul un client API qui soumettait un devis vide est concerné. La couche métier (`advance`) reste inchangée pour les scripts internes.
 - Aucun changement de schéma SQL : lecture de `demo_event` déjà autorisée (`GRANT SELECT`).
 
 ### Interface
@@ -42,19 +43,22 @@ Jira : aucun ticket UX dédié identifié (recherche JQL du 10/12) ; rattachemen
 - Couleurs sémantiques : rouge critique, orange vigilance, **gris = absence de donnée, jamais « normal »**, bleu = décision à prendre ; contrastes clair/sombre.
 - Dossiers : badge d’état, progression par étapes (maintenance 5 étapes ; remplacement/achat 8 étapes), historique chronologique, **confirmation en deux temps** pour toute transition (« Décision humaine… ne commande aucun équipement »), statut par carte, gestion 409 avec rechargement, message d’erreur métier (jamais de faux succès : l’interface n’affiche « Action tracée » qu’après réponse 200 du serveur).
 - Fraîcheur : heure de calcul serveur affichée ; en cas d’échec d’actualisation, les anciens chiffres sont marqués « conservés (calculés à HH:MM) ».
+- Devis : montant validé (0,01 € à 1 000 000 €, deux décimales, virgule acceptée), **figé** (lecture seule) pendant la confirmation et affiché en euros dans le panneau ; Échap ou Annuler le rend modifiable ; le montant envoyé est celui affiché.
+- FR/EN : libellés, notes de provenance, titres et légendes des graphiques du tableau de bord, groupes, badges, cartes de dossier, actions, historique, confirmations et messages d'erreur traduits ; changement de langue appliqué aussi aux dossiers. Les empreintes SHA-256 des notes de recherche sont conservées telles quelles.
+- Accessibilité : audit axe-core 4.14.1 (règles WCAG 2.0 à 2.2 A/AA) intégré à la recette ; corrections : nom accessible des « ⓘ Détails » (critère 2.5.3), boutons Précédent/Suivant, contraste du libellé NAVIGATION en thème sombre ; boutons de groupe avec `aria-expanded` et nom explicite ; panneau de confirmation focalisé, fermeture par Échap ; progression avec `role="img"` et libellé.
 
 ## 3. Tests réellement exécutés (local, 10/12/2026)
 | Commande | Résultat |
 |---|---|
 | `PYTHONPATH=src python -m pytest -q` | 510 PASS, 1 FAIL préexistant (`streamlit` non installé, inchangé), 7 skip |
-| `pytest tests/test_rcs_ux01_dossier_history.py` | 27 PASS (mémoire, SQLite, API) |
-| `python scripts/ux01_dashboard_dossier_recipe.py` (nouvelle recette Chromium) | PASS : badges sur 100 % des cartes, bande prioritaire, repli recherche, 2 états vides, 0 débordement à 360/768/1440 px, Annuler n’écrit rien, 409 sur écran périmé sans écriture |
-| `python scripts/demo_platform_browser.py` | PASS (adapté : clic « Confirmer ») |
-| `PYTHONPATH=src python scripts/professional_navigation_recipe.py` | PASS (adapté : clic « Confirmer ») |
-| `rcs_render_browser_recipe.py` (Render) | ND : non exécutée (hôte Render, pas de déploiement dans ce lot) |
+| `pytest tests/test_rcs_ux01_dossier_history.py` | 27 PASS (mémoire, SQLite, API) ; `test_rcs_demo_api` couvre le devis sans montant (400) |
+| `python scripts/rcs_postgres_recipe.py` puis `python scripts/rcs_postgres_ux01_recipe.py` (PostgreSQL 16 local, rôle `rcs_runtime`, schémas v1 à v8 comme en CI) | PASS / PASS (2 tests : historique, 409 y compris en concurrence, audit non modifiable, devis sans montant refusé, montant stocké exact, `generated_at_utc`) |
+| `python scripts/ux01_dashboard_dossier_recipe.py` (Chromium + axe-core 4.14.1) | PASS : badges sur 100 % des cartes, repli, 2 états vides, 0 débordement à 360/768/1440 px, Annuler n'écrit rien, 409 sans écriture, devis 499,50 € figé puis stocké 49950 centimes, interface EN, **0 violation axe sérieuse/critique** (tableau de bord clair et sombre, dossiers) |
+| `python scripts/demo_platform_browser.py`, `professional_navigation_recipe.py`, `demo_platform_load.py` | PASS (recettes adaptées au clic « Confirmer » et au champ `history`, aucune assertion retirée) |
+| `rcs_render_browser_recipe.py` (Render) | ND : nécessite l'hôte Render ; aucun déploiement dans ce lot |
 
 ## 4. Limites et suite proposée
-- Pas de validation humaine indépendante de l’ergonomie ; pas de mesure WCAG outillée (contrastes choisis ≥ 4,5:1, à vérifier avec un outil).
-- Traductions EN ajoutées pour les nouveaux libellés courts ; les phrases longues de confirmation restent en français.
+- Pas de validation humaine indépendante de l’ergonomie ni de test avec lecteur d'écran ; axe-core ne couvre qu'une partie des critères WCAG (environ un tiers détectable automatiquement).
+- L'audit axe porte sur le tableau de bord et les dossiers ; les autres écrans (connexion, Lia, données) seront audités dans leurs lots.
 - Non traité (lots suivants proposés) : UX-02 parcours d’authentification et en-tête ; UX-03 fiche équipement et monitoring (filtres, périodes, historique d’anomalies) ; UX-04 assignation nominative et clôture explicite des interventions (changement de modèle à valider) ; UX-05 découpage progressif de `demo_roles.js` / `demo_api.py` ; Lia (prompts 03–05 du cahier de mission).
 - Rollback : revert des deux commits ; aucune migration, aucune donnée à restaurer.

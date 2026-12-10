@@ -4,6 +4,7 @@ on:
     paths:
       - 'src/rcs/**'
       - 'scripts/rcs_postgres_recipe.py'
+      - 'scripts/rcs_postgres_ux01_recipe.py'
       - 'scripts/run_rcs_render_preview.py'
       - 'sql/rcs_demo_postgres*.sql'
       - 'requirements-rcs-postgres-linux.txt'
@@ -55,3 +56,7 @@ jobs:
         env:
           RCS_TEST_POSTGRES_URL: postgresql://rcs_runtime:local_ci_runtime_only@127.0.0.1:5432/robocare
         run: python scripts/rcs_postgres_recipe.py
+      - name: UX-01 history, stale state and quote amount on PostgreSQL
+        env:
+          RCS_TEST_POSTGRES_URL: postgresql://rcs_runtime:local_ci_runtime_only@127.0.0.1:5432/robocare
+        run: python scripts/rcs_postgres_ux01_recipe.py

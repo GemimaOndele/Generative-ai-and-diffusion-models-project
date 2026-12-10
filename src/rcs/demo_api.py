@@ -1412,6 +1412,9 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                     raise ValueError()
             except (ValueError,TypeError,UnicodeError):
                 return reply("400 Bad Request", {"error":"invalid_request"})
+            if data["action"]=="submit" and "quote_cents" not in data:
+                # A supplier quote without an amount cannot be reviewed by finance.
+                return reply("400 Bad Request", {"error":"quote_amount_required"})
             try:
                 # expected_state is optional for backward compatibility; when sent, a
                 # dossier changed by someone else is refused instead of advanced.
