@@ -55,6 +55,8 @@ Rappel par mode de panne (test, au seuil) — extrait :
 | physics | B0-a z-score | 0,00 | 0,04 | 1,00 | 1,00 | 0,00 |
 | physics | G1-A DDPM | 0,14 | 0,19 | 0,69 | 0,32 | 0,07 |
 
+> ⚠ **Tableau historique, ancienne formule.** Ces valeurs et les effectifs entre parenthèses viennent de `j1_summary.csv` produit **avant** la correction du 08/12 : chaque colonne donne le **taux d'alerte parmi les lignes de test portant le drapeau du mode**, pas le rappel `TP_mode / pannes positives du mode`. Les deux ne coïncident que si toutes ces lignes sont des pannes (`Machine failure = 1`). Dans AI4I, certaines lignes portent un drapeau de mode sans panne, surtout RNF : la colonne RNF ne doit donc pas être lue comme un rappel. Les colonnes `recall_<mode>` de `j1_summary.csv` gardent cette sémantique historique tant que `python src/run_j1_diffusion.py` n'a pas été relancé avec AI4I (non téléchargeable depuis l'environnement de correction). Ne pas citer ce tableau comme rappel par mode avant régénération.
+
 ## 3. Preuve de génération et contrôle de mémorisation (G1-A, seed 0)
 
 2 000 observations « normales » générées par échantillonnage ancestral complet (100 pas) depuis le bruit :
