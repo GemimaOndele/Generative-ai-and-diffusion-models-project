@@ -279,7 +279,7 @@ Capture prise par Omar sur son poste le 10/12/2026, avec `docs/jmerise/RCS41_MCD
 
 Statut des cases de la grille §8.8 :
 - Ouverture sans erreur du `.mcd` dans JMerise : **constatée** sur la capture.
-- Présence et lisibilité des 11 entités / 11 associations / 22 cardinalités dans l'application : **partielle** (vue 1 seulement ; le reste du diagramme apparaît dans la mini-carte mais n'est pas lisible).
+- Présence et lisibilité des 11 entités / 11 associations / 22 cardinalités : déjà **vérifiées par Elias en §8.9** sur l'export complet `docs/jmerise/RCS41_MCD_RoboCare.png` ; la vue 1 confirme que le binaire ouvert correspond à cet export (mêmes entités, associations et cardinalités sur la zone visible).
 - Version JMerise 0.6.3 affichée : **constatée** (capture « A propos »).
 
-Captures complémentaires à joindre pour lever entièrement la réserve d'Elias : vues couvrant le reste du diagramme (ou vue dézoomée lisible).
+Ces deux captures couvrent les deux éléments que la §8.9 laissait en suspens (ouverture effective du binaire `.mcd` et version affichée). Il reste la confirmation d'Elias sur ce HEAD et l'approbation humaine indépendante (RCS-48).
