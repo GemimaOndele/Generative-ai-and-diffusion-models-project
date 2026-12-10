@@ -25,7 +25,7 @@ function fleetDistribution(devices){
  const legend=E("ul",null,"chart-legend");
  states.forEach(([state,label,color],i)=>{
   const count=devices.filter(d=>d.status===state).length,y=12+i*36;
-  draw("rect",{x:112,y,width:186,height:20,rx:4,fill:"#344754"});
+  draw("rect",{x:112,y,width:186,height:20,rx:4,fill:"currentColor","fill-opacity":".12"});
   if(count)draw("rect",{x:112,y,width:186*count/devices.length,height:20,rx:4,fill:color});
   draw("text",{x:4,y:y+14,"font-size":11,fill:"currentColor"},label);
   draw("text",{x:309,y:y+14,"font-size":11,"text-anchor":"end",fill:"currentColor"},String(count));
@@ -848,6 +848,13 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
  const journal = A(E("details", null, "equipment-journal"), E("summary", "Journal technique du rejeu"), timeline);
  const audioScope = E("div", null, "equipment-audio");
  audioScope.hidden = true;
+ const sheet = E("section", null, "equipment-sheet"); sheet.id = "equipment-sheet";
+ sheet.setAttribute("aria-labelledby", "equipment-sheet-title");
+ const windowPicker = E("select"); windowPicker.id = "equipment-window";
+ for (const [value,text] of [["8","Tous les points rejoués"],["4","4 derniers points"],["2","2 derniers points"]]) {
+  const option = E("option", rcsTranslate(text)); option.dataset.fr = text; option.value = value; windowPicker.append(option);
+ }
+ windowPicker.addEventListener("change", () => load());
  const flowGrid = A(E("div", null, "equipment-console"), mediaRoot, stage, audioScope);
  const research=E("section",null,"equipment-research"),researchBody=E("div"),researchStatus=E("p","Choisir une machine et consulter la source publique.","muted");
  let researchRequest=0;
@@ -872,31 +879,74 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
  const toolbar = A(E("div", null, "replay-controls"), picker, pause, next);
  const health = A(E("div", null, "equipment-health"), status, time);
  const alerts = replayAlerts();
- const fleet = E("div", null, "equipment-fleet");
+ // UX-03: the fleet is a visible, filterable and sortable table (priority first);
+ // each row opens the equipment sheet below. Replay data only, never live sensors.
+ const tr=rcsTranslate;
+ // Static labels are re-translated on every render so a locale switch applies.
+ const localized=[];const LT=(node,fr)=>{localized.push([node,fr]);node.textContent=tr(fr);return node;};
+ const relocalize=()=>{for(const [node,fr] of localized)node.textContent=tr(fr);};
+ const priorityRank = {red:0, orange:1, gray:2, green:3};
+ const shortState = {green:"Normal",orange:"Vigilance",red:"Critique",gray:"Sans données"};
  const fleetSummary = E("div", null, "fleet-summary");
  const fleetOverview = E("div",null,"fleet-overview");
- const fleetCards = new Map();
- const fleetPanel = A(E("details", null, "fleet-panel"), E("summary", "Grille des équipements du périmètre"), fleetSummary, fleet);
+ const filterState = E("select"), filterService = E("select"), filterText = E("input");
+ filterState.id = "fleet-filter-state"; filterService.id = "fleet-filter-service"; filterText.id = "fleet-filter-text";
+ filterText.type = "search"; filterText.maxLength = 40; filterText.autocomplete = "off";
+ for (const [value,label] of [["all","Tous les états"],["attention","À traiter (critique, vigilance, sans données)"],["red","Critique"],["orange","Vigilance"],["gray","Sans données"],["green","Normal"]]) {
+  const option = LT(E("option"), label); option.value = value; filterState.append(option);
+ }
+ const label = (text, control) => { const l = LT(E("label"), text); l.htmlFor = control.id; return A(E("div", null, "fleet-filter"), l, control); };
+ const filters = A(E("div", null, "fleet-filters"), label("État", filterState), label("Service", filterService), label("Rechercher un équipement", filterText));
+ const fleetCount = E("p", "", "muted"); fleetCount.setAttribute("role","status"); fleetCount.id = "fleet-count";
+ const table = E("table", null, "fleet-table"), tbody = E("tbody");
+ const caption = LT(E("caption"), "Parc du périmètre — état au dernier point rejoué, priorités en premier");
+ const head = E("tr");
+ for (const h of ["Équipement","Service","Criticité","État","Indice","Point"]) { const th = LT(E("th"), h); th.scope = "col"; head.append(th); }
+ table.append(caption, A(E("thead"), head), tbody);
+ const fleet = A(E("div", null, "equipment-fleet"), table);
+ const fleetPanel = A(E("details", null, "fleet-panel"), LT(E("summary"), "Parc du périmètre · tableau filtrable"), filters, fleetCount, fleetSummary, fleet);
+ fleetPanel.open = true;
+ let lastDevices = [];
+ for (const control of [filterState, filterService]) control.addEventListener("change", () => updateFleet(lastDevices));
+ filterText.addEventListener("input", () => updateFleet(lastDevices));
+ function matches(device) {
+  const state = filterState.value, service = filterService.value, text = filterText.value.trim().toLowerCase();
+  if (state === "attention" ? device.status === "green" : state !== "all" && device.status !== state) return false;
+  if (service && device.service !== service) return false;
+  return !text || (device.family + " " + device.id + " " + device.service).toLowerCase().includes(text);
+ }
  function updateFleet(devices) {
-  for (const [id, card] of fleetCards) {
-   if (!devices.some(device => device.id === id)) { card.remove(); fleetCards.delete(id); }
+  lastDevices = devices; relocalize();
+  for (const option of windowPicker.options) option.textContent = tr(option.dataset.fr);
+  const services = [...new Set(devices.map(d => d.service))].sort();
+  if (filterService.options.length !== services.length + 1) {
+   const keep = filterService.value;
+   filterService.replaceChildren(Object.assign(E("option", "Tous les services"), {value:""}), ...services.map(v => Object.assign(E("option", v), {value:v})));
+   filterService.value = services.includes(keep) ? keep : "";
   }
-  for (const device of devices) {
-   let card = fleetCards.get(device.id);
-   if (!card) {
-    card = B("", () => { selected = device.id; picker.value = selected; load(); });
-    card.classList.add("fleet-device");
-    fleet.append(card);
-    fleetCards.set(device.id, card);
-   }
-   card.textContent = device.family + " · " + device.id + " · " + labels[device.status];
-   card.dataset.health = device.status;
-   card.setAttribute("aria-pressed", String(selected === device.id));
-  }
+  filterService.options[0].textContent = tr("Tous les services");
+  const rows = devices.filter(matches).sort((a,b) => priorityRank[a.status]-priorityRank[b.status] || a.id.localeCompare(b.id));
+  tbody.replaceChildren(...rows.map(device => {
+   const last = device.events.at(-1);
+   const open = B(device.family + " · " + device.id, () => { selected = device.id; picker.value = selected; load(); });
+   open.classList.add("fleet-device"); open.dataset.health = device.status;
+   open.setAttribute("aria-pressed", String(selected === device.id));
+   open.setAttribute("aria-label", tr("Ouvrir la fiche") + " " + device.family + " " + device.id);
+   const badge = E("span", tr(shortState[device.status]), "fleet-state"); badge.dataset.health = device.status;
+   const row = A(E("tr"), A(E("th"), open), E("td", device.service),
+    E("td", tr(device.project_priority ? "Vital · prioritaire" : "Standard")), A(E("td"), badge),
+    E("td", device.value == null ? "—" : String(device.value)), E("td", (last.sequence + 1) + " / 8"));
+   row.querySelector("th").scope = "row";
+   if (selected === device.id) row.setAttribute("aria-current", "true");
+   row.dataset.health = device.status;
+   return row;
+  }));
+  if (!rows.length) tbody.append(A(E("tr"), Object.assign(E("td", tr("Aucun équipement ne correspond aux filtres.")), {colSpan:6})));
+  fleetCount.textContent = rows.length + " / " + devices.length + " " + tr("équipements affichés");
  }
  picker.addEventListener("change", () => { selected = picker.value; load(); });
  root.replaceChildren(A(E("div", null, "equipment-page-heading"),
-  E("h2", "Supervision des équipements"), sourceNote), toolbar, health, fleetOverview, fleetPanel, flowGrid, alerts.view, journal, research);
+  E("h2", "Supervision des équipements"), sourceNote), toolbar, health, fleetOverview, fleetPanel, sheet, flowGrid, alerts.view, journal, research);
  load();
  if (!opts.static) timer = setInterval(()=>{if(!paused)tick();}, 3000);
  return dispose;
@@ -911,6 +961,31 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
   mediaRoot.replaceChildren();
  }
 
+ function renderSheet(device, last) {
+  const tr = rcsTranslate;
+  const title = E("h3", tr("Fiche équipement") + " · " + device.family + " · " + device.id); title.id = "equipment-sheet-title";
+  const facts = E("dl", null, "equipment-facts");
+  const state = E("span", labels[device.status], "fleet-state"); state.dataset.health = device.status;
+  for (const [k, v] of [["Identifiant", device.id], ["Famille", device.family], ["Service", device.service],
+                        ["Criticité", tr(device.project_priority ? "Vital · prioritaire" : "Standard")], ["État au dernier point", state],
+                        ["Dernier point", (last.sequence + 1) + " / 8 · " + (last.received_utc ? new Date(last.received_utc).toISOString().slice(11,19) + " UTC" : tr("signal absent"))],
+                        ["Source", tr("Rejeu synthétique · aucun capteur réel raccordé")]]) {
+   facts.append(A(E("div"), E("dt", tr(k)), typeof v === "string" ? E("dd", v) : A(E("dd"), v)));
+  }
+  // Anomaly history: every state change across the replayed points.
+  const changes = [];
+  device.events.forEach((e, i) => { if (i && e.status !== device.events[i-1].status) changes.push([device.events[i-1], e]); });
+  const history = E("ol", null, "anomaly-history");
+  for (const [before, after] of changes.reverse()) {
+   const tag = E("span", shortStateLabel(after.status), "fleet-state"); tag.dataset.health = after.status;
+   history.append(A(E("li"), E("strong", tr("Point") + " " + (after.sequence + 1)), " · " + new Date(after.event_utc).toISOString().slice(11,19) + " UTC · " + shortStateLabel(before.status) + " → ", tag));
+  }
+  const historyBlock = A(E("div", null, "anomaly-block"), E("h4", tr("Historique des anomalies · rejeu")),
+   changes.length ? history : E("p", tr("Aucun changement d’état sur les points rejoués."), "muted"));
+  const windowRow = A(E("div", null, "fleet-filter"), Object.assign(E("label", tr("Fenêtre des graphiques")), {htmlFor:"equipment-window"}), windowPicker);
+  sheet.replaceChildren(title, facts, historyBlock, windowRow);
+ }
+ function shortStateLabel(state){return rcsTranslate({green:"Normal",orange:"Vigilance",red:"Critique",gray:"Sans données"}[state]);}
  function show(snapshot, rtt) {
   updateFleet(snapshot.devices);
   fleetOverview.replaceChildren(fleetDistribution(snapshot.devices));
@@ -946,6 +1021,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
    }));
   }
   picker.value = selected;
+  updateFleet(snapshot.devices);
   const device = snapshot.devices.find(item => item.id === selected);
   const last = device.events[device.events.length - 1];
   opts.onDevice?.(device);
@@ -956,9 +1032,11 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
   const tags = A(E("div", null, "instrument-heading"), E("h3", "Signal séquentiel"),
    E("span", "Point " + (last.sequence + 1) + " / 8", "muted"));
   const value = E("strong", last.value == null ? "Signal absent" : last.value + " / 100", "trace-value");
-  const chart = graph(device.events);
+  renderSheet(device, last);
+  const shown = device.events.slice(-Number(windowPicker.value || 8));
+  const chart = graph(shown);
   chart.setAttribute("aria-label", "Indice synthétique du rejeu " + device.id);
-  trace.replaceChildren(A(E("div",null,"trace-chart-card"),E("h4","Indice simulé · 0 à 100"),value,chart),A(E("div",null,"trace-chart-card"),E("h4","Délai de réception simulé (ms)"),E("strong",last.simulated_latency_ms==null?"Signal absent":last.simulated_latency_ms+" ms","trace-value"),graph(device.events,"simulated_latency_ms")));
+  trace.replaceChildren(A(E("div",null,"trace-chart-card"),E("h4","Indice simulé · 0 à 100"),value,chart),A(E("div",null,"trace-chart-card"),E("h4","Délai de réception simulé (ms)"),E("strong",last.simulated_latency_ms==null?"Signal absent":last.simulated_latency_ms+" ms","trace-value"),graph(shown,"simulated_latency_ms")));
   const forecasts=device.forecast||[];
   const projection=forecasts.find(f=>f.horizon_points===2);
   const slope=projection?.slope_per_point??null;

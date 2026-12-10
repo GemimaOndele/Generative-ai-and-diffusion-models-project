@@ -58,6 +58,16 @@ jobs:
           name: rcs-ux02-recipe
           path: artifacts/ux02/
           if-no-files-found: error
+      - name: UX-03 fleet table, equipment sheet and anomaly history recipe
+        env:
+          RCS_AXE_JS: ${{ runner.temp }}/axe/node_modules/axe-core/axe.min.js
+          RCS_REQUIRE_AXE: '1'
+        run: python scripts/ux03_equipment_recipe.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rcs-ux03-recipe
+          path: artifacts/ux03/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: rcs-ux04-recipe
