@@ -97,6 +97,39 @@ def verify_chat_speech(page,chat):
         assert "non mesuré" not in chat.get_by_label("Mesures du dernier tour vocal").inner_text()
         page.evaluate("window.__rcsSpeechTest.finish()")
     wait_speech(page,"!!window.__rcsSpeechTest.state.recognizer")
+    # Controlled transport fixture: verify that real UI logic starts speech
+    # before the final response, then reads only the unseen suffix.
+    gate={"final":False}
+    chat_pattern="**/api/assistant/chat"
+    job_pattern="**/api/assistant/jobs/*"
+    def submit_fixture(route):
+        route.fulfill(json={"llm_status":"pending","job_id":"voice-stream-fixture"})
+    def poll_fixture(route):
+        if gate["final"]:
+            route.fulfill(json={"llm_status":"generated","llm_model":"test fixture","text":"Voici une première phrase complète. Voici la suite.","answer_complete":True})
+        else:
+            route.fulfill(json={"llm_status":"pending","job_id":"voice-stream-fixture","partial_text":"Voici une première phrase complète. Voici"})
+    page.route(chat_pattern,submit_fixture)
+    page.route(job_pattern,poll_fixture)
+    try:
+        page.evaluate("window.__rcsSpeechTest.say('Explique la maintenance préventive')")
+        chat.get_by_role("button",name="Terminer le tour",exact=True).click()
+        wait_speech(page,"!!window.__rcsSpeechTest.state.utterance")
+        assert "première phrase" in page.evaluate("window.__rcsSpeechTest.state.utterance.text")
+        assert "suite" not in page.evaluate("window.__rcsSpeechTest.state.utterance.text")
+        assert page.evaluate("window.__rcsSpeechTest.state.recognizer===null")
+        assert not gate["final"]
+        page.evaluate("window.__rcsSpeechTest.finish()")
+        gate["final"]=True
+        wait_speech(page,"!!window.__rcsSpeechTest.state.utterance")
+        assert "suite" in page.evaluate("window.__rcsSpeechTest.state.utterance.text")
+        assert "première phrase" not in page.evaluate("window.__rcsSpeechTest.state.utterance.text")
+        page.evaluate("window.__rcsSpeechTest.finish()")
+        wait_speech(page,"!!window.__rcsSpeechTest.state.recognizer")
+        print("PASS voice: early sentence, unseen suffix, browser onset metrics; transport fixture only")
+    finally:
+        page.unroute(chat_pattern,submit_fixture)
+        page.unroute(job_pattern,poll_fixture)
     voice.click()
     assert page.evaluate("window.__rcsSpeechTest.state.recognizer===null")
     chat.get_by_label("Langue de RoboCare AI").select_option("en-US")
