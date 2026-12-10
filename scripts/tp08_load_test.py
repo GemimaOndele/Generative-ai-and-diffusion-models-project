@@ -3,6 +3,11 @@ from __future__ import annotations
 import argparse, concurrent.futures, csv, json, math, os, platform, statistics, sys, time, urllib.error, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 from tools.rcs92_inference_service import local_base_url, _local_opener
 
 CASE_ID = "T01"
@@ -36,6 +41,17 @@ def percentile(values, q):
     ordered = sorted(values)
     return ordered[max(0, math.ceil(q*len(ordered))-1)]
 
+def latency_summary(rows, successful=True):
+    values = [row["elapsed_ms"] for row in rows if row["success"] is successful]
+    return {
+        "count": len(values),
+        "min": min(values) if values else None,
+        "mean": round(statistics.fmean(values), 3) if values else None,
+        "p50": percentile(values, .50),
+        "p95": percentile(values, .95),
+        "max": max(values) if values else None,
+    }
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-url", default=os.getenv("RCS92_SERVICE_URL","http://127.0.0.1:8080"))
@@ -61,7 +77,6 @@ def main():
         rows = list(pool.map(lambda i: one_request(i,base,args.strategy,args.timeout),range(1,args.requests+1)))
     wall = time.perf_counter()-started
     after_status, after_ready, _ = request_json(base,"/readyz",timeout=10)
-    lat = [r["elapsed_ms"] for r in rows]
     ok = sum(1 for r in rows if r["success"]); errors = len(rows)-ok
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     prefix = Path(args.out_prefix or f"outputs/rcs93_load_{stamp}_c{args.concurrency}_n{args.requests}")
@@ -73,8 +88,8 @@ def main():
       "requests":args.requests,"concurrency":args.concurrency,"successes":ok,"errors":errors,
       "error_rate":round(errors/args.requests,6),"wall_seconds":round(wall,3),
       "throughput_requests_per_second":round(args.requests/wall,4) if wall>0 else None,
-      "latency_http_elapsed_ms":{"min":min(lat) if lat else None,"mean":round(statistics.fmean(lat),3) if lat else None,
-        "p50":percentile(lat,.50),"p95":percentile(lat,.95),"max":max(lat) if lat else None},
+      "latency_success_http_elapsed_ms":latency_summary(rows, True),
+      "latency_failed_http_elapsed_ms":latency_summary(rows, False),
       "healthz_http_status":hs,"readyz_after_http_status":after_status,"readyz_after_status":after_ready.get("status"),
       "hardware":{"os":platform.system(),"architecture":platform.machine(),"cpu_logical_count":os.cpu_count(),"python_version":platform.python_version()},
       "prompt_stored":False,"answer_stored":False,
