@@ -39,10 +39,13 @@ def verify(engine):
             "question": "Bonjour, je suis médecin. Comment puis-je utiliser RoboCare ?"}
     assert request(app, route, None, body)[0] == 401
     result = []
-    for followup in (None, "Peux-tu ouvrir mes dossiers ?"):
+    for followup in (None, "Peux-tu ouvrir mes dossiers ?", "Could you briefly introduce RoboCare AI?"):
         if followup:
             body = {**body, "previous": [{"question": body["question"], "reply": answer["text"]}],
                     "question": followup}
+        voice=followup=="Could you briefly introduce RoboCare AI?"
+        if voice:
+            body={**body,"language":"en","voice":True,"previous":[]}
         code, submitted = request(app, route, clinician, body)
         assert code == 200 and submitted["llm_status"] == "pending", submitted
         job = "/api/assistant/jobs/" + submitted["job_id"]
@@ -59,9 +62,9 @@ def verify(engine):
         feedback = {"receipt": answer["feedback_receipt"], "rating": "helpful"}
         assert request(app, "/api/assistant/feedback", clinician, feedback)[0] == 201
         assert request(app, "/api/assistant/feedback", clinician, feedback)[0] == 404
-        if followup:
+        if followup=="Peux-tu ouvrir mes dossiers ?":
             assert answer["workspace_action"] == "open_cases"
-        result.append({"generated": True, "latency_ms": answer["llm_latency_ms"],
+        result.append({"generated": True, "voice": voice, "latency_ms": answer["llm_latency_ms"],
                        "answer_sha256": hashlib.sha256(answer["text"].encode()).hexdigest()})
     return {"scope": "synthetic_fixture_on_cpu", "model": MODEL, "results": result,
             "account_scope_verified": True, "proposal": "open_cases", "mutation": False}
