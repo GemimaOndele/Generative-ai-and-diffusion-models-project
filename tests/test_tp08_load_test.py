@@ -1,5 +1,9 @@
 """Offline contract tests for the RCS-93 load probe."""
+import subprocess
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from scripts import tp08_load_test as load
@@ -31,6 +35,33 @@ class LoadProbeTests(unittest.TestCase):
             row = load.one_request(1, "http://127.0.0.1:8080", "mono_a", 1.0)
         self.assertFalse(row["success"])
         self.assertEqual(row["error_code"], "backend_error")
+
+    def test_failed_latencies_are_separated_from_success_percentiles(self):
+        rows = [
+            {"success": True, "elapsed_ms": 10.0},
+            {"success": True, "elapsed_ms": 20.0},
+            {"success": False, "elapsed_ms": 90000.0},
+        ]
+        successful = load.latency_summary(rows, True)
+        failed = load.latency_summary(rows, False)
+        self.assertEqual(successful["count"], 2)
+        self.assertEqual(successful["max"], 20.0)
+        self.assertEqual(successful["p95"], 20.0)
+        self.assertEqual(failed["count"], 1)
+        self.assertEqual(failed["max"], 90000.0)
+
+    def test_direct_script_without_live_flag_exits_before_network(self):
+        script = Path(load.__file__).resolve()
+        with tempfile.TemporaryDirectory() as cwd:
+            result = subprocess.run(
+                [sys.executable, str(script), "--requests", "1"],
+                cwd=cwd,
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--allow-live required", result.stderr)
 
 
 if __name__ == "__main__":
