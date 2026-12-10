@@ -937,7 +937,6 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                                     and re.search(r"\b(?:machine|machines|equipement|equipements|equipment|device|devices|sim-\d{3})\b", intent)
                                     and not re.search(r"\b(?:reparer|regler|arreter|debrancher|patient|predire|prevision|panne|repair|adjust|disconnect|predict|failure)\b", intent))
                     if status_query:
-                        from .equipment_monitor import replay
                         _, safe = prepare_conversation(*args)
                         english = data.get("language","fr") == "en"
                         explicit = set(re.findall(r"\bsim-\d{3}\b", intent))
