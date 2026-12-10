@@ -18,6 +18,16 @@ def test_quality_values_match_summary():
         assert q in DOC, (strat, q)
 
 
+def test_p95_method_and_scope_are_explicit():
+    s = rows("tp04_local_summary.csv")
+    assert "interpolation linéaire" in DOC and "nearest rank" in DOC
+    for strat in ("mono_a", "mono_b", "routing", "cascade"):
+        p95_s = f"{float(s[('default', strat)]['p95_ms']) / 1000:.1f}".replace(".", ",")
+        assert p95_s + " s" in DOC, (strat, p95_s)
+    for word in ("PASS métier humain = **ND**", "coût complet = **ND**", "double comptage"):
+        assert word in DOC
+
+
 def test_same_cases_for_every_strategy():
     s = rows("tp04_local_summary.csv")
     assert {r["n"] for r in s.values()} == {"10"}

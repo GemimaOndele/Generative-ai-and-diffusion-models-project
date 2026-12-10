@@ -14,7 +14,7 @@ Modèles : A = `HuggingFaceTB/SmolLM2-360M-Instruct@a10cc15`, B = `Qwen/Qwen2.5-
 
 **J2 — assistant Multi-LLM** (10 cas historiques (gel préalable non vérifié), 2 LLM ouverts locaux, CPU) :
 
-| Stratégie | Score proxy | p95 | Appels B | Énergie estimée | € élec./score positif (hyp. 0,25 €/kWh) |
+| Stratégie | Score proxy | p95 (interp. linéaire, historique) | Appels B | Énergie estimée | € élec./score positif (hyp. 0,25 €/kWh) |
 |---|---|---|---|---|---|
 | B0 extractif (sans LLM) | 0,60 | 0,0058 s | 0 | ≈ 0 | ≈ 0 |
 | mono-A SmolLM2-360M | 0,60 | 11,8 s | 0 | 0,87 Wh | 0,000036 |
@@ -25,7 +25,11 @@ Modèles : A = `HuggingFaceTB/SmolLM2-360M-Instruct@a10cc15`, B = `Qwen/Qwen2.5-
 Décisions exploratoires : cascade = **candidate À TESTER, aucun GO opérationnel** (critères H2 non satisfaits sur la latence/énergie ; score proxy rapporté, pas de réfutation confirmatoire faute de gel préalable attesté) ; levier `max_new_tokens=60` = **défavorable dans ce run** (score 0,70 → 0,40) ; garde-fous indispensables (sans eux, le modèle B reproduit un contenu de type identifiant sensible, dont le caractère synthétique reste à attester). Risque résiduel : hallucination sourcée (T07) et source obsolète (T08).
 
 Statuts : qualité = **score proxy automatique, non validé métier** ; p95, appels, tokens = **rapportés comme mesurés** ; énergie = **estimée** (CodeCarbon, TDP, France) ;
-€ = **calculé** avec un tarif électrique **hypothétique** ; coût API = 0 € (local, hors coût complet) ; temps de revue humaine = **ND**.
+€ = **calculé** avec un tarif électrique **hypothétique** ; coût API = 0 € (local, hors coût complet) ; temps de revue humaine = **ND** ; PASS métier humain = **ND** ; coût complet = **ND**.
+
+**Méthode et périmètre du p95 (historique)** : p95 calculé par `np.percentile` avec **interpolation linéaire** sur les 10 latences mesurées de chaque stratégie (variante `default` de `tp04_local_summary.csv`). Ce n'est pas le *nearest rank* du protocole prospectif RCS-81 ; les valeurs historiques ne sont pas remplacées. Contrôle calculé le 10/12/2026 depuis `tp04_local_traces.jsonl` : *nearest rank* = mono-A 11,8 s, mono-B 12,6 s, routing 35,9 s, cascade 24,6 s (concorde avec la revue de coordination du 08/12). Même convention que `docs/36` (RCS-82) et `docs/33` (RCS-77).
+
+**Pas de double comptage** : l'électricité estimée n'est pas additionnée à une dépense facturée qui la couvrirait déjà ; aucune facture n'existe ici (modèles locaux).
 
 ## Robustesse (stress et ablations)
 
@@ -45,6 +49,8 @@ modèles API ; notation automatique (proxy) ; énergie estimée sans wattmètre 
 passes sur ce portable (comparer seulement à l'intérieur d'une passe) ; amont (entraînement, matériel) hors périmètre.
 
 Sources des chiffres : `experiments/results/tp04_local_*`, `experiments/results/tp05_lever_*`.
+
+**Correction no-RAG de #52 (RCS-77)** : le HEAD de #52 sépare désormais l'ablation `mono_b_norag` du retrieval. C'est une correction du **code** ; elle ne constitue pas un nouveau benchmark. Les chiffres ci-dessus restent les résultats **historiques** produits avant cette correction, et une nouvelle campagne sur protocole gelé (RCS-81) est nécessaire avant toute conclusion.
 
 
 ## Revue de provenance, confidentialité et CO₂e
