@@ -37,7 +37,7 @@ SPEECH_FIXTURE = """
  const synth=new EventTarget();
  Object.assign(synth,{speaking:false,pending:false,paused:false,
  getVoices:()=>["fr-FR","en-US"].map(lang=>({lang,name:"Test "+lang,voiceURI:lang,localService:true})),
- speak(u){state.utterance=u;state.spoken.push({text:u.text,lang:u.lang});this.speaking=true;},
+ speak(u){state.utterance=u;state.spoken.push({text:u.text,lang:u.lang});this.speaking=true;u.onstart?.();},
  cancel(){state.cancels++;this.speaking=false;this.pending=false;const old=state.utterance;state.utterance=null;old?.onerror?.({error:"canceled"});},
  resume(){this.paused=false;}});
  class Recognition {
@@ -93,6 +93,8 @@ def verify_chat_speech(page,chat):
         chat.get_by_role("button",name="Terminer le tour",exact=True).click()
         wait_speech(page,"!!window.__rcsSpeechTest.state.utterance")
         assert page.evaluate("window.__rcsSpeechTest.state.recognizer===null")
+        expect(chat.get_by_label("Mesures du dernier tour vocal")).to_contain_text("envoi → début lecture :")
+        assert "non mesuré" not in chat.get_by_label("Mesures du dernier tour vocal").inner_text()
         page.evaluate("window.__rcsSpeechTest.finish()")
     wait_speech(page,"!!window.__rcsSpeechTest.state.recognizer")
     voice.click()
