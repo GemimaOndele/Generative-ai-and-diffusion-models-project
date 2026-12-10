@@ -397,7 +397,11 @@ def run(args):
                         expect(assistant.locator(".assistant-question").first).to_be_visible(timeout=120000)
                         question = assistant.locator(".assistant-question").first.inner_text()
                         expect(assistant.get_by_label("Mesures du dernier tour vocal")).to_contain_text("début lecture", timeout=120000)
-                        page.wait_for_function("() => (window.__lia || []).some(e => e.type === 'barge_in')", timeout=90000)
+                        # Polling with evaluate: wait_for_function strings are refused by the page CSP.
+                        deadline = time.monotonic() + 90
+                        while not page.evaluate("() => (window.__lia || []).some(e => e.type === 'barge_in')"):
+                            assert time.monotonic() < deadline, "no barge-in within 90 s"
+                            page.wait_for_timeout(250)
                         events = page.evaluate("() => window.__lia")
                         row = {"lang": lang, "end_of_turn_ms": end_ms, "warm_start": warm, "question_transcribed": question,
                                "wer": round(wer(reference, question), 3),
