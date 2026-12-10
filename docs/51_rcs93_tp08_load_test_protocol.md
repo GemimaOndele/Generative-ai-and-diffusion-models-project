@@ -27,7 +27,7 @@ scripts/tp08_load_test.py :
 - enregistre un CSV par requête et un JSON agrégé ;
 - ne conserve ni prompt, ni réponse, ni secret, ni trace_id individuel.
 
-elapsed_ms est la durée HTTP bout-en-bout client, incluant le trajet et les contrôles côté service. Le débit est le nombre de requêtes divisé par la durée murale. Le p95 sur 12 ou 18 échantillons est indicatif, pas une estimation robuste d'un SLO.
+elapsed_ms est la durée HTTP bout-en-bout client, incluant le trajet et les contrôles côté service. Les percentiles min/moyenne/p50/p95/max sont calculés uniquement sur les requêtes réussies ; les durées des requêtes en échec ou timeout sont publiées séparément et ne dégradent pas artificiellement la latence des succès. Le débit est le nombre de requêtes divisé par la durée murale. Le p95 sur 12 ou 18 échantillons est indicatif, pas une estimation robuste d'un SLO.
 
 ## Commandes — après autorisation seulement
 
