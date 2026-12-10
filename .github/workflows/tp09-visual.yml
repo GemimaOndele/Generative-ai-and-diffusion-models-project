@@ -63,6 +63,13 @@ jobs:
           RCS_AXE_JS: ${{ runner.temp }}/axe/node_modules/axe-core/axe.min.js
           RCS_REQUIRE_AXE: '1'
         run: python scripts/ux03_equipment_recipe.py
+      - name: Lia local OCR recipe (pinned Tesseract WASM, no foreign request)
+        run: python scripts/lia_ocr_recipe.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rcs-lia-ocr-recipe
+          path: artifacts/lia-ocr/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: rcs-ux03-recipe

@@ -101,6 +101,15 @@ def read_multimodal_snapshot(root):
     return expected
 
 
+OCR_VENDOR_DIR = "tesseract-7.0.0"
+OCR_VENDOR = {"/vendor/" + OCR_VENDOR_DIR + "/" + name: sha for name, sha in {
+    "tesseract.min.js": "000c27d9cd0def655f77b36c72a389c0ab13793aa31cb4d7aab56d09c0afbc7e",
+    "worker.min.js": "576b7df7e3393e137e51849357c9adb53fe7ac1bb69bfa06cf3d61520f182c6d",
+    "tesseract-core-simd-lstm.js": "e48e2f02ddae3716c8dd24bf41cd290d4efa96892d689cdc4013c2545d63f469",
+    "tesseract-core-simd-lstm.wasm": "34e8d50cac216427d86bf397d610fdd9f49492539bbcdfbfccc4eda20c810bea",
+    "fra.traineddata.gz": "d611139672b3752c7097e671e4a1d9209dfd37f2aeb081ef6487fba3351e9255",
+    "eng.traineddata.gz": "45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91",
+}.items()}
 SESSION_MAX_SECONDS = 8 * 3600  # UX-02: absolute cap, one work shift
 
 
@@ -268,7 +277,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
     def app(env, start_response):
         started = time.perf_counter()
         request_id = str(uuid4())
-        def reply(code, body, content_type="application/json; charset=utf-8", extra_headers=()):
+        def reply(code, body, content_type="application/json; charset=utf-8", extra_headers=(), cache="no-store"):
             if (env.get("HTTP_HOST") in {"127.0.0.1:8765","localhost:8765"}
                     and env.get("REMOTE_ADDR") in {"127.0.0.1","::1"}
                     and env.get("HTTP_ORIGIN") in (None,"http://127.0.0.1:8765","http://localhost:8765")):
@@ -277,9 +286,9 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                                  (time.perf_counter()-started)*1000, event_trace)
             payload = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
             start_response(code, [("Content-Type", content_type), ("Content-Length", str(len(payload))),
-                ("X-Request-ID",request_id), ("Cache-Control","no-store"), ("X-Content-Type-Options","nosniff"),
+                ("X-Request-ID",request_id), ("Cache-Control",cache), ("X-Content-Type-Options","nosniff"),
                 ("Referrer-Policy","no-referrer"), ("X-Frame-Options","DENY"),
-                ("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; manifest-src 'self'; media-src 'self' blob: https://upload.wikimedia.org; frame-src https://www.youtube-nocookie.com; form-action 'none'; frame-ancestors 'none'")] + list(extra_headers))
+                ("Content-Security-Policy","default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; manifest-src 'self'; media-src 'self' blob: https://upload.wikimedia.org; frame-src https://www.youtube-nocookie.com; form-action 'none'; frame-ancestors 'none'")] + list(extra_headers))
             return [payload]
         host = env.get("HTTP_HOST","")
         if host not in {"127.0.0.1:8765","localhost:8765"}:
@@ -291,6 +300,17 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
         path, method = env.get("PATH_INFO",""), env.get("REQUEST_METHOD","")
         if env.get("QUERY_STRING"):
             return reply("400 Bad Request", {"error":"query_not_allowed"})
+        if method == "GET" and path in OCR_VENDOR:
+            # Lia OCR runs in the browser only; pinned, hash-checked, cacheable by version.
+            name = path.rsplit("/", 1)[1]
+            try:
+                payload = (UI.parent / "vendor" / OCR_VENDOR_DIR / name).read_bytes()
+                if hashlib.sha256(payload).hexdigest() != OCR_VENDOR[path]:
+                    raise ValueError("integrity")
+            except (OSError, ValueError):
+                return reply("503 Service Unavailable", {"error":"approved_asset_unavailable"})
+            ctype = {"js":"application/javascript", "wasm":"application/wasm", "gz":"application/octet-stream"}[name.rsplit(".", 1)[1]]
+            return reply("200 OK", payload, ctype, cache="public, max-age=604800, immutable")
         if method=="GET" and path in {"/media/"+ident+".jpg" for ident in PHOTOS}:
             ident=path.rsplit("/",1)[1][:-4]
             try:

@@ -803,3 +803,8 @@ body:not(.signed-in) footer.app-footer{grid-column:1/-1;width:100%;margin:0;padd
 .anomaly-history li{margin:.25rem 0}
 .equipment-sheet .fleet-filter{max-width:22rem}
 @media (max-width:640px){.fleet-table thead{display:none}.fleet-table tr{display:grid;grid-template-columns:1fr auto;gap:.15rem .5rem;padding:.5rem 0;border-bottom:1px solid var(--surface-line,var(--rcs-line))}.fleet-table th,.fleet-table td{border:0;padding:.1rem .25rem}.fleet-table th{grid-column:1/-1}}
+
+/* Lia OCR: text read locally from an attached image */
+.ocr-result{margin:.5rem 0;padding:.6rem .75rem;border:1px solid var(--surface-line,var(--rcs-line));border-left:4px solid var(--ux-measure);border-radius:var(--ux-radius,10px)}
+.ocr-result h4{margin:0 0 .35rem}
+.ocr-result pre{white-space:pre-wrap;word-break:break-word;max-height:14rem;overflow:auto;margin:0 0 .35rem;font-size:.9rem}
