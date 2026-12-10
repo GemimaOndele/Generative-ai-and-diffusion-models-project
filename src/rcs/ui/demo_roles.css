@@ -808,3 +808,8 @@ body:not(.signed-in) footer.app-footer{grid-column:1/-1;width:100%;margin:0;padd
 .ocr-result{margin:.5rem 0;padding:.6rem .75rem;border:1px solid var(--surface-line,var(--rcs-line));border-left:4px solid var(--ux-measure);border-radius:var(--ux-radius,10px)}
 .ocr-result h4{margin:0 0 .35rem}
 .ocr-result pre{white-space:pre-wrap;word-break:break-word;max-height:14rem;overflow:auto;margin:0 0 .35rem;font-size:.9rem}
+.vision-result{margin:.5rem 0;padding:.6rem .75rem;border:1px solid var(--surface-line,var(--rcs-line));border-left:4px solid var(--ux-measure);border-radius:var(--ux-radius,10px)}
+.vision-result h4{margin:0 0 .35rem}
+.vision-result [data-vision]{white-space:pre-line;margin:0 0 .35rem}
+.camera-vision{min-height:1.2em}
+.lia-status{margin:.35rem 0 0}
