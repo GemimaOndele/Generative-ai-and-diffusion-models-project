@@ -30,6 +30,153 @@ def verify_video_playback(player, label):
         else:raise AssertionError((label,"playback did not advance"))
     finally:player.evaluate("(v) => v.pause()")
     print("PASS video:",label,state["width"],state["duration"])
+# Controlled Web Speech callbacks; this does NOT test microphone hardware or sound quality.
+SPEECH_FIXTURE = """
+(() => {
+ const state={recognizer:null,utterance:null,starts:0,spoken:[],cancels:0};
+ const synth=new EventTarget();
+ Object.assign(synth,{speaking:false,pending:false,paused:false,
+ getVoices:()=>["fr-FR","en-US"].map(lang=>({lang,name:"Test "+lang,voiceURI:lang,localService:true})),
+ speak(u){state.utterance=u;state.spoken.push({text:u.text,lang:u.lang});this.speaking=true;u.onstart?.();},
+ cancel(){state.cancels++;this.speaking=false;this.pending=false;const old=state.utterance;state.utterance=null;old?.onerror?.({error:"canceled"});},
+ resume(){this.paused=false;}});
+ class Recognition {
+  static async available(){return "available";}
+  start(){state.recognizer=this;state.starts++;}
+  stop(){state.recognizer=null;this.onend?.();}
+  abort(){state.recognizer=null;this.onend?.();}
+ }
+ Recognition.prototype.processLocally=false;
+ Object.defineProperty(window,"SpeechRecognition",{value:Recognition,configurable:true});
+ Object.defineProperty(window,"speechSynthesis",{value:synth,configurable:true});
+ Object.defineProperty(window,"SpeechSynthesisUtterance",{value:class {constructor(text){this.text=text;}},configurable:true});
+ window.__rcsSpeechTest={state,synth,
+ say(text){if(!state.recognizer)throw Error("not listening");const row=[{transcript:text}];row.isFinal=true;state.recognizer.onresult({results:[row]});},
+ finish(){const u=state.utterance;if(!u)throw Error("not speaking");state.utterance=null;synth.speaking=false;u.onend?.();}};
+})();
+"""
+def wait_speech(page, expr, seconds=8):
+    deadline=time.monotonic()+seconds
+    while time.monotonic()<deadline:
+        if page.evaluate(expr):return
+        time.sleep(.1)
+    raise AssertionError("speech fixture timeout: "+expr)
+
+def verify_chat_speech(page,chat):
+    box=chat.locator("textarea")
+    log=chat.locator(".maintenance-chat-log")
+    voice=chat.locator(".assistant-conversation")
+    record=chat.locator(".assistant-dictation")
+    # Real server tool response, synthetic fixture feedback only.
+    expect(log).to_contain_text("Données de démonstration du périmètre autorisé")
+    chat.get_by_role("button",name="👍 Utile",exact=True).last.click()
+    expect(log).to_contain_text("Avis enregistré pour évaluation")
+    chat.get_by_role("button",name="Lire la réponse",exact=True).click()
+    wait_speech(page,"!!window.__rcsSpeechTest.state.utterance")
+    chat.get_by_role("button",name="Interrompre la lecture",exact=True).click()
+    assert page.evaluate("!window.__rcsSpeechTest.synth.speaking")
+    # Dictation preserves the text until the user sends it.
+    record.click()
+    wait_speech(page,"!!window.__rcsSpeechTest.state.recognizer")
+    page.evaluate("window.__rcsSpeechTest.say('Bonjour')")
+    record.click()
+    expect(box).to_have_value("Bonjour")
+    chat.get_by_role("button",name="Envoyer",exact=True).click()
+    expect(log).to_contain_text("Bonjour ! Je suis RoboCare AI.")
+    # Three alternating turns, no microphone active during synthesis.
+    chat.locator(".assistant-voice-settings summary").click()
+    chat.get_by_label("Pause avant réponse automatique").select_option("manual")
+    voice.click()
+    for _ in range(3):
+        wait_speech(page,"!!window.__rcsSpeechTest.state.recognizer")
+        page.evaluate("window.__rcsSpeechTest.say('Bonjour')")
+        chat.get_by_role("button",name="Terminer le tour",exact=True).click()
+        wait_speech(page,"!!window.__rcsSpeechTest.state.utterance")
+        assert page.evaluate("window.__rcsSpeechTest.state.recognizer===null")
+        expect(chat.get_by_label("Mesures du dernier tour vocal")).to_contain_text("envoi → début lecture :")
+        assert "non mesuré" not in chat.get_by_label("Mesures du dernier tour vocal").inner_text()
+        page.evaluate("window.__rcsSpeechTest.finish()")
+    wait_speech(page,"!!window.__rcsSpeechTest.state.recognizer")
+    # Controlled transport fixture: verify that real UI logic starts speech
+    # before the final response, then reads only the unseen suffix.
+    gate={"final":False}
+    chat_pattern="**/api/assistant/chat"
+    job_pattern="**/api/assistant/jobs/*"
+    def submit_fixture(route):
+        route.fulfill(json={"llm_status":"pending","job_id":"voice-stream-fixture"})
+    def poll_fixture(route):
+        if gate["final"]:
+            route.fulfill(json={"llm_status":"generated","llm_model":"test fixture","text":"Voici une première phrase complète. Voici la suite.","answer_complete":True})
+        else:
+            route.fulfill(json={"llm_status":"pending","job_id":"voice-stream-fixture","partial_text":"Voici une première phrase complète. Voici"})
+    page.route(chat_pattern,submit_fixture)
+    page.route(job_pattern,poll_fixture)
+    try:
+        page.evaluate("window.__rcsSpeechTest.say('Explique la maintenance préventive')")
+        chat.get_by_role("button",name="Terminer le tour",exact=True).click()
+        wait_speech(page,"!!window.__rcsSpeechTest.state.utterance")
+        assert "première phrase" in page.evaluate("window.__rcsSpeechTest.state.utterance.text")
+        assert "suite" not in page.evaluate("window.__rcsSpeechTest.state.utterance.text")
+        assert page.evaluate("window.__rcsSpeechTest.state.recognizer===null")
+        assert not gate["final"]
+        page.evaluate("window.__rcsSpeechTest.finish()")
+        gate["final"]=True
+        wait_speech(page,"!!window.__rcsSpeechTest.state.utterance")
+        assert "suite" in page.evaluate("window.__rcsSpeechTest.state.utterance.text")
+        assert "première phrase" not in page.evaluate("window.__rcsSpeechTest.state.utterance.text")
+        page.evaluate("window.__rcsSpeechTest.finish()")
+        wait_speech(page,"!!window.__rcsSpeechTest.state.recognizer")
+        print("PASS voice: early sentence, unseen suffix, browser onset metrics; transport fixture only")
+    finally:
+        page.unroute(chat_pattern,submit_fixture)
+        page.unroute(job_pattern,poll_fixture)
+    voice.click()
+    assert page.evaluate("window.__rcsSpeechTest.state.recognizer===null")
+    chat.get_by_label("Langue de RoboCare AI").select_option("en-US")
+    box.fill("Hello")
+    chat.get_by_role("button",name="Envoyer",exact=True).click()
+    expect(log).to_contain_text("Hello! I am RoboCare AI.")
+    chat.get_by_role("button",name="Lire la réponse",exact=True).click()
+    wait_speech(page,"!!window.__rcsSpeechTest.state.utterance")
+    assert page.evaluate("window.__rcsSpeechTest.state.utterance.lang")== "en-US"
+    page.evaluate("window.__rcsSpeechTest.finish()")
+    chat.get_by_label("Langue de RoboCare AI").select_option("fr-FR")
+    # Shortcut during dictation must stop the microphone.
+    record.click()
+    wait_speech(page,"!!window.__rcsSpeechTest.state.recognizer")
+    chat.get_by_role("button",name="Mes indicateurs",exact=True).click()
+    expect(chat.get_by_role("button",name="Envoyer",exact=True)).to_be_enabled()
+    assert page.evaluate("window.__rcsSpeechTest.state.recognizer===null")
+    # Reproduce the user's transcribed question through the real API, without a model.
+    box.fill("peux-tu par exemple me donner le quel est l'état de la machine")
+    chat.get_by_role("button",name="Envoyer",exact=True).click()
+    expect(log).to_contain_text("De quelle machine")
+    # Local-only attachment UI: selection, removal, no automatic model analysis.
+    chat.locator('input[type="file"]').set_input_files({"name":"note.txt","mimeType":"text/plain","buffer":b"Fixture text"})
+    expect(chat).to_contain_text("note.txt")
+    expect(chat).to_contain_text("Aucun contenu visuel analysé")
+    chat.get_by_role("button",name="Retirer note.txt",exact=True).click()
+    expect(chat.get_by_role("button",name="Retirer note.txt",exact=True)).to_have_count(0)
+    chat.get_by_role("button",name="Mode appel dynamique",exact=True).click()
+    expect(chat.get_by_label("Vitesse de lecture")).to_have_value("1.25")
+    expect(chat.get_by_label("Pause avant réponse automatique")).to_have_value("1200")
+    chat.get_by_role("button",name="Écouter la voix",exact=True).click()
+    wait_speech(page,"!!window.__rcsSpeechTest.state.utterance")
+    assert page.evaluate("window.__rcsSpeechTest.state.utterance.rate")==1.25
+    page.evaluate("window.__rcsSpeechTest.finish()")
+    chat.get_by_role("button",name="Tester le microphone",exact=True).click()
+    expect(chat.get_by_label("Diagnostic microphone local")).to_contain_text("Diagnostic terminé",timeout=12000)
+    expect(chat.get_by_label("Diagnostic microphone local")).to_contain_text("dBFS")
+    expect(chat.get_by_role("button",name="Tester le microphone",exact=True)).to_be_enabled()
+    print("PASS voice: local Web Audio input diagnostic with virtual microphone, no physical acoustic claim")
+    chat.get_by_role("button",name="Caméra",exact=True).click()
+    expect(chat.get_by_role("button",name="Prendre et scanner",exact=True)).to_be_enabled(timeout=15000)
+    chat.get_by_role("button",name="Prendre et scanner",exact=True).click()
+    expect(log).to_contain_text("Analyse locale :",timeout=15000)
+    expect(chat.locator(".assistant-camera-panel")).to_be_hidden()
+    assert page.locator(".assistant-camera-panel video").evaluate("(v)=>v.srcObject===null")
+    print("PASS chatbot: synthetic Web Speech dictation, reading, interruption, three turns, EN, tool and feedback; natural machine status; local attachment selection/removal; fake camera capture and local pixel scan; dynamic voice settings")
+
 class Ingress(WSGIRequestHandler):
     def log_message(self,*args):pass
     def get_environ(self):
@@ -50,7 +197,7 @@ with tempfile.TemporaryDirectory() as tmp:
         url="https://127.0.0.1:"+str(server.server_port)
         try:
             with sync_playwright() as pw:
-                browser=pw.chromium.launch(executable_path=os.environ.get('RCS_CHROMIUM_PATH') or None)
+                browser=pw.chromium.launch(executable_path=os.environ.get('RCS_CHROMIUM_PATH') or None,args=["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"])
                 page=browser.new_page(ignore_https_errors=True)
                 page.goto(url+"/?utm_source=chatgpt.com")
                 expect(page.locator("h1")).to_have_text("Bienvenue sur RoboCare Sentinel")
@@ -67,6 +214,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert cookie["secure"] and cookie["httpOnly"] and cookie["sameSite"]=="Strict"
                 assert page.request.get(url+"/api/accounts").status==401
                 direct = browser.new_page(ignore_https_errors=True)
+                direct.add_init_script(SPEECH_FIXTURE)
                 direct.goto(url + "/connexion")
                 expect(direct.locator("#password-form")).to_be_visible(timeout=15000)
                 expect(direct.locator("#key")).to_have_count(0)
@@ -130,6 +278,10 @@ with tempfile.TemporaryDirectory() as tmp:
                     expect(chat).to_be_visible()
                     chat.get_by_role("button",name="Mes indicateurs",exact=True).click()
                     expect(chat.locator(".maintenance-chat-log")).to_contain_text("Données de démonstration du périmètre autorisé")
+                    # Browser speech text is distinct from the on-screen answer.
+                    assert direct.evaluate("window.RCSSpeech.text('## Titre\\n**Important**\\n- Suite','fr-FR')") == "Titre. Important. Suite"
+                    if username=="admin":
+                        verify_chat_speech(direct,chat)
                     chat.get_by_role("button",name="Fermer",exact=True).click()
                     direct.locator("#logout").click()
                     expect(direct.locator("#password-form")).to_be_visible()

@@ -251,17 +251,63 @@ class HostedAssistant:
     def _url(self, path):
         return f"http://127.0.0.1:{self.port}{path}"
 
-    def generate_part(self, messages, max_tokens=160):
+    def generate_part(self, messages, max_tokens=160, timeout=55):
         data = {"messages": messages, "max_tokens": max_tokens, "temperature": 0.2, "stream": False}
         request = Request(self._url("/v1/chat/completions"), json.dumps(data).encode(),
                           {"Content-Type": "application/json"})
-        with self._opener.open(request, timeout=55) as response:
+        with self._opener.open(request, timeout=timeout) as response:
             payload = json.loads(response.read(65537))
         choice = payload["choices"][0]
         answer = choice["message"]["content"]
         if not isinstance(answer, str) or not answer.strip() or payload["usage"]["completion_tokens"] < 1:
             raise ValueError("empty generation")
         return answer.strip(),choice.get("finish_reason","unknown")
+
+    def generate_voice_part(self, messages, on_progress=None):
+        """Read actual SSE tokens; retain real partial text if the CPU stalls."""
+        data = {"messages":messages,"max_tokens":80,"temperature":0.2,"stream":True}
+        request = Request(self._url("/v1/chat/completions"),json.dumps(data).encode(),
+                          {"Content-Type":"application/json"})
+        parts=[]
+        size=0
+        reason="unknown"
+        started=monotonic()
+        last_progress=started
+        try:
+            with self._opener.open(request,timeout=35) as response:
+                while monotonic()-started < 45:
+                    raw=response.readline(65537)
+                    if not raw:
+                        break
+                    if len(raw)>65536:
+                        raise ValueError("oversized SSE event")
+                    if not raw.startswith(b"data:"):
+                        continue
+                    payload=raw[5:].strip()
+                    if payload==b"[DONE]":
+                        break
+                    obj=json.loads(payload)
+                    choice=obj["choices"][0]
+                    chunk=choice.get("delta",{}).get("content")
+                    if chunk is not None:
+                        if not isinstance(chunk,str) or size+len(chunk)>12000:
+                            raise ValueError("invalid SSE content")
+                        parts.append(chunk)
+                        size+=len(chunk)
+                        if on_progress and monotonic()-last_progress>=0.25:
+                            on_progress("".join(parts))
+                            last_progress=monotonic()
+                    if choice.get("finish_reason"):
+                        reason=choice["finish_reason"]
+                        break
+        except (OSError,ValueError,RuntimeError,TypeError,KeyError,IndexError):
+            if not "".join(parts).strip():
+                raise
+            reason="stream_interrupted"
+        answer="".join(parts).strip()
+        if not answer:
+            raise ValueError("empty voice generation")
+        return answer,reason
 
     def generate(self,messages,max_tokens=160):
         # Startup probes and standalone smoke recipes keep their string contract.
@@ -314,13 +360,23 @@ class HostedAssistant:
                 with self._lock:
                     if ident in self._jobs:
                         self._jobs[ident]=(owner,monotonic(),{"llm_status":"pending","job_id":ident,"partial_text":text})
-            answer,complete,reason=complete_answer(prompt,self.generate_part,on_progress=progress)
+            if result.get("voice_turn") is True:
+                # Voice exchanges favour short replies and a single bounded generation.
+                answer,complete,reason=complete_answer(prompt,lambda m:self.generate_voice_part(m,on_progress=progress),max_parts=1,on_progress=progress)
+            else:
+                answer,complete,reason=complete_answer(prompt,self.generate_part,on_progress=progress)
             cpu_after = process_cpu_ms(pid) if pid is not None else None
             cpu_delta = round(cpu_after - cpu_before, 1) if cpu_before is not None and cpu_after is not None and cpu_after >= cpu_before else None
             result = dict(result, llm_status="generated", llm_model=model, text=answer,
                           answer_complete=complete,answer_stop_reason=reason,
                           llm_latency_ms=round((monotonic() - started) * 1000, 1), llm_cpu_ms=cpu_delta)
-        except (OSError, ValueError, RuntimeError, TypeError, KeyError, IndexError):
+        except (OSError, ValueError, RuntimeError, TypeError, KeyError, IndexError) as error:
+            # Distinguish a timed-out generation from service readiness; do not log prompts or raw exceptions.
+            from urllib.error import URLError
+            timed_out = isinstance(error, TimeoutError) or (isinstance(error, URLError) and isinstance(error.reason, TimeoutError))
+            result = dict(result,llm_status="timeout" if timed_out else "unavailable",
+                          llm_latency_ms=round((monotonic()-started)*1000,1))
+            print("RoboCare AI: generation "+("timeout" if timed_out else "failed")+"; category="+type(error).__name__,flush=True)
             if self.process is None or self.process.poll() is not None:
                 self.state="unavailable"
         finally:

@@ -278,6 +278,28 @@ class APITests(unittest.TestCase):
             self.assertTrue(missing["abstention"])
             self.assertIsNone(missing["next_index"])
 
+    def test_natural_machine_status_bypasses_llm(self):
+        from unittest.mock import patch
+        path="/api/assistant/chat"
+        body={"equipment_id":"SIM-001","step":7,"question":"peux-tu par exemple me donner le quel est l'état de la machine","previous":[],"voice":True}
+        with patch("rcs.demo_api.converse",side_effect=AssertionError("LLM must not run")):
+            code,result=self.call(path,Role.TECHNICIAN,body)
+            self.assertEqual((code,result["llm_status"]),(200,"tool_result"))
+            self.assertIn("SIM-001",result["text"])
+            self.assertIn("point de rejeu 8/8",result["text"])
+            self.assertEqual(result["actions"],[])
+            self.assertEqual(self.call(path,Role.CLINICAL,body)[0],403)
+            code,result=self.call(path,Role.TECHNICIAN,dict(body,equipment_id=None,step=None))
+            self.assertEqual((code,result["llm_status"]),(200,"tool_result"))
+            self.assertIn("De quelle machine",result["text"])
+            code,result=self.call(path,Role.TECHNICIAN,dict(body,equipment_id=None,step=None,question="What is the status of SIM-001?",language="en"))
+            self.assertEqual(code,200)
+            self.assertIn("simulated status",result["text"])
+            code,result=self.call(path,Role.CLINICAL,dict(body,equipment_id=None,step=None,question="Quel est l'état de SIM-001 ?"))
+            self.assertEqual(code,200)
+            self.assertIn("n’est pas disponible",result["text"])
+            self.assertNotIn("SIM-001",result["text"])
+
     def test_project_document_retrieval(self):
         path="/api/assistant/chat"
         body={"equipment_id":None,"step":None,"question":"Quelle architecture de stockage pour le projet ?","previous":[]}
@@ -457,6 +479,7 @@ class APITests(unittest.TestCase):
             self.assertEqual(self.call(url, Role.FINANCE, chat)[0], 403)
             self.assertEqual(self.call(url, Role.TECHNICIAN, dict(chat, equipment_id="OTHER"))[0], 403)
             self.assertEqual(self.call(url, Role.TECHNICIAN, dict(chat, previous=[{"role":"system"}]))[0], 400)
+            self.assertEqual(self.call(url, Role.TECHNICIAN, dict(chat, voice="yes"))[0], 400)
             opener.assert_not_called()
             connection = opener.return_value.open
             connection.side_effect = lambda *a, **k: io.BytesIO(

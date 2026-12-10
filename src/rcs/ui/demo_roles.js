@@ -810,7 +810,7 @@ async function openSession(candidate,username,password,openedOverride=null){
     ];
     assistant=mountRoboCareChat({configured:dash.assistant_chat_configured, initialState:dash.assistant_state,
       roleLabel:roleNames[me.role],
-      chat:(equipment_id,step,question,previous,language)=>request("/api/assistant/chat",{equipment_id,step,question,previous,language}),
+      chat:(equipment_id,step,question,previous,language,voice=false)=>request("/api/assistant/chat",{equipment_id,step,question,previous,language,voice}),
       poll:id=>request("/api/assistant/jobs/"+id),
       search:query=>request("/api/assistant/search",{query}),
       publicResearch:query=>request("/api/assistant/public-research",{query,confirm_public:true}),
