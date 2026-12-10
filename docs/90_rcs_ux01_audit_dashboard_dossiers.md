@@ -1,0 +1,60 @@
+# 90 — UX-01 : audit de l’application et lot « tableau de bord lisible, dossiers traçables »
+
+Base : `origin/dev/governance-integration` @ `9446d8a` (10/12/2026). Données fictives et synthétiques uniquement.
+Statut des affirmations : **vérifié** (commande ou capture locale), **hypothèse**, **proposition**.
+
+## 1. Audit (lecture seule, local loopback)
+
+### Architecture vérifiée
+- Backend : serveur WSGI Python sans framework, `src/rcs/demo_api.py` (~100 Ko, routage par `if path == …`), contrôles d’accès serveur dans `access_policy.py` (`allowed()`, fail-closed), machine à états `demo_workflow.EDGES` (transitions humaines uniquement).
+- Persistance : mémoire (`DemoWorkflow`), SQLite (`SQLiteDemoWorkflow`, journal `demo_event` append-only par triggers), PostgreSQL Neon (`PostgresDemoWorkflow`, requêtes fixes, rôle `rcs_runtime` en lecture + insert).
+- Frontend : SPA HTML/CSS/JS sans build (`ui/demo_roles.html|js|css`, `equipment_ui.js`), ~150 Ko de JS, CSS en couches successives. i18n FR/EN par table `uiTranslations`.
+- Authentification : sessions serveur expirantes (Bearer), PBKDF2-SHA256, rôles côté serveur ; aucun rôle accepté depuis le client (test existant). Mot de passe de démonstration public **réservé au loopback**.
+- Tests : 70 fichiers pytest (483 PASS, 1 échec d’environnement `streamlit` absent, 7 skip — état initial vérifié), 3 recettes Chromium (`demo_platform_browser.py`, `professional_navigation_recipe.py`, `rcs_render_browser_recipe.py`).
+
+### Problèmes UX/UI et métier constatés (vérifiés sur captures 1440 px et 390 px)
+| Prio | Problème | Preuve / fichier | Traité ici |
+|---|---|---|---|
+| P0 | Tableau de bord administrateur : ~45 cartes KPI de même poids, mélangeant dossiers de démo, rejeu synthétique, scénario fictif, mesures HTTP et résultats de recherche (MIMII, yVent). Provenance seulement dans « ⓘ Détails ». Risque de confusion réel / simulé. | `showDashboard` dans `demo_roles.js` | **Oui** |
+| P0 | Transitions de dossier exécutées en un clic (sauf clôture de premier niveau) : pas d’étape de validation humaine explicite. | boucle `task.actions` | **Oui** |
+| P1 | Aucun historique de dossier visible, alors que le journal serveur existe (`demo_event`). | `task_view` | **Oui** |
+| P1 | Écran périmé : un utilisateur pouvait agir sur un dossier déjà modifié par un autre sans être prévenu (erreur 403 générique). | `/api/advance` | **Oui** (409 `stale_state`) |
+| P1 | Fraîcheur : « Actualisé le » = heure du navigateur, pas du calcul serveur. | `dashboard-freshness` | **Oui** |
+| P1 | Graphiques entièrement à zéro dessinés comme des axes vides. | `dashboardChart` | **Oui** (état vide explicite) |
+| P1 | Message d’action technique (`Action tracée : recorded / <uuid>`) loin du dossier concerné ; erreurs non localisées sur la carte. | `#status` | **Oui** (statut par carte + libellé métier) |
+| P2 | En-tête mobile sur trois lignes, badge d’environnement redondant. | capture 390 px | Partiel (compactage CSS) |
+| P2 | Radar / triangle sur des proportions de dossiers : faible valeur décisionnelle. | `renderDistribution` | Non (fonction conservée, à arbitrer) |
+| P2 | `demo_api.py` et `demo_roles.js` monolithiques (> 100 Ko), CSS empilée par couches contradictoires. | tailles de fichiers | Non (refactorisation progressive proposée) |
+| P2 | Pas d’assignation explicite d’un technicien nommé ni de statut « clôturé » distinct de `recorded`. | `EDGES` | Non (changement de modèle, à décider) |
+
+Jira : aucun ticket UX dédié identifié (recherche JQL du 10/12) ; rattachement proposé RCS-38 (tableaux de bord) et RCS-30 (processus TO BE / transitions). **Proposition** : créer un ticket « UX-01 » pour ce lot.
+
+## 2. Ce que ce lot change
+
+### Backend (additif, rétrocompatible)
+- `GET /api/tasks` : chaque dossier porte `history` (20 dernières transitions : `trace_id`, `action`, `before`, `after`, `role`, `timestamp_utc`). Aucune identité, photo, observation ni montant. La vue transverse administrateur ne l’expose pas.
+- `POST /api/advance` : champ facultatif `expected_state`. S’il diffère de l’état courant → `409 {"error":"stale_state"}`, rien n’est écrit. Un rôle qui ne peut ni voir le dossier ni agir depuis l’état annoncé reçoit le refus habituel (pas d’indice sur l’état). Sans ce champ, comportement inchangé.
+- `GET /api/dashboard` : `generated_at_utc` (heure de calcul serveur).
+- Aucun changement de schéma SQL : lecture de `demo_event` déjà autorisée (`GRANT SELECT`).
+
+### Interface
+- Tableau de bord groupé : **À traiter maintenant** (critiques, sans mesure, signaux manquants, réapprovisionnement, erreurs serveur, actions possibles — seulement si > 0), puis Dossiers, Parc · rejeu synthétique, Maintenance · scénario fictif, Stock · démonstration, Plateforme · mesures, Recherche · résultats versionnés (repliée par défaut). Chaque carte porte un badge de provenance (Démo / Rejeu synthétique / Scénario fictif / Mesuré / Estimation / Résultat versionné). Les cartes restent enfants directs de `#role-kpis` (compatibilité des recettes).
+- Couleurs sémantiques : rouge critique, orange vigilance, **gris = absence de donnée, jamais « normal »**, bleu = décision à prendre ; contrastes clair/sombre.
+- Dossiers : badge d’état, progression par étapes (maintenance 5 étapes ; remplacement/achat 8 étapes), historique chronologique, **confirmation en deux temps** pour toute transition (« Décision humaine… ne commande aucun équipement »), statut par carte, gestion 409 avec rechargement, message d’erreur métier (jamais de faux succès : l’interface n’affiche « Action tracée » qu’après réponse 200 du serveur).
+- Fraîcheur : heure de calcul serveur affichée ; en cas d’échec d’actualisation, les anciens chiffres sont marqués « conservés (calculés à HH:MM) ».
+
+## 3. Tests réellement exécutés (local, 10/12/2026)
+| Commande | Résultat |
+|---|---|
+| `PYTHONPATH=src python -m pytest -q` | 510 PASS, 1 FAIL préexistant (`streamlit` non installé, inchangé), 7 skip |
+| `pytest tests/test_rcs_ux01_dossier_history.py` | 27 PASS (mémoire, SQLite, API) |
+| `python scripts/ux01_dashboard_dossier_recipe.py` (nouvelle recette Chromium) | PASS : badges sur 100 % des cartes, bande prioritaire, repli recherche, 2 états vides, 0 débordement à 360/768/1440 px, Annuler n’écrit rien, 409 sur écran périmé sans écriture |
+| `python scripts/demo_platform_browser.py` | PASS (adapté : clic « Confirmer ») |
+| `PYTHONPATH=src python scripts/professional_navigation_recipe.py` | PASS (adapté : clic « Confirmer ») |
+| `rcs_render_browser_recipe.py` (Render) | ND : non exécutée (hôte Render, pas de déploiement dans ce lot) |
+
+## 4. Limites et suite proposée
+- Pas de validation humaine indépendante de l’ergonomie ; pas de mesure WCAG outillée (contrastes choisis ≥ 4,5:1, à vérifier avec un outil).
+- Traductions EN ajoutées pour les nouveaux libellés courts ; les phrases longues de confirmation restent en français.
+- Non traité (lots suivants proposés) : UX-02 parcours d’authentification et en-tête ; UX-03 fiche équipement et monitoring (filtres, périodes, historique d’anomalies) ; UX-04 assignation nominative et clôture explicite des interventions (changement de modèle à valider) ; UX-05 découpage progressif de `demo_roles.js` / `demo_api.py` ; Lia (prompts 03–05 du cahier de mission).
+- Rollback : revert des deux commits ; aucune migration, aucune donnée à restaurer.

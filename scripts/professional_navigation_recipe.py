@@ -320,6 +320,9 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
             expect(page.locator('.ticket-attachment')).to_have_js_property('naturalWidth', 1)
             page.screenshot(path=str(out/'manipulateur-photo-mobile.png'), full_page=True)
             page.get_by_role('button', name='Transmettre au technicien').click()
+            # UX-01: explicit second step for every human transition.
+            page.locator('#tasks .action-confirm').get_by_role('button', name='Confirmer', exact=True).click()
+            expect(page.locator('#status')).to_contain_text('Action tracée : reported')
             sign_in('technicien')
             page.locator('#tasks article').filter(has_text='TICKET-').get_by_role('button',name='Messages du dossier').click()
             expect(page.locator('#discussion-log')).to_contain_text('Message de recette du médecin.')
