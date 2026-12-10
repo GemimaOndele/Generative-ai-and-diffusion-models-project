@@ -13,7 +13,8 @@ from uuid import uuid4
 from .access_policy import Principal, Resource, allowed
 from .discussion_media import metadata, encoded, TOTAL_LIMIT
 from .demo_workflow import (EDGES, Event, new_ticket, may_view_ticket_photo, validate_quote_amount,
-                            may_view_quote, discussion_channel, dossier_message)
+                            may_view_quote, discussion_channel, dossier_message, check_expected_state,
+                            history_row, HISTORY_LIMIT)
 
 
 SCHEMA_VERSION = "rcs-synthetic-workflow-v1"
@@ -207,7 +208,8 @@ class SQLiteDemoWorkflow:
                 raise ValueError("media integrity")
             return result
 
-    def advance(self, principal: Principal, resource_id: str, action: str, quote_cents=None):
+    def advance(self, principal: Principal, resource_id: str, action: str, quote_cents=None,
+                expected_state=None):
         validate_quote_amount(action, quote_cents)
         with self._connection() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -215,8 +217,11 @@ class SQLiteDemoWorkflow:
             if row is None:
                 raise PermissionError("operation denied")
             resource = self._resource(row)
+            if not allowed(principal, action, resource):
+                raise PermissionError("operation denied")
+            check_expected_state(resource, expected_state)
             edge = EDGES.get((resource.kind, action, resource.state))
-            if edge is None or not allowed(principal, action, resource):
+            if edge is None:
                 raise PermissionError("operation denied")
             kind, state = edge
             event = Event(str(uuid4()), resource_id, principal.role.value, action,
@@ -238,6 +243,11 @@ class SQLiteDemoWorkflow:
             authors = dict(db.execute("SELECT resource_id, author FROM demo_ticket_photo"))
             observations = dict(db.execute("SELECT resource_id, author FROM demo_ticket_observation"))
             quotes = dict(db.execute("SELECT resource_id, euros_cents FROM demo_quote_amount"))
+            history = {}
+            for row in db.execute("SELECT trace_id, resource_id, role, action, before, after, timestamp_utc "
+                                  "FROM demo_event ORDER BY timestamp_utc, trace_id"):
+                event = Event(*row)
+                history.setdefault(event.resource_id, []).append(history_row(event))
         result = []
         for resource in resources:
             actions = sorted(action for kind, action, state in EDGES
@@ -246,6 +256,7 @@ class SQLiteDemoWorkflow:
             if actions or allowed(principal, "view", resource):
                 result.append({"resource_id": resource.resource_id, "kind": resource.kind,
                                "state": resource.state, "actions": actions,
+                               "history": history.get(resource.resource_id, [])[-HISTORY_LIMIT:],
                                **({"has_photo": True} if resource.resource_id in authors and
                                   may_view_ticket_photo(principal, resource, authors[resource.resource_id]) else {}),
                                **({"has_observation": True} if resource.resource_id in observations and
