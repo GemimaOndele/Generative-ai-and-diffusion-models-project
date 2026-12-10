@@ -1,3 +1,4 @@
 # RCS-92 service runtime
-# requests est requis par OpenAICompatibleClient pour les appels fournisseur réels.
+# requests est une dépendance du client OpenAI-compatible partagé par l'orchestrateur TP04.
+# Le service RCS-92 utilise Ollama en loopback et n'active aucun appel fournisseur distant.
 requests>=2.31,<3
