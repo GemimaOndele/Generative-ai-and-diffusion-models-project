@@ -435,7 +435,7 @@ window.mountRoboCareChat=function(opts={}){
  const attachmentInput=E("input");attachmentInput.type="file";attachmentInput.multiple=true;attachmentInput.hidden=true;
  attachmentInput.accept=".pdf,.docx,.txt,.csv,.md,.log,image/png,image/jpeg,image/webp,video/mp4,video/webm";
  attachmentInput.setAttribute("aria-label","Choisir des pièces jointes");
- const attachmentNotice=E("p","","assistant-mode"),attachmentTray=E("div",null,"assistant-results");
+ const attachmentNotice=E("p","","assistant-mode"),attachmentTray=E("div",null,"assistant-attachments");
  attachmentTray.hidden=true;
  const attachments=[],attachmentURLs=new Set();
  const attachmentButton=B("＋ Joindre",()=>attachmentInput.click());
