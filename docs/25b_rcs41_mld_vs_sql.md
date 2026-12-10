@@ -267,3 +267,18 @@ La lecture de `sql/001_init_schema.sql` confirme les FK obligatoires pour LOT_IM
 **Contrôle visuel des exports PNG : conforme sur les 11 associations / 22 cardinalités, les 11 tables / 11 FK, les deux optionalités et l'identification relative.**
 
 Cette revue porte sur les exports PNG/JPG et sur le DDL SQLite versionné. Elle ne constitue pas une nouvelle ouverture du binaire `.mcd` dans JMerise 0.6.3, ni une nouvelle génération du MLD depuis ce binaire. La preuve d'ouverture du binaire et l'affichage de la version JMerise sur une capture restent donc à joindre par un opérateur disposant de l'application. La réserve est circonscrite à cette manipulation reproductible ; elle ne remet pas en cause les constats visuels effectués sur les exports présents.
+
+## 8.10 Preuve d'ouverture du `.mcd` dans JMerise (10/12/2026, Omar)
+
+Capture prise par Omar sur son poste le 10/12/2026, avec `docs/jmerise/RCS41_MCD_RoboCare.mcd` (SHA-256 `6d83ef34328d563baa7d8cec778cf199d8a52c2b887c3a3661c96a01d37427a2`, inchangé depuis le HEAD `fdd3e24`) ouvert dans JMerise.
+
+| Fichier | SHA-256 | Ce que la capture montre |
+|---|---|---|
+| `docs/jmerise/RCS41_MCD_ouverture_JMerise_vue1_2026-12-10.png` | `bee2baea8e5e6fc4eab093f1d1b7201b0183d9d3cb91b8546903493ae0abfe5a` | Fichier `RCS41_MCD_RoboCare.mcd` ouvert sans erreur ; arbre du projet avec nœuds SQL, XML, MCD (Entités, Relation) et MLD ; vue partielle : SOURCE_DONNEES, LOT_IMPORT, EQUIPEMENT, début d'OBSERVATION et d'ANALYSE, associations FOURNIT (0,n / 1,1), CONTIENT (0,n / 1,1), MESURE (0,n / 1,1) |
+
+Statut des cases de la grille §8.8 :
+- Ouverture sans erreur du `.mcd` dans JMerise : **constatée** sur la capture.
+- Présence et lisibilité des 11 entités / 11 associations / 22 cardinalités dans l'application : **partielle** (vue 1 seulement ; le reste du diagramme apparaît dans la mini-carte mais n'est pas lisible).
+- Version JMerise 0.6.3 affichée : **ND** sur cette capture.
+
+Captures complémentaires à joindre pour lever entièrement la réserve d'Elias : vues couvrant le reste du diagramme (ou vue dézoomée lisible) et fenêtre « À propos » indiquant la version.
