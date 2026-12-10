@@ -71,3 +71,5 @@ experiments/results/rcs61_baseline_mono.jsonl
 
 # Lia on-device runtime: installed by scripts/fetch_lia_runtime.py, never committed
 src/rcs/ui/vendor/lia-runtime-1/
+# Local recipe outputs (screenshots, reports); CI uploads them as workflow artifacts.
+artifacts/
