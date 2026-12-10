@@ -48,6 +48,16 @@ jobs:
           RCS_AXE_JS: ${{ runner.temp }}/axe/node_modules/axe-core/axe.min.js
           RCS_REQUIRE_AXE: '1'
         run: python scripts/ux04_assignment_recipe.py
+      - name: UX-02 sign-in feedback and session expiry recipe
+        env:
+          RCS_AXE_JS: ${{ runner.temp }}/axe/node_modules/axe-core/axe.min.js
+          RCS_REQUIRE_AXE: '1'
+        run: python scripts/ux02_session_recipe.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rcs-ux02-recipe
+          path: artifacts/ux02/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: rcs-ux04-recipe

@@ -762,3 +762,16 @@ body:not(.signed-in) footer.app-footer{grid-column:1/-1;width:100%;margin:0;padd
 .dossier-filter button[aria-pressed=true]{background:var(--ux-action);border-color:var(--ux-action);color:#fff}
 .state-badge[data-state=closed]{background:var(--ux-ok-bg);color:var(--ux-ok)}
 .state-badge[data-state=recorded]{background:var(--ux-warn-bg);color:var(--ux-warn)}
+
+/* UX-02: sign-in feedback, password visibility, session expiry warning */
+.login-alert{margin:.5rem 0 .75rem;padding:.65rem .8rem;border-radius:var(--ux-radius,10px);border:1px solid var(--ux-crit);background:var(--ux-crit-bg);color:var(--ux-crit);font-weight:600}
+.password-field{display:flex;gap:.4rem;align-items:stretch}
+.password-field input{flex:1;min-width:0}
+.password-field .password-toggle{flex:none;min-width:5.5rem;margin:0;padding:.45rem .7rem;background:transparent;color:var(--text-primary,var(--rcs-navy));border:1px solid var(--surface-line,#8aa0ad);border-radius:8px;font-weight:600}
+.password-field .password-toggle:focus-visible{outline:3px solid var(--ux-action);outline-offset:2px}
+.caps-hint{display:block;min-height:1.1em;color:var(--ux-warn,#9a5b00);font-weight:600}
+.session-expiry{position:fixed;left:50%;bottom:1rem;transform:translateX(-50%);z-index:1000;width:min(560px,calc(100vw - 2rem));display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;padding:.85rem 1rem;border-radius:12px;border:1px solid var(--ux-warn,#9a5b00);background:var(--surface-panel,#fff);color:var(--text-primary,var(--rcs-navy));box-shadow:0 10px 30px rgba(15,23,42,.25)}
+.session-expiry p{flex:1 1 100%;margin:0;font-weight:600}
+.session-expiry .session-countdown{font-variant-numeric:tabular-nums}
+.session-expiry button{margin:0}
+.session-expiry small{flex:1 1 100%}

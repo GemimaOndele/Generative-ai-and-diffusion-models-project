@@ -63,7 +63,7 @@ def run():
                     page.locator("#username").fill("admin")
                     page.locator("#password").fill("bad-password")
                     page.locator("#password-login").click()
-                    expect(page.locator("#status")).to_have_text("Session refusée")
+                    expect(page.locator("#login-alert")).to_have_text("Identifiant ou mot de passe incorrect.")  # UX-02 inline alert
                     login(Role.ADMIN,"Administrateur IT")
                     expect(page.locator("#role-dashboard-title")).to_have_text("Console administrateur — supervision globale")
                     expect(page.locator("#role-kpis > article").filter(has_text="Dossiers transverses")).to_be_visible()
@@ -111,7 +111,7 @@ def run():
                     page.locator("#username").fill("manip-demo")
                     page.locator("#password").fill("LocalTest2026!x")
                     page.locator("#password-login").click()
-                    expect(page.locator("#status")).to_have_text("Session refusée")
+                    expect(page.locator("#login-alert")).to_have_text("Identifiant ou mot de passe incorrect.")  # UX-02 inline alert
                     login(Role.ADMIN,"Administrateur IT")
                     page.locator("#nav-admin").click()
                     page.locator("#registered-list button").click()
@@ -267,7 +267,7 @@ def run():
                     page.locator("#username").fill("finance")
                     page.locator("#password").fill(DEMO_PASSWORD)
                     page.locator("#password-login").click()
-                    expect(page.locator("#status")).to_have_text("Session refusée")
+                    expect(page.locator("#login-alert")).to_have_text("Identifiant ou mot de passe incorrect.")  # UX-02 inline alert
                     expect(page.locator("#account-panel")).to_be_hidden()
                     login(Role.ADMIN,"Administrateur IT")
                     page.locator("#nav-admin").click()
