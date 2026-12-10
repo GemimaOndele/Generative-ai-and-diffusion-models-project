@@ -27,9 +27,20 @@ def test_cost_per_success_and_nd_when_zero(tmp_path):
         {"variant": "default", "strategy": "ok", "energy_kwh": 0.002, "co2e_kg": 0.0001},
         {"variant": "default", "strategy": "zero", "energy_kwh": 0.002, "co2e_kg": 0.0001}])
     rows = {r["strategy"]: r for r in tp05.build_rows(tmp_path)}
-    assert float(rows["ok"]["cout_par_succes_eur"]) == 0.002 * tp05.ELEC_EUR_PER_KWH / 5
-    assert rows["zero"]["cout_par_succes_eur"] == "ND"
+    assert float(rows["ok"]["cout_elec_par_reponse_proxy_eur"]) == 0.002 * tp05.ELEC_EUR_PER_KWH / 5
+    assert rows["zero"]["cout_elec_par_reponse_proxy_eur"] == "ND"
     assert rows["ok"]["cout_api_eur"].startswith("0")
+
+
+def test_proxy_denominator_and_human_pass_nd(tmp_path):
+    """Le dénominateur est un score proxy positif ; PASS humain, coût complet ND ; p95 historique explicité."""
+    _write(tmp_path / "tp04_local_summary.csv", [_summary("default", "ok", 0.7)])
+    r = tp05.build_rows(tmp_path)[0]
+    assert r["reponses_proxy_positives"] == 7
+    assert "taches_reussies" not in r and "cout_par_succes_eur" not in r
+    assert r["pass_humain"] == "ND" and r["cout_complet_eur"] == "ND"
+    assert "linéaire" in r["p95_methode"]
+    assert "ne pas additionner" in r["statut_cout"]
 
 
 def test_measures_distinguished_from_estimates(tmp_path):
@@ -44,7 +55,7 @@ def test_committed_table_matches_inputs():
     assert len(keys) == len(set(keys))  # pas de doublon
     with open(ROOT / "experiments" / "results" / "rcs82_tp05_mesures.csv", encoding="utf-8") as f:
         committed = list(csv.DictReader(f))
-    assert [r["cout_par_succes_eur"] for r in committed] == [r["cout_par_succes_eur"] for r in rows]
+    assert [r["cout_elec_par_reponse_proxy_eur"] for r in committed] == [r["cout_elec_par_reponse_proxy_eur"] for r in rows]
 
 
 def test_no_personal_data_in_committed_traces():

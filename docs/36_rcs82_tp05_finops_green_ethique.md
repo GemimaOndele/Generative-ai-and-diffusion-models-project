@@ -15,7 +15,7 @@ Statut de chaque chiffre : **mesuré** (observé par le code), **calculé** (for
 
 | Élément | Valeur |
 |---|---|
-| Unité fonctionnelle | **une question technicien traitée avec succès** selon la règle pré-écrite du cas (réponse factuelle sourcée, ou abstention/blocage attendu) |
+| Unité fonctionnelle | **une réponse à score proxy automatique positif** selon la règle pré-écrite du cas (réponse factuelle sourcée, ou abstention/blocage attendu). Ce n'est **pas** un PASS métier validé par un humain (PASS humain : **ND**) |
 | Workload | les 10 cas historiques (version initiale du benchmark RCS-77 ; gel formel en attente, RCS-81), identiques pour toutes les stratégies |
 | Modèles | A = `SmolLM2-360M-Instruct@a10cc15`, B = `Qwen2.5-0.5B-Instruct@7ae5576` (Apache-2.0, locaux) |
 | Métrique qualité | score proxy automatique (0/1) moyen sur 10 ; succès métier non validé |
@@ -32,16 +32,18 @@ dominant attendu). Pas de double comptage : aucune infrastructure n'est incluse 
 | Indicateur (même périmètre, 10 cas) | Mono-B (baseline) | Mono-A | **V2 cascade A→B** | Routing A/B | Statut |
 |---|---|---|---|---|---|
 | Modèle(s) et version(s) | Qwen2.5-0.5B@7ae5576 | SmolLM2-360M@a10cc15 | A puis B si échec | A ou B | — |
-| Cas testés / tâches réussies | 10 / 4 | 10 / 6 | 10 / **7** | 10 / 7 | mesuré |
+| Cas testés / réponses proxy positives | 10 / 4 | 10 / 6 | 10 / **7** | 10 / 7 | calculé (score proxy auto) |
 | Appels LLM / retries (escalades) | 9 / 0 | 9 / 0 | 10 / 1 | 9 / 0 (2 vers B) | mesuré |
 | Tokens entrée / sortie | 3 283 / 468 | 4 082 / 1 077 | 4 501 / 1 177 | 3 884 / 1 057 | mesuré |
 | Coût API (€) | 0 | 0 | 0 | 0 | mesuré (local) |
 | Énergie de l'échantillon (Wh) | 0,47 | 0,87 | 1,15 | 1,32 | estimé |
 | Coût variable élec. de l'échantillon (€) | 0,000116 | 0,000217 | 0,000288 | 0,000330 | calculé (hyp. tarif) |
 | Autres coûts alloués (€) | ND (revue humaine, amortissement) | ND | ND | ND | ND |
-| **Coût électrique estimé par succès (€)** ⚠ électricité seule | **0,000029** | 0,000036 | **0,000041** | 0,000047 | calculé |
-| p95 (s) / taux d'échec technique | 11,7 / 0 % | 11,8 / 0 % | 23,4 / 0 % | 33,5 / 0 % | mesuré |
+| **Coût électrique estimé par réponse proxy positive (€)** ⚠ électricité seule | **0,000029** | 0,000036 | **0,000041** | 0,000047 | calculé |
+| p95 (s, interpolation linéaire historique) / taux d'échec technique | 11,7 / 0 % | 11,8 / 0 % | 23,4 / 0 % | 33,5 / 0 % | calculé sur latences mesurées |
 | Projection 2 000 questions/mois (€ élec.) | 0,02 | 0,04 | 0,06 | 0,07 | calculé (hyp. volume + tarif) |
+
+> **Méthode du p95 (historique)** : les p95 ci-dessus sont ceux de `tp04_local_summary.csv`, calculés par `np.percentile` avec **interpolation linéaire** sur 10 latences mesurées par stratégie. Ce n'est pas le *nearest rank* du protocole prospectif RCS-81. À titre de contrôle, *nearest rank* sur les mêmes traces donnerait : mono-B 12,6 s, mono-A 11,8 s, cascade 24,6 s, routing 35,9 s (calculé le 10/12/2026 depuis `tp04_local_traces.jsonl`). Les valeurs historiques ne sont pas réécrites ; la prochaine campagne appliquera la méthode gelée par RCS-81.
 
 > ⚠ **Ce n'est pas le coût complet d'une tâche.** Ces montants ne couvrent que l'électricité estimée du poste, avec un tarif **hypothétique**. Le temps de revue humaine et l'amortissement du matériel sont **ND** ; le coût complet est suivi dans RCS-90 (PR #5).
 
@@ -49,18 +51,17 @@ dominant attendu). Pas de double comptage : aucune infrastructure n'est incluse 
 
 | Indicateur | Ticket | Numérateur | Statut du chiffre | Ici |
 |---|---|---|---|---|
-| **Coût électrique estimé par succès** | RCS-82 (ce document) | électricité du poste estimée par CodeCarbon × tarif hypothétique | estimé / hypothèse | renseigné |
+| **Coût électrique estimé par réponse proxy positive** | RCS-82 (ce document) | électricité du poste estimée par CodeCarbon × tarif hypothétique | estimé / hypothèse | renseigné |
 | **Coût décaissé observé par succès** | RCS-90 (`tools/rcs90_finops.py`, champ `partial_unit_cost`) | dépenses réellement payées et justifiées (facture, preuve) | observé | **ND** : aucune dépense réelle (modèles locaux, aucun fournisseur) |
 
-Le coût complet par succès additionnera les deux, plus la main d'œuvre valorisée (hypothétique, séparée de la trésorerie) et l'amortissement, dans le tableau RCS-90. La colonne `cout_par_succes_eur` de `experiments/results/rcs82_tp05_mesures.csv` correspond au **coût électrique estimé par succès**.
+**Pas de double comptage** : l'électricité estimée ici ne doit **pas** être additionnée à une dépense facturée qui la couvre déjà (par exemple une facture d'hébergement ou d'API incluant l'énergie). Le coût complet (RCS-90) retient, poste par poste, soit la dépense observée, soit l'estimation, jamais les deux pour le même poste ; il reste **ND**. La colonne `cout_elec_par_reponse_proxy_eur` de `experiments/results/rcs82_tp05_mesures.csv` correspond au **coût électrique estimé par réponse proxy positive** ; les colonnes `pass_humain` et `cout_complet_eur` valent `ND`.
 
-Formules : coût élec = kWh × 0,25 € ; **coût électrique estimé par succès = coût élec du périmètre / nombre de tâches réussies** (ND si 0
-succès) ; projection mensuelle = coût élec moyen par question × 2 000 questions/mois (**hypothèse** de volume).
+Formules : coût élec = kWh × 0,25 € ; **coût électrique estimé par réponse proxy positive = coût élec du périmètre / nombre de réponses à score proxy positif** (`round(qualité × n)`, ND si 0) ; projection mensuelle = coût élec moyen par question × 2 000 questions/mois (**hypothèse** de volume).
 Si l'on passait à des API payantes : coût API = Σ (tokens_in/10⁶ × tarif_in + tokens_out/10⁶ × tarif_out) avec le
 tarif **daté et sourcé** du fournisseur — **ND ici** (aucun tarif vérifié, aucune facture).
 
 **Lecture** : en local, le coût monétaire variable est négligeable (fractions de centime) ; ce qui compte est le
-**coût par succès** et la **latence**. Mono-B paraît le moins cher par question, mais il réussit 4 cas sur 10.
+**coût par réponse proxy positive** et la **latence**. Mono-B paraît le moins cher par question, mais il n'obtient que 4 scores proxy positifs sur 10.
 
 ### Levier testé : limiter la longueur de génération (`max_new_tokens` 120 → 60)
 
@@ -70,16 +71,16 @@ réponses complexes (T05/T06) et de la ligne `Sources:`.
 
 | Indicateur | Cascade 120 tokens | Cascade 60 tokens | Mono-B 120 | Mono-B 60 | Statut |
 |---|---|---|---|---|---|
-| Tâches réussies / 10 | **7** | 4 | 4 | 2 | mesuré |
+| Réponses proxy positives / 10 | **7** | 4 | 4 | 2 | calculé (score proxy auto) |
 | Tokens de sortie | 1 177 | 600 (−49 %) | 468 | 341 (−27 %) | mesuré |
 | Énergie (Wh) | 1,15 | 1,03 (−11 %) | 0,47 | 0,68 | estimé |
-| p95 (s) | 23,4 | 23,6 | 11,7 | 17,8 | mesuré (bruit ±×3 entre passes) |
-| Coût élec. / succès (€) | 0,000041 | 0,000064 | 0,000029 | 0,000085 | calculé |
+| p95 (s, interpolation linéaire) | 23,4 | 23,6 | 11,7 | 17,8 | calculé (bruit ±×3 entre passes) |
+| Coût élec. / réponse proxy positive (€) | 0,000041 | 0,000064 | 0,000029 | 0,000085 | calculé |
 
 **Résultat : levier REJETÉ.** Couper la génération à 60 tokens tronque les réponses de A (qui recopie les passages :
 les faits attendus arrivent après la coupure — T01, T02, T06) et la ligne `Sources:` de B (T05 refusé). L'énergie
 ne baisse que de 11 % alors que les tokens de sortie baissent de 49 % : sur CPU, le **traitement du contexte**
-(≈ 4 500 tokens d'entrée) pèse autant que la génération. Le coût par succès **augmente** (+56 %). Leviers suivants à
+(≈ 4 500 tokens d'entrée) pèse autant que la génération. Le coût par réponse proxy positive **augmente** (+56 %). Leviers suivants à
 tester (propositions, non mesurées) : contexte réduit à 2 passages ou passages raccourcis (agit sur les tokens d'entrée),
 et cache des réponses validées pour les questions répétées (politique de fraîcheur : invalidation à chaque nouvelle
 version d'un document).
@@ -98,12 +99,12 @@ version d'un document).
 
 | Indicateur | Référence mono-B | V2 cascade | Variante cascade 60 tok | Statut |
 |---|---|---|---|---|
-| Tâches réussies / total | 4 / 10 | 7 / 10 | 4 / 10 | mesuré |
+| Réponses proxy positives / total | 4 / 10 | 7 / 10 | 4 / 10 | calculé (score proxy auto) |
 | Appels / tokens (in+out) | 9 / 3 751 | 10 / 5 678 | 10 / 5 101 | mesuré |
-| Latence p95 | 11,7 s | 23,4 s | 23,6 s | mesuré |
+| Latence p95 (interpolation linéaire) | 11,7 s | 23,4 s | 23,6 s | calculé |
 | Énergie IT (kWh) | 0,000465 | 0,001154 | 0,001028 | estimé |
 | CO₂e (g) | 0,026 | 0,065 | 0,058 | estimé |
-| CO₂e par tâche réussie (g) | 0,0065 | 0,0092 | 0,0144 | calculé |
+| CO₂e par réponse proxy positive (g) | 0,0065 | 0,0092 | 0,0144 | calculé |
 
 Limites : estimation fondée sur le TDP (pas de wattmètre), autres processus de la machine inclus dans la durée,
 variance de latence jusqu'à ×3 observée entre deux passes identiques, échantillon de 10 cas. Les tokens ou le prix ne
@@ -111,7 +112,7 @@ permettent pas d'en déduire une énergie : nous ne l'avons pas fait. L'entraîn
 fabrication du matériel sont **hors périmètre**.
 
 **Conclusion exploratoire** : le levier « génération courte » ne conserve pas le score proxy dans ce run ; la **cascade à 120 tokens** demeure une candidate à retester :
-+2,5× d'énergie estimée vs mono-B, mais +75 % de tâches réussies ; le CO₂e par succès passe de 0,0065 à 0,0092 g,
++2,5× d'énergie estimée vs mono-B, mais +75 % de réponses proxy positives ; le CO₂e par réponse proxy positive passe de 0,0065 à 0,0092 g,
 compromis à évaluer avec une annotation métier et un protocole gelé ; aucune acceptabilité opérationnelle démontrée.
 
 ## 04 · Éthique — risques testés
@@ -139,7 +140,7 @@ vérification par un juriste/DPO est nécessaire avant tout usage réel.
 
 | Question finale | Réponse courte |
 |---|---|
-| FinOps : coût par tâche réussie et source ? | V2 cascade : **coût électrique estimé par succès = 0,000041 € — électricité seule, pas un coût complet ; coût décaissé observé (RCS-90) = ND** (7 succès, 1,15 Wh estimés × 0,25 €/kWh hypothèse) ; coût API 0 € (local) ; revue humaine **ND** — c'est le poste à mesurer en priorité. Source : `rcs82_tp05_mesures.csv` |
+| FinOps : coût par tâche réussie et source ? | V2 cascade : **coût électrique estimé par réponse proxy positive = 0,000041 € — électricité seule, pas un coût complet ; coût décaissé observé (RCS-90) = ND** (7 réponses proxy positives, PASS humain ND, 1,15 Wh estimés × 0,25 €/kWh hypothèse) ; coût API 0 € (local) ; revue humaine **ND** — c'est le poste à mesurer en priorité. Source : `rcs82_tp05_mesures.csv` |
 | Green : mesuré / estimé / ND, limites ? | **Estimé** (CodeCarbon, TDP, France, PUE 1) : 0,065 g CO₂e pour 10 questions en cascade ; limites : pas de wattmètre, machine partagée, amont (entraînement, matériel) hors périmètre |
 | Éthique : principal risque résiduel ? | **Hallucination sourcée** : le modèle B invente un prix en citant un document réel (T07) et toutes les stratégies retiennent une note obsolète (T08) → contrôle de fidélité + validation humaine obligatoires |
 | GO / NO-GO / À TESTER : pourquoi ? | **À TESTER** pour la cascade (score proxy historique 0,70, B appelé 1 fois sur 10, coût électrique seul) ; **levier 60 tokens défavorable dans ce run** (−3 scores positifs) ; aucun GO opérationnel ; **À TESTER** : contexte réduit, cache, validateur de fidélité, puis mesure du temps de revue humaine |
