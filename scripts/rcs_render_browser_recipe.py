@@ -112,7 +112,17 @@ def verify_chat_speech(page,chat):
     chat.get_by_role("button",name="Mes indicateurs",exact=True).click()
     expect(chat.get_by_role("button",name="Envoyer",exact=True)).to_be_enabled()
     assert page.evaluate("window.__rcsSpeechTest.state.recognizer===null")
-    print("PASS chatbot: synthetic Web Speech dictation, reading, interruption, three turns, EN, tool and feedback")
+    # Reproduce the user's transcribed question through the real API, without a model.
+    box.fill("peux-tu par exemple me donner le quel est l'état de la machine")
+    chat.get_by_role("button",name="Envoyer",exact=True).click()
+    expect(log).to_contain_text("De quelle machine")
+    # Local-only attachment UI: selection, removal, no automatic model analysis.
+    chat.locator('input[type="file"]').set_input_files({"name":"note.txt","mimeType":"text/plain","buffer":b"Fixture text"})
+    expect(chat).to_contain_text("note.txt")
+    expect(chat).to_contain_text("Aucun contenu visuel analysé")
+    chat.get_by_role("button",name="Retirer note.txt",exact=True).click()
+    expect(chat.get_by_role("button",name="Retirer note.txt",exact=True)).to_have_count(0)
+    print("PASS chatbot: synthetic Web Speech dictation, reading, interruption, three turns, EN, tool and feedback; natural machine status; local attachment selection/removal")
 
 class Ingress(WSGIRequestHandler):
     def log_message(self,*args):pass

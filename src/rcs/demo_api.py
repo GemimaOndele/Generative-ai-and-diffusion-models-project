@@ -932,6 +932,41 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 if isinstance(question, str):
                     intent = "".join(c for c in unicodedata.normalize("NFKD", question.casefold()) if not unicodedata.combining(c))
                     intent = " ".join(intent.rstrip(" ?.!").split())
+                    # Natural-language status requests use the authorized replay, not CPU generation.
+                    status_query = (re.search(r"\b(?:etat|statut|status|condition)\b", intent)
+                                    and re.search(r"\b(?:machine|machines|equipement|equipements|equipment|device|devices|sim-\d{3})\b", intent)
+                                    and not re.search(r"\b(?:reparer|regler|arreter|debrancher|patient|predire|prevision|panne|repair|adjust|disconnect|predict|failure)\b", intent))
+                    if status_query:
+                        from .equipment_monitor import replay
+                        _, safe = prepare_conversation(*args)
+                        english = data.get("language","fr") == "en"
+                        explicit = set(re.findall(r"\bsim-\d{3}\b", intent))
+                        selected = data["equipment_id"]
+                        # Never substitute a different machine or disclose an unauthorized identifier.
+                        if len(explicit) == 1:
+                            selected = next(iter(explicit)).upper()
+                        snapshot = replay(principal, data["step"] if selected == data["equipment_id"] and selected is not None else 0)
+                        devices = snapshot["devices"]
+                        target = next((d for d in devices if d["id"] == selected), None) if len(explicit) <= 1 else None
+                        colors = {"green":("vert","green"),"orange":("orange","orange"),"red":("rouge","red"),"gray":("gris (donnée absente)","gray (missing data)")}
+                        if target:
+                            color = colors[target["status"]][int(english)]
+                            value = target["value"]
+                            message = (f"{target['id']} — {target['family']}: simulated status {color}, replay point {snapshot['step']+1}/8. "
+                                       f"Demo index: {value if value is not None else 'not measured'}. No real sensor or clinical diagnosis." if english else
+                                       f"{target['id']} — {target['family']} : état simulé {color}, point de rejeu {snapshot['step']+1}/8. "
+                                       f"Indice de démonstration : {value if value is not None else 'non mesuré'}. Aucun capteur réel ni diagnostic clinique.")
+                        else:
+                            ids = ", ".join(d["id"] for d in devices[:12])
+                            message = (("Which machine? Select one in the monitoring view or specify an authorized identifier: "+ids+".") if english else
+                                       ("De quelle machine s’agit-il ? Sélectionnez-la dans le monitoring ou indiquez un identifiant autorisé : "+ids+".")) if devices else (
+                                       "No equipment is visible to this account." if english else "Aucun équipement n’est visible pour ce compte.")
+                            if selected is not None or explicit:
+                                message = ("The requested machine is not available in your scope. " if english else "La machine demandée n’est pas disponible dans votre périmètre. ")+message
+                        result = dict(safe,llm_status="tool_result",llm_model="RoboCare tools",text=message,answer_complete=True,scope="synthetic_replay_only")
+                        if devices:
+                            result["workspace_action"]="open_fleet"
+                        return reply("200 OK",attach_feedback(result,auth_key,principal))
                     machine_count = re.fullmatch(r"combien (?:de |d')?(?:machines|equipements)(?: (?:sont visibles|ai-je|dans mon parc|dans mon espace|sont accessibles))?", intent)
                     task_count = re.fullmatch(r"combien de (?:dossiers|tickets)(?: (?:sont visibles|ai-je|dans mon espace|sont accessibles))?", intent)
                     summary = intent in {"mes indicateurs", "resume mes indicateurs", "affiche mes indicateurs", "bilan de mon espace", "mon tableau de bord"}

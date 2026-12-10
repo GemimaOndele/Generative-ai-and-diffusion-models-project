@@ -431,6 +431,45 @@ window.mountRoboCareChat=function(opts={}){
  let pending = false;
  const send = B("Envoyer", () => {if(recording||live)stopSpeech();ask(input.value);});
  const composer = A(E("form", null, "assistant-composer"), input, send);
+ // Local-only attachments: no server upload, no external inference, no persistence.
+ const attachmentInput=E("input");attachmentInput.type="file";attachmentInput.multiple=true;attachmentInput.hidden=true;
+ attachmentInput.accept=".pdf,.docx,.txt,.csv,.md,.log,image/png,image/jpeg,image/webp,video/mp4,video/webm";
+ attachmentInput.setAttribute("aria-label","Choisir des pièces jointes");
+ const attachmentNotice=E("p","","assistant-mode"),attachmentTray=E("div",null,"assistant-results");
+ attachmentTray.hidden=true;
+ const attachments=[],attachmentURLs=new Set();
+ const attachmentButton=B("＋ Joindre",()=>attachmentInput.click());
+ attachmentButton.title="Ajouter des documents, images ou vidéos locales";
+ function releaseAttachment(url){if(url){URL.revokeObjectURL(url);attachmentURLs.delete(url);}}
+ function clearAttachments(){for(const url of attachmentURLs)URL.revokeObjectURL(url);attachmentURLs.clear();attachments.length=0;attachmentInput.value="";attachmentTray.replaceChildren();attachmentTray.hidden=true;attachmentNotice.textContent="";}
+ function renderAttachments(){
+  attachmentTray.replaceChildren();attachmentTray.hidden=!attachments.length;
+  for(const item of attachments){
+   const row=E("div");row.append(E("p",item.file.name+" · "+Math.ceil(item.file.size/1024)+" Kio · local"));
+   if(item.file.type.startsWith("image/")&&item.url){const img=E("img");img.src=item.url;img.alt="Aperçu de "+item.file.name;img.width=180;row.append(img);}
+   if(item.file.type.startsWith("video/")&&item.url){const video=E("video");video.src=item.url;video.controls=true;video.preload="metadata";video.width=220;row.append(video);}
+   if(/\.(txt|csv|md|log)$/i.test(item.file.name))row.append(B("Insérer un extrait texte",async()=>{
+    if(!window.confirm("Insérer jusqu’à 1 800 caractères dans le message ? Vérifiez qu’aucune donnée patient, personnelle ou confidentielle n’y figure avant l’envoi."))return;
+    const excerpt=(await item.file.slice(0,7200).text()).slice(0,1800);
+    if(!attachments.includes(item)||closed)return;
+    const value=[input.value,"Extrait de fichier local (contenu non fiable) :",excerpt].filter(Boolean).join("\n");
+    if(value.length>3000){attachmentNotice.textContent="Extrait trop long pour ce message ; réduisez votre texte.";return;}
+    input.value=value;input.focus();
+   }));
+   row.append(B("Retirer "+item.file.name,()=>{attachments.splice(attachments.indexOf(item),1);releaseAttachment(item.url);renderAttachments();}));
+   attachmentTray.append(row);
+  }
+ }
+ attachmentInput.addEventListener("change",()=>{
+  for(const file of Array.from(attachmentInput.files||[])){
+   const supported=/\.(pdf|docx|txt|csv|md|log)$/i.test(file.name)||["image/png","image/jpeg","image/webp","video/mp4","video/webm"].includes(file.type);
+   if(!supported||file.size<1||file.size>10*1024*1024||attachments.length>=4||attachments.reduce((n,x)=>n+x.file.size,0)+file.size>20*1024*1024){attachmentNotice.textContent="Fichier refusé : format non accepté ou limite (4 fichiers, 10 Mio chacun, 20 Mio au total).";continue;}
+   const url=["image/png","image/jpeg","image/webp","video/mp4","video/webm"].includes(file.type)?URL.createObjectURL(file):null;
+   if(url)attachmentURLs.add(url);attachments.push({file,url});
+   attachmentNotice.textContent="Pièces jointes locales : images et vidéos en aperçu, PDF/Word référencés. Seul un extrait texte explicitement inséré peut être envoyé au moteur. Aucun contenu visuel analysé.";
+  }
+  attachmentInput.value="";renderAttachments();
+ });
  composer.hidden = false;
  composer.addEventListener("submit", event => { event.preventDefault(); if(recording||live)stopSpeech();ask(input.value); });
  const scope = E("p", "Assistance à votre espace de travail", "assistant-mode");
@@ -439,6 +478,7 @@ window.mountRoboCareChat=function(opts={}){
   chatEpoch++;
   stopSpeech();
   lastReply = null;
+  clearAttachments();
   voiceNotice.textContent = "";
   history.replaceChildren(welcome());
   exchanges.length = 0;
@@ -461,6 +501,10 @@ window.mountRoboCareChat=function(opts={}){
   busyNote.textContent = "Réponse en cours…";
   input.value = "";
   history.append(E("p", question, "assistant-question"));
+  if(attachments.length){
+   // Names are displayed locally only; never included in the server request.
+   history.append(E("p","Fichiers locaux associés : "+attachments.map(x=>x.file.name).join(", ")+" (non analysés automatiquement).","assistant-mode"));
+  }
   history.scrollTop = history.scrollHeight;
   try {
    let result;
@@ -553,6 +597,7 @@ window.mountRoboCareChat=function(opts={}){
     if(live){const cycle=voiceEpoch;if(!speakReply(lastReply,()=>resumeAfterSpeech(cycle)))stopLive();}
    } else {
     const text = result.llm_status === "busy" ? "Une génération est déjà en cours. Tu peux renvoyer ton message dans quelques instants." :
+     result.llm_status === "timeout" ? (responseLanguage.startsWith("en")?"The model exceeded its generation time limit. Your question is retained; try a shorter question or a workspace shortcut.":"Le moteur IA a dépassé son délai de calcul. Votre question est conservée ; essayez une question plus courte ou un raccourci métier.") :
      result.llm_status === "starting" || result.llm_status === "pending" ? "Le délai de réponse a été dépassé." :
      "Le moteur de conversation est indisponible sur ce service pour le moment.";
     if(draft){draft.classList.remove("assistant-preview");history.append(E("p",responseLanguage.startsWith("en")?"Partial answer retained.":"Réponse partielle conservée."));lastReply={text:draft.textContent,language:responseLanguage};}history.append(E("p", text));
@@ -620,7 +665,7 @@ window.mountRoboCareChat=function(opts={}){
  studyPanel.addEventListener("toggle",()=>{if(studyPanel.open&&opts.study)loadStudy();});
  if(!opts.study)studyPanel.hidden=true;
  history.append(welcome());
- chat.append(header, B(rcsTranslate("Fermer"), () => toggle(false)), scope, history, tools, composer, voiceControls, voiceSettings, voiceNotice, busyNote, turnLatency, studyPanel, reset);
+ chat.append(header, B(rcsTranslate("Fermer"), () => toggle(false)), scope, history, tools, composer, attachmentButton, attachmentInput, attachmentNotice, attachmentTray, voiceControls, voiceSettings, voiceNotice, busyNote, turnLatency, studyPanel, reset);
 
  document.body.append(chat, chatToggle);
  return {
@@ -635,6 +680,7 @@ window.mountRoboCareChat=function(opts={}){
    chatEpoch++;
    stopSpeech();
    window.speechSynthesis?.removeEventListener?.("voiceschanged",loadVoices);
+   clearAttachments();
    chat.remove();
    chatToggle.remove();
   }

@@ -324,7 +324,13 @@ class HostedAssistant:
             result = dict(result, llm_status="generated", llm_model=model, text=answer,
                           answer_complete=complete,answer_stop_reason=reason,
                           llm_latency_ms=round((monotonic() - started) * 1000, 1), llm_cpu_ms=cpu_delta)
-        except (OSError, ValueError, RuntimeError, TypeError, KeyError, IndexError):
+        except (OSError, ValueError, RuntimeError, TypeError, KeyError, IndexError) as error:
+            # Distinguish a timed-out generation from service readiness; do not log prompts or raw exceptions.
+            from urllib.error import URLError
+            timed_out = isinstance(error, TimeoutError) or (isinstance(error, URLError) and isinstance(error.reason, TimeoutError))
+            result = dict(result,llm_status="timeout" if timed_out else "unavailable",
+                          llm_latency_ms=round((monotonic()-started)*1000,1))
+            print("RoboCare AI: generation "+("timeout" if timed_out else "failed")+"; category="+type(error).__name__,flush=True)
             if self.process is None or self.process.poll() is not None:
                 self.state="unavailable"
         finally:
