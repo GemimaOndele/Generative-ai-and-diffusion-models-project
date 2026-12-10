@@ -122,7 +122,20 @@ def verify_chat_speech(page,chat):
     expect(chat).to_contain_text("Aucun contenu visuel analysé")
     chat.get_by_role("button",name="Retirer note.txt",exact=True).click()
     expect(chat.get_by_role("button",name="Retirer note.txt",exact=True)).to_have_count(0)
-    print("PASS chatbot: synthetic Web Speech dictation, reading, interruption, three turns, EN, tool and feedback; natural machine status; local attachment selection/removal")
+    chat.get_by_role("button",name="Mode appel dynamique",exact=True).click()
+    expect(chat.get_by_label("Vitesse de lecture")).to_have_value("1.25")
+    expect(chat.get_by_label("Pause avant réponse automatique")).to_have_value("1200")
+    chat.get_by_role("button",name="Écouter la voix",exact=True).click()
+    wait_speech(page,"!!window.__rcsSpeechTest.state.utterance")
+    assert page.evaluate("window.__rcsSpeechTest.state.utterance.rate")==1.25
+    page.evaluate("window.__rcsSpeechTest.finish()")
+    chat.get_by_role("button",name="Caméra",exact=True).click()
+    expect(chat.get_by_role("button",name="Prendre et scanner",exact=True)).to_be_enabled(timeout=15000)
+    chat.get_by_role("button",name="Prendre et scanner",exact=True).click()
+    expect(log).to_contain_text("Analyse locale :",timeout=15000)
+    expect(chat.locator(".assistant-camera-panel")).to_be_hidden()
+    assert page.locator(".assistant-camera-panel video").evaluate("(v)=>v.srcObject===null")
+    print("PASS chatbot: synthetic Web Speech dictation, reading, interruption, three turns, EN, tool and feedback; natural machine status; local attachment selection/removal; fake camera capture and local pixel scan; dynamic voice settings")
 
 class Ingress(WSGIRequestHandler):
     def log_message(self,*args):pass
@@ -144,7 +157,7 @@ with tempfile.TemporaryDirectory() as tmp:
         url="https://127.0.0.1:"+str(server.server_port)
         try:
             with sync_playwright() as pw:
-                browser=pw.chromium.launch(executable_path=os.environ.get('RCS_CHROMIUM_PATH') or None)
+                browser=pw.chromium.launch(executable_path=os.environ.get('RCS_CHROMIUM_PATH') or None,args=["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"])
                 page=browser.new_page(ignore_https_errors=True)
                 page.goto(url+"/?utm_source=chatgpt.com")
                 expect(page.locator("h1")).to_have_text("Bienvenue sur RoboCare Sentinel")
