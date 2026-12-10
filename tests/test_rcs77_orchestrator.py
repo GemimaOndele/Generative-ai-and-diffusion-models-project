@@ -25,9 +25,11 @@ BY_ID = {c["id"]: c for c in CASES}
 class FixedClient:
     def __init__(self, name, text, status="ok"):
         self.name, self.text, self.status, self.calls = name, text, status, 0
+        self.last_user = None
 
     def generate(self, system, user, timeout_s=1.0):
         self.calls += 1
+        self.last_user = user
         return LLMResult(self.name, self.text, 1.0, 10, 5, self.status,
                          None if self.status == "ok" else "SimulatedOutage")
 
@@ -96,6 +98,9 @@ def test_mono_b_norag_skips_retrieval_and_is_marked_unverified():
     assert b.calls == 1 and a.calls == 0
     assert trace.validation == "no_rag_unverified"
     assert trace.answer == "Réponse hypothétique sans source."
+    # Le prompt no-RAG contient la seule question, avec un vrai saut de ligne (pas « \\n » littéral).
+    assert b.last_user == f"Question: {BY_ID['T07']['question']}\nRéponse:"
+    assert "\\n" not in b.last_user
 
 
 def test_mono_b_norag_rejects_citations_to_unseen_documents():

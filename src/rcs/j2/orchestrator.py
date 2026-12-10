@@ -115,7 +115,7 @@ class Orchestrator:
                 tr.answer, tr.validation = HUMAN_TEXT, "blocked_pii"
             else:
                 tr.route = "B"
-                res = self._call(self.b, f"Question: {q}\\nRéponse:", tr, self.timeout_b)
+                res = self._call(self.b, f"Question: {q}\nRéponse:", tr, self.timeout_b)
                 self._finalize_norag(tr, res.text)
         else:
             prep, allowed = self._prepare(q, tr)
