@@ -28,7 +28,36 @@ EDGES = {
     ("replacement", "financial_approve", "technical_approved"): ("replacement", "financial_approved"),
     ("replacement", "request_quote", "financial_approved"): ("quote", "requested"),
     ("quote", "submit", "requested"): ("quote", "submitted"),
+    # UX-04: closure only after the manager reviews the recorded intervention;
+    # "reopen" sends it back to the technician with the history preserved.
+    ("intervention", "close", "recorded"): ("intervention", "closed"),
+    ("intervention", "reopen", "recorded"): ("intervention", "technically_validated"),
 }
+
+# Technician actions reserved to the named assignee once a dossier is assigned.
+ASSIGNEE_ACTIONS = frozenset({"qualify", "record", "recommend_replacement"})
+
+
+class AssignmentUnavailable(RuntimeError):
+    """The persistent store has no assignment table yet (migration not applied)."""
+
+
+def assignee_blocks(principal, action, assignee):
+    return action in ASSIGNEE_ACTIONS and assignee is not None and principal.identity != assignee
+
+
+def check_assign(principal, resource, assignee_identity, current, expected_state):
+    if resource is None:
+        raise PermissionError("operation denied")
+    check_expected_state(principal, "assign", resource, expected_state)
+    if not allowed(principal, "assign", resource):
+        raise PermissionError("operation denied")
+    if not isinstance(assignee_identity, str) or not 1 <= len(assignee_identity) <= 80:
+        raise ValueError("invalid assignee")
+    if assignee_identity == current:
+        raise ValueError("already assigned")
+    return "reassign" if current else "assign"
+
 
 @dataclass(frozen=True)
 class Event:
@@ -85,13 +114,18 @@ def discussion_channel(principal, resource):
 HISTORY_LIMIT = 20
 
 
-def history_row(event):
+def history_row(event, assignee=None):
     """Audit entry shown to a principal who may already see the dossier.
 
-    Role labels only: no identity, token, photo, observation or quote amount.
+    Role labels only: no actor identity, token, photo, observation or quote
+    amount. Assignment rows carry the internal assignee identity, which the API
+    replaces with a display name before answering.
     """
-    return {"trace_id": event.trace_id, "action": event.action, "before": event.before,
-            "after": event.after, "role": event.role, "timestamp_utc": event.timestamp_utc}
+    row = {"trace_id": event.trace_id, "action": event.action, "before": event.before,
+           "after": event.after, "role": event.role, "timestamp_utc": event.timestamp_utc}
+    if assignee is not None:
+        row["assignee_identity"] = assignee
+    return row
 
 
 class StaleState(PermissionError):
@@ -134,6 +168,21 @@ class DemoWorkflow:
         self._messages = {}
         self._message_media = {}
         self._assistant_feedback = {}
+        self._assignments = {}
+
+    def _assignee(self, resource_id):
+        rows = self._assignments.get(resource_id)
+        return rows[-1][1] if rows else None
+
+    def assign(self, principal, resource_id, assignee_identity, expected_state=None):
+        with self._lock:
+            resource = self._resources.get(resource_id)
+            action = check_assign(principal, resource, assignee_identity, self._assignee(resource_id), expected_state)
+            event = Event(str(uuid4()), resource_id, principal.role.value, action,
+                          resource.state, resource.state, datetime.now(timezone.utc).isoformat())
+            self._assignments.setdefault(resource_id, []).append((event.trace_id, assignee_identity))
+            self._events.append(event)
+            return event
 
     def create_ticket(self, principal, photo=None, observation=None):
         with self._lock:
@@ -198,7 +247,7 @@ class DemoWorkflow:
             if resource is None:
                 raise PermissionError("operation denied")
             check_expected_state(principal, action, resource, expected_state)
-            if not allowed(principal, action, resource):
+            if not allowed(principal, action, resource) or assignee_blocks(principal, action, self._assignee(resource_id)):
                 raise PermissionError("operation denied")
             edge = EDGES.get((resource.kind, action, resource.state))
             if edge is None:
@@ -223,16 +272,22 @@ class DemoWorkflow:
         with self._lock:
             rows = []
             history = {}
+            assigned = {trace: who for rows in self._assignments.values() for trace, who in rows}
             for event in self._events:
-                history.setdefault(event.resource_id, []).append(history_row(event))
+                history.setdefault(event.resource_id, []).append(history_row(event, assigned.get(event.trace_id)))
             for resource in self._resources.values():
+                assignee = self._assignee(resource.resource_id)
                 actions = sorted(action for (kind, action, state) in EDGES
                                  if kind == resource.kind and state == resource.state
-                                 and allowed(principal, action, resource))
+                                 and allowed(principal, action, resource)
+                                 and not assignee_blocks(principal, action, assignee))
+                if allowed(principal, "assign", resource):
+                    actions = sorted(actions + ["assign"])
                 if actions or allowed(principal, "view", resource):
                     rows.append({"resource_id": resource.resource_id, "kind": resource.kind,
                                  "state": resource.state, "actions": actions,
                                  "history": history.get(resource.resource_id, [])[-HISTORY_LIMIT:],
+                                 "assignee_identity": assignee,
                                  **({"has_photo": True} if resource.resource_id in self._photos and
                                     may_view_ticket_photo(principal, resource, self._photos[resource.resource_id][0]) else {}),
                                  **({"has_observation": True} if resource.resource_id in self._observations and

@@ -5,6 +5,7 @@ on:
       - 'src/rcs/**'
       - 'scripts/rcs_postgres_recipe.py'
       - 'scripts/rcs_postgres_ux01_recipe.py'
+      - 'scripts/rcs_postgres_ux04_recipe.py'
       - 'scripts/run_rcs_render_preview.py'
       - 'sql/rcs_demo_postgres*.sql'
       - 'requirements-rcs-postgres-linux.txt'
@@ -60,3 +61,16 @@ jobs:
         env:
           RCS_TEST_POSTGRES_URL: postgresql://rcs_runtime:local_ci_runtime_only@127.0.0.1:5432/robocare
         run: python scripts/rcs_postgres_ux01_recipe.py
+      - name: UX-04 fails soft before the v9 assignment migration
+        env:
+          RCS_TEST_POSTGRES_URL: postgresql://rcs_runtime:local_ci_runtime_only@127.0.0.1:5432/robocare
+          RCS_EXPECT_ASSIGNMENT_UNAVAILABLE: '1'
+        run: python scripts/rcs_postgres_ux04_recipe.py
+      - name: Apply v9 assignment migration
+        env:
+          PGPASSWORD: local_ci_owner_only
+        run: psql -h 127.0.0.1 -U postgres -d robocare -v ON_ERROR_STOP=1 -f sql/rcs_demo_postgres_v9_assignment.sql
+      - name: UX-04 assignment, reassignment and closure on PostgreSQL
+        env:
+          RCS_TEST_POSTGRES_URL: postgresql://rcs_runtime:local_ci_runtime_only@127.0.0.1:5432/robocare
+        run: python scripts/rcs_postgres_ux04_recipe.py

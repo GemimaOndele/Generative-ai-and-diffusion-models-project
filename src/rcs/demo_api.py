@@ -22,7 +22,7 @@ import unicodedata
 from wsgiref.simple_server import make_server, WSGIRequestHandler
 
 from .access_policy import Principal, Resource, Role, allowed
-from .demo_workflow import DemoWorkflow, StaleState
+from .demo_workflow import DemoWorkflow, StaleState, AssignmentUnavailable
 from .discussion_media import validate_media, BODY_LIMIT as MEDIA_BODY_LIMIT
 from .ticket_photo import PHOTO_BODY_LIMIT, normalize_ticket_photo
 from .demo_persistence import SQLiteDemoWorkflow
@@ -154,6 +154,33 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
     base_identities=dict(identities)
     base_passwords=dict(passwords)
     identity_lock=Lock()
+
+    # UX-04: technicians are named by their login (pseudonym), never by the
+    # internal identity; the client only sees an opaque handle.
+    def technician_names(include_inactive=False):
+        names={}
+        for username,(key,*_rest) in list(passwords.items()):
+            p=identities.get(key)
+            if p is not None and p.role==Role.TECHNICIAN and (include_inactive or (p.active is True and key not in suspended)):
+                names[p.identity]=username
+        base="DEMO-"+Role.TECHNICIAN.value
+        if base not in names and (include_inactive or any(p.identity==base and p.active is True and k not in suspended for k,p in identities.items())):
+            names[base]=DEMO_USERNAMES[Role.TECHNICIAN.value]
+        return names
+    def technician_handle(identity):
+        return hashlib.sha256(("rcs-technician:"+identity).encode("utf-8")).hexdigest()[:16]
+    def present_tasks(principal,tasks):
+        names=technician_names(include_inactive=True)
+        def label(identity):
+            return names.get(identity,"compte retiré")
+        for task in tasks:
+            who=task.pop("assignee_identity",None)
+            if who is not None:
+                task["assignee"]={"name":label(who),"is_me":who==principal.identity}
+            for row in task.get("history",[]):
+                if "assignee_identity" in row:
+                    row["assignee"]=label(row.pop("assignee_identity"))
+        return tasks
 
     def encode_identity_state():
         return {
@@ -765,7 +792,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return reply("405 Method Not Allowed",{"error":"read_only"})
             if principal.organisation!="DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden",{"error":"operation_denied"})
-            tasks=workflow.task_view(principal)
+            tasks=present_tasks(principal,workflow.task_view(principal))
             result={"role":principal.role.value,"focus":ROLE_FOCUS[principal.role],"tasks_visible":len(tasks),"actions_available":sum(len(t["actions"]) for t in tasks),"scope":"synthetic_demo_only"}
             result["ticket_states"] = dict(Counter(task["state"] for task in tasks))
             result["assistant_chat_configured"] = hosted_assistant is not None or configured_models() is not None
@@ -801,6 +828,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                     for task in entry["tasks"]:
                         task.pop("quote_cents", None)
                         task.pop("history", None)
+                        task.pop("assignee_identity", None)
             # Aggregate the same authorized task projection as this dashboard.
             profile = {}
             rows = (task for entry in result["transversal"]["roles"] for task in entry["tasks"]) if principal.role == Role.ADMIN else iter(tasks)
@@ -814,6 +842,12 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 "actionable": sum(row["actionable"] for row in profile.values()),
             }
             result["operational_metrics"] = dashboard_metrics(principal,tasks,inventory,telemetry)
+            open_work=[t for t in tasks if t["kind"] in {"incident","intervention"} and t["state"]!="closed"]
+            if principal.role==Role.TECHNICIAN:
+                result["operational_metrics"].append(dict(key="assigned_to_me",label="Interventions qui me sont assignées",value=sum(1 for t in open_work if t.get("assignee",{}).get("is_me")),unit="count",source="workflow_demo",note="Dossiers ouverts assignés nominativement à votre compte."))
+            if principal.role==Role.MANAGER:
+                result["operational_metrics"].append(dict(key="unassigned_open",label="Dossiers sans technicien assigné",value=sum(1 for t in open_work if "assign" in t["actions"] and "assignee" not in t),unit="count",source="workflow_demo",note="Incidents et interventions ouverts à assigner."))
+                result["operational_metrics"].append(dict(key="awaiting_closure",label="Interventions à valider pour clôture",value=sum(1 for t in tasks if "close" in t["actions"]),unit="count",source="workflow_demo",note="Travaux consignés par un technicien, en attente de votre validation."))
             result["decision_charts"] = decision_charts(principal,tasks,result["operational_metrics"],inventory,telemetry)
             # Server-side freshness: the UI shows when these figures were computed,
             # not when the browser happened to render them.
@@ -1290,7 +1324,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             return reply("200 OK", photo, "image/png")
         if method == "GET" and path == "/api/tasks":
             try:
-                return reply("200 OK", {"tasks":workflow.task_view(principal)})
+                return reply("200 OK", {"tasks":present_tasks(principal,workflow.task_view(principal))})
             except (sqlite3.Error, OSError):
                 return reply("503 Service Unavailable", {"error":"workflow_unavailable"})
         if method == "GET" and path == "/api/monitoring":
@@ -1396,6 +1430,43 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if principal.role not in {Role.TECHNICIAN, Role.MANAGER, Role.ADMIN} or principal.organisation != "DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden", {"error":"operation_denied"})
             return reply("200 OK", inspect_batch([FIXTURE,dict(FIXTURE),{**FIXTURE,"Torque [Nm]":"invalid"}],SOURCE_AI4I))
+        if path == "/api/technicians":
+            if method != "GET":
+                return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+            if principal.role != Role.MANAGER or principal.organisation != "DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            return reply("200 OK", {"technicians":[{"id":technician_handle(identity),"name":name}
+                                                   for identity,name in sorted(technician_names().items(), key=lambda x:x[1])]})
+        if method == "POST" and path == "/api/assign":
+            if env.get("CONTENT_TYPE","").split(";")[0] != "application/json":
+                return reply("415 Unsupported Media Type", {"error":"json_required"})
+            try:
+                n=int(env.get("CONTENT_LENGTH",""))
+                if not 0 < n <= MAX_BODY:
+                    raise ValueError()
+                data=json.loads(env["wsgi.input"].read(n))
+                if not isinstance(data,dict) or not {"resource_id","technician"} <= set(data) <= {"resource_id","technician","expected_state"} or any(not isinstance(data.get(k),str) or not 1<=len(data[k])<=80 for k in data):
+                    raise ValueError()
+            except (ValueError,TypeError,UnicodeError):
+                return reply("400 Bad Request", {"error":"invalid_request"})
+            if principal.role != Role.MANAGER:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            target=next((identity for identity in technician_names() if technician_handle(identity)==data["technician"]),None)
+            if target is None:
+                return reply("400 Bad Request", {"error":"invalid_assignee"})
+            try:
+                event=workflow.assign(principal,data["resource_id"],target,**({"expected_state":data["expected_state"]} if "expected_state" in data else {}))
+            except StaleState:
+                return reply("409 Conflict", {"error":"stale_state"})
+            except PermissionError:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            except AssignmentUnavailable:
+                return reply("503 Service Unavailable", {"error":"assignment_unavailable"})
+            except ValueError as exc:
+                return reply("400 Bad Request", {"error":"already_assigned" if "already" in str(exc) else "invalid_assignee"})
+            except (sqlite3.Error, OSError):
+                return reply("503 Service Unavailable", {"error":"workflow_unavailable"})
+            return reply("200 OK", {"event":asdict(event),"assignee":technician_names().get(target)})
         if method == "POST" and path == "/api/advance":
             if env.get("CONTENT_TYPE","").split(";")[0] != "application/json":
                 return reply("415 Unsupported Media Type", {"error":"json_required"})

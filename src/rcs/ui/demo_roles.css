@@ -750,3 +750,15 @@ body:not(.signed-in) footer.app-footer{grid-column:1/-1;width:100%;margin:0;padd
 @media(prefers-reduced-motion:reduce){.dossier-steps span{transition:none}}
 /* UX-01 a11y : libellé « NAVIGATION » lisible en thème sombre (WCAG 1.4.3). */
 [data-theme=dark] .signed-in .workspace aside .eyebrow{color:var(--text-secondary)}
+
+/* UX-04 — assignation nominative et clôture. */
+.dossier-assignee{margin:0;font-size:.88rem;font-weight:600}
+.assign-control{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.assign-control label{font-size:.85rem}
+.assign-control select{min-width:200px;padding:6px 8px;border-radius:6px}
+.assign-control button{margin:0}
+.dossier-filter{display:flex;gap:6px;margin:0 0 10px}
+.dossier-filter button{margin:0}
+.dossier-filter button[aria-pressed=true]{background:var(--ux-action);border-color:var(--ux-action);color:#fff}
+.state-badge[data-state=closed]{background:var(--ux-ok-bg);color:var(--ux-ok)}
+.state-badge[data-state=recorded]{background:var(--ux-warn-bg);color:var(--ux-warn)}
