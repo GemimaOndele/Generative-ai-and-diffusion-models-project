@@ -164,6 +164,11 @@ def verify_chat_speech(page,chat):
     wait_speech(page,"!!window.__rcsSpeechTest.state.utterance")
     assert page.evaluate("window.__rcsSpeechTest.state.utterance.rate")==1.25
     page.evaluate("window.__rcsSpeechTest.finish()")
+    chat.get_by_role("button",name="Tester le microphone",exact=True).click()
+    expect(chat.get_by_label("Diagnostic microphone local")).to_contain_text("Diagnostic terminé",timeout=12000)
+    expect(chat.get_by_label("Diagnostic microphone local")).to_contain_text("dBFS")
+    expect(chat.get_by_role("button",name="Tester le microphone",exact=True)).to_be_enabled()
+    print("PASS voice: local Web Audio input diagnostic with virtual microphone, no physical acoustic claim")
     chat.get_by_role("button",name="Caméra",exact=True).click()
     expect(chat.get_by_role("button",name="Prendre et scanner",exact=True)).to_be_enabled(timeout=15000)
     chat.get_by_role("button",name="Prendre et scanner",exact=True).click()
