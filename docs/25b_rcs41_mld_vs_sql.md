@@ -275,10 +275,11 @@ Capture prise par Omar sur son poste le 10/12/2026, avec `docs/jmerise/RCS41_MCD
 | Fichier | SHA-256 | Ce que la capture montre |
 |---|---|---|
 | `docs/jmerise/RCS41_MCD_ouverture_JMerise_vue1_2026-12-10.png` | `bee2baea8e5e6fc4eab093f1d1b7201b0183d9d3cb91b8546903493ae0abfe5a` | Fichier `RCS41_MCD_RoboCare.mcd` ouvert sans erreur ; arbre du projet avec nœuds SQL, XML, MCD (Entités, Relation) et MLD ; vue partielle : SOURCE_DONNEES, LOT_IMPORT, EQUIPEMENT, début d'OBSERVATION et d'ANALYSE, associations FOURNIT (0,n / 1,1), CONTIENT (0,n / 1,1), MESURE (0,n / 1,1) |
+| `docs/jmerise/RCS41_JMerise_a_propos_version_2026-12-10.png` | `db50dbc8036fb9eb496542023dc7a99b2007a5eb48e7ac9cb9e6e0cd303fce3f` | Fenêtre « A propos » de JMerise sur le même poste : **version 0.6.3**, édition ÉTUDIANT, mise à jour du 02/05/2026 |
 
 Statut des cases de la grille §8.8 :
 - Ouverture sans erreur du `.mcd` dans JMerise : **constatée** sur la capture.
 - Présence et lisibilité des 11 entités / 11 associations / 22 cardinalités dans l'application : **partielle** (vue 1 seulement ; le reste du diagramme apparaît dans la mini-carte mais n'est pas lisible).
-- Version JMerise 0.6.3 affichée : **ND** sur cette capture.
+- Version JMerise 0.6.3 affichée : **constatée** (capture « A propos »).
 
-Captures complémentaires à joindre pour lever entièrement la réserve d'Elias : vues couvrant le reste du diagramme (ou vue dézoomée lisible) et fenêtre « À propos » indiquant la version.
+Captures complémentaires à joindre pour lever entièrement la réserve d'Elias : vues couvrant le reste du diagramme (ou vue dézoomée lisible).
