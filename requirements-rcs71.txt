@@ -1,0 +1,10 @@
+# RCS-71 reproduction environment
+# Versions observed in experiments/results/j1_reproduction_2026-11-24.json.
+# CPU-only PyTorch wheel source; unrecorded package patch versions remain bounded, not fabricated.
+--extra-index-url https://download.pytorch.org/whl/cpu
+numpy==2.5.4
+pandas>=2.1,<3
+scikit-learn==1.9.1
+scipy>=1.11,<2
+torch==2.15.0+cpu
+pytest>=8,<9
