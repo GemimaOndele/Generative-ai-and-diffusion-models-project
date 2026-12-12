@@ -94,6 +94,8 @@ class PlanRules(unittest.TestCase):
         self.assertEqual(stale.exception.code, "stale_state")
         with self.assertRaises(PermissionError):
             self.decide(other, events, action="start", slot_id=slot_id, expected_version=1)
+        with self.assertRaises(PermissionError):      # complete requires a prior start
+            self.decide(tech, events, action="complete", slot_id=slot_id, expected_version=1)
         events.append(self.decide(tech, events, action="start", slot_id=slot_id, expected_version=1))
         events.append(self.decide(tech, events, action="complete", slot_id=slot_id, expected_version=2, note="RAS"))
         slot = next(s for s in planning.fold(events) if s["id"] == slot_id)
@@ -149,7 +151,8 @@ class PlanningApi(unittest.TestCase):
     def setUp(self):
         self.tokens, identities = make_credentials()
         self.dir = tempfile.TemporaryDirectory()
-        self.app = make_app(identities, SQLiteDemoWorkflow(self.dir.name))
+        self.workflow = SQLiteDemoWorkflow(self.dir.name)
+        self.app = make_app(identities, self.workflow)
 
     def tearDown(self):
         self.dir.cleanup()
@@ -208,11 +211,19 @@ class PlanningApi(unittest.TestCase):
         self.assertEqual(code, 200, assigned)
         self.assertEqual(self.call("/api/planning", Role.MANAGER, {"action": "assign", "slot_id": slot["id"],
                                                                   "expected_version": 1, "technician": None})[0], 409)
+        # Completing without starting is refused and writes nothing.
+        before = len(self.workflow.planning_events())
+        self.assertEqual(self.call("/api/planning", Role.TECHNICIAN, {"action": "complete", "slot_id": slot["id"],
+                                   "expected_version": 2, "note": "Trop tôt"}), (403, {"error": "operation_denied"}))
+        self.assertEqual(len(self.workflow.planning_events()), before)
+        code, started = self.call("/api/planning", Role.TECHNICIAN, {"action": "start", "slot_id": slot["id"],
+                                                                    "expected_version": 2})
+        self.assertEqual((code, started["slot"]["actions"]), (200, ["complete"]))
         code, done = self.call("/api/planning", Role.TECHNICIAN, {"action": "complete", "slot_id": slot["id"],
-                                                                 "expected_version": 2, "note": "Capteur remplacé"})
+                                                                 "expected_version": 3, "note": "Capteur remplacé"})
         self.assertEqual(code, 200, done)
         self.assertEqual(done["slot"]["state"], "done")
-        self.assertEqual([h["action"] for h in done["slot"]["history"]], ["create", "assign", "complete"])
+        self.assertEqual([h["action"] for h in done["slot"]["history"]], ["create", "assign", "start", "complete"])
         self.assertEqual(self.call("/api/planning", Role.CLINICAL, {"action": "create", "kind": "stock", "title": "x"})[0], 403)
         self.assertEqual(self.call("/api/planning", Role.MANAGER, {"action": "create", "unexpected": 1})[0], 400)
 

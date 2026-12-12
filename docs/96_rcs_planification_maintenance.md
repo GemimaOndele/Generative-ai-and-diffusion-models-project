@@ -24,7 +24,7 @@ La maquette fournie par l'équipe montre un planning hebdomadaire par créneaux 
 | Rôle | Voit | Peut faire |
 |---|---|---|
 | Responsable biomédical | tout | créer, déplacer, assigner/réassigner, annuler (motif obligatoire) |
-| Technicien biomédical | tout | démarrer et terminer **ses** créneaux (compte rendu ≤ 300 caractères) |
+| Technicien biomédical | tout | démarrer **puis** terminer **ses** créneaux (terminer exige un démarrage préalable ; compte rendu ≤ 300 caractères) |
 | Administrateur IT | tout | consultation |
 | Médecin, manipulateur | créneaux de Radiologie | consultation, sans nom de technicien ni historique |
 | Sage-femme | Maternité, Néonatologie | consultation, sans nom de technicien ni historique |

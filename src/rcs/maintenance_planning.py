@@ -180,7 +180,8 @@ def allowed_actions(principal, slot):
     if principal.role == Role.MANAGER:
         return ["reschedule", "assign", "cancel"]
     if principal.role == Role.TECHNICIAN and slot.get("technician") == principal.identity:
-        return ["start", "complete"] if slot["state"] == "planned" else ["complete"]
+        # Start before complete: the trail must show when the work actually began.
+        return ["start"] if slot["state"] == "planned" else ["complete"]
     return []
 
 
