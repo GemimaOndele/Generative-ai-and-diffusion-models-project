@@ -53,6 +53,7 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d robocare -v ON_ERROR_STOP=1 -f sql/rcs_demo_postgres_v6_profile_photo.sql
           psql -h 127.0.0.1 -U postgres -d robocare -v ON_ERROR_STOP=1 -f sql/rcs_demo_postgres_v7_interface.sql
           psql -h 127.0.0.1 -U postgres -d robocare -v ON_ERROR_STOP=1 -f sql/rcs_demo_postgres_v8_discussion_media.sql
+          psql -h 127.0.0.1 -U postgres -d robocare -v ON_ERROR_STOP=1 -f sql/rcs_demo_postgres_v8_1_event_index.sql
       - name: Validate transactions and API
         env:
           RCS_TEST_POSTGRES_URL: postgresql://rcs_runtime:local_ci_runtime_only@127.0.0.1:5432/robocare
