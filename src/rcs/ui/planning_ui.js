@@ -217,6 +217,7 @@ window.mountRoboCarePlanning=function(root,opts){
    tr.append(E("td",dayLabel(s.start.slice(0,10),{weekday:"short",day:"numeric",month:"short"})),E("td",timeRange(s)),kind,title,E("td",equipmentName(s)),E("td",techName(s)),E("td",s.ghost?"—":pick(STATE,s.state)),E("td",pick(ORIGIN,s.origin)));
    tbody.append(tr);
   }
+  wrap.tabIndex=0;wrap.setAttribute("role","region");wrap.setAttribute("aria-label",period.textContent);
   table.append(thead,tbody);wrap.append(table);body.append(wrap);
  }
 
@@ -278,7 +279,7 @@ window.mountRoboCarePlanning=function(root,opts){
     thead.append(tr);
     const hours=m=>(m/60).toLocaleString(lang(),{maximumFractionDigits:1})+" h";
     for(const a of avail){const row=E("tr");row.append(E("td",a.name),E("td",hours(a.booked_minutes)),E("td",hours(a.absent_minutes)),E("td",hours(a.capacity_minutes)));tbody.append(row);}
-    table.append(thead,tbody);const wrap=E("div",null,"tablewrap");wrap.append(table);box.append(wrap);
+    table.append(thead,tbody);const wrap=E("div",null,"tablewrap");wrap.tabIndex=0;wrap.setAttribute("role","region");wrap.setAttribute("aria-label",t("Charge des techniciens","Technician load"));wrap.append(table);box.append(wrap);
    }
    if(d.can_declare_absence){
     const fs=E("fieldset"),date=E("input"),tm=select(timeOptions(),"14:00"),dur=select(durationOptions(),"120");date.type="date";date.value=d.today;
