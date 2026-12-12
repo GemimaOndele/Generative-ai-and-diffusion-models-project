@@ -44,7 +44,7 @@ class JsonlTraceSink:
         line = json.dumps(event, ensure_ascii=False, allow_nan=False)
         with self._lock:
             with self.path.open("a", encoding="utf-8") as stream:
-                stream.write(line + "\\n")
+                stream.write(line + "\n")
 
 
 def load_events(path: str | Path) -> list[dict[str, Any]]:
