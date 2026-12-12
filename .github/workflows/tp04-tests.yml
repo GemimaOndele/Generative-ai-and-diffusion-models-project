@@ -21,6 +21,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Installer les dépendances des tests optionnels
+        run: python -m pip install "numpy<3" "pandas<4" "scikit-learn<2" "jsonschema<5"
       - name: Vérifier qu'il n'existe qu'un seul src/, tests/ et data/
         run: |
           test ! -d src/src

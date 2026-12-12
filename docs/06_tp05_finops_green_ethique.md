@@ -108,3 +108,12 @@ Au moins **un test réel** de la séance doit avoir une trace et un résultat **
 
 ## Articulation au suivi transversal (20/11/2026)
 Le TP05 ne remplace pas la surveillance du budget du **premier jour au dernier** : RCS-90 regroupe dépense monétaire, temps des membres, infrastructure, coûts de supervision et hypothèses de valorisation humaine ; RCS-82 utilise un sous-ensemble observé pour calculer le coût par tâche réussie. Les versions modèles/datasets/prompt et hashes suivis par RCS-87 sont indispensables pour une comparaison financière et énergétique équitable. Le registre des risques RCS-18 et le protocole de biais RCS-88 s'appliquent aux seuils et changements de version ; RCS-89 définit la traçabilité du monitoring. Détails préparés dans la PR #4 (non fusionnée).
+
+
+## Mise à jour de traçabilité — 09/12/2026
+
+Le service RCS-92 est préparé sur la branche `dev/genai-diffusion-llm` (PR #56). La CI logicielle observée sur le commit précédent `09ed895` avait réussi : 17 tests HTTP ciblés, 336 tests Python complets, compilation et smoke de démonstration sans modèle live. Un contrôle complémentaire exige désormais des digests Ollama A/B distincts, avec test de régression ; les workflows du nouveau HEAD doivent encore terminer.
+
+**Portée FinOps et Green AI :** ces résultats de tests logiciels ne sont ni des appels LLM réels, ni une campagne TP04 gelée, ni une mesure de coût, d'énergie ou de CO₂e. Les lignes de mesure de `experiments/results/tp05_mesures.csv` restent donc volontairement vides (seulement l'en-tête). Les coûts, coût par succès, émissions, latence métier et taux de réussite restent **ND** tant que les exécutions autorisées et leurs sources ne sont pas disponibles.
+
+**Décision conservée : À TESTER.** Aucun GO n'est déduit de la CI ; les dépendances RCS-91 et la preuve d'inférence live restent ouvertes. La PR #56 demeure en brouillon. Cette mise à jour améliore la traçabilité sans inventer de chiffres ni transformer une préparation en résultat.
