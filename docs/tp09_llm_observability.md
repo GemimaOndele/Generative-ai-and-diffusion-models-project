@@ -45,7 +45,7 @@ seuil SLO n'est déclaré validé par cette instrumentation.
 ## Vérification
 
 ```bash
-python -m unittest tests.test_tp09_observability -v
+python -m unittest discover -s tests -p 'test_tp09_observability.py' -v
 python -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
