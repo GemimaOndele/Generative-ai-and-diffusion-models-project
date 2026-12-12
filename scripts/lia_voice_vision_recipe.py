@@ -422,7 +422,11 @@ def run(args):
                                "turn_metrics": assistant.get_by_label("Mesures du dernier tour vocal").inner_text(),
                                "barge_in": [e for e in events if e["type"] == "barge_in"][:1],
                                "echo_ignored": sum(1 for e in events if e["type"] == "echo_ignored"),
-                               "page_errors": errors, "rss_mb": chromium_rss_mb()}
+                               "page_errors": errors, "rss_mb": chromium_rss_mb(),
+                               # End-of-turn diagnostics: why the first turn ended and the VAD
+                               # probabilities over its last ~3 s (32 ms frames).
+                               "first_turn": page.evaluate("""() => { const t = (window.__lia || []).find(e => e.type === 'turn');
+                                   return t ? {reason: t.reason, audio_s: t.audio_s, voiced_ms: t.voiced_ms, vad_tail: t.vad_tail} : null; }""")}
                         page.screenshot(path=str(out / ("08-conversation-" + name + ".png")))
                         assistant.locator(".assistant-conversation").click()
                         conversations[name] = row

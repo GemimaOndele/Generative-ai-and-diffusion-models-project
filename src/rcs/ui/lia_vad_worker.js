@@ -11,7 +11,7 @@ let session = null, state = null, sr = null;
 let cfg = {start: 0.5, stop: 0.35, strictStart: 0.85, minSpeechFrames: 3, strictMinFrames: 8,
   endFrames: 25, prerollFrames: 10, maxFrames: 30000 / FRAME_MS, strict: false, manual: false};
 let speaking = false, speechFrames = 0, silentFrames = 0, voiced = 0, chunks = [], preroll = [], announced = false;
-let infer = 0, inferMs = 0;
+let infer = 0, inferMs = 0, tail = [];
 
 function resetState() {
   state = new ort.Tensor("float32", new Float32Array(2 * 128), [2, 1, 128]);
@@ -28,7 +28,8 @@ function finish(reason) {
   for (const c of chunks) { audio.set(c, at); at += c.length; }
   const voicedMs = voiced * FRAME_MS, silenceMs = silentFrames * FRAME_MS;
   if (announced && voiced >= cfg.minSpeechFrames + 2) {
-    self.postMessage({type: "speech_end", audio, silence_ms: silenceMs, voiced_ms: voicedMs, reason}, [audio.buffer]);
+    self.postMessage({type: "speech_end", audio, silence_ms: silenceMs, voiced_ms: voicedMs, reason,
+      vad_tail: tail.map(x => Math.round(x * 100) / 100)}, [audio.buffer]);
   } else if (announced) {
     self.postMessage({type: "misfire", voiced_ms: voicedMs});
   }
@@ -40,6 +41,8 @@ async function frame(samples) {
   const out = await session.run({input: new ort.Tensor("float32", samples, [1, FRAME]), state, sr});
   state = out.stateN; infer++; inferMs += performance.now() - t;
   const p = out.output.data[0];
+  // Last ~3 s of speech probabilities, kept for diagnostics of the end-of-turn decision.
+  tail.push(p); if (tail.length > 96) tail.shift();
   const startAt = cfg.strict ? cfg.strictStart : cfg.start;
   const minFrames = cfg.strict ? cfg.strictMinFrames : cfg.minSpeechFrames;
   if (!speaking) {
