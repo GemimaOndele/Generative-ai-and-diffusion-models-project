@@ -58,6 +58,8 @@ def load_events(path: str | Path) -> list[dict[str, Any]]:
                 event = json.loads(line)
             except json.JSONDecodeError as exc:
                 raise ValueError(f"JSONL invalide ligne {line_number}") from exc
+            if not isinstance(event, dict):
+                raise ValueError(f"événement JSONL non objet ligne {line_number}")
             if event.get("schema_version") != "tp09.llm_trace.v1":
                 raise ValueError(f"schema_version inconnu ligne {line_number}")
             events.append(event)
