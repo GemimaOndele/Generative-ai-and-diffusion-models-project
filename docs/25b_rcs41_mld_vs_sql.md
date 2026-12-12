@@ -69,7 +69,9 @@ Dans le MLD, les clés primaires `id_source`, `id_lot`, `id_equipement`, `id_obs
 
 ## 5. Ce qui reste à faire par un humain
 
-1. Ouvrir le `.mcd` dans JMerise 0.6.3 ; examiner les codes internes, cardinalités sérialisées et éventuelles références au modèle de démonstration signalées par Elias le 27/11. Assainir le fichier via JMerise si nécessaire, puis lancer « Générer le MLD ». Vérifier l'export contre les sections 2 et 3 et joindre le MLD PNG et, si possible, le SQL généré à `docs/jmerise/`. Ne pas substituer un SQL rédigé à la main à cette preuve.
+**Limite de l’export SQL JMerise :** le fichier produit par l’application s’interrompt avec un message demandant d’activer une version pour afficher la suite. Il ne constitue donc pas un script SQL complet. Le PNG MLD reste l’export visuel disponible ; le fragment texte est conservé séparément, sans statut d’exécutable.
+
+1. Ouvrir le `.mcd` dans JMerise 0.6.3 ; examiner les codes internes, cardinalités sérialisées et éventuelles références au modèle de démonstration signalées par Elias le 27/11. Assainir le fichier via JMerise si nécessaire, puis lancer « Générer le MLD ». Vérifier l’export PNG contre les sections 2 et 3. Le fragment MySQL généré par JMerise est tronqué par une limitation de licence ; il est archivé sous `docs/jmerise/RCS41_MLD_RoboCare_jmerise_mysql_export_incomplet.txt`, uniquement comme trace documentaire. Ne pas l’exécuter ni le présenter comme SQL complet ; ne pas substituer un SQL rédigé à la main à cette preuve.
 2. Contrôle visuel des cardinalités (Elias), à consigner ici avec la date et la version de JMerise.
 
 ## 6. Version PostgreSQL du schéma
