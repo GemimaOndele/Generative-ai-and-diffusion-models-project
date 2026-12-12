@@ -259,6 +259,23 @@ def run(args):
                         ctx = pw.chromium.launch_persistent_context(str(profile), executable_path=exe, args=flags,
                                                                     viewport={"width": 1280, "height": 900},
                                                                     permissions=["microphone", "camera"] if mic else [])
+                        if mic:
+                            # This recipe feeds a known WAV through Chromium's fake microphone.
+                            # Disable browser DSP only for that synthetic fixture: AEC/NS/AGC can
+                            # reshape prerecorded audio and make the ASR gate depend on runner
+                            # audio-processing heuristics rather than the VAD/transcription path.
+                            # The production getUserMedia constraints remain unchanged and real
+                            # microphone processing is explicitly left to the manual device recipe.
+                            ctx.add_init_script("""(() => {
+                                const media = navigator.mediaDevices;
+                                const original = media.getUserMedia.bind(media);
+                                media.getUserMedia = constraints => {
+                                    if (!constraints || !constraints.audio || typeof constraints.audio !== "object")
+                                        return original(constraints);
+                                    return original({...constraints, audio: {...constraints.audio,
+                                        echoCancellation: false, noiseSuppression: false, autoGainControl: false}});
+                                };
+                            })();""")
                         recorder.attach(ctx)
                         return ctx
 
