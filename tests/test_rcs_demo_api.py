@@ -278,6 +278,30 @@ class APITests(unittest.TestCase):
             self.assertTrue(missing["abstention"])
             self.assertIsNone(missing["next_index"])
 
+    def test_assistant_identity_is_server_fact_not_generated(self):
+        from unittest.mock import patch
+        path = "/api/assistant/chat"
+        body = {"equipment_id": None, "step": None, "previous": [], "language": "fr"}
+        with patch("rcs.demo_api.configured_models", return_value=None), \
+             patch("rcs.demo_api.converse", side_effect=AssertionError("LLM must not run")):
+            for question in ("Bonjour, comment t'appelles-tu ?", "bonjour comment t’appelles-tu",
+                             "Quel est ton nom ?", "Qui es-tu ?"):
+                code, result = self.call(path, Role.ADMIN, dict(body, question=question))
+                self.assertEqual((code, result["llm_status"]), (200, "tool_result"))
+                self.assertEqual(result["scope"], "assistant_identity")
+                self.assertIn("je suis RoboCare AI", result["text"])
+                self.assertTrue(result["answer_complete"])
+                self.assertFalse(result["mutation_executed"])
+            code, result = self.call(path, Role.TECHNICIAN,
+                                     dict(body, question="Hello, what is your name?", language="en"))
+            self.assertEqual((code, result["llm_status"]), (200, "tool_result"))
+            self.assertIn("I am RoboCare AI", result["text"])
+            self.assertEqual(self.call(path, body=dict(body, question="Qui es-tu ?"))[0], 401)
+            self.assertEqual(self.call(path, Role.ADMIN, dict(body, question="Qui es-tu ?", previous=[{}]))[0], 400)
+        with patch("rcs.demo_api.converse", return_value={"llm_status": "unavailable"}) as converse:
+            self.call(path, Role.ADMIN, dict(body, question="Qui es-tu et quelles sont mes priorités ?"))
+            converse.assert_called_once()
+
     def test_natural_machine_status_bypasses_llm(self):
         from unittest.mock import patch
         path="/api/assistant/chat"
