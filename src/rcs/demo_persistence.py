@@ -102,6 +102,8 @@ class SQLiteDemoWorkflow:
                 resource_id TEXT NOT NULL REFERENCES demo_resource(resource_id),
                 assignee TEXT NOT NULL, timestamp_utc TEXT NOT NULL
             )""")
+            db.execute("CREATE INDEX IF NOT EXISTS demo_assignment_latest "
+                       "ON demo_assignment(resource_id, timestamp_utc, trace_id)")
             db.execute("""CREATE TRIGGER IF NOT EXISTS demo_assignment_no_update BEFORE UPDATE ON demo_assignment
                 BEGIN SELECT RAISE(ABORT,'assignment audit is append-only'); END""")
             db.execute("""CREATE TRIGGER IF NOT EXISTS demo_assignment_no_delete BEFORE DELETE ON demo_assignment
@@ -332,12 +334,15 @@ class SQLiteDemoWorkflow:
             assigned, current = {}, {}
             ready = self._assignments_available(db)
             if ready:
-                # Current assignee: one row per dossier. Historical assignees: only those of
-                # the events actually displayed. The append-only table itself is never trimmed.
-                current = dict(db.execute(
-                    "SELECT resource_id, assignee FROM (SELECT resource_id, assignee, ROW_NUMBER() OVER "
-                    "(PARTITION BY resource_id ORDER BY timestamp_utc DESC, trace_id DESC) AS latest "
-                    "FROM demo_assignment) last_assignment WHERE latest = 1"))
+                # Current assignee: one indexed lookup (resource_id, timestamp_utc, trace_id)
+                # per dossier the principal may see; dossiers out of scope are never read.
+                # Historical assignees: only those of the events actually displayed. The
+                # append-only table itself is never trimmed.
+                for resource in resources:
+                    if allowed(principal, "view", resource) or any(
+                            kind == resource.kind and state == resource.state and allowed(principal, action, resource)
+                            for kind, action, state in EDGES):
+                        current[resource.resource_id] = self._current_assignee(db, resource.resource_id)
                 assigned = dict(db.execute(
                     "SELECT a.trace_id, a.assignee FROM demo_assignment a JOIN (" + recent + ") shown "
                     "ON shown.trace_id = a.trace_id", (HISTORY_LIMIT,)))

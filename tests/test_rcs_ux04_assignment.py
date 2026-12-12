@@ -138,6 +138,28 @@ class SQLiteAssignmentTests(AssignmentRulesMixin, unittest.TestCase):
         with self.w._connection() as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM demo_assignment").fetchone()[0], HISTORY_LIMIT + 15)
 
+    def test_out_of_scope_assignments_are_never_read(self):
+        from unittest import mock
+        import rcs.demo_persistence as persistence
+        manager = principal(Role.MANAGER)
+        for i in range(40):
+            self.w.assign(manager, "DEMO-INCIDENT", TECH_A if i % 2 == 0 else TECH_B)
+        supplier = principal(Role.SUPPLIER, "DEMO-SUPPLIER")
+        statements, real_connect = [], sqlite3.connect
+
+        def traced(*args, **kwargs):
+            connection = real_connect(*args, **kwargs)
+            connection.set_trace_callback(statements.append)
+            return connection
+        with mock.patch.object(persistence.sqlite3, "connect", traced), \
+                mock.patch.object(self.w, "_current_assignee", wraps=self.w._current_assignee) as lookup:
+            visible = {t["resource_id"] for t in self.w.task_view(supplier)}
+        self.assertNotIn("DEMO-INCIDENT", visible)
+        self.assertNotIn("DEMO-INCIDENT", [c.args[1] for c in lookup.call_args_list])
+        reads = [s for s in statements if "demo_assignment" in s and s.lstrip().upper().startswith("SELECT")]
+        # Only per-dossier indexed lookups and the join restricted to displayed events.
+        self.assertTrue(all("WHERE resource_id" in s or "JOIN" in s for s in reads), reads)
+
 
 class AssignmentAPITests(unittest.TestCase):
     def setUp(self):
