@@ -122,6 +122,21 @@ Décomposition typique : attente de fin de tour (0,7 s), transcription (≈ 5 s)
 - Mesures prises une seule fois dans un conteneur sans GPU ; à refaire sur PC portable et mobile réels. Aucun test sur Safari/iOS.
 - Mémoire : 2 à 2,5 Go pour le navigateur avec tous les modèles ; le profil « léger » vise les appareils < 4 Go mais n'a pas été mesuré sur un vrai appareil modeste.
 
+## 6 bis. Ce que la CI valide, et ce qu'elle ne valide pas
+
+La CI verte (33/33 workflows sur `d94b75d`) prouve seulement les tests automatisés : vrais modèles exécutés dans Chromium sans tête, **micro simulé par un fichier audio**, aucun haut-parleur, aucune caméra physique. Elle **ne constitue pas une validation matérielle**.
+
+| Point | Statut | Qui / comment |
+|---|---|---|
+| Micro et haut-parleur réels (écho, fin de parole, interruption) | **Non testé** | Humain, PC portable avec haut-parleurs puis avec casque, 10 tours FR + 10 tours EN, noter fin de parole → voix et interruptions réussies |
+| Caméra physique (analyse en direct, OCR d'étiquette) | **Non testé** | Humain, webcam et téléphone, étiquette imprimée fictive |
+| Safari / iOS, Firefox, Android | **Non testé** | Humain, même protocole ; vérifier AudioWorklet, WebGPU, cache |
+| Appareil modeste (< 4 Go) et profil « léger » | **Non mesuré** | Humain, relever mémoire et latence |
+| Fiabilité des descriptions SmolVLM | **Insuffisante** (mesuré sur 3 images) | Ne pas présenter comme fonctionnalité fiable |
+| Licence eSpeak-NG (GPL-3.0-or-later, embarqué par piper-wasm) | **À examiner par l'équipe avant toute diffusion** | Décision humaine : conserver (code source fourni, sans modification), ou retirer Piper et garder la voix du navigateur |
+
+Les résultats de ces tests matériels seront ajoutés ici avec date, appareil, navigateur et mesures ; d'ici là la PR reste en brouillon.
+
 ## 7. Déploiement Render
 
 Sur Render, la commande de construction doit exécuter `python scripts/fetch_lia_runtime.py` pour que le moteur local soit disponible. **Ce changement de configuration relève de l'équipe** : il n'a pas été appliqué. Sans lui, l'application fonctionne exactement comme avant (le choix « Lia sur l'appareil » bascule proprement vers la voix du navigateur avec le message « Lia sur l'appareil indisponible »).
