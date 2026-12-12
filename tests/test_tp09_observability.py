@@ -5,6 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from src.tp09_observability import JsonlTraceSink, load_events
+from src.orchestrator import CaseInput, DemoClient, Orchestrator
 
 
 class TP09TraceSinkTests(unittest.TestCase):
@@ -46,6 +47,29 @@ class TP09TraceSinkTests(unittest.TestCase):
             path.write_text(json.dumps({"schema_version": "v0"}) + "\\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "schema_version"):
                 load_events(path)
+
+    def test_orchestrator_emits_trace_from_real_call_path(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "events.jsonl"
+            sink = JsonlTraceSink(path, run_id="run-integration")
+            orchestrator = Orchestrator(DemoClient("model-a"), trace_sink=sink)
+            result = orchestrator.run_mono(
+                CaseInput(case_id="SYNTH-01", task="summarize", input="synthetic", category="usual")
+            )
+            self.assertEqual(result.status, "ok")
+            events = load_events(path)
+            self.assertEqual(len(events), 1)
+            self.assertEqual(events[0]["trace_id"], result.traces[0].trace_id)
+            self.assertEqual(events[0]["run_id"], "run-integration")
+
+    def test_sink_failure_does_not_change_model_result(self):
+        def broken_sink(_trace):
+            raise OSError("disk unavailable")
+        orchestrator = Orchestrator(DemoClient("model-a"), trace_sink=broken_sink)
+        result = orchestrator.run_mono(
+            CaseInput(case_id="SYNTH-02", task="summarize", input="synthetic", category="usual")
+        )
+        self.assertEqual(result.status, "ok")
 
 
 if __name__ == "__main__":
