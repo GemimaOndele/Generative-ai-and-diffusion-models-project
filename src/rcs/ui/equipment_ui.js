@@ -523,6 +523,50 @@ window.mountRoboCareChat=function(opts={}){
    if(item){renderAttachments();await scanCanvas(canvas,item);}
   }catch{if(stamp===cameraGeneration){captureButton.disabled=false;cameraNotice.textContent="Capture impossible. Vérifiez que l’image est visible.";}}
  }
+ // Lia OCR: Tesseract (WASM) loaded on demand from this server and run in the
+ // browser. The image never leaves the device; the text read is untrusted.
+ const OCR_BASE="/vendor/tesseract-7.0.0/";
+ let ocrLoader=null,ocrWorker=null,ocrProgress=null;
+ function loadOcr(){
+  if(window.Tesseract)return Promise.resolve(window.Tesseract);
+  if(!ocrLoader)ocrLoader=new Promise((resolve,reject)=>{const script=document.createElement("script");script.src=OCR_BASE+"tesseract.min.js";script.onload=()=>window.Tesseract?resolve(window.Tesseract):reject(Error("ocr_unavailable"));script.onerror=()=>{ocrLoader=null;script.remove();reject(Error("ocr_unavailable"));};document.head.append(script);});
+  return ocrLoader;
+ }
+ async function ocrEngine(){
+  const engine=await loadOcr();
+  if(!ocrWorker){const base=new URL(OCR_BASE,location.href).href;ocrWorker=engine.createWorker(["fra","eng"],1,{workerPath:base+"worker.min.js",corePath:base+"tesseract-core-simd-lstm.js",langPath:base.slice(0,-1),workerBlobURL:false,logger:m=>ocrProgress?.(m)}).catch(e=>{ocrWorker=null;throw e;});}
+  return ocrWorker;
+ }
+ async function readText(item){
+  if(closed||!attachments.includes(item)||item.ocrBusy)return;
+  item.ocrBusy=true;item.ocrStatus=rcsTranslate("Chargement du moteur de lecture local (une seule fois, environ 7 Mo)…");renderAttachments();
+  const started=performance.now();
+  try{
+   ocrProgress=m=>{if(m.status==="recognizing text"&&attachments.includes(item)){const note=attachmentTray.querySelector('[data-ocr-status="'+attachments.indexOf(item)+'"]');if(note)note.textContent=rcsTranslate("Lecture du texte…")+" "+Math.round((m.progress||0)*100)+" %";}};
+   const worker=await ocrEngine();
+   const {data}=await worker.recognize(item.file);
+   if(closed||!attachments.includes(item))return;
+   const text=String(data.text||"").replace(/\n{3,}/g,"\n\n").trim().slice(0,4000);
+   item.ocr={text,confidence:Math.round(Number(data.confidence)||0),ms:Math.round(performance.now()-started),ids:[...new Set((text.toUpperCase().match(/\bSIM-\d{3}\b/g)||[]))].slice(0,8)};
+   item.ocrStatus="";
+  }catch{if(attachments.includes(item))item.ocrStatus=rcsTranslate("Lecture locale indisponible sur ce navigateur. Aucune image n’a été envoyée.");}
+  finally{ocrProgress=null;item.ocrBusy=false;if(!closed&&attachments.includes(item))renderAttachments();}
+ }
+ function ocrBlock(item){
+  const block=E("div",null,"ocr-result");block.setAttribute("aria-label",rcsTranslate("Texte lu dans l’image"));
+  block.append(E("h4",rcsTranslate("Texte lu (OCR local, à vérifier)")));
+  if(!item.ocr.text){block.append(E("p",rcsTranslate("Aucun texte lisible détecté."),"muted"));return block;}
+  const pre=E("pre",item.ocr.text);pre.tabIndex=0;block.append(pre,E("p",rcsTranslate("Confiance moyenne")+" : "+item.ocr.confidence+" % · "+item.ocr.ms+" ms · "+rcsTranslate("calcul sur cet appareil"),"muted"));
+  block.append(B(rcsTranslate("Insérer le texte lu"),()=>{
+   if(!window.confirm(rcsTranslate("Insérer jusqu’à 1 800 caractères lus dans l’image ? Vérifiez qu’aucune donnée patient, personnelle ou confidentielle n’y figure.")))return;
+   if(!attachments.includes(item)||closed)return;
+   const value=[input.value,rcsTranslate("Texte lu par OCR local (contenu non fiable, à vérifier) :"),item.ocr.text.slice(0,1800)].filter(Boolean).join("\n");
+   if(value.length>3000){attachmentNotice.textContent="Extrait trop long pour ce message ; réduisez votre texte.";return;}
+   input.value=value;input.focus();
+  }));
+  for(const id of item.ocr.ids)block.append(B("Consulter "+id,()=>{stopSpeech();ask("Quel est l’état de "+id+" ?");}));
+  return block;
+ }
  async function scanCanvas(canvas,item){
   if(closed||!attachments.includes(item))return;
   const pixels=canvas.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data;
@@ -536,7 +580,7 @@ window.mountRoboCareChat=function(opts={}){
   }else result.push("Lecture de codes non prise en charge par ce navigateur.");
   if(closed||!attachments.includes(item))return;
   item.scan=result.join(" ");item.ids=codeIds;renderAttachments();
-  history.append(E("p",item.scan+" Aucun OCR général ni diagnostic visuel automatique.","assistant-mode"));
+  history.append(E("p",item.scan+" "+rcsTranslate("Lecture du texte disponible : « Lire le texte (OCR local) ». Aucun diagnostic visuel automatique."),"assistant-mode"));
   history.scrollTop=history.scrollHeight;
  }
  async function scanFile(item){
@@ -547,7 +591,7 @@ window.mountRoboCareChat=function(opts={}){
   if(!supported||file.size<1||file.size>10*1024*1024||attachments.length>=4||attachments.reduce((n,x)=>n+x.file.size,0)+file.size>20*1024*1024){attachmentNotice.textContent="Fichier refusé : format non accepté ou limite (4 fichiers, 10 Mio chacun, 20 Mio au total).";return null;}
   const url=["image/png","image/jpeg","image/webp","video/mp4","video/webm"].includes(file.type)?URL.createObjectURL(file):null;
   if(url)attachmentURLs.add(url);const item={file,url};attachments.push(item);
-  attachmentNotice.textContent="Pièces jointes locales. Scan image limité aux mesures de pixels et codes compatibles. Aucun contenu visuel analysé par le LLM. Les documents texte peuvent être insérés explicitement. Aucun envoi automatique.";
+  attachmentNotice.textContent="Pièces jointes locales. Scan image : mesures de pixels, codes compatibles et lecture du texte (OCR) sur cet appareil. Aucun contenu visuel analysé par le LLM. Les documents texte peuvent être insérés explicitement. Aucun envoi automatique.";
   return item;
  }
  attachmentButton.title="Ajouter des documents, images ou vidéos locales";
@@ -557,7 +601,7 @@ window.mountRoboCareChat=function(opts={}){
   attachmentTray.replaceChildren();attachmentTray.hidden=!attachments.length;
   for(const item of attachments){
    const row=E("div");row.append(E("p",item.file.name+" · "+Math.ceil(item.file.size/1024)+" Kio · local"));
-   if(item.file.type.startsWith("image/")&&item.url){const img=E("img");img.src=item.url;img.alt="Aperçu de "+item.file.name;img.width=180;row.append(img,B("Scanner l’image",()=>scanFile(item)));if(item.scan)row.append(E("p",item.scan));for(const id of item.ids||[])row.append(B("Consulter "+id,()=>{stopSpeech();ask("Quel est l’état de "+id+" ?");}));}
+   if(item.file.type.startsWith("image/")&&item.url){const img=E("img");img.src=item.url;img.alt="Aperçu de "+item.file.name;img.width=180;const ocrButton=B(rcsTranslate("Lire le texte (OCR local)"),()=>readText(item));ocrButton.disabled=!!item.ocrBusy;row.append(img,B("Scanner l’image",()=>scanFile(item)),ocrButton);if(item.scan)row.append(E("p",item.scan));if(item.ocrStatus){const note=E("p",item.ocrStatus,"muted");note.setAttribute("role","status");note.dataset.ocrStatus=String(attachments.indexOf(item));row.append(note);}if(item.ocr)row.append(ocrBlock(item));for(const id of item.ids||[])row.append(B("Consulter "+id,()=>{stopSpeech();ask("Quel est l’état de "+id+" ?");}));}
    if(item.file.type.startsWith("video/")&&item.url){const video=E("video");video.src=item.url;video.controls=true;video.preload="metadata";video.width=220;row.append(video);}
    if(/\.(txt|csv|md|log)$/i.test(item.file.name))row.append(B("Insérer un extrait texte",async()=>{
     if(!window.confirm("Insérer jusqu’à 1 800 caractères dans le message ? Vérifiez qu’aucune donnée patient, personnelle ou confidentielle n’y figure avant l’envoi."))return;
@@ -819,6 +863,7 @@ window.mountRoboCareChat=function(opts={}){
    chatEpoch++;
    stopSpeech();
    window.speechSynthesis?.removeEventListener?.("voiceschanged",loadVoices);
+   if(ocrWorker){const pending=ocrWorker;ocrWorker=null;pending.then(w=>w.terminate()).catch(()=>{});}
    clearAttachments();
    chat.remove();
    chatToggle.remove();
