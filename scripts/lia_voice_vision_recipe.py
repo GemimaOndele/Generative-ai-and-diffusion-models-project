@@ -278,9 +278,14 @@ def run(args):
                     page.screenshot(path=str(out / "01-lia-locale-prete.png"))
 
                     # Synthetic domain sentences with voices other than Lia's default ones.
+                    # Piper samples random noise inside the model, so the audio differs on every
+                    # run: measured locally (4 renders each) Whisper WER on piper-fr was
+                    # 0.12-0.47 at expressiveness 1 but 0.12-0.24 at the minimum 0.4. The
+                    # recognition gate uses the least random rendering; human recordings stay
+                    # the reference for accuracy.
                     for name, (voice, lang, text) in SYNTHETIC.items():
                         b64 = page.evaluate("""async ([text, voice]) => {
-                            const {pcm, sampleRate} = await window.RCSLiaLocal.render(text, {voice});
+                            const {pcm, sampleRate} = await window.RCSLiaLocal.render(text, {voice, expressiveness: 0.4});
                             const i16 = new Int16Array(pcm.length);
                             for (let i = 0; i < pcm.length; i++) i16[i] = Math.max(-1, Math.min(1, pcm[i])) * 32767;
                             const u8 = new Uint8Array(i16.buffer); let bin = "";
