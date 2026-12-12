@@ -12,6 +12,7 @@ from uuid import uuid4
 
 from .access_policy import Principal, Resource, allowed
 from .discussion_media import metadata, encoded, TOTAL_LIMIT
+from .maintenance_planning import PlanningUnavailable, EVENT_LIMIT as PLANNING_EVENT_LIMIT, dump as planning_dump, load as planning_load
 from .demo_workflow import (EDGES, Event, new_ticket, may_view_ticket_photo, validate_quote_amount,
                             may_view_quote, discussion_channel, dossier_message, check_expected_state,
                             history_row, HISTORY_LIMIT, check_assign, assignee_blocks,
@@ -105,6 +106,14 @@ class SQLiteDemoWorkflow:
                 BEGIN SELECT RAISE(ABORT,'assignment audit is append-only'); END""")
             db.execute("""CREATE TRIGGER IF NOT EXISTS demo_assignment_no_delete BEFORE DELETE ON demo_assignment
                 BEGIN SELECT RAISE(ABORT,'assignment audit is append-only'); END""")
+            # Planning: append-only human decisions (maintenance_planning folds them).
+            db.execute("""CREATE TABLE IF NOT EXISTS demo_planning_event (
+                event_id TEXT PRIMARY KEY, slot_id TEXT NOT NULL, action TEXT NOT NULL, role TEXT NOT NULL,
+                actor TEXT NOT NULL, timestamp_utc TEXT NOT NULL, data TEXT NOT NULL CHECK(length(data) <= 2000))""")
+            db.execute("""CREATE TRIGGER IF NOT EXISTS demo_planning_no_update BEFORE UPDATE ON demo_planning_event
+                BEGIN SELECT RAISE(ABORT,'planning audit is append-only'); END""")
+            db.execute("""CREATE TRIGGER IF NOT EXISTS demo_planning_no_delete BEFORE DELETE ON demo_planning_event
+                BEGIN SELECT RAISE(ABORT,'planning audit is append-only'); END""")
             db.execute("""CREATE TABLE IF NOT EXISTS demo_assistant_feedback (
                 receipt TEXT PRIMARY KEY NOT NULL, role TEXT NOT NULL, model TEXT NOT NULL,
                 rating TEXT NOT NULL CHECK(rating IN ('helpful','unhelpful')),
@@ -130,6 +139,35 @@ class SQLiteDemoWorkflow:
 
     def _assignments_available(self, db):
         return True
+
+    def _planning_available(self, db):
+        return True
+
+    def _planning_rows(self, db):
+        return [planning_load(r) for r in db.execute(
+            "SELECT event_id, slot_id, action, role, actor, timestamp_utc, data FROM demo_planning_event "
+            "ORDER BY rowid LIMIT ?", (PLANNING_EVENT_LIMIT,))]
+
+    def planning_events(self):
+        with self._connection() as db:
+            if not self._planning_available(db):
+                raise PlanningUnavailable("planning table missing")
+            return self._planning_rows(db)
+
+    def planning_decide(self, decide):
+        with self._connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if not self._planning_available(db):
+                raise PlanningUnavailable("planning table missing")
+            events = self._planning_rows(db)
+            if len(events) >= PLANNING_EVENT_LIMIT:
+                raise OverflowError("planning limit")
+            event = decide(events)
+            db.execute("INSERT INTO demo_planning_event (event_id, slot_id, action, role, actor, timestamp_utc, data) "
+                       "VALUES (?,?,?,?,?,?,?)", (event["event_id"], event["slot_id"], event["action"], event["role"],
+                                                  event["actor"], event["timestamp_utc"], planning_dump(event)))
+            db.commit()
+            return event
 
     def _current_assignee(self, db, resource_id):
         if not self._assignments_available(db):

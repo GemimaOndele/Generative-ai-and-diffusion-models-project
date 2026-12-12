@@ -63,6 +63,16 @@ jobs:
           RCS_AXE_JS: ${{ runner.temp }}/axe/node_modules/axe-core/axe.min.js
           RCS_REQUIRE_AXE: '1'
         run: python scripts/ux03_equipment_recipe.py
+      - name: Planning week/day/month/list, decisions, scopes, i18n and accessibility recipe
+        env:
+          RCS_AXE_JS: ${{ runner.temp }}/axe/node_modules/axe-core/axe.min.js
+          RCS_REQUIRE_AXE: '1'
+        run: python scripts/planning_recipe.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rcs-planning-recipe
+          path: artifacts/planning/
+          if-no-files-found: error
       - name: Lia local OCR recipe (pinned Tesseract WASM, no foreign request)
         run: python scripts/lia_ocr_recipe.py
       - uses: actions/upload-artifact@v4

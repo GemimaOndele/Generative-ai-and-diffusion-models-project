@@ -10,6 +10,7 @@ from uuid import uuid4
 from datetime import datetime, timezone
 from .access_policy import Principal, Resource, Role, allowed
 from .discussion_media import metadata, encoded, TOTAL_LIMIT
+PLANNING_EVENT_LIMIT = 5000
 
 # Each edge is a human-approved business transition; no model may call it.
 EDGES = {
@@ -169,6 +170,20 @@ class DemoWorkflow:
         self._message_media = {}
         self._assistant_feedback = {}
         self._assignments = {}
+        self._planning = []
+
+    # Planning (append-only decisions; see maintenance_planning).
+    def planning_events(self):
+        with self._lock:
+            return list(self._planning)
+
+    def planning_decide(self, decide):
+        with self._lock:
+            event = decide(list(self._planning))
+            if len(self._planning) >= PLANNING_EVENT_LIMIT:
+                raise OverflowError("planning limit")
+            self._planning.append(event)
+            return event
 
     def _assignee(self, resource_id):
         rows = self._assignments.get(resource_id)

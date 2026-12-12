@@ -36,6 +36,9 @@ from .dashboard_metrics import dashboard_metrics, decision_charts
 from .notification_center import notifications
 from .agent_briefing import briefing
 from . import lia_runtime
+from . import maintenance_planning as planning
+from zoneinfo import ZoneInfo
+PLANNING_TZ = ZoneInfo("Europe/Paris")
 from .inventory_demo import Inventory
 from .stripe_sandbox import Sandbox, PremiumSandbox
 from .data_preflight import inspect_batch
@@ -383,8 +386,8 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             return reply("200 OK", json.dumps(manifest).encode(), "application/manifest+json")
         if method == "GET" and path in {"/icon-192.png", "/icon-512.png"}:
             return reply("200 OK", UI.with_name(path[1:]).read_bytes(), "image/png")
-        if method == "GET" and path in {"/","/demo.js","/demo.css","/media_helpers.js","/equipment_ui.js"}:
-            filename, ctype = {"/":(UI,"text/html"),"/demo.js":(UI.with_name("demo_roles.js"),"application/javascript"),"/demo.css":(UI.with_name("demo_roles.css"),"text/css"),"/media_helpers.js":(UI.with_name("media_helpers.js"),"application/javascript"),"/equipment_ui.js":(UI.with_name("equipment_ui.js"),"application/javascript")}[path]
+        if method == "GET" and path in {"/","/demo.js","/demo.css","/media_helpers.js","/equipment_ui.js","/planning_ui.js"}:
+            filename, ctype = {"/":(UI,"text/html"),"/demo.js":(UI.with_name("demo_roles.js"),"application/javascript"),"/demo.css":(UI.with_name("demo_roles.css"),"text/css"),"/media_helpers.js":(UI.with_name("media_helpers.js"),"application/javascript"),"/equipment_ui.js":(UI.with_name("equipment_ui.js"),"application/javascript"),"/planning_ui.js":(UI.with_name("planning_ui.js"),"application/javascript")}[path]
             content=filename.read_bytes()
             if private_preview and path=="/":
                 content=content.replace(b"MVP LOCAL",b"MVP PREPRODUCTION").replace(b"SERVEUR LOCAL",b"TEST PRIVE")
@@ -393,7 +396,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 if b"RoboCareDemo2026!" in content:
                     return reply("503 Service Unavailable", {"error":"preview_ui_misconfigured"})
             if private_preview and path == "/" and env.get("rcs.direct_login") is True:
-                for asset in (b'/demo.css', b'/demo.js', b'/media_helpers.js', b'/equipment_ui.js', b'/lia_local.js',
+                for asset in (b'/demo.css', b'/demo.js', b'/media_helpers.js', b'/equipment_ui.js', b'/lia_local.js', b'/planning_ui.js',
                               b'/media/SIM-001.jpg', b'/media/SIM-002.jpg', b'/media/SIM-005.jpg',
                               b'/media/PORTAL-BIOMED-01.webm', b'/manifest.webmanifest', b'/icon-192.png'):
                     content = content.replace(b'"' + asset + b'"', b'"/connexion' + asset + b'"')
@@ -1495,6 +1498,84 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if principal.role not in {Role.TECHNICIAN, Role.MANAGER, Role.ADMIN} or principal.organisation != "DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden", {"error":"operation_denied"})
             return reply("200 OK", inspect_batch([FIXTURE,dict(FIXTURE),{**FIXTURE,"Torque [Nm]":"invalid"}],SOURCE_AI4I))
+        if path.startswith("/api/planning"):
+            # Planification de maintenance: synthetic weekly plan + append-only human decisions.
+            if not planning.can_view(principal):
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            names = technician_names()
+            technical = principal.role in {Role.ADMIN, Role.MANAGER, Role.TECHNICIAN}
+            def present_slot(slot):
+                who = slot.get("technician")
+                out = {k: slot[k] for k in ("id","kind","equipment_id","title","start","minutes","state","origin","version")}
+                out["equipment"] = planning.DEVICE.get(slot.get("equipment_id"))
+                out["technician"] = None if who is None else (
+                    {"id": technician_handle(who), "name": names.get(who, "compte retiré"), "is_me": who == principal.identity}
+                    if technical else {"name": "Technicien biomédical", "is_me": False})
+                out["actions"] = planning.allowed_actions(principal, slot)
+                if technical:
+                    out["history"] = [{"action": h["action"], "role": h["role"], "timestamp_utc": h["timestamp_utc"],
+                                       "data": h["data"], "technician": None if h["technician"] is None else names.get(h["technician"], "compte retiré")}
+                                      for h in slot.get("history", [])]
+                    for key in ("note", "reason"):
+                        if slot.get(key):
+                            out[key] = slot[key]
+                return out
+            today = datetime.now(PLANNING_TZ).date()
+            if method == "GET":
+                match = re.fullmatch(r"/api/planning/(\d{4}-\d{2}-\d{2})/(\d{1,2})", path)
+                try:
+                    if not match:
+                        raise ValueError()
+                    first = datetime.strptime(match.group(1), "%Y-%m-%d").date()
+                    days = int(match.group(2))
+                    if not 1 <= days <= planning.MAX_DAYS:
+                        raise ValueError()
+                except ValueError:
+                    return reply("400 Bad Request", {"error":"invalid_request"})
+                try:
+                    events = workflow.planning_events()
+                except planning.PlanningUnavailable:
+                    return reply("503 Service Unavailable", {"error":"planning_unavailable"})
+                slots = [present_slot(x) for x in planning.fold(events, first, days) if planning.visible_slot(principal, x)]
+                devices = [planning.DEVICE[d[0]] for d in visible(principal)]
+                return reply("200 OK", {"start": first.isoformat(), "days": days, "today": today.isoformat(),
+                    "timezone": "Europe/Paris", "slots": slots, "kinds": list(planning.KINDS), "equipment": devices,
+                    "can_create": planning.can_create(principal),
+                    "technicians": [{"id": technician_handle(i), "name": n} for i, n in sorted(names.items(), key=lambda x: x[1])]
+                                   if principal.role == Role.MANAGER else [],
+                    "scope": "synthetic_plan_and_human_decisions", "automatic_equipment_action": False})
+            if method != "POST" or path != "/api/planning":
+                return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+            try:
+                data = json_body()
+                allowed_keys = {"action","slot_id","expected_version","kind","equipment_id","title","start","minutes","technician","note","reason"}
+                if not set(data) <= allowed_keys:
+                    raise ValueError()
+                request_data = dict(data)
+                if "technician" in data and data["technician"] is not None:
+                    target = next((i for i in names if technician_handle(i) == data["technician"]), None)
+                    if target is None:
+                        raise ValueError()
+                    request_data["technician"] = target
+            except (ValueError, TypeError, UnicodeError, KeyError):
+                return reply("400 Bad Request", {"error":"invalid_request"})
+            try:
+                event = workflow.planning_decide(lambda events: planning.decide(principal, events, request_data, set(names), today))
+                slot = next(x for x in planning.fold(workflow.planning_events()) if x["id"] == event["slot_id"])
+            except PermissionError:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            except LookupError:
+                return reply("404 Not Found", {"error":"unknown_slot"})
+            except planning.PlanningConflict as conflict:
+                return reply("409 Conflict", {"error": conflict.code, **conflict.detail})
+            except planning.PlanningUnavailable:
+                return reply("503 Service Unavailable", {"error":"planning_unavailable"})
+            except OverflowError:
+                return reply("409 Conflict", {"error":"planning_limit"})
+            except (ValueError, TypeError) as error:
+                reason = str(error) if re.fullmatch(r"[a-z ]{3,40}", str(error)) else "invalid input"
+                return reply("400 Bad Request", {"error":"invalid_request", "reason": reason})
+            return reply("200 OK", {"slot": present_slot(slot), "event_id": event["event_id"]})
         if path == "/api/technicians":
             if method != "GET":
                 return reply("405 Method Not Allowed", {"error":"method_not_allowed"})

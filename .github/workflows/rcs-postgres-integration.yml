@@ -6,6 +6,7 @@ on:
       - 'scripts/rcs_postgres_recipe.py'
       - 'scripts/rcs_postgres_ux01_recipe.py'
       - 'scripts/rcs_postgres_ux04_recipe.py'
+      - 'scripts/rcs_postgres_planning_recipe.py'
       - 'scripts/run_rcs_render_preview.py'
       - 'sql/rcs_demo_postgres*.sql'
       - 'requirements-rcs-postgres-linux.txt'
@@ -74,3 +75,16 @@ jobs:
         env:
           RCS_TEST_POSTGRES_URL: postgresql://rcs_runtime:local_ci_runtime_only@127.0.0.1:5432/robocare
         run: python scripts/rcs_postgres_ux04_recipe.py
+      - name: Planning fails soft before the v10 planning migration
+        env:
+          RCS_TEST_POSTGRES_URL: postgresql://rcs_runtime:local_ci_runtime_only@127.0.0.1:5432/robocare
+          RCS_EXPECT_PLANNING_UNAVAILABLE: '1'
+        run: python scripts/rcs_postgres_planning_recipe.py
+      - name: Apply v10 planning migration
+        env:
+          PGPASSWORD: local_ci_owner_only
+        run: psql -h 127.0.0.1 -U postgres -d robocare -v ON_ERROR_STOP=1 -f sql/rcs_demo_postgres_v10_planning.sql
+      - name: Planning decisions, conflicts and append-only trail on PostgreSQL
+        env:
+          RCS_TEST_POSTGRES_URL: postgresql://rcs_runtime:local_ci_runtime_only@127.0.0.1:5432/robocare
+        run: python scripts/rcs_postgres_planning_recipe.py
