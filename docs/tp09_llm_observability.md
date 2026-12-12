@@ -55,7 +55,7 @@ la minimisation des données, pas une inférence LLM réelle ni des performances
 
 ## Tableau de bord et alertes configurables
 
-`src/tp09_dashboard.py` agrège un fichier JSONL en rapport JSON : volume, taux d'erreur, fallback explicitement identifié, latences p50/p95 sur les seuls appels réussis, sommes de tokens connus et coût connu. Les valeurs absentes restent ND ; le rapport indique le nombre d'événements dont le coût est inconnu et si la couverture de coût est complète.
+`src/tp09_dashboard.py` agrège un fichier JSONL en rapport JSON : volume, taux d'erreur, fallback explicitement identifié, latences p50/p95 sur les seuls appels réussis (nearest-rank : rang ceil(p*n)), abstentions séparées des erreurs, sommes de tokens connus et coût connu. Les valeurs absentes restent ND ; le rapport indique le nombre d'événements dont le coût est inconnu et si la couverture de coût est complète.
 
 Aucun seuil n'est présumé validé. Les alertes ne sont émises que si un seuil est fourni explicitement :
 
@@ -65,7 +65,7 @@ python -m src.tp09_dashboard /chemin-prive-hors-depot/tp09_llm_traces.jsonl \
   --out /chemin-prive-hors-depot/tp09_dashboard.json
 ```
 
-Les seuils de l'exemple sont illustratifs, pas des SLO approuvés. Le code de sortie vaut 1 si une alerte configurée est déclenchée, 0 sinon. Les tests utilisent des événements synthétiques et ne constituent pas une mesure de trafic réel.
+Les seuils de l'exemple sont illustratifs, pas des SLO approuvés. Le taux d’erreur rapporte les événements `error` à l’ensemble des événements ; `abstain` est compté séparément et n’est pas assimilé à une erreur. Les percentiles utilisent nearest-rank (rang ceil(p*n)). Le code de sortie vaut 1 si une alerte configurée est déclenchée, 0 sinon. Les tests utilisent des événements synthétiques et ne constituent pas une mesure de trafic réel.
 
 ## Limites de sécurité à lever avant activation hors démonstration
 
