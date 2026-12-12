@@ -7,8 +7,9 @@ Ce document rassemble les éléments de preuve disponibles et distingue les rés
 
 ## 1. Décision à date
 
-- **GO limité :** démonstration contrôlée, avec données synthétiques et environnement explicitement autorisé.
-- **NO-GO :** production clinique, traitement de données réelles ou exposition publique du service d'inférence.
+- **GO MVP :** le MVP RoboCare AI déjà démontré sur Render, dans le périmètre synthétique et contrôlé attesté par la recette HTTPS 9/9 du 10/12/2026.
+- **NO-GO TP08 :** aucune inférence canonique RCS-92 n'est encore démontrée ; pas de smoke Ollama réel avant ratification RCS-91 et preuve dédiée.
+- **NO-GO production :** production clinique, traitement de données réelles ou exposition publique du service d'inférence restent exclus.
 - Aucun fournisseur cloud cible n'est sélectionné.
 - Aucun nouveau service cloud, GPU payant ou abonnement ne doit être créé sans décision et budget approuvés.
 - La proposition de conserver Render Free / Neon pour la préproduction et d'étudier Azure en priorité, puis AWS et GCP, est une orientation à instruire, pas une ratification.
@@ -17,10 +18,10 @@ Ce document rassemble les éléments de preuve disponibles et distingue les rés
 
 | Élément | Preuve disponible | Ce que cela démontre | Ce que cela ne démontre pas |
 |---|---|---|---|
-| Render LIVE | SHA communiqué dans la coordination : `9446d8a` | Un déploiement Render LIVE a été signalé | Le déploiement des PR #75–80 |
+| Render LIVE — MVP RoboCare AI | SHA `9446d8a4f0ace10286d1cdd4f1ace89345aba7eb`, déploiement `dep-dcd8n6jm8hqs7386fd10` | Le MVP de démonstration contrôlée a été signalé LIVE sur Render | Le déploiement des PR #75–80 ou une inférence canonique RCS-92 |
 | Recette HTTPS | Résultat documenté : 9/9 le 10/12/2026 | Les contrôles HTTPS consignés ont réussi dans leur périmètre | Disponibilité continue, inférence LLM réelle ou validation clinique |
 | PR #73 — RCS-91 | SHA courant `732d492a36a76439e17323467b42aa3c058206be`, 24/24 workflows terminés avec succès | Les contrôles automatisés associés à ce SHA ont réussi | Ratification de la topologie, validation humaine ou autorisation d'inférence live |
-| PR #80 — Lia | SHA `d94b75d60ddc5eee5e8a01759c1da94c8ef515fe`, 33/33 workflows réussis | Les workflows associés à ce commit ont réussi | Déploiement de la PR, fonctionnement sur appareils physiques ou latence LLM de bout en bout |
+| PR #80 — voix/vision sur appareil RoboCare AI | SHA `d94b75d60ddc5eee5e8a01759c1da94c8ef515fe`, 33/33 workflows réussis | Les workflows associés à ce commit ont réussi | Déploiement de la PR, fonctionnement sur appareils physiques ou latence LLM de bout en bout |
 | CI conversationnelle #80 | Tours conversationnels avec réponse serveur préparée | Le chemin de test conversationnel répond dans ce scénario de test | Une génération LLM réelle et sa latence bout en bout |
 | Essais physiques rapportés | Disponibilité intermittente du chatbot texte/voix ; aperçu caméra absent après réactivation | Des anomalies utilisateur doivent être reproduites | Leur cause racine ou leur correction |
 | PR #75–80 | Signalées comme brouillons empilés et non déployés dans la coordination du 12/12 | Nécessité de vérifier l'ordre de dépendance avant intégration | Leur état individuel actuel sans nouvelle vérification GitHub |
@@ -29,7 +30,7 @@ Ce document rassemble les éléments de preuve disponibles et distingue les rés
 
 ## 3. Actions de vérification encore nécessaires
 
-### 3.1 Lia — chatbot texte/voix et caméra
+### 3.1 RoboCare AI — chatbot texte/voix et caméra
 
 Les problèmes suivants sont rapportés lors d'essais physiques locaux :
 - disponibilité intermittente du chatbot texte/voix ;
@@ -43,11 +44,11 @@ Les problèmes suivants sont rapportés lors d'essais physiques locaux :
 5. ajouter des tests de non-régression automatisés ciblés ;
 6. refaire une recette manuelle sur au moins un appareil réel et joindre un rapport minimisé.
 
-Aucune cause racine n'est présumée dans ce document. La PR #80 ne doit pas être déclarée « corrigée » sur la seule base de ses 33 workflows réussis.
+Aucune cause racine n'est présumée dans ce document. La PR #80 ne doit pas être déclarée « corrigée » sur la seule base de ses 33 workflows réussis. Les retours physiques rapportés restent à reproduire sur appareil réel.
 
 ### 3.2 Inférence réelle — RCS-92
 
-Elias doit fournir, après ratification préalable de RCS-91 :
+Le GO du MVP Render ne vaut pas GO de l'inférence TP08. Elias doit fournir, après ratification préalable de RCS-91 :
 - un smoke test contre un backend Ollama réel et autorisé, pas un orchestrateur simulé ;
 - le SHA exact du code et les versions du runtime/modèle ;
 - les contrôles d'endpoint local, de proxy, de modèle attendu et de nombre de tokens ;
@@ -73,6 +74,8 @@ Orientation de travail à évaluer :
 - Préproduction : conserver Render Free / Neon sous réserve de confirmer limites, quotas, sauvegardes et conditions de conservation.
 - Cible future : étudier Azure en priorité, puis AWS et Google Cloud.
 - Azure for Students : ne compter aucun crédit avant vérification de l'éligibilité, du solde, de l'échéance et des quotas.
+
+Le chiffrage RCS-90/RCS-82 doit couvrir, pour chacun des scénarios ci-dessous, les postes mesurés ou explicitement ND : calcul CPU/GPU ou API, base de données, stockage objet, trafic sortant, sauvegardes, observabilité, identité/secrets et support. Pour RCS-82, isoler également l'énergie (kWh), le prix unitaire retenu et sa source/date, la durée de calcul, les tâches réussies servant de dénominateur, le coût par tâche réussie et les émissions CO₂e avec facteur/source/version. L'hypothèse historique de 0,25 €/kWh n'est pas un tarif facturé ; la conserver uniquement comme hypothèse de sensibilité tant qu'elle n'est pas validée. Ne pas agréger hypothèses et mesures. Toute donnée absente reste ND.
 
 Trois profils de dimensionnement doivent être chiffrés sans inventer de métriques :
 - **S1 — démonstration :** utilisateurs simultanés, requêtes/jour, tokens moyens, heures de calcul, stockage.
@@ -107,6 +110,11 @@ Un GO production clinique nécessiterait une validation distincte, beaucoup plus
 | 10/12/2026 | Coordination projet | Recette HTTPS documentée 9/9 |
 | 12/12/2026 | PR #73, SHA initial `d404755a83dc82577ef4f167d03ab080b4af45c4` | 24/24 workflows réussis à ce SHA ; documentation ensuite enrichie |
 | 12/12/2026 | PR #80, SHA `d94b75d60ddc5eee5e8a01759c1da94c8ef515fe` | 33/33 workflows réussis ; essais physiques rapportés encore à reproduire |
-| 12/12/2026 | Coordination projet | Aucun changement de statut, aucune dépense et aucun service cloud créé |
+| 12/12/2026 | PR #53 / Render | MVP RoboCare AI : SHA `9446d8a4f0ace10286d1cdd4f1ace89345aba7eb`, déploiement `dep-dcd8n6jm8hqs7386fd10`; recette HTTPS 9/9 documentée à 12:26:56 CET | Référence de démonstration contrôlée uniquement, pas de preuve RCS-92 |
+| 12/12/2026 | GitHub #65, #68, #69 | Fusions enregistrées : #65 `73a0914`, #68 `2f4528c`, #69 `6641d36` | Ces fusions ne démontrent aucun nouveau déploiement Render |
+| 12/12/2026 | PR #82, commentaire de coordination | Demandes de correction de nom, séparation des décisions GO/NO-GO, liens de preuves et postes de coûts | Le dossier reste préparatoire et non ratifié |
+| 12/12/2026 | Coordination projet | Aucun changement de statut Jira, aucune dépense et aucun service cloud créé |
+
+Liens de preuve : [PR #53 — état du MVP et historique des recettes](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/pull/53) ; [workflow de diagnostic audio sur le SHA `9446d8a`](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/48534277137) ; [PR #73 — décision de topologie RCS-91](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/pull/73) ; [PR #80 — voix et vision sur appareil](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/pull/80). Les fusions #65, #68 et #69 sont des événements Git distincts et ne constituent pas une nouvelle recette Render.
 
 Les états CI sont rattachés au SHA indiqué ; ils ne valent pas ratification, recette live ou approbation métier.
