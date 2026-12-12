@@ -259,6 +259,23 @@ def run(args):
                         ctx = pw.chromium.launch_persistent_context(str(profile), executable_path=exe, args=flags,
                                                                     viewport={"width": 1280, "height": 900},
                                                                     permissions=["microphone", "camera"] if mic else [])
+                        if mic:
+                            # This recipe feeds a known WAV through Chromium's fake microphone.
+                            # Disable browser DSP only for that synthetic fixture: AEC/NS/AGC can
+                            # reshape prerecorded audio and make the ASR gate depend on runner
+                            # audio-processing heuristics rather than the VAD/transcription path.
+                            # The production getUserMedia constraints remain unchanged and real
+                            # microphone processing is explicitly left to the manual device recipe.
+                            ctx.add_init_script("""(() => {
+                                const media = navigator.mediaDevices;
+                                const original = media.getUserMedia.bind(media);
+                                media.getUserMedia = constraints => {
+                                    if (!constraints || !constraints.audio || typeof constraints.audio !== "object")
+                                        return original(constraints);
+                                    return original({...constraints, audio: {...constraints.audio,
+                                        echoCancellation: false, noiseSuppression: false, autoGainControl: false}});
+                                };
+                            })();""")
                         recorder.attach(ctx)
                         return ctx
 
@@ -279,13 +296,13 @@ def run(args):
 
                     # Synthetic domain sentences with voices other than Lia's default ones.
                     # Piper samples random noise inside the model, so the audio differs on every
-                    # run: measured locally (4 renders each) Whisper WER on piper-fr was
-                    # 0.12-0.47 at expressiveness 1 but 0.12-0.24 at the minimum 0.4. The
-                    # recognition gate uses the least random rendering; human recordings stay
-                    # the reference for accuracy.
+                    # run (measured: piper-fr WER 0.12-0.47 at expressiveness 1, and 0.29-0.41
+                    # across local and CI runs at 0.4). The fixtures are rendered with the noise
+                    # scales at 0 so that every run feeds the same audio to the gates; human
+                    # recordings stay the reference for accuracy.
                     for name, (voice, lang, text) in SYNTHETIC.items():
                         b64 = page.evaluate("""async ([text, voice]) => {
-                            const {pcm, sampleRate} = await window.RCSLiaLocal.render(text, {voice, expressiveness: 0.4});
+                            const {pcm, sampleRate} = await window.RCSLiaLocal.render(text, {voice, deterministic: true});
                             const i16 = new Int16Array(pcm.length);
                             for (let i = 0; i < pcm.length; i++) i16[i] = Math.max(-1, Math.min(1, pcm[i])) * 32767;
                             const u8 = new Uint8Array(i16.buffer); let bin = "";

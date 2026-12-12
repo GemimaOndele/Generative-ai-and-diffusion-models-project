@@ -209,7 +209,9 @@ async function speak(id, msg) {
   const spec = voiceSpec(msg.voice);
   await loadVoice(msg.voice);
   const speed = Math.min(1.6, Math.max(0.6, Number(msg.speed) || 1));
-  const expressiveness = Math.min(1.6, Math.max(0.4, Number(msg.expressiveness) || 1));
+  // deterministic: noise scales at 0, so the same text always gives the same audio
+  // (offline renders for reproducible tests only; live speech keeps the 0.4-1.6 range).
+  const expressiveness = msg.deterministic ? 0 : Math.min(1.6, Math.max(0.4, Number(msg.expressiveness) || 1));
   const parts = sentences(speakable(msg.text, spec.lang));
   let index = 0;
   const started = now();
