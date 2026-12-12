@@ -398,6 +398,14 @@ def run(args):
                         warm_s = switch_to_local(page, assistant, language="en-US" if lang == "en" else None)
                         warm = {"wall_s": round(warm_s, 2), **recorder.summary()}
                         assistant.get_by_label("Pause avant réponse automatique").select_option(end_ms)
+                        # Start speaking only once both speech models are compiled. On a small CI
+                        # runner, compiling the voice while the (simulated) microphone plays starves
+                        # the capture, the VAD sees silent gaps and ends the turn mid-sentence
+                        # (observed on JFK: cut at "what you" / "for you").
+                        deadline = time.monotonic() + 120
+                        while page.evaluate("() => (window.__lia || []).filter(e => e.type === 'loaded').length") < 2:
+                            assert time.monotonic() < deadline, "speech models not loaded within 120 s"
+                            page.wait_for_timeout(250)
                         assistant.locator(".assistant-conversation").click()
                         expect(assistant.locator(".assistant-question").first).to_be_visible(timeout=120000)
                         question = assistant.locator(".assistant-question").first.inner_text()
