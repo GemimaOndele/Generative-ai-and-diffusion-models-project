@@ -66,6 +66,10 @@ for role in (Role.PROCUREMENT, Role.SUPPLIER):
 ROLE_ACTIONS[Role.FINANCE].update({("quote", "view"), ("purchase", "view")})
 
 ROLE_ACTIONS[Role.OPERATOR].add(('incoming', 'close_first_level'))
+# UX-04: the biomedical manager assigns named technicians and closes an
+# intervention only after reviewing the recorded work (human validation).
+ROLE_ACTIONS[Role.MANAGER].update({('incident', 'assign'), ('intervention', 'assign'),
+                                   ('intervention', 'close'), ('intervention', 'reopen')})
 
 STATE_RULES = {
     ('incoming', 'close_first_level'): {'awaiting_triage'},
@@ -82,6 +86,10 @@ STATE_RULES = {
     ("replacement", "financial_approve"): {"technical_approved"},
     ("replacement", "request_quote"): {"financial_approved"},
     ("quote", "submit"): {"requested"},
+    ("incident", "assign"): {"reported", "qualified"},
+    ("intervention", "assign"): {"technically_validated"},
+    ("intervention", "close"): {"recorded"},
+    ("intervention", "reopen"): {"recorded"},
 }
 
 

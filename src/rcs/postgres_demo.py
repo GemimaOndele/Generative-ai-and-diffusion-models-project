@@ -103,6 +103,11 @@ class PostgresDemoWorkflow(SQLiteDemoWorkflow):
     def ticket_photo(self, principal, resource_id):
         return bytes(super().ticket_photo(principal, resource_id))
 
+    def _assignments_available(self, db):
+        # Fail soft until sql/rcs_demo_postgres_v9_assignment.sql is applied:
+        # assignment is then reported unavailable instead of breaking dossiers.
+        return db.execute("SELECT to_regclass('rcs_demo.demo_assignment') IS NOT NULL").fetchone()[0]
+
 
 class PostgresInventory(Inventory):
     persistence = "cloud_postgresql"

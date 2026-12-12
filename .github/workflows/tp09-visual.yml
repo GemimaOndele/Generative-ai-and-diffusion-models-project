@@ -8,7 +8,7 @@ permissions:
 jobs:
   visual:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,6 +43,16 @@ jobs:
           RCS_AXE_JS: ${{ runner.temp }}/axe/node_modules/axe-core/axe.min.js
           RCS_REQUIRE_AXE: '1'
         run: python scripts/ux01_dashboard_dossier_recipe.py
+      - name: UX-04 named assignment, reassignment and manager closure recipe
+        env:
+          RCS_AXE_JS: ${{ runner.temp }}/axe/node_modules/axe-core/axe.min.js
+          RCS_REQUIRE_AXE: '1'
+        run: python scripts/ux04_assignment_recipe.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rcs-ux04-recipe
+          path: artifacts/ux04/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: rcs-ux01-recipe

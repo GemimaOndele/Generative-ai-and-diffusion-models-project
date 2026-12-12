@@ -14,7 +14,8 @@ from .access_policy import Principal, Resource, allowed
 from .discussion_media import metadata, encoded, TOTAL_LIMIT
 from .demo_workflow import (EDGES, Event, new_ticket, may_view_ticket_photo, validate_quote_amount,
                             may_view_quote, discussion_channel, dossier_message, check_expected_state,
-                            history_row, HISTORY_LIMIT)
+                            history_row, HISTORY_LIMIT, check_assign, assignee_blocks,
+                            AssignmentUnavailable)
 
 
 SCHEMA_VERSION = "rcs-synthetic-workflow-v1"
@@ -102,6 +103,18 @@ class SQLiteDemoWorkflow:
                 mime TEXT NOT NULL, payload BLOB NOT NULL, bytes INTEGER NOT NULL,
                 sha256 TEXT NOT NULL
             )""")
+            # UX-04: append-only named assignments, one row per (re)assignment event.
+            db.execute("""CREATE TABLE IF NOT EXISTS demo_assignment (
+                trace_id TEXT PRIMARY KEY NOT NULL REFERENCES demo_event(trace_id),
+                resource_id TEXT NOT NULL REFERENCES demo_resource(resource_id),
+                assignee TEXT NOT NULL, timestamp_utc TEXT NOT NULL
+            )""")
+            db.execute("CREATE INDEX IF NOT EXISTS demo_assignment_latest "
+                       "ON demo_assignment(resource_id, timestamp_utc, trace_id)")
+            db.execute("""CREATE TRIGGER IF NOT EXISTS demo_assignment_no_update BEFORE UPDATE ON demo_assignment
+                BEGIN SELECT RAISE(ABORT,'assignment audit is append-only'); END""")
+            db.execute("""CREATE TRIGGER IF NOT EXISTS demo_assignment_no_delete BEFORE DELETE ON demo_assignment
+                BEGIN SELECT RAISE(ABORT,'assignment audit is append-only'); END""")
             db.execute("""CREATE TABLE IF NOT EXISTS demo_assistant_feedback (
                 receipt TEXT PRIMARY KEY NOT NULL, role TEXT NOT NULL, model TEXT NOT NULL,
                 rating TEXT NOT NULL CHECK(rating IN ('helpful','unhelpful')),
@@ -124,6 +137,35 @@ class SQLiteDemoWorkflow:
             raise
         finally:
             db.close()
+
+    def _assignments_available(self, db):
+        return True
+
+    def _current_assignee(self, db, resource_id):
+        if not self._assignments_available(db):
+            return None
+        row = db.execute("SELECT assignee FROM demo_assignment WHERE resource_id=? "
+                         "ORDER BY timestamp_utc DESC, trace_id DESC LIMIT 1", (resource_id,)).fetchone()
+        return row[0] if row else None
+
+    def assign(self, principal, resource_id, assignee_identity, expected_state=None):
+        with self._connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if not self._assignments_available(db):
+                raise AssignmentUnavailable("assignment table missing")
+            row = db.execute("SELECT * FROM demo_resource WHERE resource_id=?", (resource_id,)).fetchone()
+            resource = self._resource(row) if row is not None else None
+            action = check_assign(principal, resource, assignee_identity,
+                                  self._current_assignee(db, resource_id), expected_state)
+            event = Event(str(uuid4()), resource_id, principal.role.value, action,
+                          resource.state, resource.state, datetime.now(timezone.utc).isoformat())
+            db.execute("INSERT INTO demo_event VALUES (?,?,?,?,?,?,?)",
+                       (event.trace_id, event.resource_id, event.role, event.action,
+                        event.before, event.after, event.timestamp_utc))
+            db.execute("INSERT INTO demo_assignment VALUES (?,?,?,?)",
+                       (event.trace_id, resource_id, assignee_identity, event.timestamp_utc))
+            db.commit()
+            return event
 
     @staticmethod
     def _resource(row):
@@ -226,7 +268,8 @@ class SQLiteDemoWorkflow:
                 raise PermissionError("operation denied")
             resource = self._resource(row)
             check_expected_state(principal, action, resource, expected_state)
-            if not allowed(principal, action, resource):
+            if not allowed(principal, action, resource) or assignee_blocks(
+                    principal, action, self._current_assignee(db, resource_id)):
                 raise PermissionError("operation denied")
             edge = EDGES.get((resource.kind, action, resource.state))
             if edge is None:
@@ -251,27 +294,42 @@ class SQLiteDemoWorkflow:
             authors = dict(db.execute("SELECT resource_id, author FROM demo_ticket_photo"))
             observations = dict(db.execute("SELECT resource_id, author FROM demo_ticket_observation"))
             quotes = dict(db.execute("SELECT resource_id, euros_cents FROM demo_quote_amount"))
-            history = {}
+            history, current = {}, {}
+            ready = self._assignments_available(db)
             # Only dossiers the principal may see are read, and for each only its latest
             # HISTORY_LIMIT events through the (resource_id, timestamp_utc, trace_id) index:
             # the read under the transaction lock is bounded by visible dossiers x limit,
-            # whatever the size of the append-only log. Stable order: time, then trace id.
+            # whatever the size of the append-only logs. Stable order: time, then trace id.
             for resource in resources:
                 if not visible_to(principal, resource):
                     continue
                 rows = db.execute("SELECT trace_id, resource_id, role, action, before, after, timestamp_utc "
                                   "FROM demo_event WHERE resource_id=? ORDER BY timestamp_utc DESC, trace_id DESC "
                                   "LIMIT ?", (resource.resource_id, HISTORY_LIMIT)).fetchall()
-                history[resource.resource_id] = [history_row(Event(*row)) for row in reversed(rows)]
+                assigned = {}
+                if ready:
+                    # Current assignee: one indexed lookup. Historical assignees: only the
+                    # assignment rows inside the displayed window (indexed range).
+                    current[resource.resource_id] = self._current_assignee(db, resource.resource_id)
+                    if rows:
+                        assigned = dict(db.execute(
+                            "SELECT trace_id, assignee FROM demo_assignment WHERE resource_id=? AND timestamp_utc >= ?",
+                            (resource.resource_id, rows[-1][6])))
+                history[resource.resource_id] = [history_row(Event(*row), assigned.get(row[0])) for row in reversed(rows)]
         result = []
         for resource in resources:
+            assignee = current.get(resource.resource_id)
             actions = sorted(action for kind, action, state in EDGES
                              if kind == resource.kind and state == resource.state
-                             and allowed(principal, action, resource))
+                             and allowed(principal, action, resource)
+                             and not assignee_blocks(principal, action, assignee))
+            if ready and allowed(principal, "assign", resource):
+                actions = sorted(actions + ["assign"])
             if actions or allowed(principal, "view", resource):
                 result.append({"resource_id": resource.resource_id, "kind": resource.kind,
                                "state": resource.state, "actions": actions,
                                "history": history.get(resource.resource_id, [])[-HISTORY_LIMIT:],
+                               "assignee_identity": assignee,
                                **({"has_photo": True} if resource.resource_id in authors and
                                   may_view_ticket_photo(principal, resource, authors[resource.resource_id]) else {}),
                                **({"has_observation": True} if resource.resource_id in observations and
