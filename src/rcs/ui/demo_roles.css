@@ -775,3 +775,31 @@ body:not(.signed-in) footer.app-footer{grid-column:1/-1;width:100%;margin:0;padd
 .session-expiry .session-countdown{font-variant-numeric:tabular-nums}
 .session-expiry button{margin:0}
 .session-expiry small{flex:1 1 100%}
+
+/* UX-03: filterable fleet table, equipment sheet, anomaly history */
+.fleet-filters{display:flex;flex-wrap:wrap;gap:.75rem;margin:.5rem 0}
+.fleet-filter{display:flex;flex-direction:column;gap:.25rem;min-width:12rem;flex:1 1 12rem}
+.fleet-filter label{font-weight:600}
+.fleet-table{width:100%;border-collapse:collapse;font-size:.95rem}
+.fleet-table caption{text-align:left;font-weight:600;padding:.25rem 0 .5rem;color:var(--text-secondary,var(--rcs-muted))}
+.fleet-table th,.fleet-table td{padding:.45rem .5rem;border-bottom:1px solid var(--surface-line,var(--rcs-line));text-align:left;vertical-align:middle}
+.fleet-table thead th{font-size:.85rem;color:var(--text-secondary,var(--rcs-muted))}
+.fleet-table tbody tr[aria-current=true]{background:var(--ux-action-bg)}
+.fleet-table tbody tr[data-health=red] th{box-shadow:inset 4px 0 0 var(--ux-crit)}
+.fleet-table tbody tr[data-health=orange] th{box-shadow:inset 4px 0 0 var(--ux-warn)}
+.fleet-table tbody tr[data-health=gray] th{box-shadow:inset 4px 0 0 var(--ux-none)}
+.fleet-table .fleet-device{margin:0;text-align:left;white-space:normal}
+.fleet-state{display:inline-block;padding:.1rem .55rem;border-radius:999px;font-weight:700;font-size:.85rem;white-space:nowrap}
+.fleet-state[data-health=green]{background:var(--ux-ok-bg);color:var(--ux-ok)}
+.fleet-state[data-health=orange]{background:var(--ux-warn-bg);color:var(--ux-warn)}
+.fleet-state[data-health=red]{background:var(--ux-crit-bg);color:var(--ux-crit)}
+.fleet-state[data-health=gray]{background:var(--ux-none-bg);color:var(--ux-none)}
+.equipment-sheet{margin:1rem 0;padding:1rem;border:1px solid var(--surface-line,var(--rcs-line));border-radius:var(--ux-radius,10px)}
+.equipment-sheet h3{margin-top:0}
+.equipment-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.5rem 1rem;margin:0 0 1rem}
+.equipment-facts dt{font-size:.8rem;color:var(--text-secondary,var(--rcs-muted));font-weight:600}
+.equipment-facts dd{margin:0;font-weight:600}
+.anomaly-history{margin:.25rem 0 1rem;padding-left:1.25rem}
+.anomaly-history li{margin:.25rem 0}
+.equipment-sheet .fleet-filter{max-width:22rem}
+@media (max-width:640px){.fleet-table thead{display:none}.fleet-table tr{display:grid;grid-template-columns:1fr auto;gap:.15rem .5rem;padding:.5rem 0;border-bottom:1px solid var(--surface-line,var(--rcs-line))}.fleet-table th,.fleet-table td{border:0;padding:.1rem .25rem}.fleet-table th{grid-column:1/-1}}
