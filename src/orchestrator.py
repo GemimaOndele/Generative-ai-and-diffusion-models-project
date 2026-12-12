@@ -27,7 +27,7 @@ import re
 import time
 import uuid
 from dataclasses import asdict, dataclass, field
-from typing import Any, Dict, List, Optional, Protocol, Tuple
+from typing import Any, Callable, Dict, List, Optional, Protocol, Tuple
 
 from .model_config import BenchmarkPolicy, CostLedger, ModelSpec, validate_pair
 
@@ -303,9 +303,11 @@ class Orchestrator:
         spec_a: Optional[ModelSpec] = None,
         spec_b: Optional[ModelSpec] = None,
         live: bool = False,
+        trace_sink: Optional[Callable[[TraceRecord], None]] = None,
     ):
         self.model_a = model_a
         self.model_b = model_b
+        self.trace_sink = trace_sink
         self.policy = policy or BenchmarkPolicy()
         self.policy.validate(live=live)
         self.spec_a = spec_a or _spec_from_client(model_a, "A")
@@ -441,6 +443,12 @@ class Orchestrator:
             notes="; ".join(notes),
             prompt_hash=prompt_hash,
         )
+        # La télémétrie est best-effort : une panne du sink ne change pas le résultat métier.
+        if self.trace_sink is not None:
+            try:
+                self.trace_sink(trace)
+            except Exception:
+                pass
         return trace, response
 
     def run_mono(self, case: CaseInput, model_label: str = "A", timeout_s: Optional[float] = None) -> OrchestratorResult:
