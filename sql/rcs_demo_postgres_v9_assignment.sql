@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS rcs_demo.demo_assignment (
  assignee TEXT NOT NULL CHECK(length(assignee) BETWEEN 1 AND 80),
  timestamp_utc TEXT NOT NULL
 );
-CREATE INDEX IF NOT EXISTS demo_assignment_resource ON rcs_demo.demo_assignment(resource_id, timestamp_utc);
+CREATE INDEX IF NOT EXISTS demo_assignment_resource ON rcs_demo.demo_assignment(resource_id, timestamp_utc, trace_id);
 -- Insert and read only: no UPDATE or DELETE grant, so the trail cannot be rewritten.
 GRANT SELECT, INSERT ON rcs_demo.demo_assignment TO rcs_runtime;
 COMMIT;
