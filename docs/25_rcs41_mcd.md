@@ -2,7 +2,7 @@
 
 Pilote : Omar · binôme : Gémima · relecteur : Elias. Le MLD et le SQL sont livrés par RCS-42.
 
-✅ **MCD saisi dans JMerise (24/11), codes internes assainis et MLD généré (05/12)** : `docs/jmerise/RCS41_MCD_RoboCare.mcd`, ouvert et exporté avec l'application JMerise 0.6.3 (version étudiante ; le format sérialisé du fichier porte la version interne `0.5.B`), et son export `docs/jmerise/RCS41_MCD_RoboCare.png`. MLD généré et comparaison au SQL : section 8 de [`25b_rcs41_mld_vs_sql.md`](25b_rcs41_mld_vs_sql.md). Il reste la **relecture métier** (Elias) avant de clore le ticket.
+✅ **MCD saisi dans JMerise (24/11), codes internes assainis et MLD généré (05/12)** : `docs/jmerise/RCS41_MCD_RoboCare.mcd`, ouvert et exporté avec l'application JMerise 0.6.3 (version étudiante ; le format sérialisé du fichier porte la version interne `0.5.B`), et son export `docs/jmerise/RCS41_MCD_RoboCare.png`. MLD PNG généré et comparaison documentaire au SQL : section 8 de [`25b_rcs41_mld_vs_sql.md`](25b_rcs41_mld_vs_sql.md). Le fragment SQL MySQL fourni par JMerise est incomplet (limitation de licence) et est conservé comme pièce `.txt`, non exécutable. Il reste la **relecture métier** (Elias) avant de clore le ticket.
 
 ![MCD RoboCare Sentinel — export JMerise](jmerise/RCS41_MCD_RoboCare.png)
 
@@ -85,7 +85,7 @@ Diagramme Mermaid de lecture rapide ; la référence est l'export JMerise ci-des
 
 Ouvrir : JMerise → Fichier → Ouvrir → `docs/jmerise/RCS41_MCD_RoboCare.mcd`. Le 05/12, « Vérifier le MCD » répond « le MCD est Correct », puis la conversion (F9) produit le MLD exporté dans `docs/jmerise/RCS41_MLD_RoboCare.png` (et ses deux captures complémentaires).
 
-MLD dérivé et comparaison au SQL canonique : [`25b_rcs41_mld_vs_sql.md`](25b_rcs41_mld_vs_sql.md). La section 8 confronte le MLD réellement généré par JMerise à cette grille et aux schémas SQLite et PostgreSQL (11 tables, 11 FK identiques). La table de correspondance des noms accentués/ASCII et les écarts entre SQLite et PostgreSQL figurent dans ce même document.
+MLD PNG et comparaison au SQL canonique : [`25b_rcs41_mld_vs_sql.md`](25b_rcs41_mld_vs_sql.md). La section 8 confronte le MLD réellement généré par JMerise à cette grille et aux schémas SQLite et PostgreSQL (11 tables, 11 FK identiques). Le fragment SQL MySQL exporté est incomplet et n’est pas une preuve d’exécution ni un schéma canonique ; il est archivé sous `docs/jmerise/RCS41_MLD_RoboCare_jmerise_mysql_export_incomplet.txt`. La table de correspondance des noms accentués/ASCII et les écarts entre SQLite et PostgreSQL figurent dans le même document.
 
 ## Périmètre v1 et évolution v2
 
