@@ -315,8 +315,9 @@
       }
       const endedAt = now - msg.silence_ms;
       const turn = {ended_at: endedAt, detected_at: now, voiced_ms: msg.voiced_ms, audio_s: msg.audio.length / 16000,
-        reason: msg.reason, vad_infer_ms: c.vadInferMs || null};
+        reason: msg.reason, vad_infer_ms: c.vadInferMs || null, vad_tail: msg.vad_tail || []};
       state.lastTurn = turn;
+      emit({type: "turn", reason: turn.reason, audio_s: turn.audio_s, voiced_ms: turn.voiced_ms, vad_tail: turn.vad_tail});
       if (c.onSpeechEnd) c.onSpeechEnd(turn);
       rpc("transcribe", {audio: msg.audio, lang: c.lang}, [msg.audio.buffer]).then(result => {
         turn.transcript_at = performance.now();
