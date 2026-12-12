@@ -266,7 +266,7 @@ def run(args):
                             # audio-processing heuristics rather than the VAD/transcription path.
                             # The production getUserMedia constraints remain unchanged and real
                             # microphone processing is explicitly left to the manual device recipe.
-                            ctx.add_init_script("""() => {
+                            ctx.add_init_script("""(() => {
                                 const media = navigator.mediaDevices;
                                 const original = media.getUserMedia.bind(media);
                                 media.getUserMedia = constraints => {
@@ -275,7 +275,7 @@ def run(args):
                                     return original({...constraints, audio: {...constraints.audio,
                                         echoCancellation: false, noiseSuppression: false, autoGainControl: false}});
                                 };
-                            }""")
+                            })();""")
                         recorder.attach(ctx)
                         return ctx
 
