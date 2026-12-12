@@ -135,6 +135,18 @@ La CI verte (33/33 workflows sur `d94b75d`) prouve seulement les tests automatis
 | Fiabilité des descriptions SmolVLM | **Insuffisante** (mesuré sur 3 images) | Ne pas présenter comme fonctionnalité fiable |
 | Licence eSpeak-NG (GPL-3.0-or-later, embarqué par piper-wasm) | **À examiner par l'équipe avant toute diffusion** | Décision humaine : conserver (code source fourni, sans modification), ou retirer Piper et garder la voix du navigateur |
 
+### Fin de parole : contexte Silero VAD v5 (corrigé le 12/12)
+
+En CI, la phrase JFK était coupée après « what you » alors qu'elle passait en local. Le diagnostic journalisé par la recette (`first_turn`) a montré des probabilités de parole de 0,2 à 0,4 sur le runner contre 0,9 à 1,0 en local, sur le même fichier. Cause : le détecteur envoyait chaque fenêtre de 512 échantillons seule, alors que Silero v5 attend les 64 derniers échantillons de la fenêtre précédente devant chaque fenêtre (implémentation de référence `OnnxWrapper`). Mesuré hors navigateur sur l'enregistrement JFK (médiane des probabilités pendant la parole) :
+
+| Niveau du signal | Sans contexte | Avec contexte |
+|---|---|---|
+| 100 % | 0,60 | 0,96 |
+| 10 % | 0,11 | 0,75 |
+| 2 % | 0,02 | 0,47 |
+
+Sans contexte, un micro faible ou atténué par le traitement du navigateur fait chuter la détection et termine le tour trop tôt. Le seuil de WER (0,4) de la recette n'a pas été modifié.
+
 Les résultats de ces tests matériels seront ajoutés ici avec date, appareil, navigateur et mesures ; d'ici là la PR reste en brouillon.
 
 ## 7. Déploiement Render
