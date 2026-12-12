@@ -336,6 +336,20 @@ def run(args):
                         assert row["wer"] <= 0.4, (name, row)
 
                     # 5. Synthesis: one sentence per voice, time to first audio ----------
+                    aliases = page.evaluate("""() => {
+                        const speech = window.RCSSpeech.text;
+                        const original = 'Bonjour, je suis RoboCare AI. Ouvrez le chat.';
+                        return {fr: speech(original, 'fr-FR'), en: speech(original, 'en-US'),
+                                animal: speech('Un chat dort.', 'fr-FR'),
+                                label: speech('Chat vocal', 'fr-FR'),
+                                standalone: speech('chat', 'fr-FR')};
+                    }""")
+                    assert aliases["fr"] == "Bonjour, je suis Roboquère éyaye. Ouvrez le tchat.", aliases
+                    assert aliases["en"] == "Bonjour, je suis RoboCare AI. Ouvrez le chat.", aliases
+                    assert aliases["animal"] == "Un chat dort.", aliases
+                    assert aliases["label"] == "tchat vocal", aliases
+                    assert aliases["standalone"] == "tchat", aliases
+                    report["speech_pronunciation_aliases"] = aliases
                     tts = {}
                     for voice in [v["id"] for v in MODELS["tts"]["piper"]["voices"]]:
                         lang = voice[:2]

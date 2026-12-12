@@ -263,7 +263,7 @@ function loginScene(){
 loginScene();
 
 function robocareSpeechText(value,lang){
- return String(value??"").replace(/\r\n/g,"\n")
+ const clean = String(value??"").replace(/\r\n/g,"\n")
   .replace(/^\s*\x60{3}[^\n]*$/gm,"")
   .replace(/!\[([^\]]*)\]\([^)\n]+\)/g,"$1")
   .replace(/\[([^\]]+)\]\([^)\n]+\)/g,"$1")
@@ -276,6 +276,12 @@ function robocareSpeechText(value,lang){
   .replace(/\x60([^\x60\n]+)\x60/g,"$1")
   .replace(/^\s*\d+[.)]\s+/gm,m=>m.trim().replace(/[.)]$/,"")+". ")
   .replace(/\n+/g,". ").replace(/\.\s*\./g,". ").replace(/\s+/g," ").trim();
+ // Pronunciation aliases are used exclusively for TTS, not displayed or stored.
+ if (!/^fr(?:-|$)/i.test(String(lang??""))) return clean;
+ return clean.replace(/\bRobo\s*Care\s+AI\b/gi,"Roboquère éyaye")
+  .replace(/^chat$/i,"tchat")
+  .replace(/\b(ouvrir|ouvrez|fermer|fermez|utiliser|utilisez|consulter|consultez|lancer|lancez|dans|via|sur)\s+(le\s+|du\s+|un\s+|ce\s+|notre\s+|votre\s+)?chat\b/gi,(_,verb,article)=>verb+" "+(article||"")+"tchat")
+  .replace(/\bchat(?=\s+(?:vocal|textuel|en ligne|de RoboCare|de l’assistant|de l'assistant)\b)/gi,"tchat");
 }
 function robocareSpeechChunks(text){
  const chunks=[];let remaining=text.trim();
