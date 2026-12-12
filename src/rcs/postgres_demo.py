@@ -108,6 +108,10 @@ class PostgresDemoWorkflow(SQLiteDemoWorkflow):
         # assignment is then reported unavailable instead of breaking dossiers.
         return db.execute("SELECT to_regclass('rcs_demo.demo_assignment') IS NOT NULL").fetchone()[0]
 
+    def _planning_available(self, db):
+        # Fail soft until sql/rcs_demo_postgres_v10_planning.sql is applied.
+        return db.execute("SELECT to_regclass('rcs_demo.demo_planning_event') IS NOT NULL").fetchone()[0]
+
 
 class PostgresInventory(Inventory):
     persistence = "cloud_postgresql"
