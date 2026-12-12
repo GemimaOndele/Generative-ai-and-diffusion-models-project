@@ -19,7 +19,7 @@ Ce document rassemble les éléments de preuve disponibles et distingue les rés
 |---|---|---|---|
 | Render LIVE | SHA communiqué dans la coordination : `9446d8a` | Un déploiement Render LIVE a été signalé | Le déploiement des PR #75–80 |
 | Recette HTTPS | Résultat documenté : 9/9 le 10/12/2026 | Les contrôles HTTPS consignés ont réussi dans leur périmètre | Disponibilité continue, inférence LLM réelle ou validation clinique |
-| PR #73 — RCS-91 | SHA `732d492a36a76439e17323467b42aa3c058206be`, 24/24 workflows réussis au SHA précédent `d404755a83dc82577ef4f167d03ab080b4af45c4) | Les workflows du commit antérieur ont réussi ; la documentation de topologie a été enrichie | Ratification de la topologie ; les nouveaux changements doivent repasser la CI |
+| PR #73 — RCS-91 | SHA courant `732d492a36a76439e17323467b42aa3c058206be`, 24/24 workflows terminés avec succès | Les contrôles automatisés associés à ce SHA ont réussi | Ratification de la topologie, validation humaine ou autorisation d'inférence live |
 | PR #80 — Lia | SHA `d94b75d60ddc5eee5e8a01759c1da94c8ef515fe`, 33/33 workflows réussis | Les workflows associés à ce commit ont réussi | Déploiement de la PR, fonctionnement sur appareils physiques ou latence LLM de bout en bout |
 | CI conversationnelle #80 | Tours conversationnels avec réponse serveur préparée | Le chemin de test conversationnel répond dans ce scénario de test | Une génération LLM réelle et sa latence bout en bout |
 | Essais physiques rapportés | Disponibilité intermittente du chatbot texte/voix ; aperçu caméra absent après réactivation | Des anomalies utilisateur doivent être reproduites | Leur cause racine ou leur correction |
@@ -105,8 +105,8 @@ Un GO production clinique nécessiterait une validation distincte, beaucoup plus
 | Date | Référence | Élément |
 |---|---|---|
 | 10/12/2026 | Coordination projet | Recette HTTPS documentée 9/9 |
-| 12/12/2026 | PR #73, SHA `d404755a83dc82577ef4f167d03ab080b4af45c4` | 24/24 workflows réussis ; documentation de topologie à compléter et à ratifier |
+| 12/12/2026 | PR #73, SHA initial `d404755a83dc82577ef4f167d03ab080b4af45c4` | 24/24 workflows réussis à ce SHA ; documentation ensuite enrichie |
 | 12/12/2026 | PR #80, SHA `d94b75d60ddc5eee5e8a01759c1da94c8ef515fe` | 33/33 workflows réussis ; essais physiques rapportés encore à reproduire |
 | 12/12/2026 | Coordination projet | Aucun changement de statut, aucune dépense et aucun service cloud créé |
 
-Les références et états historiques ci-dessus doivent être actualisés si les branches ou les workflows évoluent.
+Les états CI sont rattachés au SHA indiqué ; ils ne valent pas ratification, recette live ou approbation métier.
