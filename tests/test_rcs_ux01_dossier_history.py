@@ -116,6 +116,37 @@ class SQLiteWorkflowHistoryTests(WorkflowHistoryMixin, unittest.TestCase):
         task = next(t for t in reopened.task_view(principal(Role.TECHNICIAN)) if t["resource_id"] == "DEMO-INCIDENT")
         self.assertEqual([h["action"] for h in task["history"]], ["report"])
 
+    def test_history_read_is_bounded_and_scoped_with_a_large_log(self):
+        import sqlite3
+        import rcs.demo_persistence as persistence
+        # 600 old events on DEMO-INCIDENT (append-only table: inserts only).
+        with self.w._connection() as db:
+            db.executemany("INSERT INTO demo_event VALUES (?,?,?,?,?,?,?)",
+                           [("t-%04d" % i, "DEMO-INCIDENT", "biomedical_technician", "note", "new", "new",
+                             "2026-01-01T00:%02d:%02d+00:00" % (i // 60, i % 60)) for i in range(600)])
+            db.commit()
+            plan = " ".join(str(tuple(r)) for r in db.execute(
+                "EXPLAIN QUERY PLAN SELECT trace_id FROM demo_event WHERE resource_id=? "
+                "ORDER BY timestamp_utc DESC, trace_id DESC LIMIT 20", ("DEMO-INCIDENT",)))
+        self.assertIn("demo_event_recent", plan)          # indexed, no full scan or sort
+        statements, real_connect = [], sqlite3.connect
+
+        def traced(*args, **kwargs):
+            connection = real_connect(*args, **kwargs)
+            connection.set_trace_callback(statements.append)
+            return connection
+        with mock.patch.object(persistence.sqlite3, "connect", traced):
+            supplier = self.w.task_view(principal(Role.SUPPLIER, "DEMO-SUPPLIER"))
+        self.assertNotIn("DEMO-INCIDENT", {t["resource_id"] for t in supplier})
+        self.assertFalse([s for s in statements if "FROM demo_event" in s and "DEMO-INCIDENT" in s])  # never read
+        statements.clear()
+        with mock.patch.object(persistence.sqlite3, "connect", traced):
+            manager = next(t for t in self.w.task_view(principal(Role.MANAGER)) if t["resource_id"] == "DEMO-INCIDENT")
+        reads = [s for s in statements if "FROM demo_event" in s]
+        self.assertTrue(reads and all("WHERE resource_id" in s and "LIMIT" in s for s in reads), reads)
+        self.assertEqual(len(manager["history"]), HISTORY_LIMIT)
+        self.assertEqual(manager["history"][-1]["timestamp_utc"], "2026-01-01T00:09:59+00:00")
+
 
 class APIStaleStateAndFreshnessTests(unittest.TestCase):
     def setUp(self):
