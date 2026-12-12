@@ -118,3 +118,10 @@ class TP09DashboardTests(unittest.TestCase):
         from src.tp09_dashboard import build_dashboard
         with self.assertRaisesRegex(ValueError, "schema_version"):
             build_dashboard([{"schema_version": "tp09.v0"}])
+
+    def test_rejects_non_object_jsonl_event(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "events.jsonl"
+            path.write_text('[]\\n', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "non objet"):
+                load_events(path)
