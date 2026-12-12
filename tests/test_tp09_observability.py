@@ -74,3 +74,47 @@ class TP09TraceSinkTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TP09DashboardTests(unittest.TestCase):
+    def test_dashboard_aggregates_success_metrics_and_keeps_unknown_costs(self):
+        from src.tp09_dashboard import build_dashboard
+
+        events = [
+            {"schema_version": "tp09.llm_trace.v1", "run_id": "r1", "status": "ok",
+             "latency_ms": 100, "input_tokens": 10, "output_tokens": 5, "cost_eur": None,
+             "decision": "mono_a"},
+            {"schema_version": "tp09.llm_trace.v1", "run_id": "r1", "status": "error",
+             "latency_ms": 9000, "input_tokens": None, "output_tokens": None, "cost_eur": 0.02,
+             "decision": "fallback"},
+            {"schema_version": "tp09.llm_trace.v1", "run_id": "r2", "status": "ok",
+             "latency_ms": 300, "input_tokens": 20, "output_tokens": 8, "cost_eur": 0.01,
+             "decision": "mono_b"},
+        ]
+        report = build_dashboard(events)
+        self.assertEqual(report["event_count"], 3)
+        self.assertEqual(report["success_count"], 2)
+        self.assertEqual(report["error_count"], 1)
+        self.assertEqual(report["latency_success_ms"]["p50"], 100)
+        self.assertEqual(report["latency_success_ms"]["p95"], 300)
+        self.assertEqual(report["tokens"]["input_sum_known"], 30)
+        self.assertEqual(report["cost_eur"]["sum_known"], 0.03)
+        self.assertFalse(report["cost_eur"]["complete"])
+        self.assertEqual(report["cost_eur"]["unknown_events"], 1)
+        self.assertEqual(report["fallback_count"], 1)
+        self.assertEqual(report["run_count"], 2)
+
+    def test_dashboard_alerts_only_when_configured_threshold_is_exceeded(self):
+        from src.tp09_dashboard import build_dashboard
+
+        events = [
+            {"schema_version": "tp09.llm_trace.v1", "status": "ok", "latency_ms": 250},
+            {"schema_version": "tp09.llm_trace.v1", "status": "error", "latency_ms": 9999},
+        ]
+        report = build_dashboard(events, max_error_rate=0.25, max_p95_latency_ms=200)
+        self.assertEqual([alert["type"] for alert in report["alerts"]], ["error_rate", "p95_latency_ms"])
+
+    def test_dashboard_rejects_unknown_schema(self):
+        from src.tp09_dashboard import build_dashboard
+        with self.assertRaisesRegex(ValueError, "schema_version"):
+            build_dashboard([{"schema_version": "tp09.v0"}])
