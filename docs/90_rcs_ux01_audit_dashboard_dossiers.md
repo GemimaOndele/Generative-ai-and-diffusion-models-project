@@ -62,3 +62,8 @@ Jira : aucun ticket UX dédié identifié (recherche JQL du 10/12) ; rattachemen
 - L'audit axe porte sur le tableau de bord et les dossiers ; les autres écrans (connexion, Lia, données) seront audités dans leurs lots.
 - Non traité (lots suivants proposés) : UX-02 parcours d’authentification et en-tête ; UX-03 fiche équipement et monitoring (filtres, périodes, historique d’anomalies) ; UX-04 assignation nominative et clôture explicite des interventions (changement de modèle à valider) ; UX-05 découpage progressif de `demo_roles.js` / `demo_api.py` ; Lia (prompts 03–05 du cahier de mission).
 - Rollback : revert des deux commits ; aucune migration, aucune donnée à restaurer.
+
+## Lecture bornée de l'historique (revues du 12/12/2026)
+
+`task_view` ne lit l'historique que des dossiers visibles par le principal (même règle que la liste : action autorisée depuis l'état courant ou droit `view`), et pour chacun seulement ses `HISTORY_LIMIT` (20) derniers événements via l'index `(resource_id, timestamp_utc, trace_id)`. SQLite crée l'index au démarrage ; PostgreSQL l'obtient par `sql/rcs_demo_postgres_v8_1_event_index.sql` (index seul, **non appliqué sur la base hébergée** : décision d'équipe ; sans lui le résultat reste correct, seule la lecture est plus lente sur un gros journal). Test : 600 événements anciens, plan SQLite indexé, dossier hors périmètre jamais lu.
+
