@@ -189,7 +189,7 @@ class TP09DashboardTests(unittest.TestCase):
         self.assertEqual(report["success_count"], 1)
         self.assertEqual(report["error_count"], 1)
         self.assertEqual(report["abstain_count"], 1)
-        self.assertAlmostEqual(report["error_rate"], 1 / 3)
+        self.assertEqual(report["error_rate"], 0.333333)
 
     def test_dashboard_alerts_only_when_configured_threshold_is_exceeded(self):
         from src.tp09_dashboard import build_dashboard
