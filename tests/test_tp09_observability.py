@@ -72,9 +72,6 @@ class TP09TraceSinkTests(unittest.TestCase):
         self.assertEqual(result.status, "ok")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class TP09DashboardTests(unittest.TestCase):
     def test_dashboard_aggregates_success_metrics_and_keeps_unknown_costs(self):
@@ -122,6 +119,10 @@ class TP09DashboardTests(unittest.TestCase):
     def test_rejects_non_object_jsonl_event(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "events.jsonl"
-            path.write_text('[]\\n', encoding="utf-8")
+            path.write_text('[]\n', encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "non objet"):
                 load_events(path)
+
+
+if __name__ == "__main__":
+    unittest.main()
