@@ -1,0 +1,123 @@
+"""Render managed HTTPS preview, enabled only by operator-approved secret config."""
+import argparse
+import json
+import importlib.util
+import os
+import subprocess
+import sqlite3
+from pathlib import Path
+import sys
+import tempfile
+from threading import Thread
+from wsgiref.simple_server import make_server
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'src'))
+from rcs.demo_api import make_app, make_credentials, QuietHandler
+from rcs.demo_persistence import SQLiteDemoWorkflow
+from rcs.hosted_assistant import HostedAssistant
+from rcs.multimodal_demo import run as build_lake
+from rcs.ai4i_snapshot import acquire_ai4i_snapshot
+from rcs.render_gateway import make_render_gateway
+
+
+def repositories(root, state_dir, dsn):
+    if not dsn:
+        return SQLiteDemoWorkflow(state_dir), None
+    # The existing Render build command is compileall only. Install the exact
+    # verified Linux wheel into a private temporary directory when necessary.
+    # No application secrets are passed to the package installer.
+    if importlib.util.find_spec("psycopg2") is None:
+        deps = root / "pgdeps"
+        subprocess.run(
+            [sys.executable, "-m", "pip", "--isolated", "install", "--no-input",
+             "--disable-pip-version-check", "--no-deps", "--require-hashes",
+             "--index-url", "https://pypi.org/simple", "--target", str(deps),
+             "-r", str(ROOT / "requirements-rcs-postgres-linux.txt")],
+            env={"PATH": os.environ.get("PATH", ""), "HOME": str(root),
+                 "PIP_CONFIG_FILE": os.devnull}, timeout=90, check=True,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        sys.path.insert(0, str(deps))
+    from rcs.postgres_demo import PostgresStore, PostgresDemoWorkflow, PostgresInventory
+    store = PostgresStore(dsn)
+    workflow, inventory = PostgresDemoWorkflow(store), PostgresInventory(store)
+    print("RCS PostgreSQL: synthetic workflow and inventory schema checked.", flush=True)
+    return workflow, inventory
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--prepare-only', action='store_true')
+    args = parser.parse_args()
+    try:
+        if os.environ.get('RCS_RENDER_APPROVED') != 'yes':
+            raise ValueError()
+        host = os.environ['RENDER_EXTERNAL_HOSTNAME']
+        key = os.environ['RCS_RENDER_ACCESS_KEY']
+        passwords = json.loads(os.environ['RCS_PREVIEW_PASSWORDS_JSON'])
+        if not isinstance(passwords, dict) or key in passwords.values():
+            raise ValueError()
+        port = int(os.environ.get('PORT', '10000'))
+        if not 1 <= port <= 65535:
+            raise ValueError()
+        with tempfile.TemporaryDirectory(prefix='rcs-render-') as tmp:
+            root = Path(tmp)
+            lake = root / 'lake'
+            build_lake(lake)
+            _, identities = make_credentials()
+            state_dir = os.environ.get('RCS_STATE_PATH') or root / 'state'
+            receipts = os.environ.get('RCS_PILOT_RECEIPTS_PATH')
+            if not Path(state_dir).is_absolute() or (receipts and not Path(receipts).is_absolute()):
+                raise ValueError('state and receipt paths must be absolute')
+            engine = None if args.prepare_only or os.environ.get('RCS_HOSTED_CHAT') == 'off' else HostedAssistant(root / 'assistant')
+            workflow, inventory = repositories(root, state_dir, os.environ.get('RCS_POSTGRES_URL'))
+            ai4i=root/"ai4i2020.csv"
+            # Start from an exact, public approved dataset. A failed retrieval
+            # never substitutes synthetic values for the UCI observations.
+            if not args.prepare_only:
+                try:
+                    snapshot=acquire_ai4i_snapshot(ai4i)
+                    print(f"RCS AI4I: {snapshot['rows']} pinned observations verified.",flush=True)
+                except (OSError,ValueError,TypeError,KeyError):
+                    print("RCS AI4I: retrieval unavailable; no unverified data accepted.",flush=True)
+            app = make_app(identities, workflow, lake_dir=lake, ai4i_csv=ai4i, inventory=inventory,
+                           private_preview_passwords=passwords, hosted_assistant=engine, pilot_receipts_path=receipts)
+            gateway = make_render_gateway(app, host, key, engine.readiness if engine else None)
+            print('Private synthetic preview configuration checked.', flush=True)
+            if args.prepare_only:
+                return
+            # Warm the bounded synthetic training cache before the first role request.
+            # This avoids training inside an authenticated request on the free CPU.
+            from rcs.multimodal_training_lab import evaluate
+            lab=evaluate()
+            print(f"RCS multimodal lab: {lab['train_total']} train, {lab['test_total']} test examples.",flush=True)
+            with make_server('0.0.0.0', port, gateway, handler_class=QuietHandler) as server:
+                if engine:
+                    engine.start()
+                # Retry only the same pinned public source, and stop after
+                # three attempts. No user/clinical data and no indefinite job.
+                if not ai4i.exists():
+                    def retry_ai4i():
+                        from time import sleep
+                        for _ in range(3):
+                            sleep(20)
+                            try:
+                                snapshot=acquire_ai4i_snapshot(ai4i)
+                                print(f"RCS AI4I: {snapshot['rows']} pinned observations verified on retry.",flush=True)
+                                return
+                            except (OSError,ValueError,TypeError,KeyError):
+                                pass
+                        print("RCS AI4I: retries exhausted; source not admitted.",flush=True)
+                    Thread(target=retry_ai4i,daemon=True,name="rcs-ai4i-source").start()
+                if os.environ.get('RCS_REMOTE_RECIPE') == os.environ.get('RENDER_GIT_COMMIT') and os.environ.get('RCS_REMOTE_RECIPE'):
+                    from rcs.remote_role_recipe import run
+                    Thread(target=run,args=(host,passwords,gateway.instance),daemon=True,name='rcs-https-recipe').start()
+                try:
+                    server.serve_forever()
+                finally:
+                    if engine:
+                        engine.close()
+    except (KeyError, ValueError, TypeError, OSError, sqlite3.Error, subprocess.SubprocessError):
+        parser.error('Render preview refused: check private preview configuration and persistent storage readiness.')
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,42 @@
+name: RCS — acquisition audiovisuelle et paquet MVP
+on:
+  pull_request:
+    paths:
+      - 'scripts/acquire_rcs_av.py'
+      - 'scripts/demo_platform_browser.py'
+      - 'src/rcs/ui/**'
+      - '.github/workflows/rcs-av-package.yml'
+      - 'Lancer_RoboCare.cmd'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-media:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
+      - run: python scripts/acquire_rcs_av.py --out "$RUNNER_TEMP/rcs-av" --report artifacts/av-provenance.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rcs-av-provenance
+          path: artifacts/av-provenance.json
+  package-mvp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/run_rcs_mvp.py --prepare-only
+      - run: git archive --format=zip --prefix=RoboCare_Sentinel_MVP/ --output=RoboCare_Sentinel_MVP.zip HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RoboCare-Sentinel-MVP-local
+          path: RoboCare_Sentinel_MVP.zip
+          retention-days: 30

@@ -1,0 +1,225 @@
+"""Local synthetic workflow with server-owned identity/resource state.
+
+No hospital connection, no authentication endpoint, no device actuation or
+purchase. A demo controller can bind an already-verified Principal to a call;
+identities and state must never come from the request body.
+"""
+from dataclasses import dataclass, replace
+from threading import RLock
+from uuid import uuid4
+from datetime import datetime, timezone
+from .access_policy import Principal, Resource, Role, allowed
+from .discussion_media import metadata, encoded, TOTAL_LIMIT
+
+# Each edge is a human-approved business transition; no model may call it.
+EDGES = {
+    ('incoming', 'close_first_level', 'awaiting_triage'): ('incoming', 'first_level_closed'),
+    ('incoming', 'triage', 'awaiting_triage'): ('incident', 'reported'),
+    ('intervention', 'recommend_replacement', 'technically_validated'): ('replacement', 'technical_review'),
+    ('quote', 'order', 'submitted'): ('purchase', 'ordered'),
+    ('purchase', 'ship', 'ordered'): ('purchase', 'shipped'),
+    ('purchase', 'receive', 'shipped'): ('purchase', 'received'),
+
+    ("incident", "report", "new"): ("incident", "reported"),
+    ("incident", "qualify", "reported"): ("incident", "qualified"),
+    ("incident", "validate", "qualified"): ("intervention", "technically_validated"),
+    ("intervention", "record", "technically_validated"): ("intervention", "recorded"),
+    ("replacement", "propose", "technical_review"): ("replacement", "technical_approved"),
+    ("replacement", "financial_approve", "technical_approved"): ("replacement", "financial_approved"),
+    ("replacement", "request_quote", "financial_approved"): ("quote", "requested"),
+    ("quote", "submit", "requested"): ("quote", "submitted"),
+}
+
+@dataclass(frozen=True)
+class Event:
+    trace_id: str
+    resource_id: str
+    role: str
+    action: str
+    before: str
+    after: str
+    timestamp_utc: str
+
+def new_ticket(principal):
+    resource = Resource("DEMO", "RAD", "TICKET-" + uuid4().hex, "incoming",
+                        "awaiting_triage", "DEMO-SUPPLIER")
+    if not allowed(principal, "create", resource):
+        raise PermissionError("operation denied")
+    event = Event(str(uuid4()), resource.resource_id, principal.role.value,
+                  "create", "new", resource.state, datetime.now(timezone.utc).isoformat())
+    return resource, event
+
+
+def may_view_ticket_photo(principal, resource, author):
+    if not principal.active or principal.organisation != resource.organisation or resource.service not in principal.services:
+        return False
+    if principal.identity == author:
+        return True
+    if principal.role == Role.OPERATOR:
+        return resource.kind in {"incoming", "incident"}
+    return principal.role in {Role.TECHNICIAN, Role.MANAGER} and resource.kind in {"incident", "intervention"}
+
+
+def validate_quote_amount(action, amount):
+    if amount is not None and (action != "submit" or type(amount) is not int or not 1 <= amount <= 100_000_000):
+        raise ValueError("invalid quote amount")
+
+
+def may_view_quote(principal, resource):
+    return principal.role in {Role.FINANCE, Role.PROCUREMENT, Role.SUPPLIER} and allowed(principal, "view", resource)
+
+
+def discussion_channel(principal, resource):
+    if resource is None or principal.role == Role.ADMIN:
+        return None
+    if not (allowed(principal, "view", resource) or any(
+        kind == resource.kind and state == resource.state and allowed(principal, action, resource)
+        for kind, action, state in EDGES
+    )):
+        return None
+    if principal.role in {Role.FINANCE, Role.PROCUREMENT, Role.SUPPLIER}:
+        return "achats" if resource.kind in {"replacement", "quote", "purchase"} else None
+    return "biomedical"
+
+
+def dossier_message(principal, text):
+    if (not isinstance(text, str) or not 1 <= len(text.strip()) <= 1000 or len(text) > 1000 or
+            any(ord(c) < 32 and c not in "\r\n\t" for c in text)):
+        raise ValueError("invalid message")
+    return {"id": uuid4().hex, "role": principal.role.value, "text": text.strip(),
+            "timestamp_utc": datetime.now(timezone.utc).isoformat()}
+
+
+class DemoWorkflow:
+    """Isolated in-memory synthetic data. Not persistent and not a clinical workflow."""
+    def __init__(self):
+        self._lock = RLock()
+        self._resources = {
+            "DEMO-INCIDENT": Resource("DEMO", "RAD", "DEMO-INCIDENT", "incident", "new"),
+            "DEMO-REPLACEMENT": Resource("DEMO", "RAD", "DEMO-REPLACEMENT", "replacement", "technical_review", "DEMO-SUPPLIER"),
+        }
+        self._events = []
+        self._photos = {}
+        self._observations = {}
+        self._quotes = {}
+        self._messages = {}
+        self._message_media = {}
+        self._assistant_feedback = {}
+
+    def create_ticket(self, principal, photo=None, observation=None):
+        with self._lock:
+            resource, event = new_ticket(principal)
+            if len(self._resources) >= 102:
+                raise OverflowError("ticket limit")
+            self._resources[resource.resource_id] = resource
+            self._events.append(event)
+            if photo is not None:
+                self._photos[resource.resource_id] = (principal.identity, photo)
+            if observation:
+                self._observations[resource.resource_id] = (principal.identity, observation)
+            return event
+
+    def ticket_observation(self, principal, resource_id):
+        with self._lock:
+            entry = self._observations.get(resource_id)
+            if entry is None or not may_view_ticket_photo(principal, self._resources[resource_id], entry[0]):
+                raise PermissionError("operation denied")
+            return dict(entry[1])
+
+    def ticket_photo(self, principal, resource_id):
+        with self._lock:
+            entry = self._photos.get(resource_id)
+            if entry is None or not may_view_ticket_photo(principal, self._resources[resource_id], entry[0]):
+                raise PermissionError("operation denied")
+            return entry[1]
+
+    def discussion(self, principal, resource_id, text=None, attachment=None):
+        with self._lock:
+            channel = discussion_channel(principal, self._resources.get(resource_id))
+            if channel is None:
+                raise PermissionError("operation denied")
+            key = (resource_id, channel)
+            rows = self._messages.get(key, [])
+            if text is not None:
+                if len(rows) >= 100:
+                    raise OverflowError("message limit")
+                message=dossier_message(principal,text)
+                if attachment is not None:
+                    mime,raw=attachment
+                    if sum(len(v[1]) for v in self._message_media.values())+len(raw)>TOTAL_LIMIT:
+                        raise OverflowError("media quota")
+                    self._message_media[message["id"]]=(mime,raw)
+                    message["media"]=metadata(mime,raw)
+                rows.append(message)
+                self._messages[key] = rows
+            return {"channel": channel, "messages": [dict(row) for row in rows]}
+
+    def discussion_media(self,principal,resource_id,message_id):
+        with self._lock:
+            channel=discussion_channel(principal,self._resources.get(resource_id))
+            if channel is None or not any(r["id"]==message_id for r in self._messages.get((resource_id,channel),[])) or message_id not in self._message_media:
+                raise PermissionError("operation denied")
+            return encoded(*self._message_media[message_id])
+
+    def advance(self, principal: Principal, resource_id: str, action: str, quote_cents=None):
+        validate_quote_amount(action, quote_cents)
+        with self._lock:
+            resource = self._resources.get(resource_id)
+            if resource is None or not allowed(principal, action, resource):
+                raise PermissionError("operation denied")
+            edge = EDGES.get((resource.kind, action, resource.state))
+            if edge is None:
+                raise PermissionError("transition denied")
+            kind, state = edge
+            updated = replace(resource, kind=kind, state=state)
+            event = Event(str(uuid4()), resource_id, principal.role.value, action,
+                          resource.state, state, datetime.now(timezone.utc).isoformat())
+            self._resources[resource_id] = updated
+            if quote_cents is not None:
+                self._quotes[resource_id] = quote_cents
+            self._events.append(event)
+            return event
+
+    def snapshot(self, principal: Principal):
+        """Return only resources viewable under the current role and scope."""
+        with self._lock:
+            return tuple(r for r in self._resources.values() if allowed(principal, "view", r))
+
+    def task_view(self, principal: Principal):
+        """Project server-owned state and permitted next actions, without exposing other scopes."""
+        with self._lock:
+            rows = []
+            for resource in self._resources.values():
+                actions = sorted(action for (kind, action, state) in EDGES
+                                 if kind == resource.kind and state == resource.state
+                                 and allowed(principal, action, resource))
+                if actions or allowed(principal, "view", resource):
+                    rows.append({"resource_id": resource.resource_id, "kind": resource.kind,
+                                 "state": resource.state, "actions": actions,
+                                 **({"has_photo": True} if resource.resource_id in self._photos and
+                                    may_view_ticket_photo(principal, resource, self._photos[resource.resource_id][0]) else {}),
+                                 **({"has_observation": True} if resource.resource_id in self._observations and
+                                    may_view_ticket_photo(principal, resource, self._observations[resource.resource_id][0]) else {}),
+                                 **({"quote_cents": self._quotes[resource.resource_id]} if resource.resource_id in self._quotes and
+                                    may_view_quote(principal, resource) else {})})
+            return rows
+
+    def record_assistant_feedback(self, receipt, role, model, rating, timestamp):
+        with self._lock:
+            if len(self._assistant_feedback) >= 5000 or receipt in self._assistant_feedback:
+                raise OverflowError('feedback limit or duplicate')
+            self._assistant_feedback[receipt] = (role, model, rating, timestamp)
+
+    def assistant_feedback_summary(self):
+        """Aggregate ratings only; no prompts, identifiers or patient data."""
+        with self._lock:
+            models = {}
+            for _, model, rating, _ in self._assistant_feedback.values():
+                row = models.setdefault(model, {"helpful": 0, "unhelpful": 0})
+                row[rating] += 1
+            return models
+
+    def event_count(self):
+        """Aggregate for local test/diagnostic only; not a public endpoint."""
+        with self._lock:
+            return len(self._events)

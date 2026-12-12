@@ -1,0 +1,26 @@
+name: RCS-26 — two documentary video candidates
+on:
+  pull_request:
+    paths:
+      - 'scripts/acquire_documentary_video_candidates.py'
+      - '.github/workflows/rcs-documentary-video-review.yml'
+permissions:
+  contents: read
+jobs:
+  review:
+    if: github.event.pull_request.number == 53 && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: python3 scripts/acquire_documentary_video_candidates.py "$RUNNER_TEMP/rcs-video-review"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rcs-documentary-video-candidates
+          path: ${{ runner.temp }}/rcs-video-review/
+          retention-days: 7
+          if-no-files-found: error

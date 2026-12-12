@@ -1,0 +1,57 @@
+name: RCS — PostgreSQL durable integration
+on:
+  pull_request:
+    paths:
+      - 'src/rcs/**'
+      - 'scripts/rcs_postgres_recipe.py'
+      - 'scripts/run_rcs_render_preview.py'
+      - 'sql/rcs_demo_postgres*.sql'
+      - 'requirements-rcs-postgres-linux.txt'
+      - '.github/workflows/rcs-postgres-integration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local_ci_owner_only
+          POSTGRES_DB: robocare
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d robocare"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --no-deps --require-hashes -r requirements-rcs-postgres-linux.txt
+      - name: Initialize isolated test schema and restricted role
+        env:
+          PGPASSWORD: local_ci_owner_only
+        run: |
+          psql -h 127.0.0.1 -U postgres -d robocare -v ON_ERROR_STOP=1 -f sql/rcs_demo_postgres_v1.sql
+          psql -h 127.0.0.1 -U postgres -d robocare -v ON_ERROR_STOP=1 -c "CREATE ROLE rcs_runtime LOGIN PASSWORD 'local_ci_runtime_only'"
+          psql -h 127.0.0.1 -U postgres -d robocare -v ON_ERROR_STOP=1 -f sql/rcs_demo_postgres_runtime_grants.sql
+          psql -h 127.0.0.1 -U postgres -d robocare -v ON_ERROR_STOP=1 -f sql/rcs_demo_postgres_v2_profile.sql
+          psql -h 127.0.0.1 -U postgres -d robocare -v ON_ERROR_STOP=1 -f sql/rcs_demo_postgres_v3_preference_study.sql
+          psql -h 127.0.0.1 -U postgres -d robocare -v ON_ERROR_STOP=1 -f sql/rcs_demo_postgres_v4_identity.sql
+          psql -h 127.0.0.1 -U postgres -d robocare -v ON_ERROR_STOP=1 -f sql/rcs_demo_postgres_v5_settings.sql
+          psql -h 127.0.0.1 -U postgres -d robocare -v ON_ERROR_STOP=1 -f sql/rcs_demo_postgres_v6_profile_photo.sql
+          psql -h 127.0.0.1 -U postgres -d robocare -v ON_ERROR_STOP=1 -f sql/rcs_demo_postgres_v7_interface.sql
+          psql -h 127.0.0.1 -U postgres -d robocare -v ON_ERROR_STOP=1 -f sql/rcs_demo_postgres_v8_discussion_media.sql
+      - name: Validate transactions and API
+        env:
+          RCS_TEST_POSTGRES_URL: postgresql://rcs_runtime:local_ci_runtime_only@127.0.0.1:5432/robocare
+        run: python scripts/rcs_postgres_recipe.py
