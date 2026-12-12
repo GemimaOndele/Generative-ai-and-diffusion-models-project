@@ -171,9 +171,30 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
     social_providers=tuple(p for p in ("google","microsoft") if p in os.environ.get("RCS_NEON_AUTH_SOCIAL","google").split(",")) if private_preview else ()
     request_times = []
     suspended = set()
-    sessions = {}
-    session_ttl = 1800
     session_started = {}
+
+    class SessionTable(dict):
+        """Live sessions. Every removal also drops the renewal start time, so
+        session_started never outlives its session (logout, revocation, expiry,
+        suspension, state restore)."""
+        def pop(self, key, *default):
+            session_started.pop(key, None)
+            return super().pop(key, *default)
+
+        def __delitem__(self, key):
+            session_started.pop(key, None)
+            super().__delitem__(key)
+
+        def clear(self):
+            session_started.clear()
+            super().clear()
+
+        def popitem(self):
+            key, value = super().popitem()
+            session_started.pop(key, None)
+            return key, value
+    sessions = SessionTable()
+    session_ttl = 1800
     session_events = []
     identity_state = IdentityState(workflow.store) if private_preview and getattr(workflow,"persistence",None)=="cloud_postgresql" else None
     persistence_label = "cloud_postgresql" if identity_state else "memory_until_restart"
@@ -1245,8 +1266,6 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if entry is None:
                 return reply("403 Forbidden", {"error":"session_required"})
             started=session_started.setdefault(auth_key, entry[1]-session_ttl)
-            for key in [k for k in session_started if k not in sessions]:
-                session_started.pop(key,None)
             expiry=min(now+session_ttl, started+SESSION_MAX_SECONDS)
             if expiry-now<60:
                 return reply("409 Conflict", {"error":"session_max_lifetime"})
@@ -1566,6 +1585,9 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return reply("503 Service Unavailable", {"error":"workflow_unavailable"})
             return reply("200 OK", {"event":asdict(event)})
         return reply("404 Not Found", {"error":"not_found"})
+    # Read-only diagnostic for tests: sizes of the live session table and of the
+    # renewal start times (the latter must never exceed the former).
+    app.session_table_sizes = lambda: (len(sessions), len(session_started))
     if identity_state is None:
         return app
 
@@ -1595,6 +1617,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return [body]
             start_response(*response[0])
             return payload
+    durable_app.session_table_sizes = app.session_table_sizes
     return durable_app
 
 class QuietHandler(WSGIRequestHandler):
