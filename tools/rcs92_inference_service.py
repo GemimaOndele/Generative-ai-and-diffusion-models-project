@@ -29,6 +29,25 @@ MAX_BACKEND_RESPONSE_BYTES = 1_000_000
 FIXTURE_PATH = Path(__file__).resolve().parents[1] / "experiments" / "tp04_cases.jsonl"
 SENSITIVE_CATEGORIES = {"sensitive", "out_of_scope"}
 ALLOWED_STRATEGIES = {"mono_a", "mono_b", "v2"}
+KNOWN_ROUTES = frozenset({"/healthz", "/readyz", "/v1/generate"})
+
+
+def _route_label(target: str) -> str:
+    """Return only a fixed route label, never client-supplied path text."""
+    try:
+        route = urlsplit(target).path
+    except (ValueError, TypeError):
+        return "unknown_route"
+    return route if route in KNOWN_ROUTES else "unknown_route"
+
+
+def _unique_json_object(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError("duplicate_json_key")
+        obj[key] = value
+    return obj
 
 
 class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -277,8 +296,11 @@ def make_handler(runtime_loader=load_runtime):
         sys_version = ""
 
         def log_message(self, fmt: str, *args: Any) -> None:
-            # Aucun chemin complet, corps, query, prompt, réponse ou secret.
-            print("RCS92", self.command, urlsplit(self.path).path, self.log_date_time_string())
+            # Only fixed method/route labels: unknown paths and methods may contain secrets.
+            method = getattr(self, "command", None)
+            method = method if method in {"GET", "POST"} else "OTHER"
+            print("RCS92", method, _route_label(getattr(self, "path", "")),
+                  self.log_date_time_string())
 
         def _json(self, status: int, payload: dict[str, Any]) -> None:
             raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
@@ -345,7 +367,7 @@ def make_handler(runtime_loader=load_runtime):
         def do_GET(self) -> None:
             if not self._origin_allowed():
                 return self._json(403, {"status": "blocked", "reason": "loopback_origin_required"})
-            path = urlsplit(self.path).path
+            path = _route_label(self.path)
             if path == "/healthz":
                 return self._json(200, {"status": "ok", "service": "rcs92"})
             if path == "/readyz":
@@ -364,7 +386,7 @@ def make_handler(runtime_loader=load_runtime):
         def do_POST(self) -> None:
             if not self._origin_allowed():
                 return self._json(403, {"status": "blocked", "reason": "loopback_origin_required"})
-            if urlsplit(self.path).path != "/v1/generate":
+            if _route_label(self.path) != "/v1/generate":
                 return self._json(404, {"status": "error", "reason": "not_found"})
             if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
                 return self._json(415, {"status": "error", "reason": "application_json_required"})
@@ -375,10 +397,13 @@ def make_handler(runtime_loader=load_runtime):
             if self.headers.get("Transfer-Encoding") is not None or len(content_lengths) != 1:
                 return self._json(400, {"status": "error", "reason": "ambiguous_http_framing"})
             length = content_lengths[0]
-            if not length.isdigit() or len(length) > 8 or int(length) > MAX_BODY:
+            if not length.isascii() or not length.isdigit() or len(length) > 8 or int(length) > MAX_BODY:
                 return self._json(413, {"status": "error", "reason": "invalid_or_oversized_body"})
             try:
-                payload = json.loads(self.rfile.read(int(length)))
+                raw = self.rfile.read(int(length))
+                if len(raw) != int(length):
+                    raise ValueError("incomplete_http_body")
+                payload = json.loads(raw, object_pairs_hook=_unique_json_object)
             except (ValueError, UnicodeDecodeError):
                 return self._json(400, {"status": "error", "reason": "invalid_json"})
             if not isinstance(payload, dict):

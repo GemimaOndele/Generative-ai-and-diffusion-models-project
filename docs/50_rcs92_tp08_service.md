@@ -12,7 +12,7 @@
 - Adaptateur \`OllamaLocalClient\` sur \`/api/generate\`, sans clé API et sans suivi des redirections HTTP. Toute URL non loopback est rejetée.
 - Le runtime utilise la politique \`allow_paid_calls=False\` ; il ne charge aucun client fournisseur distant.
 - \`Host\` est comparé exactement au loopback et au port d'écoute. Si \`Origin\` est présent, son schéma, hôte et port doivent correspondre exactement. Les clients CLI sans \`Origin\` sont autorisés explicitement ; l'adresse IP cliente doit rester loopback.
-- Logs serveur : méthode, route et date uniquement ; ni corps HTTP, ni prompt, ni réponse, ni secret.
+- Logs serveur : méthode et route normalisées sur des listes fermées, date uniquement ; méthodes et chemins inconnus remplacés par des constantes. Ni corps HTTP, ni chemin brut, ni query, ni prompt, ni réponse, ni secret.
 - Tests HTTP avec orchestrateur factice : ils vérifient le contrat logiciel, pas une inférence réelle.
 
 ## Contrat HTTP
@@ -54,10 +54,12 @@ export RCS92_MODEL_A='nom-a:tag'
 export RCS92_MODEL_A_VERSION='version-a'
 export RCS92_MODEL_A_DIGEST='sha256:<64 caractères hexadécimaux>'
 export RCS92_MODEL_A_LICENSE='licence vérifiée'
+export RCS92_MODEL_A_RIGHTS_VERIFIED=1
 export RCS92_MODEL_B='nom-b:tag'
 export RCS92_MODEL_B_VERSION='version-b'
 export RCS92_MODEL_B_DIGEST='sha256:<64 caractères hexadécimaux>'
 export RCS92_MODEL_B_LICENSE='licence vérifiée'
+export RCS92_MODEL_B_RIGHTS_VERIFIED=1
 \`\`\`
 
 Le service exige deux modèles distincts, un digest exact pour chacun et un backend Ollama local. Il n'utilise ni \`TP04_ALLOW_PAID_CALLS\`, ni variable de clé fournisseur. Ne pas activer les variables avant validation collective de RCS-91 et des droits. Ne pas exposer le port sur une interface réseau publique.
@@ -136,3 +138,7 @@ Deux latences sont distinguées dans `evidence/smoke.json` :
 - `http_elapsed_ms` : durée totale observée par le client smoke, incluant le trajet HTTP et les contrôles de readiness.
 
 La seconde est la mesure pertinente pour la latence bout-en-bout ; RCS-93 doit conserver cette distinction.
+
+## Contrôle complémentaire de minimisation HTTP — 12/12/2026
+
+Les chemins inconnus et méthodes non prévues sont désormais journalisés uniquement avec des constantes. Les clés JSON dupliquées et les corps tronqués sont refusés avant l'appel à l'orchestrateur. Deux tests de régression couvrent les libellés de logs et les clés dupliquées. Ces contrôles ne changent ni la topologie locale, ni la configuration d'autorisation, ni le périmètre synthétique ; aucun smoke réel ou déploiement n'est réalisé. La CI du nouveau HEAD et la revue indépendante actualisée restent nécessaires.

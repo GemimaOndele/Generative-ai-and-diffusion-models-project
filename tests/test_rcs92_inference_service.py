@@ -1,5 +1,7 @@
 """Tests HTTP RCS-92 : aucune sortie réseau distante ni inférence réelle."""
 import json
+import io
+from contextlib import redirect_stdout
 import os
 import socket
 import sys
@@ -205,6 +207,34 @@ class TestRCS92Service(unittest.TestCase):
                 # before our handler can emit its JSON error body.
                 if headers.startswith("Transfer-Encoding:"):
                     self.assertIn(reason.encode("ascii"), response)
+        self.assertEqual(self.orchestrator.calls, 0)
+
+    def test_logs_only_fixed_route_and_method_labels(self):
+        captured = io.StringIO()
+        with redirect_stdout(captured):
+            self.assertEqual(self.request("/healthz?private=synthetic-secret")[0], 200)
+            self.assertEqual(self.request("/unknown/synthetic-secret")[0], 404)
+            request = Request(self.base + "/unknown/synthetic-secret",
+                              method="SYNTHETICSECRET")
+            with self.assertRaises(HTTPError) as error:
+                urlopen(request, timeout=3)
+            self.assertEqual(error.exception.code, 501)
+            error.exception.close()
+        log = captured.getvalue()
+        self.assertIn("GET /healthz", log)
+        self.assertIn("GET unknown_route", log)
+        self.assertIn("OTHER unknown_route", log)
+        self.assertNotIn("synthetic-secret", log)
+        self.assertNotIn("SYNTHETICSECRET", log)
+
+    def test_duplicate_json_keys_are_rejected_before_runtime(self):
+        request = Request(self.base + "/v1/generate",
+                          data=b'{"case_id":"T10","case_id":"T01"}',
+                          headers={"Content-Type": "application/json"})
+        with self.assertRaises(HTTPError) as error:
+            urlopen(request, timeout=3)
+        self.assertEqual(error.exception.code, 400)
+        self.assertEqual(json.loads(error.exception.read())["reason"], "invalid_json")
         self.assertEqual(self.orchestrator.calls, 0)
 
     def test_free_text_payload_is_rejected_before_runtime(self):
