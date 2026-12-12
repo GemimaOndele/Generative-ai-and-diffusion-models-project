@@ -330,8 +330,14 @@ class SQLiteDemoWorkflow:
                     assigned[trace] = who
                     current[resource_id] = who
             history = {}
-            for row in db.execute("SELECT trace_id, resource_id, role, action, before, after, timestamp_utc "
-                                  "FROM demo_event ORDER BY timestamp_utc, trace_id"):
+            # Only the latest HISTORY_LIMIT events per dossier are read (window function,
+            # SQLite >= 3.25 and PostgreSQL), so the read under the transaction lock stays
+            # bounded by dossiers x limit instead of the whole log. Stable order: time, trace id.
+            for row in db.execute("SELECT trace_id, resource_id, role, action, before, after, timestamp_utc FROM ("
+                                  "SELECT trace_id, resource_id, role, action, before, after, timestamp_utc, "
+                                  "ROW_NUMBER() OVER (PARTITION BY resource_id ORDER BY timestamp_utc DESC, trace_id DESC) AS recent_rank "
+                                  "FROM demo_event) recent WHERE recent_rank <= ? ORDER BY timestamp_utc, trace_id",
+                                  (HISTORY_LIMIT,)):
                 event = Event(*row)
                 history.setdefault(event.resource_id, []).append(history_row(event, assigned.get(event.trace_id)))
         result = []
