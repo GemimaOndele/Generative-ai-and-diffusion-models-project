@@ -82,6 +82,35 @@ def discussion_channel(principal, resource):
     return "biomedical"
 
 
+HISTORY_LIMIT = 20
+
+
+def history_row(event):
+    """Audit entry shown to a principal who may already see the dossier.
+
+    Role labels only: no identity, token, photo, observation or quote amount.
+    """
+    return {"trace_id": event.trace_id, "action": event.action, "before": event.before,
+            "after": event.after, "role": event.role, "timestamp_utc": event.timestamp_utc}
+
+
+class StaleState(PermissionError):
+    """The dossier changed since the client displayed it; nothing was written."""
+
+
+def check_expected_state(principal, action, resource, expected_state):
+    """Refuse an action sent from an outdated screen, without leaking scope.
+
+    Only a principal who may view the dossier, or who could have taken this
+    action on it in the state they displayed, learns that the state changed;
+    everyone else gets the ordinary denial.
+    """
+    if expected_state is None or expected_state == resource.state:
+        return
+    if allowed(principal, "view", resource) or allowed(principal, action, replace(resource, state=expected_state)):
+        raise StaleState("dossier changed")
+
+
 def dossier_message(principal, text):
     if (not isinstance(text, str) or not 1 <= len(text.strip()) <= 1000 or len(text) > 1000 or
             any(ord(c) < 32 and c not in "\r\n\t" for c in text)):
@@ -161,11 +190,15 @@ class DemoWorkflow:
                 raise PermissionError("operation denied")
             return encoded(*self._message_media[message_id])
 
-    def advance(self, principal: Principal, resource_id: str, action: str, quote_cents=None):
+    def advance(self, principal: Principal, resource_id: str, action: str, quote_cents=None,
+                expected_state=None):
         validate_quote_amount(action, quote_cents)
         with self._lock:
             resource = self._resources.get(resource_id)
-            if resource is None or not allowed(principal, action, resource):
+            if resource is None:
+                raise PermissionError("operation denied")
+            check_expected_state(principal, action, resource, expected_state)
+            if not allowed(principal, action, resource):
                 raise PermissionError("operation denied")
             edge = EDGES.get((resource.kind, action, resource.state))
             if edge is None:
@@ -189,6 +222,9 @@ class DemoWorkflow:
         """Project server-owned state and permitted next actions, without exposing other scopes."""
         with self._lock:
             rows = []
+            history = {}
+            for event in self._events:
+                history.setdefault(event.resource_id, []).append(history_row(event))
             for resource in self._resources.values():
                 actions = sorted(action for (kind, action, state) in EDGES
                                  if kind == resource.kind and state == resource.state
@@ -196,6 +232,7 @@ class DemoWorkflow:
                 if actions or allowed(principal, "view", resource):
                     rows.append({"resource_id": resource.resource_id, "kind": resource.kind,
                                  "state": resource.state, "actions": actions,
+                                 "history": history.get(resource.resource_id, [])[-HISTORY_LIMIT:],
                                  **({"has_photo": True} if resource.resource_id in self._photos and
                                     may_view_ticket_photo(principal, resource, self._photos[resource.resource_id][0]) else {}),
                                  **({"has_observation": True} if resource.resource_id in self._observations and

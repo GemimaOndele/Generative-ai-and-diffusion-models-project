@@ -50,6 +50,8 @@ def run():
                     def advance(action,state):
                         page.get_by_role("link",name="Dossiers & interventions",exact=True).click()
                         page.get_by_role("button",name=action,exact=True).click()
+                        # UX-01: each transition is a two-step human decision.
+                        page.locator("#tasks .action-confirm").get_by_role("button",name="Confirmer",exact=True).click()
                         expect(page.locator("#status")).to_contain_text("Action tracée : "+state)
                     expect(page.locator("#workspace")).to_be_hidden()
                     expect(page.locator("#session-panel")).to_be_visible()

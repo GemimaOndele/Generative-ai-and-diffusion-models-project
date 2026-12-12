@@ -36,6 +36,18 @@ jobs:
           RCS_AV_FILE: ${{ steps.av-candidate.outputs.file }}
       - name: Verify mobile photo handoff across roles
         run: PYTHONPATH=src python scripts/professional_navigation_recipe.py
+      - name: Install pinned axe-core for the accessibility audit
+        run: npm install --no-save --prefix "$RUNNER_TEMP/axe" axe-core@4.14.1
+      - name: UX-01 dashboard provenance, dossier confirmation, i18n and accessibility recipe
+        env:
+          RCS_AXE_JS: ${{ runner.temp }}/axe/node_modules/axe-core/axe.min.js
+          RCS_REQUIRE_AXE: '1'
+        run: python scripts/ux01_dashboard_dossier_recipe.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rcs-ux01-recipe
+          path: artifacts/ux01/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: rcs-mobile-photo-recipe

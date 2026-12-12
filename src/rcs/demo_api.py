@@ -22,7 +22,7 @@ import unicodedata
 from wsgiref.simple_server import make_server, WSGIRequestHandler
 
 from .access_policy import Principal, Resource, Role, allowed
-from .demo_workflow import DemoWorkflow
+from .demo_workflow import DemoWorkflow, StaleState
 from .discussion_media import validate_media, BODY_LIMIT as MEDIA_BODY_LIMIT
 from .ticket_photo import PHOTO_BODY_LIMIT, normalize_ticket_photo
 from .demo_persistence import SQLiteDemoWorkflow
@@ -800,6 +800,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 for entry in result["transversal"]["roles"]:
                     for task in entry["tasks"]:
                         task.pop("quote_cents", None)
+                        task.pop("history", None)
             # Aggregate the same authorized task projection as this dashboard.
             profile = {}
             rows = (task for entry in result["transversal"]["roles"] for task in entry["tasks"]) if principal.role == Role.ADMIN else iter(tasks)
@@ -814,6 +815,9 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             }
             result["operational_metrics"] = dashboard_metrics(principal,tasks,inventory,telemetry)
             result["decision_charts"] = decision_charts(principal,tasks,result["operational_metrics"],inventory,telemetry)
+            # Server-side freshness: the UI shows when these figures were computed,
+            # not when the browser happened to render them.
+            result["generated_at_utc"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
             return reply("200 OK",result)
         if path.startswith("/api/equipment/replay/"):
             if method!="GET":
@@ -1400,16 +1404,26 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 if not 0 < n <= MAX_BODY:
                     raise ValueError()
                 data=json.loads(env["wsgi.input"].read(n))
-                if not isinstance(data,dict) or not {"resource_id","action"} <= set(data) <= {"resource_id","action","quote_cents"} or any(not isinstance(data[k],str) or not 1<=len(data[k])<=80 for k in ("resource_id","action")):
+                if not isinstance(data,dict) or not {"resource_id","action"} <= set(data) <= {"resource_id","action","quote_cents","expected_state"} or any(not isinstance(data[k],str) or not 1<=len(data[k])<=80 for k in ("resource_id","action")):
+                    raise ValueError()
+                if "expected_state" in data and (not isinstance(data["expected_state"],str) or not 1<=len(data["expected_state"])<=80):
                     raise ValueError()
                 if "quote_cents" in data and type(data["quote_cents"]) is not int:
                     raise ValueError()
             except (ValueError,TypeError,UnicodeError):
                 return reply("400 Bad Request", {"error":"invalid_request"})
+            if data["action"]=="submit" and "quote_cents" not in data:
+                # A supplier quote without an amount cannot be reviewed by finance.
+                return reply("400 Bad Request", {"error":"quote_amount_required"})
             try:
-                event=workflow.advance(principal,data["resource_id"],data["action"],quote_cents=data.get("quote_cents"))
+                # expected_state is optional for backward compatibility; when sent, a
+                # dossier changed by someone else is refused instead of advanced.
+                kwargs={"expected_state":data["expected_state"]} if "expected_state" in data else {}
+                event=workflow.advance(principal,data["resource_id"],data["action"],quote_cents=data.get("quote_cents"),**kwargs)
             except ValueError:
                 return reply("400 Bad Request", {"error":"invalid_quote"})
+            except StaleState:
+                return reply("409 Conflict", {"error":"stale_state"})
             except PermissionError:
                 return reply("403 Forbidden", {"error":"operation_denied"})
             except (sqlite3.Error, OSError):

@@ -688,3 +688,65 @@ body:not(.signed-in) footer.app-footer{grid-column:1/-1;width:100%;margin:0;padd
 #demo-account-select{width:100%;max-width:100%;box-sizing:border-box}#demo-account-help{margin:6px 0 12px;line-height:1.45}#auth-demo-section label{overflow-wrap:anywhere}
 
 .assistant-capture-tools{display:flex;flex-wrap:wrap;gap:6px}.assistant-camera-panel:not([hidden]),.assistant-attachments:not([hidden]){display:grid;gap:8px;min-width:0;padding:8px;border:1px solid var(--surface-line);border-radius:8px;overflow-wrap:anywhere}.assistant-camera-panel video,.assistant-attachments :is(img,video){max-width:100%;height:auto;border-radius:6px}.assistant-camera-panel video{width:100%;max-height:240px;background:#111;object-fit:contain}.assistant-camera-panel[hidden],.assistant-attachments[hidden]{display:none}
+
+/* UX-01 — lisibilité du tableau de bord, provenance des données, dossiers.
+   Jetons sémantiques : couleur = état métier, jamais décoration.
+   Vert normal · orange vigilance · rouge critique · gris = donnée absente. */
+:root{--ux-ok:#1d7a4f;--ux-ok-bg:#e6f4ec;--ux-warn:#8a5300;--ux-warn-bg:#fff1dc;--ux-crit:#a32035;--ux-crit-bg:#fde8eb;--ux-none:#4f5d68;--ux-none-bg:#eceff2;--ux-action:#0b4f8a;--ux-action-bg:#e5effa;--ux-demo:#6b4a00;--ux-demo-bg:#fbf3dc;--ux-synth:#5b3f8c;--ux-synth-bg:#efe9f9;--ux-measure:#0d5e5a;--ux-measure-bg:#e0f2f0;--ux-radius:10px}
+[data-theme=dark] body{--ux-ok:#8fdcb3;--ux-ok-bg:#16352a;--ux-warn:#f3c37a;--ux-warn-bg:#3a2b12;--ux-crit:#ffadb9;--ux-crit-bg:#45202a;--ux-none:#c3ccd4;--ux-none-bg:#2a3641;--ux-action:#a9cdf5;--ux-action-bg:#1b3048;--ux-demo:#f0d58e;--ux-demo-bg:#3a3219;--ux-synth:#d1bff3;--ux-synth-bg:#30284a;--ux-measure:#93e0d8;--ux-measure-bg:#173a38}
+#role-kpis .kpi-group-title{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:14px 0 0;padding:10px 2px 4px;border-top:1px solid var(--rcs-line)}
+#role-kpis .kpi-group-title:first-child{border-top:0;margin-top:0}
+#role-kpis .kpi-group-title h3{margin:0;font-size:1rem;letter-spacing:-.01em}
+#role-kpis .kpi-group-title p{margin:0;flex:1 1 320px;font-size:.82rem;color:var(--rcs-muted)}
+#role-kpis .kpi-group-count{display:inline-block;min-width:1.6em;padding:0 .45em;border-radius:99px;background:var(--ux-none-bg);color:var(--ux-none);font-size:.75rem;text-align:center;font-weight:700}
+#role-kpis .kpi-group-toggle{margin:0;padding:4px 10px;font-size:.8rem}
+#role-kpis .kpi-group-title[data-group=priority]{border-top:0}
+#role-kpis .kpi-group-title[data-group=priority] h3{color:var(--ux-action)}
+.provenance-badge{justify-self:start;white-space:nowrap;font-style:normal;font-size:.7rem;font-weight:700;letter-spacing:.01em;padding:1px 8px;border-radius:99px;line-height:1.6}
+.provenance-badge[data-kind=demo]{background:var(--ux-demo-bg);color:var(--ux-demo)}
+.provenance-badge[data-kind=synthetic],.provenance-badge[data-kind=scenario]{background:var(--ux-synth-bg);color:var(--ux-synth)}
+.provenance-badge[data-kind=measured]{background:var(--ux-measure-bg);color:var(--ux-measure)}
+.provenance-badge[data-kind=estimate],.provenance-badge[data-kind=research]{background:var(--ux-none-bg);color:var(--ux-none)}
+:root body #role-kpis article[data-tone]{border-left:4px solid var(--ux-action)}
+:root body #role-kpis article[data-tone=critical]{border-left-color:var(--ux-crit);background:var(--ux-crit-bg)}
+:root body #role-kpis article[data-tone=warning]{border-left-color:var(--ux-warn);background:var(--ux-warn-bg)}
+:root body #role-kpis article[data-tone=unobserved]{border-left-color:var(--ux-none);background:var(--ux-none-bg)}
+:root body #role-kpis article[data-tone=action]{background:var(--ux-action-bg)}
+#dashboard-freshness.is-stale{color:var(--ux-warn);font-weight:650}
+.chart-empty{margin:18px 0;padding:14px;border:1px dashed var(--rcs-line);border-radius:var(--ux-radius);color:var(--rcs-muted);font-size:.88rem;text-align:center}
+/* Dossiers */
+#tasks .dossier-card{display:grid;gap:8px}
+.dossier-progress{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.state-badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:.8rem;font-weight:700;background:var(--ux-action-bg);color:var(--ux-action)}
+.state-badge:is([data-state=recorded],[data-state=received],[data-state=first_level_closed]){background:var(--ux-ok-bg);color:var(--ux-ok)}
+.state-badge:is([data-state=new],[data-state=awaiting_triage]){background:var(--ux-warn-bg);color:var(--ux-warn)}
+.dossier-steps{display:inline-flex;gap:4px;align-items:center}
+.dossier-steps span{width:18px;height:6px;border-radius:3px;background:var(--rcs-line)}
+.dossier-steps span.done{background:var(--ux-ok)}
+.dossier-steps span.current{background:var(--ux-action);width:26px}
+.dossier-progress small{color:var(--rcs-muted);font-size:.78rem}
+.dossier-actions{display:flex;flex-wrap:wrap;gap:6px}
+.dossier-actions button{margin:0}
+.action-confirm{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--ux-action);border-radius:var(--ux-radius);background:var(--ux-action-bg)}
+.action-confirm p{flex:1 1 100%;margin:0;color:inherit;font-size:.88rem}
+.action-confirm button{margin:0}
+.card-status:empty{display:none}
+.card-status{margin:0;font-size:.85rem;font-weight:600}
+.card-status[data-tone=error]{color:var(--ux-crit)}
+.card-status[data-tone=pending]{color:var(--rcs-muted)}
+.dossier-history ol{list-style:none;margin:8px 0 0;padding:0 0 0 14px;border-left:2px solid var(--rcs-line)}
+.dossier-history li{display:grid;gap:1px;padding:4px 0 8px;font-size:.86rem;position:relative}
+.dossier-history li::before{content:"";position:absolute;left:-20px;top:10px;width:10px;height:10px;border-radius:50%;background:var(--ux-action)}
+.dossier-history time{font-size:.75rem;color:var(--rcs-muted)}
+.dossier-history small{color:var(--rcs-muted)}
+/* En-tête compact sur mobile : la marque et les menus restent sur deux lignes maîtrisées. */
+@media(max-width:600px){
+ .brandbar{flex-wrap:wrap;row-gap:6px}
+ .brandbar>div{flex:1 1 auto;min-width:0}
+ .brandbar .environment{display:none}
+ .brandbar .profile-menu>summary,.brandbar .theme-toggle,.brandbar .header-help{font-size:.8rem;padding:5px 8px}
+ #role-kpis .kpi-group-title p{flex-basis:100%}
+}
+@media(prefers-reduced-motion:reduce){.dossier-steps span{transition:none}}
+/* UX-01 a11y : libellé « NAVIGATION » lisible en thème sombre (WCAG 1.4.3). */
+[data-theme=dark] .signed-in .workspace aside .eyebrow{color:var(--text-secondary)}
