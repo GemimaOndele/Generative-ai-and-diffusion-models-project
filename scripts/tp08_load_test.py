@@ -95,11 +95,17 @@ def main():
       "prompt_stored":False,"answer_stored":False,
       "decision":"A_TESTER" if errors==0 and after_status==200 and after_ready.get("status")=="ready" else "NO_GO_TECHNIQUE"
     }
-    with prefix.with_suffix(".json").open("w",encoding="utf-8") as f: json.dump(summary,f,ensure_ascii=False,indent=2); f.write("\n")
-    with prefix.with_suffix(".csv").open("w",encoding="utf-8",newline="") as f:
-        writer=csv.DictWriter(f,fieldnames=["request_index","http_status","elapsed_ms","success","error_code"]); writer.writeheader(); writer.writerows(rows)
+    json_path = Path(str(prefix) + ".json")
+    csv_path = Path(str(prefix) + ".csv")
+    with json_path.open("w",encoding="utf-8") as f:
+        json.dump(summary,f,ensure_ascii=False,indent=2)
+        f.write("\\n")
+    with csv_path.open("w",encoding="utf-8",newline="") as f:
+        writer=csv.DictWriter(f,fieldnames=["request_index","http_status","elapsed_ms","success","error_code"])
+        writer.writeheader()
+        writer.writerows(rows)
     print(json.dumps(summary,ensure_ascii=False,indent=2))
-    print("CSV:",prefix.with_suffix(".csv")); print("JSON:",prefix.with_suffix(".json"))
+    print("CSV:",csv_path); print("JSON:",json_path)
     return 0 if summary["decision"]=="A_TESTER" else 4
 
 if __name__ == "__main__":
