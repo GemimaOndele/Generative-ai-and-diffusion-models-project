@@ -156,3 +156,7 @@ Les résultats de ces tests matériels seront ajoutés ici avec date, appareil, 
 ## 7. Déploiement Render
 
 Sur Render, la commande de construction doit exécuter `python scripts/fetch_lia_runtime.py` pour que le moteur local soit disponible. **Ce changement de configuration relève de l'équipe** : il n'a pas été appliqué. Sans lui, l'application fonctionne exactement comme avant (le choix « Lia sur l'appareil » bascule proprement vers la voix du navigateur avec le message « Lia sur l'appareil indisponible »).
+
+## Retour utilisateur — prononciation française (12/12/2026)
+
+Après essai humain local de la branche planning, la prononciation de RoboCare AI et du terme chat a été signalée. Le prétraitement commun aux voix locales et à la voix du navigateur utilise désormais des alias TTS français (Roboquère éyaye ; tchat pour le contexte de messagerie). Le texte affiché et les données ne changent pas ; la voix anglaise n'est pas modifiée et un emploi animal explicite comme « Un chat dort » reste inchangé. Les expressions ambiguës non couvertes ne sont pas remplacées globalement. La recette Chromium vérifie la transformation textuelle ; l'écoute réelle de chaque voix reste nécessaire pour confirmer la prononciation. Aucun déploiement.
