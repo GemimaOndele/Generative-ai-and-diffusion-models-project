@@ -1,0 +1,84 @@
+# TP09 — Instrumentation LLM / Multi-LLM
+
+## Périmètre de cette contribution
+
+Cette contribution instrumente les appels du parcours Multi-LLM J2 déjà présent dans
+`src/orchestrator.py`. Elle ne remplace ni le monitoring applicatif transversal,
+ni les vues d'administration, ni le protocole scientifique TP06/TP08.
+
+## Événement JSONL
+
+Le sink `src.tp09_observability.JsonlTraceSink` écrit un événement
+`tp09.llm_trace.v1` par appel. Il corrèle `run_id`, `request_id` et
+`trace_id`, et conserve horodatage UTC, stratégie, modèle/fournisseur/version,
+statut, latence, tokens, coût connu, décision et types d'erreur. Le request_id est généré par exécution applicative (mono/routage/cascade) ; les deux appels d’une cascade partagent ce request_id, avec un trace_id distinct par appel. Les traces historiques du benchmark J2 ne changent pas de contrat. Les refus avant appel ne sont pas inclus dans ce sink.
+
+Les prompts, réponses, contextes, secrets et données personnelles ne sont pas
+copiés dans le journal. Les empreintes de prompt/réponse ne sont plus écrites dans ce journal opérationnel (risque de réidentification) ; les preuves historiques J2 restent distinctes. Les coûts/tokens inconnus restent `null` (ND), jamais
+estimés. Le coût distant ne devient mesurable que si le fournisseur renvoie
+l'usage et qu'un tarif vérifié est configuré.
+
+## Activation
+
+Le backend qui construit l'orchestrateur peut injecter le callback :
+
+```python
+from src.tp09_observability import JsonlTraceSink
+from src.orchestrator import Orchestrator
+
+sink = JsonlTraceSink("/chemin-prive-hors-depot/tp09_llm_traces.jsonl")
+orchestrator = Orchestrator(model_a, model_b, trace_sink=sink)
+```
+
+Le callback est facultatif pour préserver la compatibilité des scripts existants.
+Une erreur d'écriture de télémétrie ne doit pas transformer un résultat LLM en
+échec métier ; elle est isolée de l'appel.
+
+## Lecture et limites
+
+`load_events(path)` relit les événements et refuse les versions de schéma
+inconnues ainsi que les identifiants absents ou identiques. Les anciens journaux de brouillon avec request_id = trace_id ne doivent pas être interprétés comme des requêtes corrélées. Le fichier est une source de données pour le tableau de bord, pas un
+dashboard lui-même. Les métriques p50/p95, taux de succès, fallback, alertes et
+tests d'incident doivent être calculés sur un échantillon réel et daté. Aucun
+seuil SLO n'est déclaré validé par cette instrumentation.
+
+## Vérification
+
+```bash
+python -m unittest discover -s tests -p 'test_tp09_observability.py' -v
+python -m unittest discover -s tests -p 'test_*.py' -v
+```
+
+Les tests du sink utilisent des traces synthétiques : ils valident le contrat et
+la minimisation des données, pas une inférence LLM réelle ni des performances.
+
+
+## Tableau de bord et alertes configurables
+
+`src/tp09_dashboard.py` agrège un fichier JSONL en rapport JSON : volume, taux d'erreur, fallback explicitement identifié, latences p50/p95 sur les seuls appels réussis (nearest-rank : rang ceil(p*n)), abstentions séparées des erreurs, sommes de tokens connus et coût connu. Les valeurs absentes restent ND ; le rapport indique le nombre d'événements dont le coût est inconnu et si la couverture de coût est complète.
+
+Aucun seuil n'est présumé validé. Les alertes ne sont émises que si un seuil est fourni explicitement :
+
+```bash
+python -m src.tp09_dashboard /chemin-prive-hors-depot/tp09_llm_traces.jsonl \
+  --max-error-rate 0.05 --max-p95-latency-ms 2500 \
+  --out /chemin-prive-hors-depot/tp09_dashboard.json
+```
+
+Les seuils de l'exemple sont illustratifs, pas des SLO approuvés. Le taux d’erreur rapporte les événements `error` à l’ensemble des événements ; `abstain` est compté séparément et n’est pas assimilé à une erreur. Les percentiles utilisent nearest-rank (rang ceil(p*n)). Le code de sortie vaut 1 si une alerte configurée est déclenchée, 0 sinon. Les tests utilisent des événements synthétiques et ne constituent pas une mesure de trafic réel.
+
+## Limites de sécurité à lever avant activation hors démonstration
+
+Le sink reste opt-in, réservé aux cas synthétiques et configurations autorisées. Le chemin est maintenant contrôlé localement, la rotation est bornée et les permissions POSIX sont vérifiées (voir ci-dessous). Les ACL de déploiement, la durée de rétention métier, la supervision et la validation des identifiants/valeurs de configuration restent à réaliser et revoir avec RCS-89/RCS-66. Ne pas utiliser de données patients ni de case_id nominatif. L'agrégat request_count compte les requêtes observées (au moins un appel journalisé), pas le trafic total ni les succès métier. Un total de tokens absent est null, distinct de zéro ; les valeurs fractionnaires sont ignorées et comptées inconnues. Aucun seuil SLO ni mesure live validé.
+
+## Durcissement du contrat et santé du sink
+
+La validation fermée s'applique à l'écriture et à la relecture JSONL : champs requis exacts, refus des clés supplémentaires/dupliquées, identifiants et libellés bornés, horodatage UTC, valeurs numériques finies/non négatives, tokens entiers et un appel par événement. Les labels de configuration et case_id doivent toujours être approuvés et non nominatifs ; la validation syntaxique ne détecte pas toute donnée personnelle. L'agrégateur direct reste utilisable avec les fixtures unitaires partielles ; le CLI lit les fichiers via le validateur fermé.
+
+`orchestrator.telemetry_health()` expose les compteurs locaux des callbacks terminés (attempted, failed, written) et l'activation du sink. Un échec de télémétrie ne change pas la réponse métier ; aucun message d'exception ni contenu sensible n'est enregistré par ce compteur. `written` signifie callback terminé sans exception, pas preuve de durabilité ni exhaustivité globale. Compteurs réinitialisés au redémarrage, non agrégés entre processus ; leur raccordement à la supervision et la politique de stockage/rotation restent requis avant activation opérationnelle.
+
+## Stockage local borné — démonstrateur à écrivain unique
+
+Le sink refuse l'écriture dans le dépôt ou un worktree Git détecté, et les fichiers non réguliers, liens symboliques et fichiers à liens physiques multiples. Sous POSIX, le répertoire doit appartenir à l'utilisateur du processus et ne donner aucun accès groupe/autres ; un nouveau répertoire final utilise 0700, un nouveau fichier 0600. Les contrôles Windows d'ACL ne sont pas fournis : n'y traiter que des données synthétiques dans un dossier privé configuré. Le contrôle ne remplace pas l'isolation du volume par l'exploitant.
+
+Rotation avant dépassement : max_bytes = 1 Mio par défaut, backup_count = 3 par défaut, configurables. Les archives .1 à .3 sont bornées et les anciennes sont remplacées par rotation. Un événement supérieur à la limite est refusé. Un seul sink/écrivain par chemin est requis ; pas de verrou inter-processus ni de garantie de durabilité après panne. Le CLI lit un fichier à la fois, donc ses résultats ne représentent pas automatiquement l'ensemble des archives. Cette politique de taille est un paramètre de démonstration, pas une durée de rétention validée. À intégrer à une politique d'exploitation explicite (ACL de service, rétention, collecte/alertes, chiffrement et supervision si requis) avant tout usage hors démonstration. Les tests de rotation et de permissions n'utilisent que des fichiers temporaires synthétiques.
