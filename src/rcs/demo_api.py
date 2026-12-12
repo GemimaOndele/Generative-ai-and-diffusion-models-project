@@ -1040,6 +1040,23 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 if isinstance(question, str):
                     intent = "".join(c for c in unicodedata.normalize("NFKD", question.casefold()) if not unicodedata.combining(c))
                     intent = " ".join(intent.rstrip(" ?.!").split())
+                    # The assistant's identity is a server-owned fact, not a model guess.
+                    # Restrict the shortcut to whole identity questions, never mixed requests.
+                    identity_intent = intent.replace("’", "'")
+                    identity_intent = re.sub(r"^(?:bonjour|bonsoir|salut|hello|hi)[, !.]+", "", identity_intent)
+                    identity_intent = identity_intent.rstrip(" ?.!").strip()
+                    if identity_intent in {"comment t'appelles-tu", "comment tu t'appelles",
+                                           "comment vous appelez-vous", "quel est ton nom",
+                                           "quel est votre nom", "qui es-tu", "qui etes-vous",
+                                           "what is your name", "what's your name", "who are you"}:
+                        _, safe = prepare_conversation(*args)
+                        english = data.get("language", "fr") == "en"
+                        text = ("Hello, I am RoboCare AI, the RoboCare Sentinel workspace assistant. How can I help?"
+                                if english else "Bonjour, je suis RoboCare AI, l’assistant de RoboCare Sentinel. Comment puis-je vous aider ?")
+                        result = dict(safe, llm_status="tool_result", llm_model="RoboCare tools",
+                                      text=text, answer_complete=True, scope="assistant_identity",
+                                      mutation_executed=False)
+                        return reply("200 OK", attach_feedback(result, auth_key, principal))
                     # Natural-language status requests use the authorized replay, not CPU generation.
                     status_query = (re.search(r"\b(?:etat|statut|status|condition)\b", intent)
                                     and re.search(r"\b(?:machine|machines|equipement|equipements|equipment|device|devices|sim-\d{3})\b", intent)
