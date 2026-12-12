@@ -109,12 +109,6 @@ class TestJointEvaluation(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "V2"):
                     summarize(self.cases(), path)
 
-if __name__=="__main__":
-    unittest.main()
-
-
-# Test additionnel : un identifiant arbitraire ne doit pas débloquer le calcul.
-class FreezeReferenceTests(TestJointEvaluation):
     def test_invalid_freeze_reference_is_blocked(self):
         p = self.cases()
         with p.open(encoding="utf-8", newline="") as f:
@@ -123,3 +117,7 @@ class FreezeReferenceTests(TestJointEvaluation):
             r["freeze_commit"] = "not-a-commit"
         p = self.write("invalid.csv", CASE_COLUMNS, rows)
         self.assertEqual(summarize(p, self.runs())["decision"], "BLOCKED")
+
+
+if __name__=="__main__":
+    unittest.main()
