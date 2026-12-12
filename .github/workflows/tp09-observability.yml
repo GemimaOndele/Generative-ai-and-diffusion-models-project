@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'src/tp09_observability.py'
+      - 'src/tp09_dashboard.py'
       - 'src/orchestrator.py'
       - 'tests/test_tp09_observability.py'
       - 'docs/tp09_llm_observability.md'
