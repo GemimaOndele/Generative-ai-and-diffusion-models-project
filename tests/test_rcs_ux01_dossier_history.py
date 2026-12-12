@@ -58,6 +58,48 @@ class WorkflowHistoryMixin:
         for task in self.w.task_view(principal(Role.CLINICAL)):
             self.assertNotEqual(task["resource_id"], "DEMO-REPLACEMENT")
 
+    def test_scope_revocation_on_incident_to_intervention(self):
+        def tasks(role):
+            return {row["resource_id"]: row for row in self.w.task_view(principal(role))}
+        self.w.advance(principal(Role.CLINICAL), "DEMO-INCIDENT", "report")
+        self.w.advance(principal(Role.TECHNICIAN), "DEMO-INCIDENT", "qualify")
+        for role in (Role.CLINICAL, Role.OPERATOR, Role.MIDWIFE):
+            self.assertIn("DEMO-INCIDENT", tasks(role))
+        self.w.advance(principal(Role.MANAGER), "DEMO-INCIDENT", "validate")
+        for role in (Role.CLINICAL, Role.OPERATOR, Role.MIDWIFE, Role.FINANCE,
+                     Role.PROCUREMENT, Role.SUPPLIER, Role.ADMIN):
+            self.assertNotIn("DEMO-INCIDENT", tasks(role))
+        for role in (Role.TECHNICIAN, Role.MANAGER):
+            self.assertEqual(tasks(role)["DEMO-INCIDENT"]["kind"], "intervention")
+
+    def test_supplier_scope_changes_only_for_assigned_supplier(self):
+        dossier = "DEMO-REPLACEMENT"
+        assigned = principal(Role.SUPPLIER, "DEMO-SUPPLIER")
+        other = principal(Role.SUPPLIER, "DEMO-OTHER-SUPPLIER")
+        foreign = Principal("DEMO-SUPPLIER", "OTHER", frozenset({"RAD"}), Role.SUPPLIER)
+        wrong_service = Principal("DEMO-SUPPLIER", "DEMO", frozenset({"OTHER"}), Role.SUPPLIER)
+        inactive = Principal("DEMO-SUPPLIER", "DEMO", frozenset({"RAD"}), Role.SUPPLIER, False)
+        def tasks(user):
+            return {row["resource_id"]: row for row in self.w.task_view(user)}
+        def check_denied(*users):
+            for user in users:
+                self.assertNotIn(dossier, tasks(user))
+        self.w.advance(principal(Role.MANAGER), dossier, "propose")
+        self.w.advance(principal(Role.FINANCE), dossier, "financial_approve")
+        check_denied(assigned, other, foreign, wrong_service, inactive)
+        self.w.advance(principal(Role.PROCUREMENT), dossier, "request_quote")
+        self.assertEqual(tasks(assigned)[dossier]["kind"], "quote")
+        check_denied(other, foreign, wrong_service, inactive)
+        self.w.advance(assigned, dossier, "submit", quote_cents=49950)
+        self.w.advance(principal(Role.PROCUREMENT), dossier, "order")
+        self.assertEqual(tasks(assigned)[dossier]["kind"], "purchase")
+        check_denied(other, foreign, wrong_service, inactive)
+        for role in (Role.CLINICAL, Role.OPERATOR, Role.MIDWIFE, Role.TECHNICIAN,
+                     Role.MANAGER, Role.ADMIN):
+            check_denied(principal(role))
+        # Deliberately do not decide which previous-stage events the newly
+        # authorized supplier should see; that requires a business decision.
+
     def test_expected_state_matching_is_accepted(self):
         event = self.w.advance(principal(Role.CLINICAL), "DEMO-INCIDENT", "report", expected_state="new")
         self.assertEqual(event.after, "reported")
