@@ -78,3 +78,10 @@ Une CI verte, un mock, un test HTTP ou une recette de l'application métier ne d
 | Service / preuve d'inférence | En attente | Elias | — | — |
 
 **Statut final de ce document : BROUILLON — NON RATIFIÉ.** La mise à jour des champs ci-dessus et l'accord explicite de l'équipe sont requis avant de faire évoluer le statut de RCS-91 ou d'autoriser l'inférence live.
+
+
+## Précisions données / stockage et preuves RCS-93
+
+- Pour la recette TP08, le stockage de référence reste le schéma SQLite versionné dans `sql/001_init_schema.sql`. Le schéma PostgreSQL v2 présenté dans la PR #66 demeure une proposition non adoptée ; il ne constitue pas la cible retenue par cette décision.
+- Les sorties de charge RCS-93 (`outputs/rcs93_load_*`, CSV par requête et résumé JSON) sont des artefacts de mesure minimisés : identifiant de fixture synthétique, stratégie, statuts HTTP, latences et métadonnées machine. Elles ne doivent contenir ni prompt, ni réponse, ni trace_id individuel.
+- Ces sorties ne sont pas versionnées dans Git tant que la campagne, les seuils et les conditions d'exécution n'ont pas été ratifiés. Les résultats restent ND tant qu'aucune campagne autorisée n'a été exécutée.
