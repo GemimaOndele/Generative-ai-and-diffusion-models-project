@@ -41,4 +41,7 @@ def test_mermaid_cardinality_matches_rg10():
 def test_generated_mld_exports_present():
     root = Path(__file__).resolve().parents[1] / "docs" / "jmerise"
     assert (root / "RCS41_MLD_RoboCare.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
-    assert (root / "RCS41_MLD_RoboCare_jmerise_mysql.sql").exists()
+    excerpt = root / "RCS41_MLD_RoboCare_jmerise_mysql_export_incomplet.txt"
+    assert excerpt.exists()
+    assert "activer cette version pour voir la suite" in excerpt.read_text(encoding="utf-8")
+    assert not (root / "RCS41_MLD_RoboCare_jmerise_mysql.sql").exists()
