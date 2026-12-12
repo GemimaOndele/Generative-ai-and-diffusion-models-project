@@ -35,6 +35,7 @@ from .demo_telemetry import DemoTelemetry
 from .dashboard_metrics import dashboard_metrics, decision_charts
 from .notification_center import notifications
 from .agent_briefing import briefing
+from . import lia_runtime
 from .inventory_demo import Inventory
 from .stripe_sandbox import Sandbox, PremiumSandbox
 from .data_preflight import inspect_batch
@@ -110,6 +111,20 @@ OCR_VENDOR = {"/vendor/" + OCR_VENDOR_DIR + "/" + name: sha for name, sha in {
     "fra.traineddata.gz": "d611139672b3752c7097e671e4a1d9209dfd37f2aeb081ef6487fba3351e9255",
     "eng.traineddata.gz": "45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91",
 }.items()}
+# Lia on-device voice and vision: static controller/workers plus the pinned runtime
+# (installed at build time by scripts/fetch_lia_runtime.py, never committed).
+LIA_STATIC = {"/lia_local.js": ("lia_local.js", "application/javascript"),
+              "/lia_worker.js": ("lia_worker.js", "application/javascript"),
+              "/lia_vad_worker.js": ("lia_vad_worker.js", "application/javascript"),
+              "/lia_capture_worklet.js": ("lia_capture_worklet.js", "application/javascript"),
+              "/lia_models.json": ("lia_models.json", "application/json")}
+# Model weights come from Hugging Face at pinned revisions (src/rcs/ui/lia_models.json):
+# only model files are requested there, never user audio, images or text.
+LIA_MODEL_HOSTS = "https://huggingface.co https://*.hf.co"
+CSP = ("default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; "
+       "img-src 'self' blob:; connect-src 'self' " + LIA_MODEL_HOSTS + "; manifest-src 'self'; "
+       "media-src 'self' blob: https://upload.wikimedia.org; frame-src https://www.youtube-nocookie.com; "
+       "form-action 'none'; frame-ancestors 'none'")
 SESSION_MAX_SECONDS = 8 * 3600  # UX-02: absolute cap, one work shift
 
 
@@ -309,7 +324,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             start_response(code, [("Content-Type", content_type), ("Content-Length", str(len(payload))),
                 ("X-Request-ID",request_id), ("Cache-Control",cache), ("X-Content-Type-Options","nosniff"),
                 ("Referrer-Policy","no-referrer"), ("X-Frame-Options","DENY"),
-                ("Content-Security-Policy","default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; manifest-src 'self'; media-src 'self' blob: https://upload.wikimedia.org; frame-src https://www.youtube-nocookie.com; form-action 'none'; frame-ancestors 'none'")] + list(extra_headers))
+                ("Content-Security-Policy",CSP)] + list(extra_headers))
             return [payload]
         host = env.get("HTTP_HOST","")
         if host not in {"127.0.0.1:8765","localhost:8765"}:
@@ -332,6 +347,16 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return reply("503 Service Unavailable", {"error":"approved_asset_unavailable"})
             ctype = {"js":"application/javascript", "wasm":"application/wasm", "gz":"application/octet-stream"}[name.rsplit(".", 1)[1]]
             return reply("200 OK", payload, ctype, cache="public, max-age=604800, immutable")
+        if method == "GET" and path in LIA_STATIC:
+            filename, ctype = LIA_STATIC[path]
+            return reply("200 OK", UI.with_name(filename).read_bytes(), ctype + "; charset=utf-8", cache="no-cache")
+        if method == "GET" and path.startswith("/vendor/" + lia_runtime.DIRECTORY + "/"):
+            name = path.rsplit("/", 1)[1]
+            payload = lia_runtime.read_asset(name) if path == lia_runtime.served_path(name) else None
+            if payload is None:
+                return reply("503 Service Unavailable", {"error":"approved_asset_unavailable"})
+            return reply("200 OK", payload, lia_runtime.CONTENT_TYPES[name.rsplit(".", 1)[1]],
+                         cache="public, max-age=604800, immutable")
         if method=="GET" and path in {"/media/"+ident+".jpg" for ident in PHOTOS}:
             ident=path.rsplit("/",1)[1][:-4]
             try:
@@ -389,7 +414,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 if b"RoboCareDemo2026!" in content:
                     return reply("503 Service Unavailable", {"error":"preview_ui_misconfigured"})
             if private_preview and path == "/" and env.get("rcs.direct_login") is True:
-                for asset in (b'/demo.css', b'/demo.js', b'/media_helpers.js', b'/equipment_ui.js',
+                for asset in (b'/demo.css', b'/demo.js', b'/media_helpers.js', b'/equipment_ui.js', b'/lia_local.js',
                               b'/media/SIM-001.jpg', b'/media/SIM-002.jpg', b'/media/SIM-005.jpg',
                               b'/media/PORTAL-BIOMED-01.webm', b'/manifest.webmanifest', b'/icon-192.png'):
                     content = content.replace(b'"' + asset + b'"', b'"/connexion' + asset + b'"')
