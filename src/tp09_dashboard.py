@@ -39,7 +39,8 @@ def build_dashboard(
         raise ValueError("schema_version inconnu dans les événements")
     total = len(rows)
     successes = [row for row in rows if row.get("status") == "ok"]
-    failures = total - len(successes)
+    failures = sum(1 for row in rows if row.get("status") == "error")
+    abstentions = sum(1 for row in rows if row.get("status") == "abstain")
     latencies = [value for row in successes if (value := _number(row, "latency_ms")) is not None]
     input_tokens = [_number(row, "input_tokens") for row in rows]
     output_tokens = [_number(row, "output_tokens") for row in rows]
@@ -65,6 +66,7 @@ def build_dashboard(
         "event_count": total,
         "success_count": len(successes),
         "error_count": failures,
+        "abstain_count": abstentions,
         "error_rate": round(error_rate, 6) if error_rate is not None else None,
         "fallback_count": fallback_count,
         "latency_success_ms": {
@@ -94,7 +96,7 @@ def build_dashboard(
             "max_error_rate": max_error_rate,
             "max_p95_latency_ms": max_p95_latency_ms,
         },
-        "measurement_note": "Agrégats calculés sur les événements fournis ; coûts/tokens absents non estimés. Les événements décrivent les appels LLM, pas les succès métier. Les percentiles de latence portent sur les appels réussis uniquement.",
+        "measurement_note": "Agrégats calculés sur les événements fournis ; coûts/tokens absents non estimés. Les événements décrivent les appels LLM, pas les succès métier. Les statuts abstain sont comptés séparément des erreurs. Les percentiles de latence portent sur les appels réussis uniquement et utilisent la méthode nearest-rank (rang ceil(p*n)).",
     }
 
 
