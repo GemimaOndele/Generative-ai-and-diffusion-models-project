@@ -25,6 +25,7 @@ for(let node=walker.nextNode();node;node=walker.nextNode()){
 function translatedMap(values){const map={};for(const [key,value] of Object.entries(values))Object.defineProperty(map,key,{enumerable:true,get:()=>T(value)});return map;}
 function applyLocale(value){
  uiLocale=value==="en-US"?"en-US":"fr-FR";document.documentElement.lang=uiLocale;
+ document.querySelectorAll(".password-toggle").forEach(b=>b.dispatchEvent(new Event("rcs-locale")));
  for(const {node,fr,leading,trailing} of staticUI)if(node.isConnected&&[fr,uiTranslations[fr]].includes(node.nodeValue.trim()))node.nodeValue=leading+T(fr)+trailing;
  if(currentRole){
   el("identity").textContent=roleNames[currentRole]||currentRole;el("profile-role").textContent=roleNames[currentRole]||currentRole;
@@ -138,7 +139,9 @@ async function request(path, data, session=token, method=null) {
       const code=typeof payload.error==="string"?payload.error:"";
       const messages={invalid_preferences:"Réglages invalides : vérifiez les valeurs.",preferences_unavailable:"Stockage des réglages momentanément inaccessible.",identity_state_unavailable:"Le service de session est momentanément inaccessible.",invalid_profile_photo:"Format ou taille d’image non accepté.",managed_auth_refused:"Adresse, mot de passe ou code non validé.",managed_auth_unavailable:"Le service d’authentification est momentanément inaccessible.",stale_state:L("Ce dossier a été modifié par un autre intervenant. Rien n’a été enregistré : vérifiez son nouvel état.","This case was changed by someone else. Nothing was saved: check its new state."),workflow_unavailable:L("Service des dossiers indisponible. Aucune modification n’a été enregistrée.","Case service unavailable. No change was saved."),operation_denied:L("Action non autorisée pour votre rôle ou à cette étape du dossier.","Action not allowed for your role or at this stage of the case."),invalid_quote:L("Montant du devis refusé : saisissez un montant entre 0,01 € et 1 000 000 €.","Quote amount refused: enter an amount between €0.01 and €1,000,000."),quote_amount_required:L("Un devis doit indiquer un montant.","A quote must include an amount.")};
       const err=new Error(messages[code]||(response.status===429?"Trop de tentatives. Réessayez dans une minute.":response.status===409?L("Conflit : les données ont changé. Actualisez puis réessayez.","Conflict: the data changed. Refresh and try again."):response.status===401?"Session refusée":response.status===403?"Action non autorisée":"Requête impossible (HTTP "+response.status+")."));
-      err.status=response.status;err.code=code;err.requestId=response.headers.get("X-Request-ID");throw err;
+      err.status=response.status;err.code=code;err.requestId=response.headers.get("X-Request-ID");
+      if(response.status===401&&code==="authentication_required"&&session&&session===token)setTimeout(()=>sessionExpired(session),0);
+      throw err;
     }
     return await response.json();
   }catch(error){if(error.name==="AbortError")throw new Error("Le serveur n’a pas confirmé l’opération dans le délai prévu. Actualisez pour vérifier son résultat.");throw error;}
@@ -451,6 +454,7 @@ function initDashboard(dash,role){showDashboard(dash,role);
  for(const [view,label] of [["overview","Vue d’ensemble"],["kpis","Indicateurs"],["charts","Analyses graphiques"]]){const b=document.createElement("button");b.type="button";b.dataset.view=view;b.textContent=T(label);b.addEventListener("click",()=>setView(view));tabs.append(b);}setView("overview");
  const root=el("role-shortcuts");root.replaceChildren();for(const [id,label] of [["equipment-monitor","Machines : images, vidéos, sons et flux"],["maintenance-assistant","Assistant maintenance"],["business-panel",role==="finance"?"Budgets et validations":role==="procurement"||role==="supplier"?"Achats et devis":"Dossiers et interventions"],["inventory-panel","Stock et achats"],["account-panel","Comptes et sessions"],["data-panel","Bibliothèque multimodale"],["monitor-panel","Latences et traces"]]){if(!navAllowed(id))continue;const b=document.createElement("button");b.type="button";b.textContent=T(label);b.addEventListener("click",()=>navigateWorkspace(id));root.append(b);}navTrail=["role-dashboard"];navPosition=0;navigateWorkspace("role-dashboard",false);}
 function clearSession(){
+ stopSessionClock();
  assistant?.dispose(); assistant=null; currentRole=null; focusedEquipment=null;lastDashboard=null;notificationSequence++;notificationSnapshot=null;el("notifications-menu").open=false;el("notifications-menu").hidden=true;el("notification-count").textContent="0";el("notification-status").textContent="";el("notification-list").replaceChildren();
  resetDiscussionMedia();clearDiscussionPlayers();updateDiscussions([]);
  clearTicketPhoto();
@@ -948,7 +952,7 @@ async function openSession(candidate,username,password,openedOverride=null){
   try{
     const opened=openedOverride||(username!==null?await request("/api/login",{username,password},""):await request("/api/session",null,candidate,"POST"));
     if(g!==generation){await request("/api/session",null,opened.session_token,"DELETE").catch(()=>{});return;}
-    token=opened.session_token;
+    token=opened.session_token;startSessionClock(opened.expires_in);
     const me=await request("/api/me");
     if(g!==generation)return;
     let prefs;try{prefs=await request("/api/profile/preferences");}catch{prefs={preferences:{...defaultAccountPreferences},persistence:"unavailable"};}if(g!==generation)return;applyAccountPreferences(prefs.preferences);el("profile-save").disabled=false;el("profile-sync").textContent=prefs.persistence==="cloud_postgresql"?"Préférences du compte synchronisées.":prefs.persistence==="unavailable"?"Synchronisation indisponible.":"Préférences de cette instance.";
@@ -1044,7 +1048,7 @@ async function openSession(candidate,username,password,openedOverride=null){
     document.body.dataset.role=me.role;initDashboard(dash,me.role);
     if(me.role==="it_admin")await showAccounts(g);
     await refresh(g);if(g===generation)loadNotifications(g);
-  }catch(e){if(g===generation){const failed=token;clearSession();if(failed)request("/api/session",null,failed,"DELETE").catch(()=>{});el("status").textContent=e.message;}}
+  }catch(e){if(g===generation){const failed=token;clearSession();if(failed)request("/api/session",null,failed,"DELETE").catch(()=>{});const named=username!==null&&!failed;el("status").textContent=named?"":e.message;if(named)showLoginAlert(e.status===401?L("Identifiant ou mot de passe incorrect.","Incorrect username or password."):e.status===400?L("Identifiant invalide : 3 à 40 caractères, lettres minuscules, chiffres, tiret ou souligné.","Invalid username: 3 to 40 characters, lowercase letters, digits, hyphen or underscore."):e.message,true);}}
 }
 function managedEmailAction(op,data){return request("/api/auth/email/"+op,data,"");}
 const authStatus=el("email-auth-status");
@@ -1097,7 +1101,7 @@ el("email-resend").addEventListener("click",async()=>{try{await managedEmailActi
 emailForm("email-recover-form",async()=>{const email=el("email-recover-address").value.trim();await managedEmailAction("recover",{email});el("email-reset-address").value=email;showAuthMode("reset",{keepStatus:true});authStatus.textContent="Si ce compte existe, un code de réinitialisation est envoyé.";});
 emailForm("email-reset-form",async()=>{const password=el("email-reset-password").value;if(password!==el("email-reset-confirm").value)throw Error("Les mots de passe doivent correspondre.");const payload={email:el("email-reset-address").value.trim(),otp:el("email-reset-otp").value,password};el("email-reset-otp").value="";el("email-reset-password").value="";el("email-reset-confirm").value="";await managedEmailAction("reset",payload);showAuthMode("login",{keepStatus:true});authStatus.textContent="Mot de passe réinitialisé. Reconnectez-vous.";});
 el("login").addEventListener("click",()=>openSession(el("token").value.trim(),null,null));
-el("password-form").addEventListener("submit",e=>{e.preventDefault();openSession(null,el("username").value.trim(),el("password").value)});
+el("password-form").addEventListener("submit",async e=>{e.preventDefault();const button=el("password-login");if(button.disabled)return;hideLoginAlert();button.disabled=true;button.setAttribute("aria-busy","true");button.textContent=L("Connexion…","Signing in…");try{await openSession(null,el("username").value.trim(),el("password").value);}finally{button.disabled=false;button.removeAttribute("aria-busy");button.textContent=T("Se connecter");}});
 el("logout").addEventListener("click",()=>{const old=token;clearSession();if(old)request("/api/session",null,old,"DELETE").catch(()=>{});});
 let fleetLabSeq=0,fleetLabUrls=[],fleetLabTimers=[];
 function clearFleetLab(){
@@ -1423,3 +1427,83 @@ for(const [role,label] of Object.entries(roleNames)){if(["it_admin","supplier"].
 el("request-account").addEventListener("click",async()=>{const g=generation;const password=el("register-password").value;if(password!==el("register-confirm-password").value){el("registration-status").textContent="Les deux mots de passe doivent correspondre.";return;}el("register-password").value="";el("register-confirm-password").value="";try{const result=await request("/api/account-requests",{username:el("register-username").value.trim().toLowerCase(),password,requested_role:el("requested-role").value},"");if(g===generation)el("registration-status").textContent="Demande reçue. Connexion possible après validation administrative. "+(result.persistence==="cloud_postgresql"?"Demande conservée dans le cloud.":"Demande temporaire : perdue au redémarrage.");}catch(e){if(g===generation)el("registration-status").textContent=e.message;}});
 async function showAccountRequests(){const g=generation;try{const result=await request("/api/account-requests");if(g!==generation)return;el("account-requests").replaceChildren();for(const item of result.requests){const row=document.createElement("article"),label=document.createElement("p");label.textContent=item.username+" · rôle demandé : "+roleNames[item.requested_role];row.append(label);for(const [approve,text] of [[true,"Approuver"],[false,"Refuser"]]){const button=document.createElement("button");button.textContent=text;button.addEventListener("click",async()=>{try{await request("/api/account-decisions",{request_id:item.id,approve});if(g===generation){await showAccountRequests();await showAccounts(g);}}catch(e){if(g===generation)el("account-status").textContent=e.message;}});row.append(button);}el("account-requests").append(row);}if(!result.requests.length)el("account-requests").textContent="Aucune demande en attente.";}catch(e){if(g===generation)el("account-status").textContent=e.message;}}
 el("requests-refresh").addEventListener("click",showAccountRequests);
+
+// UX-02: session lifetime, expiry warning and clearer sign-in feedback.
+// The bearer token stays in memory only (never in web storage); the server
+// stays the authority on expiry (401 authentication_required ends the session).
+var sessionDeadline=0,sessionTicker=null,sessionWarning=null,sessionRenewing=false;
+const SESSION_WARN_MS=120000;
+function startSessionClock(expiresIn){
+  stopSessionClock();hideLoginAlert();
+  if(!Number.isFinite(expiresIn)||expiresIn<=0)return;
+  sessionDeadline=Date.now()+expiresIn*1000;
+  sessionTicker=setInterval(sessionTick,1000);
+}
+function stopSessionClock(){
+  if(sessionTicker)clearInterval(sessionTicker);
+  sessionTicker=null;sessionDeadline=0;sessionWarning?.remove();sessionWarning=null;
+}
+function formatRemaining(ms){const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");}
+function sessionTick(){
+  if(!token||!sessionDeadline)return;
+  const left=sessionDeadline-Date.now();
+  if(left<=0){sessionExpired(token);return;}
+  if(left>SESSION_WARN_MS){sessionWarning?.remove();sessionWarning=null;return;}
+  if(!sessionWarning)showSessionWarning();
+  sessionWarning.querySelector(".session-countdown").textContent=formatRemaining(left);
+}
+function showSessionWarning(){
+  const box=document.createElement("div");box.id="session-expiry";box.className="session-expiry";
+  box.setAttribute("role","region");box.setAttribute("aria-label",L("Expiration de la session","Session expiry"));
+  const text=document.createElement("p");text.setAttribute("role","alert");
+  text.textContent=L("Votre session expire bientôt. Temps restant : ","Your session expires soon. Time left: ");
+  const count=document.createElement("span");count.className="session-countdown";text.append(count);
+  const stay=document.createElement("button");stay.type="button";stay.textContent=L("Rester connecté","Stay signed in");
+  const leave=document.createElement("button");leave.type="button";leave.className="secondary";leave.textContent=L("Se déconnecter","Sign out");
+  const note=document.createElement("small");note.setAttribute("role","status");
+  stay.addEventListener("click",()=>renewSession(note,stay));
+  leave.addEventListener("click",()=>el("logout").click());
+  box.append(text,stay,leave,note);document.body.append(box);sessionWarning=box;
+}
+async function renewSession(note,button){
+  if(sessionRenewing||!token)return;sessionRenewing=true;if(button)button.disabled=true;
+  const session=token;
+  try{
+    const r=await request("/api/session/renew",{},session);
+    if(session!==token)return;
+    startSessionClock(r.expires_in);
+    el("status").textContent=L("Session prolongée.","Session extended.");
+  }catch(e){
+    if(note&&session===token)note.textContent=e.code==="session_max_lifetime"?L("Durée maximale de session atteinte : enregistrez votre travail puis reconnectez-vous.","Maximum session length reached: save your work, then sign in again."):e.message;
+  }finally{sessionRenewing=false;if(button)button.disabled=false;}
+}
+function sessionExpired(session){
+  if(!token||session!==token)return;
+  clearSession();
+  showLoginAlert(L("Votre session a expiré. Reconnectez-vous pour continuer : les actions non confirmées n’ont pas été enregistrées.","Your session expired. Sign in again to continue: unconfirmed actions were not saved."),false);
+}
+function showLoginAlert(message,onPassword){
+  let box=el("login-alert");
+  if(!box){box=document.createElement("p");box.id="login-alert";box.className="login-alert";box.setAttribute("role","alert");el("login-fields").before(box);}
+  box.textContent=message;box.hidden=false;
+  const field=onPassword?el("password"):el("username");
+  if(onPassword){el("password").setAttribute("aria-invalid","true");el("password").setAttribute("aria-describedby","login-alert");el("password").value="";}
+  if(field&&!field.closest("[hidden]"))field.focus();
+}
+function hideLoginAlert(){const box=el("login-alert");if(box){box.hidden=true;box.textContent="";}el("password").removeAttribute("aria-invalid");el("password").removeAttribute("aria-describedby");}
+(function enhancePasswordFields(){
+  for(const id of ["password","email-login-password"]){
+    const input=el(id);if(!input)continue;
+    const wrap=document.createElement("div");wrap.className="password-field";input.before(wrap);wrap.append(input);
+    const toggle=document.createElement("button");toggle.type="button";toggle.className="password-toggle";
+    toggle.setAttribute("aria-controls",id);toggle.setAttribute("aria-pressed","false");
+    const sync=()=>{const shown=input.type==="text";toggle.setAttribute("aria-pressed",String(shown));toggle.textContent=shown?L("Masquer","Hide"):L("Afficher","Show");toggle.setAttribute("aria-label",(shown?L("Masquer le mot de passe","Hide password"):L("Afficher le mot de passe","Show password")));};
+    toggle.addEventListener("click",()=>{input.type=input.type==="password"?"text":"password";sync();input.focus();});
+    toggle.addEventListener("rcs-locale",sync);
+    wrap.append(toggle);sync();
+    const caps=document.createElement("small");caps.className="caps-hint";caps.setAttribute("role","status");wrap.after(caps);
+    const check=e=>{caps.textContent=e.getModifierState&&e.getModifierState("CapsLock")?L("Verrouillage majuscules activé.","Caps Lock is on."):"";};
+    input.addEventListener("keydown",check);input.addEventListener("keyup",check);input.addEventListener("blur",()=>{caps.textContent="";});
+    input.form?.addEventListener("submit",()=>{input.type="password";sync();});
+  }
+})();

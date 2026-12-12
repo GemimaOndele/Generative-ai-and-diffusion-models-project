@@ -101,6 +101,9 @@ def read_multimodal_snapshot(root):
     return expected
 
 
+SESSION_MAX_SECONDS = 8 * 3600  # UX-02: absolute cap, one work shift
+
+
 def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=None, demo_password_login=False,
              private_preview_passwords=None, hosted_assistant=None, pilot_receipts_path=None, inventory=None):
     workflow = workflow if workflow is not None else DemoWorkflow()
@@ -144,7 +147,29 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
     social_providers=tuple(p for p in ("google","microsoft") if p in os.environ.get("RCS_NEON_AUTH_SOCIAL","google").split(",")) if private_preview else ()
     request_times = []
     suspended = set()
-    sessions = {}
+    session_started = {}
+
+    class SessionTable(dict):
+        """Live sessions. Every removal also drops the renewal start time, so
+        session_started never outlives its session (logout, revocation, expiry,
+        suspension, state restore)."""
+        def pop(self, key, *default):
+            session_started.pop(key, None)
+            return super().pop(key, *default)
+
+        def __delitem__(self, key):
+            session_started.pop(key, None)
+            super().__delitem__(key)
+
+        def clear(self):
+            session_started.clear()
+            super().clear()
+
+        def popitem(self):
+            key, value = super().popitem()
+            session_started.pop(key, None)
+            return key, value
+    sessions = SessionTable()
     session_ttl = 1800
     session_events = []
     identity_state = IdentityState(workflow.store) if private_preview and getattr(workflow,"persistence",None)=="cloud_postgresql" else None
@@ -1188,6 +1213,20 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                         sessions.pop(session_key,None)
             record_session("reactivate" if data["active"] else "suspend",identities[key])
             return reply("200 OK", {"account":data["account"],"active":data["active"]})
+        if path == "/api/session/renew":
+            # UX-02: sliding renewal of a live named session, capped by an
+            # absolute lifetime so a session cannot be kept open indefinitely.
+            if method != "POST":
+                return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+            if entry is None:
+                return reply("403 Forbidden", {"error":"session_required"})
+            started=session_started.setdefault(auth_key, entry[1]-session_ttl)
+            expiry=min(now+session_ttl, started+SESSION_MAX_SECONDS)
+            if expiry-now<60:
+                return reply("409 Conflict", {"error":"session_max_lifetime"})
+            sessions[auth_key]=(identity_key, expiry)
+            record_session("renew", principal)
+            return reply("200 OK", {"expires_in":int(expiry-now),"max_lifetime_s":SESSION_MAX_SECONDS})
         if path == "/api/session":
             if method == "POST":
                 if entry is not None:
@@ -1501,6 +1540,9 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return reply("503 Service Unavailable", {"error":"workflow_unavailable"})
             return reply("200 OK", {"event":asdict(event)})
         return reply("404 Not Found", {"error":"not_found"})
+    # Read-only diagnostic for tests: sizes of the live session table and of the
+    # renewal start times (the latter must never exceed the former).
+    app.session_table_sizes = lambda: (len(sessions), len(session_started))
     if identity_state is None:
         return app
 
@@ -1508,7 +1550,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
     # redeploy. Persist identity mutations before exposing their response.
     mutation_paths={"/api/login","/api/register","/api/account-requests",
                     "/api/account-decisions","/api/invitations",
-                    "/api/registered-accounts","/api/session","/api/accounts","/api/profile/sessions","/api/profile/password"}
+                    "/api/registered-accounts","/api/session","/api/session/renew","/api/accounts","/api/profile/sessions","/api/profile/password"}
     def durable_app(env,start_response):
         path=env.get("PATH_INFO","")
         if not path.startswith("/api/") or path=="/api/auth/email/status":
@@ -1530,6 +1572,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return [body]
             start_response(*response[0])
             return payload
+    durable_app.session_table_sizes = app.session_table_sizes
     return durable_app
 
 class QuietHandler(WSGIRequestHandler):
