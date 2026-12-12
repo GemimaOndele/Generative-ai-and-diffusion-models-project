@@ -99,7 +99,7 @@ def main():
     csv_path = Path(str(prefix) + ".csv")
     with json_path.open("w",encoding="utf-8") as f:
         json.dump(summary,f,ensure_ascii=False,indent=2)
-        f.write("\\n")
+        f.write("\n")
     with csv_path.open("w",encoding="utf-8",newline="") as f:
         writer=csv.DictWriter(f,fieldnames=["request_index","http_status","elapsed_ms","success","error_code"])
         writer.writeheader()
