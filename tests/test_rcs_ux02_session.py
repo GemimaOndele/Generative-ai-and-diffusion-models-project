@@ -27,7 +27,8 @@ class SessionRenewalTests(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         self.tokens, identities = make_credentials()
-        self.app = validator(make_app(identities, demo_password_login=True))
+        self.raw_app = make_app(identities, demo_password_login=True)
+        self.app = validator(self.raw_app)
 
     def call(self, path, token=None, body=None, method=None):
         env = {}
@@ -63,6 +64,22 @@ class SessionRenewalTests(unittest.TestCase):
         self.clock.now += 1700  # beyond the original 1800 s, inside the renewed window
         self.assertEqual(self.call("/api/me", token)[0], 200)
         self.assertEqual(self.call("/api/profile/account", token)[1]["session_expires_in"], 100)
+
+    def test_renew_start_times_never_outlive_sessions(self):
+        for _ in range(30):
+            token = self.login()
+            self.assertEqual(self.call("/api/session/renew", token, {})[0], 200)
+            self.assertEqual(self.call("/api/session", token, method="DELETE"), (200, {"status": "revoked"}))
+            live, started = self.raw_app.session_table_sizes()
+            self.assertEqual((live, started), (0, 0))
+        # Expiry path: renewed session left to expire, then any request purges it.
+        token = self.login()
+        self.call("/api/session/renew", token, {})
+        self.clock.now += SESSION_MAX_SECONDS + 10
+        self.assertEqual(self.call("/api/session/renew", token, {})[0], 401)
+        self.login()
+        live, started = self.raw_app.session_table_sizes()
+        self.assertLessEqual(started, live)
 
     def test_expired_session_cannot_be_renewed(self):
         token = self.login()
