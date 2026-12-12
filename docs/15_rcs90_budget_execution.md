@@ -103,3 +103,21 @@ python -m unittest discover -s tests -p "test_rcs90_scenarios.py" -v
 ```
 
 Le rapport sépare explicitement `actual_ledgers` et `hypothetical_scenarios`; aucun montant hypothétique n'est réinjecté dans les registres et aucune décision financière automatique n'est prise. L'acceptation définitive exige les durées, tarifs, allocations, mesures de succès et validation Omar/Aminata. RCS-90 reste en cours tant que ces preuves font défaut.
+
+## Contrôle de couverture — 12/12/2026
+
+Le calculateur distingue désormais trois états : `preparatory` (aucun montant ni heure renseignés, même si les lignes sont préremplies), `forecast_only` (prévisions numériques uniquement) et `partial_observations` (au moins une valeur réelle renseignée). Une valeur réelle documentée de zéro est distincte d'une valeur inconnue `null`. La couverture précise les nombres de lignes de temps réelles, estimées et non renseignées. Trois tests de non-régression couvrent ces cas. Aucun nouveau chiffre n'a été ajouté aux registres.
+
+### Matrice de collecte TP08 / RCS-90
+
+| Poste | Unité de collecte | Preuve attendue | Attribution de coût |
+|---|---|---|---|
+| Calcul local / CPU / GPU | heures, kWh | durée, puissance mesurée/estimée, tarif daté | allocation au run ; éviter de compter deux fois énergie incluse dans l'API/cloud |
+| Inférence API distante | requêtes, tokens entrants/sortants | relevé fournisseur, modèle, date et tarif | par run ; coûts absents ND |
+| Serveur applicatif | instance-heures | plan, usage, facture ou preuve de gratuité bornée | fixe ou prorata ; séparé du GPU |
+| PostgreSQL / stockage / sauvegardes | Go-mois, opérations, sauvegardes | métriques, plan et rétention | fixe + variable si non inclus |
+| Réseau / observabilité / secrets | Go sortants, logs ingérés, services | plan, quotas, usage et date | postes distincts si non inclus |
+| Temps équipe / exploitation | heures par ticket et activité | déclaration validée, sans donnée privée dans Git | heures séparées ; valorisation uniquement hypothétique |
+| Immobilisation / intervention métier | heures d'arrêt, interventions | scénario métier autorisé et source | coût indirect séparé, jamais facture projet |
+
+Pour comparer S1 démonstration, S2 préproduction et S3 charge/cible, relever séparément utilisateurs simultanés, tâches par mois, tokens moyens, heures de calcul, stockage et trafic. Région, SKU, quotas et durée des crédits doivent être datés pour chaque fournisseur étudié. Les paramètres et montants non observés restent ND. Coût par succès = décaissements observés attribués au même workload / nombre de succès validés, uniquement si ce nombre est strictement positif ; ne pas assimiler succès proxy et succès métier. Aucune ratification RCS-81/RCS-91 ni autorisation de dépense n'est déduite.
