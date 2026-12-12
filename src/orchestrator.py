@@ -25,6 +25,7 @@ import hashlib
 import os
 import re
 import time
+import threading
 import uuid
 from dataclasses import asdict, dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Protocol, Tuple
@@ -314,6 +315,9 @@ class Orchestrator:
         self.model_a = model_a
         self.model_b = model_b
         self.trace_sink = trace_sink
+        self._telemetry_lock = threading.Lock()
+        self._trace_sink_attempts = 0
+        self._trace_sink_failures = 0
         self.policy = policy or BenchmarkPolicy()
         self.policy.validate(live=live)
         self.spec_a = spec_a or _spec_from_client(model_a, "A")
@@ -326,6 +330,14 @@ class Orchestrator:
             validate_pair(self.spec_a, self.spec_b, live=False)
         else:
             self.spec_a.validate(live=False)
+
+    def telemetry_health(self) -> Dict[str, Any]:
+        """Compteurs locaux au processus, sans détail d'exception ni contenu."""
+        with self._telemetry_lock:
+            return {"enabled": self.trace_sink is not None,
+                    "attempted": self._trace_sink_attempts,
+                    "failed": self._trace_sink_failures,
+                    "written": self._trace_sink_attempts - self._trace_sink_failures}
 
     @staticmethod
     def _blocked_trace(
@@ -453,10 +465,15 @@ class Orchestrator:
         )
         # La télémétrie est best-effort : une panne du sink ne change pas le résultat métier.
         if self.trace_sink is not None:
+            failed = False
             try:
                 self.trace_sink(CorrelatedTraceRecord(**asdict(trace), request_id=request_id))
             except Exception:
-                pass
+                failed = True
+            finally:
+                with self._telemetry_lock:
+                    self._trace_sink_attempts += 1
+                    self._trace_sink_failures += int(failed)
         return trace, response
 
     def run_mono(self, case: CaseInput, model_label: str = "A", timeout_s: Optional[float] = None) -> OrchestratorResult:

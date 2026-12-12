@@ -106,7 +106,47 @@ class TP09TraceSinkTests(unittest.TestCase):
             CaseInput(case_id="SYNTH-02", task="summarize", input="synthetic", category="usual")
         )
         self.assertEqual(result.status, "ok")
+        self.assertEqual(orchestrator.telemetry_health(),
+                         {"enabled": True, "attempted": 1, "failed": 1, "written": 0})
 
+    def test_closed_schema_on_read_and_write(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "events.jsonl"
+            sink = JsonlTraceSink(path)
+            sink(self.make_trace())
+            event = load_events(path)[0]
+            for key, value in (("unexpected", "private"), ("input_tokens", True),
+                               ("output_tokens", -1), ("latency_ms", 0.5),
+                               ("cost_eur", float("inf")), ("status", "invalid"),
+                               ("call_count", 0), ("timestamp_utc", "2026-99-99+00:00")):
+                with self.subTest(key=key):
+                    path.write_text(json.dumps({**event, key: value}) + "\n", encoding="utf-8")
+                    with self.assertRaises(ValueError):
+                        load_events(path)
+            missing = dict(event)
+            del missing["cost_eur"]
+            path.write_text(json.dumps(missing) + "\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_events(path)
+            path.write_text(json.dumps(event)[:-1] + ', "run_id":"duplicate"}\n', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_events(path)
+            path.unlink()
+            trace = self.make_trace()
+            trace.input_tokens = -1
+            with self.assertRaises(ValueError):
+                sink(trace)
+            self.assertFalse(path.exists())
+
+    def test_health_counts_completed_callbacks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            sink = JsonlTraceSink(Path(directory) / "events.jsonl")
+            orchestrator = Orchestrator(DemoClient("model-a"), trace_sink=sink)
+            self.assertEqual(orchestrator.telemetry_health()["attempted"], 0)
+            orchestrator.run_mono(CaseInput("SYNTH-01", "summarize", "synthetic"))
+            self.assertEqual(orchestrator.telemetry_health(),
+                             {"enabled": True, "attempted": 1, "failed": 0, "written": 1})
+            self.assertFalse(Orchestrator(DemoClient("model-a")).telemetry_health()["enabled"])
 
 
 class TP09DashboardTests(unittest.TestCase):

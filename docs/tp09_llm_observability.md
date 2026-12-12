@@ -70,3 +70,9 @@ Les seuils de l'exemple sont illustratifs, pas des SLO approuvés. Le code de so
 ## Limites de sécurité à lever avant activation hors démonstration
 
 Le sink reste opt-in, réservé aux cas synthétiques et configurations autorisées. Le chemin privé ci-dessus est une consigne, pas une garantie technique : rotation/rétention, ACL, contrôle du chemin et validation des identifiants/valeurs de configuration restent à réaliser et revoir avec RCS-89/RCS-66. Ne pas utiliser de données patients ni de case_id nominatif. L'agrégat request_count compte les requêtes observées (au moins un appel journalisé), pas le trafic total ni les succès métier. Un total de tokens absent est null, distinct de zéro ; les valeurs fractionnaires sont ignorées et comptées inconnues. Aucun seuil SLO ni mesure live validé.
+
+## Durcissement du contrat et santé du sink
+
+La validation fermée s'applique à l'écriture et à la relecture JSONL : champs requis exacts, refus des clés supplémentaires/dupliquées, identifiants et libellés bornés, horodatage UTC, valeurs numériques finies/non négatives, tokens entiers et un appel par événement. Les labels de configuration et case_id doivent toujours être approuvés et non nominatifs ; la validation syntaxique ne détecte pas toute donnée personnelle. L'agrégateur direct reste utilisable avec les fixtures unitaires partielles ; le CLI lit les fichiers via le validateur fermé.
+
+`orchestrator.telemetry_health()` expose les compteurs locaux des callbacks terminés (attempted, failed, written) et l'activation du sink. Un échec de télémétrie ne change pas la réponse métier ; aucun message d'exception ni contenu sensible n'est enregistré par ce compteur. `written` signifie callback terminé sans exception, pas preuve de durabilité ni exhaustivité globale. Compteurs réinitialisés au redémarrage, non agrégés entre processus ; leur raccordement à la supervision et la politique de stockage/rotation restent requis avant activation opérationnelle.
