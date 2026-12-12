@@ -6,8 +6,8 @@ const ort = await import(RUNTIME + "ort.min.mjs");
 ort.env.wasm.wasmPaths = RUNTIME;
 ort.env.wasm.numThreads = 1;
 
-const FRAME = 512, FRAME_MS = 32;
-let session = null, state = null, sr = null;
+const FRAME = 512, FRAME_MS = 32, CONTEXT = 64;
+let session = null, state = null, sr = null, context = new Float32Array(CONTEXT);
 let cfg = {start: 0.5, stop: 0.35, strictStart: 0.85, minSpeechFrames: 3, strictMinFrames: 8,
   endFrames: 25, prerollFrames: 10, maxFrames: 30000 / FRAME_MS, strict: false, manual: false};
 let speaking = false, speechFrames = 0, silentFrames = 0, voiced = 0, chunks = [], preroll = [], announced = false;
@@ -15,6 +15,7 @@ let infer = 0, inferMs = 0, tail = [];
 
 function resetState() {
   state = new ort.Tensor("float32", new Float32Array(2 * 128), [2, 1, 128]);
+  context = new Float32Array(CONTEXT);
 }
 
 function reset() {
@@ -38,7 +39,13 @@ function finish(reason) {
 
 async function frame(samples) {
   const t = performance.now();
-  const out = await session.run({input: new ort.Tensor("float32", samples, [1, FRAME]), state, sr});
+  // Silero VAD v5 expects each 512-sample window preceded by the last 64 samples of the
+  // previous one (reference OnnxWrapper in snakers4/silero-vad). Without it the model
+  // sees a discontinuity at every frame boundary and its speech probabilities drop.
+  const input = new Float32Array(CONTEXT + FRAME);
+  input.set(context); input.set(samples, CONTEXT);
+  context = samples.slice(FRAME - CONTEXT);
+  const out = await session.run({input: new ort.Tensor("float32", input, [1, CONTEXT + FRAME]), state, sr});
   state = out.stateN; infer++; inferMs += performance.now() - t;
   const p = out.output.data[0];
   // Last ~3 s of speech probabilities, kept for diagnostics of the end-of-turn decision.
