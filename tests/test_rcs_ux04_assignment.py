@@ -121,6 +121,23 @@ class SQLiteAssignmentTests(AssignmentRulesMixin, unittest.TestCase):
                 with self.assertRaises(sqlite3.Error):
                     db.execute(statement)
 
+    def test_projection_stays_bounded_with_many_old_assignments(self):
+        from rcs.demo_workflow import HISTORY_LIMIT
+        manager = principal(Role.MANAGER)
+        for i in range(HISTORY_LIMIT + 15):
+            self.w.assign(manager, "DEMO-INCIDENT", TECH_A if i % 2 == 0 else TECH_B)
+        last = TECH_A if (HISTORY_LIMIT + 14) % 2 == 0 else TECH_B
+        task = self.view(manager)
+        self.assertEqual(task["assignee_identity"], last)
+        history = task["history"]
+        self.assertEqual(len(history), HISTORY_LIMIT)
+        # Only the displayed events carry an assignee, each with the right technician.
+        expected = [TECH_A if i % 2 == 0 else TECH_B for i in range(15, HISTORY_LIMIT + 15)]
+        self.assertEqual([h.get("assignee_identity") for h in history], expected)
+        self.assertEqual(self.view(principal(Role.TECHNICIAN, last))["assignee_identity"], last)
+        with self.w._connection() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM demo_assignment").fetchone()[0], HISTORY_LIMIT + 15)
+
 
 class AssignmentAPITests(unittest.TestCase):
     def setUp(self):

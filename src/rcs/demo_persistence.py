@@ -322,22 +322,27 @@ class SQLiteDemoWorkflow:
             authors = dict(db.execute("SELECT resource_id, author FROM demo_ticket_photo"))
             observations = dict(db.execute("SELECT resource_id, author FROM demo_ticket_observation"))
             quotes = dict(db.execute("SELECT resource_id, euros_cents FROM demo_quote_amount"))
-            assigned, current = {}, {}
-            ready = self._assignments_available(db)
-            if ready:
-                for trace, resource_id, who in db.execute(
-                        "SELECT trace_id, resource_id, assignee FROM demo_assignment ORDER BY timestamp_utc, trace_id"):
-                    assigned[trace] = who
-                    current[resource_id] = who
-            history = {}
             # Only the latest HISTORY_LIMIT events per dossier are read (window function,
             # SQLite >= 3.25 and PostgreSQL), so the read under the transaction lock stays
             # bounded by dossiers x limit instead of the whole log. Stable order: time, trace id.
-            for row in db.execute("SELECT trace_id, resource_id, role, action, before, after, timestamp_utc FROM ("
-                                  "SELECT trace_id, resource_id, role, action, before, after, timestamp_utc, "
-                                  "ROW_NUMBER() OVER (PARTITION BY resource_id ORDER BY timestamp_utc DESC, trace_id DESC) AS recent_rank "
-                                  "FROM demo_event) recent WHERE recent_rank <= ? ORDER BY timestamp_utc, trace_id",
-                                  (HISTORY_LIMIT,)):
+            recent = ("SELECT trace_id, resource_id, role, action, before, after, timestamp_utc FROM ("
+                      "SELECT trace_id, resource_id, role, action, before, after, timestamp_utc, "
+                      "ROW_NUMBER() OVER (PARTITION BY resource_id ORDER BY timestamp_utc DESC, trace_id DESC) AS recent_rank "
+                      "FROM demo_event) ranked WHERE recent_rank <= ?")
+            assigned, current = {}, {}
+            ready = self._assignments_available(db)
+            if ready:
+                # Current assignee: one row per dossier. Historical assignees: only those of
+                # the events actually displayed. The append-only table itself is never trimmed.
+                current = dict(db.execute(
+                    "SELECT resource_id, assignee FROM (SELECT resource_id, assignee, ROW_NUMBER() OVER "
+                    "(PARTITION BY resource_id ORDER BY timestamp_utc DESC, trace_id DESC) AS latest "
+                    "FROM demo_assignment) last_assignment WHERE latest = 1"))
+                assigned = dict(db.execute(
+                    "SELECT a.trace_id, a.assignee FROM demo_assignment a JOIN (" + recent + ") shown "
+                    "ON shown.trace_id = a.trace_id", (HISTORY_LIMIT,)))
+            history = {}
+            for row in db.execute(recent + " ORDER BY timestamp_utc, trace_id", (HISTORY_LIMIT,)):
                 event = Event(*row)
                 history.setdefault(event.resource_id, []).append(history_row(event, assigned.get(event.trace_id)))
         result = []
