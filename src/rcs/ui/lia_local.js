@@ -229,7 +229,7 @@
     renderers.add(collector);
     try {
       await rpc("speak", {text, voice: options.voice || state.voice, speed: options.speed || 1,
-        expressiveness: options.expressiveness || 1, seq});
+        expressiveness: options.expressiveness || 1, deterministic: !!options.deterministic, seq});
     } finally { renderers.delete(collector); }
     const total = parts.reduce((n, p) => n + p.length, 0), pcm = new Float32Array(total);
     let at = 0;

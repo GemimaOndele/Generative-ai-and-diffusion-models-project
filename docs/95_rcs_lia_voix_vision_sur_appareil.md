@@ -147,6 +147,10 @@ En CI, la phrase JFK était coupée après « what you » alors qu'elle passait 
 
 Sans contexte, un micro faible ou atténué par le traitement du navigateur fait chuter la détection et termine le tour trop tôt. Le seuil de WER (0,4) de la recette n'a pas été modifié.
 
+### Fixtures de synthèse déterministes (12/12)
+
+Piper tire un bruit aléatoire à chaque rendu : la même phrase française donnait un WER de 0,29 à 0,41 selon les exécutions (0,412 en CI, seuil 0,4). Les fixtures de la recette sont désormais rendues avec les échelles de bruit à 0 (option `deterministic`, réservée aux rendus hors ligne ; la voix en direct garde la plage 0,4–1,6). Mesuré localement sur 2 exécutions : transcription directe piper-fr 0,118 les deux fois. Le tour de conversation passe en plus par le traitement audio du navigateur (annulation d'écho, réduction de bruit) et reste variable : 0,294 et 0,353, principalement « Lia » entendu « il y a » et « affiche » entendu « à fiche ». La marge sous le seuil est donc faible ; le seuil n'a pas été modifié.
+
 Les résultats de ces tests matériels seront ajoutés ici avec date, appareil, navigateur et mesures ; d'ici là la PR reste en brouillon.
 
 ## 7. Déploiement Render
