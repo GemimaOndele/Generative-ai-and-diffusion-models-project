@@ -141,3 +141,63 @@ Une CI verte, un mock, un test HTTP ou une recette de l'application métier ne d
 - Pour la recette TP08, le stockage de référence reste le schéma SQLite versionné dans `sql/001_init_schema.sql`. Le schéma PostgreSQL v2 présenté dans la PR #66 demeure une proposition non adoptée ; il ne constitue pas la cible retenue par cette décision.
 - Les sorties de charge RCS-93 (`outputs/rcs93_load_*`, CSV par requête et résumé JSON) sont des artefacts de mesure minimisés : identifiant de fixture synthétique, stratégie, statuts HTTP, latences et métadonnées machine. Elles ne doivent contenir ni prompt, ni réponse, ni trace_id individuel.
 - Ces sorties ne sont pas versionnées dans Git tant que la campagne, les seuils et les conditions d'exécution n'ont pas été ratifiés. Les résultats restent ND tant qu'aucune campagne autorisée n'a été exécutée.
+
+
+## 11. Actualisation de la topologie constatée et arbitrage proposé — 12/12/2026
+
+Contrôle en lecture seule de Render et du projet Neon associé à RoboCare ; aucun accès aux secrets ni aux données de la base, aucune modification de configuration.
+
+| Composant | Configuration constatée | Limite de la preuve |
+|---|---|---|
+| Render | Web service Python, plan de service Free, Frankfurt, 1 instance, branche dev/governance-integration, auto-déploiement désactivé | Le domaine HTTPS est public au niveau réseau ; ne pas le présenter comme réseau cloud privé |
+| Version Render | 9446d8a4f0ace10286d1cdd4f1ace89345aba7eb ; dernier déploiement LIVE terminé le 10/12/2026 à 12:25:27 CET | Ne couvre pas les nouvelles PR UX ; recette distante du nouveau HEAD non exécutée |
+| Entrée et démarrage | /healthz ; scripts/run_rcs_render_preview.py | La configuration ne prouve pas l'absence de vulnérabilité ou la réussite de tous les parcours |
+| Projet Neon RoboCare | PostgreSQL 16, AWS eu-central-1, fenêtre de restauration configurée de 21 600 s (6 h) | Métadonnées de projet uniquement : aucune nouvelle recette de connexion/restauration, aucun contrôle du contenu ou du coût |
+| Modèle local TP08 | Service logiciel canonique #56 (nouveau HEAD 9e4cd21a), Ollama loopback et fixtures synthétiques | CI et revue du nouveau HEAD à confirmer ; aucun moteur live lancé |
+| Cible cloud Azure/AWS/GCP | Aucun fournisseur cible ni budget ratifié | Pas de service cloud supplémentaire créé |
+
+### 11.1. Deux périmètres indépendants
+
+```mermaid
+flowchart LR
+  subgraph PRE["Préproduction existante — configuration et historique"]
+    U["Navigateur / neuf métiers"] -->|HTTPS| R["Render Free Frankfurt / passerelle et API métier"]
+    R --> P["Neon PostgreSQL 16 / eu-central-1"]
+    R --> M["Médias de démonstration autorisés"]
+  end
+  subgraph LOCAL["TP08 — parcours A candidat, non activé"]
+    S["Client smoke / fixture autorisée"] -->|loopback| A["API RCS-92"]
+    A --> O["Ollama local, A/B épinglés"]
+    A --> E["Preuves locales minimisées hors Git avant validation"]
+  end
+```
+
+Le lien Render → Neon représente le périmètre de préproduction documenté dans les recettes antérieures ; la lecture actuelle des métadonnées des deux services ne constitue pas un nouveau test de connexion. Il n'existe pas dans cette décision de liaison publique autorisée entre Render et Ollama local.
+
+```mermaid
+flowchart LR
+  UI["Frontend et identité vérifiée"] --> API["API métier / réseau et droits contrôlés"]
+  API --> PG["PostgreSQL / JSONB cible"]
+  SRC["Sources autorisées"] --> OBJ["Objet privé / Bronze"]
+  OBJ --> Q["Validation / Silver"]
+  Q --> GOLD["Gold / Parquet"]
+  GOLD --> AI["Service IA isolé"]
+  API --> AI
+  AI --> HITL["Contrôles de sortie / revue humaine"]
+  HITL --> API
+  API --> MON["Métriques et traces minimisées"]
+  AI --> MON
+  PG --> BK["Sauvegarde / restauration vérifiée"]
+```
+
+Ce deuxième schéma décrit une **cible logique** sans fournisseur choisi, SKU, GPU, déploiement ou migration présumés.
+
+### 11.2. Proposition soumise à ratification — architecture et coût
+
+- Maintenir le MVP Render/Neon existant, sans nouveau forfait ni déploiement à ce stade ; vérifier les coûts et quotas réels avant tout changement. Le plan Free n'est pas une preuve de gratuité totale.
+- Préférer le parcours A local CPU pour la preuve pédagogique, si les modèles et la machine sont autorisés et les critères de sécurité et coût sont satisfaits. Le service #56 est actuellement HTTP standard-library, pas FastAPI : cette divergence du parcours A décrit dans le sujet doit être acceptée explicitement ou corrigée avant de revendiquer une conformité stricte au TP08. Le réseau Docker et le placement de l'API sur l'hôte restent à vérifier.
+- Pour A, la région d'un fournisseur distant est sans objet si le chemin d'exécution est intégralement local ; la localisation de la machine, des données, des artefacts et les éventuels téléchargements restent à documenter. L'arbitrage Azure/AWS/GCP relève de la cible future et non d'une obligation de créer un service cloud pour prouver A. Cette distinction clarifie les portes §7, sous réserve d'accord collectif.
+- B reste non autorisé (GPU distant et dépenses) ; C reste le repli en l'absence d'une seule porte applicable. Aucun compte de crédit Azure, coût de GPU, seuil SLO ratifié ou droit de transfert n'est présumé acquis.
+- Après accord : épingler SHA de l'API, versions/digests des modèles, preuves de droits et matériel, exécuter d'abord le contrat et les tests négatifs autorisés, puis seulement le smoke RCS-92, les deux paliers RCS-93 et la reprise RCS-94. RCS-95 consolide les mesures réelles et leurs limites.
+
+Cette proposition de coordination ne remplace aucune signature du tableau §9. RCS-91 demeure NON RATIFIÉE ; aucune exécution live ni nouvelle dépense autorisée par cet ajout.
