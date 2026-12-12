@@ -1,4 +1,6 @@
 import json
+import os
+import stat
 import tempfile
 import unittest
 from pathlib import Path
@@ -137,6 +139,58 @@ class TP09TraceSinkTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 sink(trace)
             self.assertFalse(path.exists())
+
+    def test_rotation_retains_only_bounded_complete_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "events.jsonl"
+            sink = JsonlTraceSink(path, run_id="run-test", max_bytes=700, backup_count=2)
+            for i in range(5):
+                trace = self.make_trace()
+                trace.trace_id = f"trace-{i}"
+                sink(trace)
+            paths = [path, path.with_name("events.jsonl.1"), path.with_name("events.jsonl.2")]
+            self.assertEqual(len(list(Path(directory).iterdir())), 3)
+            self.assertTrue(all(p.stat().st_size <= 700 for p in paths))
+            self.assertEqual([load_events(p)[0]["trace_id"] for p in paths],
+                             ["trace-4", "trace-3", "trace-2"])
+
+    def test_rejects_git_checkout_and_oversized_record(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            repo = root / "repo"
+            repo.mkdir()
+            (repo / ".git").mkdir()
+            path = repo / "logs" / "events.jsonl"
+            with self.assertRaisesRegex(ValueError, "Git"):
+                JsonlTraceSink(path)(self.make_trace())
+            self.assertFalse(path.parent.exists())
+            path = root / "events.jsonl"
+            with self.assertRaisesRegex(ValueError, "max_bytes"):
+                JsonlTraceSink(path, max_bytes=1)(self.make_trace())
+            self.assertFalse(path.exists())
+
+    @unittest.skipUnless(os.name == "posix", "POSIX permissions required")
+    def test_private_modes_and_refuses_symlink_or_shared_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "private" / "events.jsonl"
+            JsonlTraceSink(path)(self.make_trace())
+            self.assertEqual(stat.S_IMODE(path.parent.stat().st_mode), 0o700)
+            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+            path.chmod(0o644)
+            with self.assertRaises(PermissionError):
+                JsonlTraceSink(path)(self.make_trace())
+            path.chmod(0o600)
+            target = root / "target"
+            target.write_text("unchanged", encoding="utf-8")
+            alias = path.parent / "alias.jsonl"
+            alias.symlink_to(target)
+            with self.assertRaises(ValueError):
+                JsonlTraceSink(alias)(self.make_trace())
+            self.assertEqual(target.read_text(encoding="utf-8"), "unchanged")
+            path.parent.chmod(0o755)
+            with self.assertRaises(PermissionError):
+                JsonlTraceSink(path)(self.make_trace())
 
     def test_health_counts_completed_callbacks(self):
         with tempfile.TemporaryDirectory() as directory:

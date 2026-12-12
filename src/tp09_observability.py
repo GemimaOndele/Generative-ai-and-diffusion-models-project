@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import math
+import os
+import stat
 import re
 import threading
 import uuid
@@ -76,10 +78,69 @@ def _unique_object(pairs):
 class JsonlTraceSink:
     """Persiste uniquement des métadonnées allowlistées, jamais prompt/réponse."""
 
-    def __init__(self, path: str | Path, run_id: str | None = None):
-        self.path = Path(path)
+    def __init__(self, path: str | Path, run_id: str | None = None, *,
+                 max_bytes: int = 1024 * 1024, backup_count: int = 3):
+        if type(max_bytes) is not int or not 1 <= max_bytes <= 100 * 1024 * 1024:
+            raise ValueError("max_bytes invalide")
+        if type(backup_count) is not int or not 1 <= backup_count <= 10:
+            raise ValueError("backup_count invalide")
+        self.path = Path(path).absolute()
         self.run_id = run_id or str(uuid.uuid4())
+        self.max_bytes = max_bytes
+        self.backup_count = backup_count
         self._lock = threading.Lock()
+
+    @staticmethod
+    def _file_info(path):
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            return None
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise ValueError("fichier de traces non régulier ou lien")
+        if os.name == "posix" and (info.st_uid != os.getuid() or info.st_mode & 0o077):
+            raise PermissionError("fichier de traces non privé")
+        return info
+
+    def _private_directory(self):
+        directory = self.path.parent.resolve()
+        project = Path(__file__).resolve().parents[1]
+        if directory == project or project in directory.parents or any(
+            (parent / ".git").exists() for parent in (directory, *directory.parents)
+        ):
+            raise ValueError("journal interdit dans un dépôt Git")
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        info = directory.stat()
+        if os.name == "posix" and (info.st_uid != os.getuid() or info.st_mode & 0o077):
+            raise PermissionError("répertoire de traces non privé")
+        return directory / self.path.name
+
+    def _append(self, data: bytes):
+        if len(data) > self.max_bytes:
+            raise ValueError("événement supérieur à max_bytes")
+        path = self._private_directory()
+        # Single owning writer required: lock is per sink, not inter-process.
+        current = self._file_info(path)
+        backups = [path.with_name(f"{path.name}.{i}") for i in range(1, self.backup_count + 1)]
+        for backup in backups:
+            self._file_info(backup)
+        if current is not None and current.st_size + len(data) > self.max_bytes:
+            for index in range(len(backups) - 1, 0, -1):
+                if self._file_info(backups[index - 1]) is not None:
+                    os.replace(backups[index - 1], backups[index])
+            os.replace(path, backups[0])
+        flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+        fd = os.open(path, flags, 0o600)
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise ValueError("fichier de traces non régulier ou lien")
+            if os.name == "posix" and (info.st_uid != os.getuid() or info.st_mode & 0o077):
+                raise PermissionError("fichier de traces non privé")
+            with os.fdopen(fd, "ab", closefd=False) as stream:
+                stream.write(data)
+        finally:
+            os.close(fd)
 
     def __call__(self, trace: Any) -> None:
         request_id = getattr(trace, "request_id", None)
@@ -108,11 +169,9 @@ class JsonlTraceSink:
             # pourraient permettre une recherche par dictionnaire sur des entrées courtes.
         }
         validate_event(event)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        line = json.dumps(event, ensure_ascii=False, allow_nan=False)
+        line = json.dumps(event, ensure_ascii=False, allow_nan=False) + "\n"
         with self._lock:
-            with self.path.open("a", encoding="utf-8") as stream:
-                stream.write(line + "\n")
+            self._append(line.encode("utf-8"))
 
 
 def load_events(path: str | Path) -> list[dict[str, Any]]:
