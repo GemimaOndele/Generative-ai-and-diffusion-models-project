@@ -867,3 +867,49 @@ html[data-theme=dark] .planning-slot:is(.state-done,.state-cancelled){background
 html[data-theme=dark] .planning-error{color:#ffb4b4}
 html[data-theme=dark] .planning-views button[aria-pressed=true]{background:var(--accent);color:#0f1922;border-color:var(--accent)}
 @media(max-width:700px){.planning-period{flex-basis:100%;margin:4px 0}.planning-month-day{min-height:4rem}.planning-month-day .planning-slot .planning-slot-time{display:none}.planning-filter{flex-basis:100%;min-width:0}.planning-filter select{flex:1;min-width:0;width:100%}}
+
+/* Planning: origin of each slot (fictional demo / recorded / AI proposal / AI approved) and unavailability. */
+.planning{--k-absence:#5d6b78;--k-ai:#0b6f78}
+.planning .kind-absence{--k:var(--k-absence)}
+.planning .origin-ai_proposal{--k:var(--k-ai)}
+.planning-slot.origin-synthetic_plan{background-image:repeating-linear-gradient(135deg,transparent 0 7px,color-mix(in srgb,var(--k) 9%,transparent) 7px 9px)}
+.planning-slot.origin-ai_proposal{border:2px dashed var(--k-ai);border-left-width:4px;background:color-mix(in srgb,var(--k-ai) 6%,#fff)}
+.planning .planning-slot.origin-ai_proposal.kind-correctif,.planning .planning-slot.origin-ai_proposal.kind-predictif,.planning .planning-slot.origin-ai_proposal.kind-preventif,.planning .planning-slot.origin-ai_proposal.kind-controle{border-left-color:var(--k)}
+.planning-slot.kind-absence{background:repeating-linear-gradient(135deg,#eef1f4 0 6px,#dfe4e9 6px 10px);border-color:#8a96a3;border-left-color:var(--k-absence)}
+.planning-ai-badge{background:var(--k-ai);color:#fff}
+.planning-key{margin:0;font-size:.8rem;color:var(--rcs-muted)}
+.planning-insight{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}
+.planning-insight:empty{display:none}
+.planning-card{border:1px solid var(--rcs-line);border-radius:10px;padding:10px 12px;min-width:0}
+.planning-card h5{margin:0 0 6px;font-size:.95rem}.planning-card p{margin:0 0 6px;font-size:.8rem}
+.planning-card ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:.85rem}
+.planning-card li{overflow-wrap:anywhere}.planning-card .link-button{text-align:left;min-height:24px}
+.planning-alerts li{border-left:4px solid var(--rcs-line);padding-left:6px}
+.planning-alerts li.alert-overdue{border-left-color:#b42f2f}.planning-alerts li.alert-late_start{border-left-color:#b45d0a}.planning-alerts li.alert-reminder{border-left-color:#2563c9}
+.planning-proposals{border:2px dashed var(--k-ai)}
+.planning-availability fieldset{border:1px solid var(--rcs-line);border-radius:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:6px;align-items:end;margin-top:8px}
+.planning-table tr.origin-ai_proposal td{font-style:italic}
+html[data-theme=dark] .planning{--k-absence:#9aa7b4;--k-ai:#5cc9d1}
+html[data-theme=dark] .planning-slot.origin-ai_proposal{background:#132a30}
+html[data-theme=dark] .planning-slot.kind-absence{background:repeating-linear-gradient(135deg,#1d2a35 0 6px,#25333f 6px 10px)}
+html[data-theme=dark] .planning-ai-badge{background:var(--k-ai);color:#0f1922}
+
+/* Mobile: the RoboCare AI launcher becomes a compact round button above the bottom
+   navigation, and pages reserve room for both so nothing stays hidden underneath. */
+.assistant-launcher-icon{display:none}
+@media(max-width:600px){
+ .signed-in main{padding-bottom:calc(9rem + env(safe-area-inset-bottom))}
+ .signed-in .assistant-launcher{width:48px;height:48px;min-width:48px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;right:10px;bottom:calc(4.4rem + env(safe-area-inset-bottom))}
+ .signed-in .assistant-launcher .assistant-launcher-text{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .signed-in .assistant-launcher .assistant-launcher-icon{display:block;width:24px;height:24px}
+ .signed-in .maintenance-chat{bottom:calc(8rem + env(safe-area-inset-bottom));max-height:calc(100vh - 12rem)}
+}
+.planning-link{display:inline;background:none;border:0;padding:2px 0;margin:0;min-height:24px;color:inherit;font:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent);text-underline-offset:3px}
+.planning-link:hover:not(:disabled){background:none;color:var(--rcs-teal);text-decoration-color:currentColor}
+.planning-link:focus-visible{outline:3px solid var(--rcs-teal);outline-offset:2px}
+.planning-card caption{text-align:left;font-size:.8rem;color:var(--rcs-muted)}
+.planning-card fieldset,.planning-actions fieldset{min-width:0}
+.planning-card .planning-field :is(input,select){width:100%;min-width:0;box-sizing:border-box}
+.planning-card .tablewrap{overflow-x:auto;max-width:100%}
+.planning-views button[aria-pressed=true]:hover:not(:disabled){background:var(--rcs-navy);color:#fff;border-color:var(--rcs-navy)}
+html[data-theme=dark] .planning-views button[aria-pressed=true]:hover:not(:disabled){background:var(--accent);color:#0f1922;border-color:var(--accent)}

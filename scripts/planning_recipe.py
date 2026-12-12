@@ -9,8 +9,13 @@ temporary SQLite database. Checks, in Chromium:
 - the technician starts and completes his own slot; he cannot reassign;
 - the physician only sees radiology slots, read-only, without technician names;
 - procurement only sees stock slots; finance has no planning entry;
+- RoboCare AI proposals (from the synthetic replay alerts and forecasts) are drawn
+  dashed, approved by the manager after confirmation (slot marked "IA · validée")
+  or dismissed with a reason; a technician unavailability is declared and blocks
+  bookings; the decisions are still there after logout and login;
 - English labels, axe-core (no serious/critical violation), no CSP violation,
-  list view by default and no horizontal overflow at 360 px.
+  list view by default, no horizontal overflow at 360 px, and the compact RoboCare AI
+  button and the bottom navigation never cover the end of the page.
 Not a substitute for an independent human review.
 """
 import json
@@ -51,12 +56,16 @@ def open_planning(page):
     expect(page.locator("#planning-panel .planning-body > *").first).to_be_visible()
 
 
+REAL = ".planning-body .planning-slot:not(.origin-ai_proposal)"   # AI proposals are drawn but not real yet
+
+
 def slot(page, title):
     return page.locator("#planning-panel .planning-body .planning-slot", has_text=title).first
 
 
 def confirm(page, box_legend, button):
-    box = page.locator("#planning-panel .planning-detail fieldset, #planning-panel .planning-create fieldset").filter(
+    box = page.locator("#planning-panel .planning-detail fieldset, #planning-panel .planning-create fieldset, "
+                       "#planning-panel .planning-insight fieldset").filter(
         has=page.locator(f"legend:text-is('{box_legend}')"))
     box.get_by_role("button", name=button).click()
     expect(box.locator(".planning-confirm")).to_be_visible()
@@ -95,15 +104,15 @@ def run():
                     m = login(browser, "responsable"); pages.append(m)
                     open_planning(m)
                     expect(m.locator(".planning-views button[aria-pressed=true]")).to_have_text("Semaine")
-                    expect(m.locator(".planning-body .planning-slot")).to_have_count(14)
+                    expect(m.locator(REAL)).to_have_count(14)
                     for kind in ("controle", "preventif", "predictif", "correctif", "stock"):
                         assert m.locator(f".planning-body .planning-slot.kind-{kind}").count() >= 1, kind
                     m.screenshot(path=str(SHOTS / "01-semaine-responsable.png"), full_page=True)
                     m.locator(".planning-chip.kind-correctif").click()
-                    expect(m.locator(".planning-body .planning-slot")).to_have_count(13)
+                    expect(m.locator(REAL)).to_have_count(13)
                     m.locator(".planning-chip.kind-correctif").click()
                     m.locator("#planning-tech").select_option("none")
-                    expect(m.locator(".planning-body .planning-slot")).to_have_count(2)
+                    expect(m.locator(REAL)).to_have_count(2)
                     m.locator("#planning-tech").select_option("all")
                     report["week_14_slots_5_types_filters"] = True
                     report["axe_week"] = axe(m, source)
@@ -142,7 +151,7 @@ def run():
 
                     # --- Create a slot (next week) ---------------------------------------
                     m.locator(".planning-nav button[aria-label='Période suivante']").click()
-                    expect(m.locator(".planning-body .planning-slot")).to_have_count(14)
+                    expect(m.locator(REAL)).to_have_count(14)
                     m.get_by_role("button", name="+ Nouveau créneau").click()
                     form = m.locator(".planning-create")
                     form.locator("label", has_text="Type").locator("select").select_option("correctif")
@@ -162,7 +171,7 @@ def run():
                     other = login(browser, "responsable"); pages.append(other)
                     open_planning(other)
                     other.locator(".planning-nav button[aria-label='Période suivante']").click()
-                    expect(other.locator(".planning-body .planning-slot")).to_have_count(15)
+                    expect(other.locator(REAL)).to_have_count(15)
                     slot(m, "Remplacement bobine").click()
                     slot(other, "Remplacement bobine").click()
                     other.locator(".planning-detail fieldset", has=other.locator("legend", has_text="Annulation")).locator("input").fill("Exercice annulé")
@@ -184,7 +193,7 @@ def run():
                         expect(m.locator(f".planning-views button[data-view={view}]")).to_have_attribute("aria-pressed", "true")
                         expect(m.locator(".planning-status")).to_have_text("")
                         m.screenshot(path=str(SHOTS / f"04-vue-{name.lower()}.png"), full_page=True)
-                    expect(m.locator(".planning-table tbody tr")).to_have_count(14)
+                    expect(m.locator(".planning-body .planning-table tbody tr:not(.origin-ai_proposal)")).to_have_count(14)
                     m.locator(".planning-views button[data-view=month]").click()
                     expect(m.locator(".planning-month-day")).to_have_count(42)
                     report["views"] = ["day", "week", "month", "list"]
@@ -200,12 +209,69 @@ def run():
                     m.evaluate("applyLocale('fr-FR')")
                     report["english"] = True
 
+                    # --- RoboCare AI proposals: approve one, dismiss one -------------------
+                    m.get_by_role("button", name="Aujourd’hui").click()
+                    m.locator(".planning-views button[data-view=week]").click()
+                    expect(m.locator(".planning-status")).to_have_text("")
+                    proposals = m.locator(".planning-proposals li.planning-proposal button")
+                    expect(proposals.first).to_be_visible()
+                    count = proposals.count()
+                    first_label = proposals.first.inner_text()
+                    m.screenshot(path=str(SHOTS / "10-propositions-ia.png"), full_page=True)
+                    report["axe_proposals"] = axe(m, source)
+                    proposals.first.click()
+                    expect(detail).to_contain_text("Proposition RoboCare AI")
+                    expect(detail).to_contain_text("pas une probabilité clinique de panne")
+                    m.screenshot(path=str(SHOTS / "11-proposition-detail.png"), full_page=True)
+                    confirm(m, "Validation humaine", "Valider et planifier…")
+                    expect(m.locator(".planning-status")).to_have_text("Proposition validée et planifiée.")
+                    expect(detail).to_contain_text("Proposition IA validée par le responsable biomédical")
+                    expect(m.locator(".planning-body .planning-slot.origin-ai_accepted")).to_have_count(1)
+                    expect(m.locator(".planning-proposals li.planning-proposal")).to_have_count(count - 1)
+                    report["proposal_approved"] = first_label
+                    if count > 1:
+                        m.locator(".planning-proposals li.planning-proposal button").first.click()
+                        detail.locator("fieldset", has=m.locator("legend", has_text="Écarter la proposition")).locator("input").fill("Vérifié sur place (exercice)")
+                        confirm(m, "Écarter la proposition", "Écarter…")
+                        expect(m.locator(".planning-status")).to_have_text("Proposition écartée.")
+                        expect(m.locator(".planning-proposals")).to_contain_text("proposition écartée cette semaine")
+                        report["proposal_dismissed"] = True
+                    m.screenshot(path=str(SHOTS / "12-proposition-validee.png"), full_page=True)
+
+                    # --- Technician unavailability, then logout / login ------------------
+                    from datetime import date, timedelta
+                    target = date.today() - timedelta(days=date.today().weekday()) + timedelta(days=16)  # Wednesday in 2 weeks
+                    absence = m.locator(".planning-availability fieldset")
+                    absence.locator("label", has_text="Technicien").locator("select").select_option(label="technicien")
+                    absence.locator("input[type=date]").fill(target.isoformat())
+                    absence.locator("label", has_text="Heure").locator("select").select_option("16:00")
+                    absence.locator("label", has_text="Durée").locator("select").select_option("60")
+                    confirm(m, "Déclarer une indisponibilité", "Déclarer…")
+                    expect(m.locator(".planning-status")).to_have_text("Indisponibilité enregistrée.")
+                    expect(m.locator(".planning-body .planning-slot.kind-absence")).to_have_count(1)
+                    expect(detail).to_contain_text("Indisponibilité déclarée")
+                    m.screenshot(path=str(SHOTS / "13-indisponibilite.png"), full_page=True)
+                    m.locator("#logout").click()
+                    expect(m.locator("#workspace")).to_be_hidden()
+                    m.locator("#username").fill("responsable")
+                    m.locator("#password").fill(DEMO_PASSWORD)
+                    m.locator("#password-login").click()
+                    expect(m.locator("#workspace")).to_be_visible()
+                    open_planning(m)
+                    m.locator(".planning-views button[data-view=week]").click()
+                    m.locator(".planning-nav button[aria-label='Période suivante']").click()
+                    expect(m.locator(".planning-status")).to_have_text("")
+                    m.locator(".planning-nav button[aria-label='Période suivante']").click()
+                    expect(m.locator(".planning-status")).to_have_text("")
+                    expect(m.locator(".planning-body .planning-slot.kind-absence")).to_have_count(1)
+                    report["absence_and_persistence_after_relogin"] = target.isoformat()
+
                     # --- Technician: own slot lifecycle ----------------------------------
                     tech = login(browser, "technicien"); pages.append(tech)
                     open_planning(tech)
                     expect(tech.get_by_role("button", name="+ Nouveau créneau")).to_be_hidden()
                     tech.locator("#planning-tech").select_option("mine")
-                    mine = tech.locator(".planning-body .planning-slot").count()
+                    mine = tech.locator(REAL).count()
                     assert mine >= 10, mine
                     slot(tech, "Vérification prédictive du respirateur").click()
                     tdetail = tech.locator(".planning-detail")
@@ -223,7 +289,7 @@ def run():
                     # --- Physician / procurement / finance scopes ------------------------
                     doc = login(browser, "medecin"); pages.append(doc)
                     open_planning(doc)
-                    titles = doc.locator(".planning-body .planning-slot strong").all_inner_texts()
+                    titles = doc.locator(REAL + " strong").all_inner_texts()
                     assert sorted(titles) == ["Maintenance préventive IRM", "Vérification prédictive du scanner"], titles
                     slot(doc, "Maintenance préventive IRM").click()
                     expect(doc.locator(".planning-detail")).to_contain_text("Consultation seule pour votre rôle.")
@@ -253,11 +319,21 @@ def run():
                         expect(mob.locator(".planning-status")).to_have_text("")
                     assert no_horizontal_overflow(mob)
                     mob.screenshot(path=str(SHOTS / "09-mobile-jour.png"), full_page=True)
+                    # Compact AI button above the bottom navigation; the end of the page scrolls clear of both.
+                    launcher = mob.locator(".assistant-launcher").bounding_box()
+                    nav = mob.locator(".workspace aside").bounding_box()
+                    assert launcher["width"] <= 56 and launcher["y"] + launcher["height"] <= nav["y"] + 1, (launcher, nav)
+                    mob.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+                    mob.wait_for_timeout(200)
+                    note = mob.locator("#planning-panel .planning-note").bounding_box()
+                    assert note["y"] + note["height"] <= launcher["y"], (note, launcher)
+                    mob.screenshot(path=str(SHOTS / "14-mobile-bas-de-page.png"))
                     report["mobile_360_list_default_no_overflow"] = True
+                    report["mobile_fab_and_nav_clear"] = {"launcher": launcher, "nav_top": nav["y"]}
 
                     errors = [e for p in pages for e in p.errors]
                     report["page_errors_or_csp"] = errors
-                    blocking = [v for k in ("axe_week", "axe_detail", "axe_month") for v in (report[k] or [])
+                    blocking = [v for k in ("axe_week", "axe_detail", "axe_month", "axe_proposals") for v in (report[k] or [])
                                 if v["impact"] in {"serious", "critical"}]
                     report["axe_blocking"] = blocking
                     report["axe_ran"] = source is not None

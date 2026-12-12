@@ -77,12 +77,15 @@ class PostgresPlanningRecipe(unittest.TestCase):
         self.assertGreaterEqual(len(view["slots"]), 14)
         self.assertFalse(view["automatic_equipment_action"])
         handle = view["technicians"][0]["id"]
-        self.assertNotIn("DEMO-", json.dumps(view))
+        raw = json.dumps(view)   # opaque technician handles only (dossier ids such as DEMO-INCIDENT are not identities)
+        for identity in ("DEMO-biomedical", "DEMO-it_admin", "DEMO-NEW-"):
+            self.assertNotIn(identity, raw)
         day = self.monday.isoformat()
         pump = next(s for s in view["slots"] if s["kind"] == "correctif" and s["start"].startswith(day))
         code, answer = self.call("/api/planning", Role.MANAGER, {"action": "assign", "slot_id": pump["id"],
                                  "expected_version": pump["version"], "technician": handle})
-        self.assertEqual((code, answer["slot"]["version"]), (200, pump["version"] + 1))
+        self.assertEqual(code, 200, answer)
+        self.assertEqual(answer["slot"]["version"], pump["version"] + 1)
         # Double booking with the 08:00 inspection of the same technician.
         code, answer = self.call("/api/planning", Role.MANAGER, {"action": "reschedule", "slot_id": pump["id"],
                                  "expected_version": pump["version"] + 1, "start": day + "T08:00", "minutes": 60})
@@ -117,6 +120,26 @@ class PostgresPlanningRecipe(unittest.TestCase):
             with self.assertRaises(sqlite3.Error):
                 with self.store.connection() as db:
                     db.execute(statement)
+
+    @unittest.skipIf(UNAVAILABLE, "requires the v10 migration")
+    def test_ai_proposals_and_absences_are_stored(self):
+        # The v10 checks accept absences (ABS-*) and dismissed AI proposals (AIP-*).
+        code, view = self.week(Role.MANAGER)
+        self.assertEqual(code, 200)
+        proposals = view["proposals"]
+        self.assertTrue(proposals and all(p["basis"]["clinical_failure_probability"] is None for p in proposals))
+        day = (self.monday + timedelta(days=2)).isoformat()
+        code, answer = self.call("/api/planning", Role.MANAGER, {"action": "accept_proposal", "proposal_id": proposals[0]["id"],
+                                 "start": day + "T16:00", "technician": None})
+        self.assertEqual((code, answer["slot"]["origin"]), (200, "ai_accepted"), answer)
+        if len(proposals) > 1:
+            code, answer = self.call("/api/planning", Role.MANAGER, {"action": "dismiss_proposal",
+                                     "proposal_id": proposals[1]["id"], "reason": "Exercice PostgreSQL"})
+            self.assertEqual((code, answer["dismissed"]), (200, proposals[1]["id"]), answer)
+        code, answer = self.call("/api/planning", Role.TECHNICIAN, {"action": "absence", "start": day + "T18:00", "minutes": 60})
+        self.assertEqual((code, answer["slot"]["kind"]), (200, "absence"), answer)
+        stored = {e["action"] for e in PostgresDemoWorkflow(self.store).planning_events()}
+        self.assertTrue({"create", "absence"} <= stored, stored)
 
     @unittest.skipIf(UNAVAILABLE, "requires the v10 migration")
     def test_concurrent_decisions_are_serialized(self):

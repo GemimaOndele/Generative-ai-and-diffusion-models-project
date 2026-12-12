@@ -11,7 +11,7 @@ import sqlite3
 import sys
 import tempfile
 import unittest
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from wsgiref.util import setup_testing_defaults
 
@@ -21,6 +21,8 @@ from rcs.access_policy import Principal, Role  # noqa: E402
 from rcs.demo_api import make_app, make_credentials, PLANNING_TZ  # noqa: E402
 from rcs.demo_persistence import SQLiteDemoWorkflow  # noqa: E402
 from rcs.demo_workflow import DemoWorkflow  # noqa: E402
+from rcs.equipment_monitor import replay  # noqa: E402
+from rcs.inventory_demo import ITEMS  # noqa: E402
 
 TECH = "DEMO-biomedical_technician"
 OTHER = "DEMO-NEW-0123456789ab"
@@ -106,6 +108,134 @@ class PlanRules(unittest.TestCase):
         # The moved occurrence leaves Monday and appears on Tuesday.
         self.assertNotIn(slot_id, [s["id"] for s in planning.fold(events, MONDAY, 1)])
         self.assertIn(slot_id, [s["id"] for s in planning.fold(events, MONDAY + timedelta(days=1), 1)])
+
+
+NOW = datetime(2026, 12, 14, 7, 0)   # Monday morning, before the bookable window
+STOCK = [{"sku": i[0], "label": i[1], "family": i[2], "quantity": i[3], "minimum": i[4]} for i in ITEMS]
+
+
+class AiProposals(unittest.TestCase):
+    """Slots suggested from the synthetic replay alerts and forecast, validated by a human."""
+    def setUp(self):
+        self.devices = replay(principal(Role.MANAGER), 7)["devices"]
+        self.ctx = {"now": NOW, "devices": self.devices, "stock": STOCK, "dossiers": {"DEMO-INCIDENT"}}
+
+    def proposals(self, events=()):
+        return planning.proposals(self.devices, list(events), {TECH, OTHER}, NOW, STOCK)
+
+    def decide(self, p, events, **request):
+        return planning.decide(p, events, request, {TECH, OTHER}, TODAY, self.ctx)
+
+    def test_signals_become_typed_proposals_without_double_booking(self):
+        found, covered = self.proposals()
+        by_device = {p["equipment_id"]: p for p in found}
+        self.assertEqual(by_device["SIM-001"]["kind"], "correctif")        # red replay status
+        self.assertEqual(by_device["SIM-005"]["kind"], "controle")         # signal missing
+        self.assertEqual(by_device["SIM-004"]["kind"], "predictif")        # orange
+        self.assertNotIn("SIM-002", by_device)                             # green, green forecast
+        # SIM-006 is red but the synthetic plan already holds a corrective slot today: synchronized.
+        self.assertEqual([c for c in covered if c["equipment_id"] == "SIM-006"][0]["reason"], "already_planned")
+        for p in found:
+            self.assertEqual(p["origin"], "ai_proposal")
+            self.assertIsNone(p["basis"]["clinical_failure_probability"])
+            self.assertEqual(p["basis"]["source"], "synthetic_replay_not_live")
+            self.assertRegex(p["id"], r"^AIP-SIM-\d{3}-2026W51$")
+        # Each proposal fits the plan and the proposals do not overlap each other.
+        placed = []
+        week = planning.fold([], TODAY, 7)
+        for p in found:
+            candidate = dict(p, id="x")
+            self.assertEqual(planning.conflicts(week + placed, candidate), [], p)
+            placed.append(dict(p, state="planned"))
+        self.assertEqual([x["sku"] for x in by_device["SIM-001"]["parts"]], ["P-001"])  # respirator filter in stock
+
+    def test_only_the_manager_validates_and_the_trail_keeps_the_basis(self):
+        pid = self.proposals()[0][0]["id"]
+        for role in Role:
+            if role != Role.MANAGER:
+                with self.assertRaises(PermissionError):
+                    self.decide(principal(role), [], action="accept_proposal", proposal_id=pid)
+        event = self.decide(principal(Role.MANAGER), [], action="accept_proposal", proposal_id=pid,
+                            dossier_id="DEMO-INCIDENT")
+        self.assertEqual((event["action"], event["data"]["origin"], event["data"]["proposal_id"]), ("create", "ai_accepted", pid))
+        slot = planning.fold([event])[0]
+        self.assertEqual((slot["origin"], slot["dossier_id"]), ("ai_accepted", "DEMO-INCIDENT"))
+        self.assertEqual(slot["basis"]["rule"], "status_red")
+        found, covered = self.proposals([event])
+        self.assertNotIn(pid, [p["id"] for p in found])
+        self.assertIn(pid, [c["proposal_id"] for c in covered])
+        with self.assertRaises(planning.PlanningConflict) as caught:   # already handled
+            self.decide(principal(Role.MANAGER), [event], action="accept_proposal", proposal_id=pid)
+        self.assertEqual(caught.exception.code, "proposal_unavailable")
+        with self.assertRaises(ValueError):
+            self.decide(principal(Role.MANAGER), [], action="accept_proposal", proposal_id=pid, dossier_id="DEMO-OTHER")
+        with self.assertRaises(ValueError):
+            self.decide(principal(Role.MANAGER), [], action="accept_proposal", proposal_id="SIM-001")
+
+    def test_dismissal_needs_a_reason_and_hides_the_proposal_for_the_week(self):
+        pid = self.proposals()[0][0]["id"]
+        with self.assertRaises(ValueError):
+            self.decide(principal(Role.MANAGER), [], action="dismiss_proposal", proposal_id=pid)
+        event = self.decide(principal(Role.MANAGER), [], action="dismiss_proposal", proposal_id=pid,
+                            reason="Déjà vérifié sur place")
+        self.assertEqual(planning.fold([event]), [])          # a dismissal never creates a slot
+        self.assertIn(pid, [c["proposal_id"] for c in self.proposals([event])[1] if c["reason"] == "dismissed"])
+
+    def test_non_technical_roles_get_no_proposal(self):
+        for role in Role:
+            self.assertEqual(planning.can_see_proposals(principal(role)),
+                             role in {Role.ADMIN, Role.MANAGER, Role.TECHNICIAN})
+
+
+class Availability(unittest.TestCase):
+    def decide(self, p, events, **request):
+        return planning.decide(p, events, request, {TECH, OTHER}, TODAY)
+
+    def test_absence_blocks_bookings_and_stays_private(self):
+        manager = principal(Role.MANAGER)
+        # TECH holds the synthetic Monday 10:00-12:00 IRM slot.
+        with self.assertRaises(planning.PlanningConflict) as caught:
+            self.decide(manager, [], action="absence", technician=TECH, start="2026-12-14T11:00", minutes=60)
+        self.assertEqual(caught.exception.detail["conflicts"][0]["reason"], "absence")
+        absence = self.decide(manager, [], action="absence", technician=TECH, start="2026-12-14T15:00", minutes=120)
+        self.assertRegex(absence["slot_id"], r"^ABS-[0-9a-f]{12}$")
+        with self.assertRaises(planning.PlanningConflict) as caught:
+            self.decide(manager, [absence], action="create", kind="correctif", equipment_id="SIM-008",
+                        title="Capteur", start="2026-12-14T16:00", minutes=30, technician=TECH)
+        self.assertEqual(caught.exception.detail["conflicts"][0]["reason"], "absence")
+        slot = planning.fold([absence])[0]
+        self.assertTrue(planning.visible_slot(principal(Role.TECHNICIAN), slot))
+        self.assertFalse(planning.visible_slot(principal(Role.TECHNICIAN, OTHER), slot))
+        for role in (Role.CLINICAL, Role.OPERATOR, Role.MIDWIFE, Role.PROCUREMENT):
+            self.assertFalse(planning.visible_slot(principal(role), slot))
+        self.assertEqual(planning.allowed_actions(principal(Role.TECHNICIAN), slot), ["cancel"])
+        self.assertEqual(planning.allowed_actions(principal(Role.TECHNICIAN, OTHER), slot), [])
+        # A technician declares only their own unavailability.
+        own = self.decide(principal(Role.TECHNICIAN, OTHER), [], action="absence", start="2026-12-15T16:00", minutes=60)
+        self.assertEqual(own["data"]["technician"], OTHER)
+        with self.assertRaises(PermissionError):
+            self.decide(principal(Role.TECHNICIAN, OTHER), [], action="absence", technician=TECH,
+                        start="2026-12-15T16:00", minutes=60)
+        with self.assertRaises(PermissionError):
+            self.decide(principal(Role.CLINICAL), [], action="absence", technician=TECH, start="2026-12-15T16:00", minutes=60)
+
+
+class Reminders(unittest.TestCase):
+    def test_reminder_late_start_and_overdue(self):
+        week = planning.fold([], TODAY, 7)
+        at = lambda when: {(a["slot_id"], a["type"]) for a in planning.alerts(week, when)}  # noqa: E731
+        first = week[0]                               # Monday 08:00, 60 min
+        self.assertIn((first["id"], "reminder"), at(datetime(2026, 12, 13, 9, 0)))
+        self.assertNotIn(first["id"], {s for s, _ in at(datetime(2026, 12, 12, 7, 0))})
+        # An untouched fictional slot never raises a delay; once someone acted on it, it does.
+        self.assertNotIn(first["id"], {s for s, _ in at(datetime(2026, 12, 14, 8, 15))})
+        assigned = planning.apply(first, {"action": "assign", "role": "x", "actor": "y", "timestamp_utc": "t", "data": {"technician": OTHER}})
+        self.assertEqual(planning.alerts([assigned], datetime(2026, 12, 14, 8, 15))[0]["type"], "late_start")
+        started = planning.apply(first, {"action": "start", "role": "x", "actor": "y", "timestamp_utc": "t", "data": {}})
+        late = planning.alerts([started], datetime(2026, 12, 14, 9, 30))
+        self.assertEqual(late[0]["type"], "overdue")
+        done = planning.apply(started, {"action": "complete", "role": "x", "actor": "y", "timestamp_utc": "t", "data": {}})
+        self.assertEqual(planning.alerts([done], datetime(2026, 12, 14, 9, 30)), [])
 
 
 class StorageMixin:
@@ -226,6 +356,51 @@ class PlanningApi(unittest.TestCase):
         self.assertEqual([h["action"] for h in done["slot"]["history"]], ["create", "assign", "start", "complete"])
         self.assertEqual(self.call("/api/planning", Role.CLINICAL, {"action": "create", "kind": "stock", "title": "x"})[0], 403)
         self.assertEqual(self.call("/api/planning", Role.MANAGER, {"action": "create", "unexpected": 1})[0], 400)
+
+
+    def test_proposals_absences_and_alerts_through_the_api(self):
+        monday, today = self.monday()
+        path = "/api/planning/" + monday.isoformat() + "/7"
+        code, manager = self.call(path, Role.MANAGER)
+        self.assertEqual(code, 200)
+        self.assertTrue(manager["proposals"] and all(p["origin"] == "ai_proposal" for p in manager["proposals"]))
+        self.assertTrue(manager["availability"] and "alerts" in manager and manager["can_declare_absence"])
+        self.assertNotIn(TECH, json.dumps(manager))
+        _, tech = self.call(path, Role.TECHNICIAN)
+        self.assertTrue(tech["proposals"] and not any(p["can_decide"] for p in tech["proposals"]))
+        self.assertEqual(tech["availability"], [])
+        for role in (Role.CLINICAL, Role.OPERATOR, Role.MIDWIFE, Role.PROCUREMENT):
+            code, view = self.call(path, role)
+            self.assertEqual((code, view["proposals"], view["availability"]), (200, [], []), role)
+        proposal = manager["proposals"][0]
+        later = monday + timedelta(days=14)
+        body = {"action": "accept_proposal", "proposal_id": proposal["id"], "start": later.isoformat() + "T16:00",
+                "technician": None}
+        for role in Role:
+            if role != Role.MANAGER:
+                self.assertIn(self.call("/api/planning", role, body)[0], {403}, role)
+        code, accepted = self.call("/api/planning", Role.MANAGER, body)
+        self.assertEqual(code, 200, accepted)
+        self.assertEqual((accepted["slot"]["origin"], accepted["slot"]["proposal_id"]), ("ai_accepted", proposal["id"]))
+        self.assertEqual(self.call("/api/planning", Role.MANAGER, body)[1]["error"], "proposal_unavailable")
+        absence = {"action": "absence", "start": later.isoformat() + "T17:30", "minutes": 60}
+        code, own = self.call("/api/planning", Role.TECHNICIAN, absence)
+        self.assertEqual((code, own["slot"]["kind"]), (200, "absence"), own)
+        self.assertEqual(self.call("/api/planning", Role.CLINICAL, absence)[0], 403)
+
+    def test_decisions_survive_a_new_session_and_a_restart(self):
+        monday, _ = self.monday()
+        later = monday + timedelta(days=14)
+        code, created = self.call("/api/planning", Role.MANAGER, {
+            "action": "create", "kind": "preventif", "equipment_id": "SIM-002", "title": "Révision incubateur",
+            "start": later.isoformat() + "T16:00", "minutes": 60, "technician": None})
+        self.assertEqual(code, 200, created)
+        # New credentials = logout and login again; new workflow object = server restart on the same data.
+        self.tokens, identities = make_credentials()
+        self.app = make_app(identities, SQLiteDemoWorkflow(self.dir.name))
+        code, view = self.call("/api/planning/" + later.isoformat() + "/1", Role.MANAGER)
+        self.assertEqual(code, 200)
+        self.assertIn(created["slot"]["id"], [s["id"] for s in view["slots"]])
 
 
 if __name__ == "__main__":

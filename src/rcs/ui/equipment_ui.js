@@ -312,8 +312,13 @@ window.mountRoboCareChat=function(opts={}){
   chat.classList.toggle("chat-collapsed", !open);
   chatToggle.setAttribute("aria-expanded", String(open));
  };
- const chatToggle = B("RoboCare AI", () => toggle(chat.classList.contains("chat-collapsed")));
+ const chatToggle = B("", () => toggle(chat.classList.contains("chat-collapsed")));
  chatToggle.className = "assistant-launcher";
+ // Text stays the accessible name; on small screens CSS shows only the icon.
+ chatToggle.replaceChildren();
+ {const icon=document.createElementNS("http://www.w3.org/2000/svg","svg");icon.setAttribute("viewBox","0 0 24 24");icon.setAttribute("aria-hidden","true");icon.setAttribute("class","assistant-launcher-icon");
+  const path=document.createElementNS("http://www.w3.org/2000/svg","path");path.setAttribute("d","M4 5h16v10H9l-5 4zM8 9h8M8 12h5");path.setAttribute("fill","none");path.setAttribute("stroke","currentColor");path.setAttribute("stroke-width","2");path.setAttribute("stroke-linecap","round");path.setAttribute("stroke-linejoin","round");icon.append(path);
+  const label=document.createElement("span");label.className="assistant-launcher-text";label.textContent="RoboCare AI";chatToggle.append(icon,label);}
  chatToggle.setAttribute("aria-expanded", "false");
  chatToggle.setAttribute("aria-controls", "maintenance-assistant");
  history.setAttribute("role", "log");
@@ -1000,7 +1005,7 @@ window.mountRoboCareChat=function(opts={}){
  const tools=A(E("div",null,"assistant-prompts"),search,B("Mes dossiers",()=>ask("Ouvre mes dossiers")),B("Mes indicateurs",()=>ask("Mes indicateurs")),B("Visite guidée",()=>ask("Présente-moi l’application")));
  if(opts.publicResearch)tools.append(B("Recherche publique",()=>{stopLive();input.value="Recherche sur internet : ";input.focus();}));
  if(opts.draftIncident)tools.append(B("Préparer un signalement",()=>{stopLive();input.value="Préparer un signalement : ";input.focus();}));
- for(const [action,label] of [["open_fleet","Parc"],["open_inventory","Stock"],["open_messages","Messages"],["open_monitor","Supervision"]])if(opts.canAct?.(action))tools.append(B(label,()=>{stopLive();if(opts.act(action))toggle(false);}));
+ for(const [action,label] of [["open_fleet","Parc"],["open_planning","Planning"],["open_inventory","Stock"],["open_messages","Messages"],["open_monitor","Supervision"]])if(opts.canAct?.(action))tools.append(B(label,()=>{stopLive();if(opts.act(action))toggle(false);}));
  reset.className = "assistant-reset";
  const studyPanel=A(E("details",null,"assistant-study-panel"),E("summary","Évaluation volontaire de RoboCare AI"));
  const studyBody=E("div",null,"assistant-study");studyPanel.append(studyBody);

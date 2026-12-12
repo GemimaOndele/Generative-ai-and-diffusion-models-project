@@ -16,8 +16,13 @@ from .access_policy import Role
 from .equipment_monitor import DEVICES
 
 KINDS = ("controle", "preventif", "predictif", "correctif", "stock")
+ABSENCE = "absence"                            # technician unavailability (not a work slot)
 STATES = ("planned", "in_progress", "done", "cancelled")
-ACTIONS = ("create", "reschedule", "assign", "start", "complete", "cancel")
+ACTIONS = ("create", "reschedule", "assign", "start", "complete", "cancel",
+           "absence", "accept_proposal", "dismiss_proposal")
+ORIGINS = ("synthetic_plan", "human", "ai_accepted")   # ai_proposal is computed, never stored
+PROPOSAL_DAYS = 14                             # search window for a free slot
+REMINDER_HOURS = 24
 DAY_START, DAY_END = 7 * 60, 20 * 60          # bookable window, minutes since midnight
 MAX_DAYS = 42
 EVENT_LIMIT = 5000
@@ -41,7 +46,8 @@ TEMPLATE = (
     (3, "14:00", 60, "controle", "SIM-008", "Contrôle qualité laboratoire", True),
     (4, "15:00", 60, "controle", None, "Bilan hebdomadaire de maintenance", True),
 )
-_ID = re.compile(r"^(?:PLAN-\d{4}W\d{2}-\d{2}|SLOT-[0-9a-f]{12})$")
+_ID = re.compile(r"^(?:PLAN-\d{4}W\d{2}-\d{2}|SLOT-[0-9a-f]{12}|ABS-[0-9a-f]{12})$")
+_PROPOSAL = re.compile(r"^AIP-SIM-\d{3}-\d{4}W\d{2}$")
 _WHEN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
 
 
@@ -107,8 +113,15 @@ def apply(slot, event):
     if event["action"] == "create":
         slot = {"id": event["slot_id"], "kind": data["kind"], "equipment_id": data.get("equipment_id"),
                 "title": data["title"], "start": data["start"], "minutes": data["minutes"],
-                "technician": data.get("technician"), "state": "planned", "origin": "human", "version": 0,
-                "history": []}
+                "technician": data.get("technician"), "state": "planned",
+                "origin": data.get("origin", "human"), "version": 0, "history": []}
+        for key in ("proposal_id", "basis", "parts", "dossier_id"):
+            if data.get(key) is not None:
+                slot[key] = data[key]
+    elif event["action"] == "absence":
+        slot = {"id": event["slot_id"], "kind": ABSENCE, "equipment_id": None, "title": "Indisponibilité",
+                "start": data["start"], "minutes": data["minutes"], "technician": data["technician"],
+                "state": "planned", "origin": "human", "version": 0, "history": []}
     elif event["action"] == "reschedule":
         slot.update(start=data["start"], minutes=data["minutes"])
     elif event["action"] == "assign":
@@ -137,7 +150,7 @@ def fold(events, first_day=None, days=None):
     for event in events:
         sid = event["slot_id"]
         if sid not in slots:
-            if event["action"] == "create":
+            if event["action"] in {"create", "absence"}:
                 slots[sid] = {}
             else:
                 base = template_slot(sid)
@@ -160,6 +173,10 @@ def can_view(principal):
 
 
 def visible_slot(principal, slot):
+    if slot["kind"] == ABSENCE:
+        # Availability is staff data: managers plan with it, a technician sees only their own.
+        return principal.role in {Role.ADMIN, Role.MANAGER} or (
+            principal.role == Role.TECHNICIAN and slot.get("technician") == principal.identity)
     if principal.role in {Role.ADMIN, Role.MANAGER, Role.TECHNICIAN}:
         return True
     if principal.role == Role.PROCUREMENT:
@@ -177,6 +194,9 @@ def visible_slot(principal, slot):
 def allowed_actions(principal, slot):
     if slot["state"] in {"done", "cancelled"}:
         return []
+    if slot["kind"] == ABSENCE:
+        mine = principal.role == Role.TECHNICIAN and slot.get("technician") == principal.identity
+        return ["cancel"] if principal.role == Role.MANAGER or mine else []
     if principal.role == Role.MANAGER:
         return ["reschedule", "assign", "cancel"]
     if principal.role == Role.TECHNICIAN and slot.get("technician") == principal.identity:
@@ -187,6 +207,161 @@ def allowed_actions(principal, slot):
 
 def can_create(principal):
     return principal.role == Role.MANAGER and principal.active and principal.organisation == "DEMO"
+
+
+def can_see_proposals(principal):
+    return principal.active and principal.role in {Role.ADMIN, Role.MANAGER, Role.TECHNICIAN}
+
+
+# --- AI proposals (computed, never stored until a manager accepts one) ----------
+# The "AI" signals are the synthetic replay status and the linear prefix baseline
+# forecast already shown on the equipment pages (replay_forecast). They are a
+# demonstration index, not a clinical failure probability; a proposal is only a
+# suggestion until a biomedical manager validates it.
+RULES = (  # (condition, kind, minutes, horizon in working days, title)
+    ("status_red", "correctif", 90, 1, "Intervention corrective proposée"),
+    ("status_gray", "controle", 30, 1, "Contrôle de réception du signal proposé"),
+    ("status_orange", "predictif", 60, 3, "Vérification prédictive proposée"),
+    ("forecast_red", "predictif", 60, 3, "Vérification prédictive proposée"),
+    ("forecast_orange", "preventif", 60, 5, "Maintenance préventive proposée"),
+)
+# Planned work that already answers a signal (kind of the slot, within the rule horizon).
+COVERS = {"correctif": {"correctif"}, "controle": {"controle", "correctif"},
+          "predictif": {"predictif", "correctif"}, "preventif": {"preventif", "predictif", "correctif"}}
+PART_FAMILY = {"Respirateur": "Respirateur", "Pompe à perfusion": "Pompe à perfusion",
+               "Incubateur": "Incubateur", "Moniteur multiparamétrique": "Moniteur"}
+
+
+def proposal_id(equipment_id, today):
+    year, week, _ = today.isocalendar()
+    return f"AIP-{equipment_id}-{year}W{week:02d}"
+
+
+def _signal(device):
+    """First matching rule for one replay row, with the evidence it relies on."""
+    status = device.get("status")
+    forecast = (device.get("forecast") or [None, None])[-1] or {}
+    checks = {"status_red": status == "red", "status_gray": status == "gray",
+              "status_orange": status == "orange", "forecast_red": forecast.get("state") == "red",
+              "forecast_orange": forecast.get("state") == "orange"}
+    for rule in RULES:
+        if checks[rule[0]]:
+            basis = {"rule": rule[0], "source": "synthetic_replay_not_live", "status": status,
+                     "value": device.get("value"), "forecast_index": forecast.get("index"),
+                     "forecast_state": forecast.get("state"), "method": forecast.get("method", "linear_prefix_baseline"),
+                     "clinical_failure_probability": None}
+            return rule, basis
+    return None, None
+
+
+def _working_days(today, count):
+    day, out = today, []
+    while len(out) < count and (day - today).days < PROPOSAL_DAYS:
+        if day.weekday() < 5:
+            out.append(day)
+        day += timedelta(days=1)
+    return out
+
+
+def _first_fit(events, equipment_id, kind, minutes, days, technicians, now, reserved=()):
+    """Earliest quarter hour with a free technician (least booked that day) and a free equipment."""
+    for day in days:
+        active = fold(events, day, 1) + [r for r in reserved if r["start"][:10] == day.isoformat()]
+        load = {t: sum(s["minutes"] for s in active if s.get("technician") == t) for t in technicians}
+        begin = DAY_START + 60          # proposals start at 08:00 at the earliest
+        if day == now.date():
+            begin = max(begin, ((now.hour * 60 + now.minute) // 15 + 2) * 15)
+        for minute in range(begin, DAY_END - minutes + 1, 15):
+            start = fmt(datetime.combine(day, datetime.min.time()) + timedelta(minutes=minute))
+            for technician in sorted(technicians, key=lambda t: (load[t], t)):
+                candidate = {"id": "", "kind": kind, "equipment_id": equipment_id, "start": start,
+                             "minutes": minutes, "technician": technician}
+                if not conflicts(active, candidate):
+                    return start, technician
+    return None, None
+
+
+def proposals(devices, events, technicians, now, stock=None):
+    """Suggested slots for the replay rows visible to the caller.
+
+    `devices` are rows of equipment_monitor.replay (already filtered by role),
+    `stock` the inventory items the caller may read (or None). A device that
+    already has matching planned work within the rule horizon (COVERS), or whose
+    proposal was accepted or dismissed this week, gets no new proposal (reported
+    in `covered`).
+    """
+    today = now.date()
+    dismissed = {e["slot_id"] for e in events if e["action"] == "dismiss_proposal"}
+    accepted = {e["data"].get("proposal_id") for e in events if e["action"] == "create"}
+    out, covered, reserved = [], [], []
+    # Most urgent signals first, so they get the earliest free slots.
+    devices = sorted(devices, key=lambda d: ([r[0] for r in RULES].index(_signal(d)[0][0]) if _signal(d)[0] else 99, d["id"]))
+    for device in devices:
+        rule, basis = _signal(device)
+        if rule is None:
+            continue
+        pid = proposal_id(device["id"], today)
+        _, kind, minutes, horizon, title = rule
+        days = _working_days(today, horizon)
+        window = fold(events, today, (days[-1] - today).days + 1) if days else []
+        planned = next((s for s in window if s.get("equipment_id") == device["id"] and s["state"] in {"planned", "in_progress"}
+                        and s["kind"] in COVERS[kind] and parse_when(s["start"]) + timedelta(minutes=s["minutes"]) > now), None)
+        if pid in dismissed or pid in accepted or planned is not None:
+            covered.append({"proposal_id": pid, "equipment_id": device["id"],
+                            "reason": "dismissed" if pid in dismissed else "accepted" if pid in accepted else "already_planned",
+                            "slot_id": planned["id"] if planned is not None else None})
+            continue
+        start, technician = _first_fit(events, device["id"], kind, minutes, days, technicians, now, reserved)
+        if start is not None:
+            reserved.append({"id": pid, "kind": kind, "equipment_id": device["id"], "start": start,
+                             "minutes": minutes, "technician": technician, "state": "planned"})
+        family = PART_FAMILY.get(device.get("family"))
+        parts = []
+        if stock is not None and family and kind in {"correctif", "predictif", "preventif"}:
+            for item in stock:
+                if item.get("family") == family and item.get("quantity") is not None:
+                    parts.append({"sku": item["sku"], "label": item["label"], "quantity": item["quantity"],
+                                  "minimum": item["minimum"], "available": item["quantity"] >= 1,
+                                  "below_minimum": item["quantity"] <= item["minimum"]})
+        out.append({"id": pid, "origin": "ai_proposal", "kind": kind, "equipment_id": device["id"],
+                    "title": title, "start": start, "minutes": minutes, "technician": technician,
+                    "no_capacity": start is None, "basis": basis, "parts": parts,
+                    "priority": [r[0] for r in RULES].index(rule[0])})
+    out.sort(key=lambda p: (p["priority"], p["equipment_id"]))
+    return out, covered
+
+
+# --- Reminders and delays -----------------------------------------------------
+def alerts(slots, now):
+    """Reminder before planned work and delay alerts, from the folded slots.
+
+    Delays are raised for recorded work (human, accepted AI proposal, or a demo slot
+    someone acted on); untouched fictional demo slots only get the 24 h reminder."""
+    out = []
+    for slot in slots:
+        if slot["kind"] == ABSENCE or slot["state"] in {"done", "cancelled"}:
+            continue
+        start = parse_when(slot["start"])
+        end = start + timedelta(minutes=slot["minutes"])
+        # An untouched slot of the fictional weekly plan only gets reminders: flagging every
+        # past demo slot as late would bury the delays of work people actually recorded.
+        fictional = slot.get("origin") == "synthetic_plan" and not slot.get("version")
+        if fictional and start <= now:
+            continue
+        if slot["state"] == "planned" and start <= now:
+            kind = "late_start"
+        elif slot["state"] == "in_progress" and end <= now:
+            kind = "overdue"
+        elif slot["state"] == "planned" and start - timedelta(hours=REMINDER_HOURS) <= now:
+            kind = "reminder"
+        else:
+            continue
+        out.append({"slot_id": slot["id"], "type": kind, "start": slot["start"], "minutes": slot["minutes"],
+                    "title": slot["title"], "equipment_id": slot.get("equipment_id"), "kind": slot["kind"],
+                    "technician": slot.get("technician")})
+    order = {"overdue": 0, "late_start": 1, "reminder": 2}
+    out.sort(key=lambda a: (order[a["type"]], a["start"]))
+    return out
 
 
 # --- Validation -----------------------------------------------------------------
@@ -223,8 +398,10 @@ def conflicts(slots, candidate):
         if not overlaps(candidate["start"], candidate["minutes"], other["start"], other["minutes"]):
             continue
         if candidate.get("technician") and other.get("technician") == candidate["technician"]:
-            found.append({"slot_id": other["id"], "reason": "technician", "start": other["start"]})
-        elif candidate.get("equipment_id") and other.get("equipment_id") == candidate["equipment_id"]:
+            reason = "absence" if ABSENCE in (other["kind"], candidate.get("kind")) else "technician"
+            found.append({"slot_id": other["id"], "reason": reason, "start": other["start"]})
+        elif (candidate.get("equipment_id") and other.get("equipment_id") == candidate["equipment_id"]
+              and ABSENCE not in (other["kind"], candidate.get("kind"))):
             found.append({"slot_id": other["id"], "reason": "equipment", "start": other["start"]})
     return found
 
@@ -234,17 +411,81 @@ def new_event(principal, slot_id, action, data):
             "actor": principal.identity, "timestamp_utc": datetime.now(timezone.utc).isoformat(), "data": data}
 
 
-def decide(principal, events, request, technicians, today=None):
+def _dossier(request, context):
+    dossier = request.get("dossier_id")
+    if dossier is None:
+        return None
+    if not isinstance(dossier, str) or dossier not in (context or {}).get("dossiers", ()):
+        raise ValueError("invalid dossier")
+    return dossier
+
+
+def decide(principal, events, request, technicians, today=None, context=None):
     """Validate one human decision against the current log; return the event to append.
 
     `request` comes from the API (already JSON-decoded, untrusted). `technicians`
-    is the set of active technician identities. Raises PermissionError,
+    is the set of active technician identities. `context` carries what the
+    server knows about the caller: `now` (local time), `devices` (replay rows
+    the caller may see), `stock` (inventory items or None) and `dossiers`
+    (intervention files the caller may see). Raises PermissionError,
     ValueError (invalid input), PlanningConflict (stale version or double booking).
     """
     today = today or date.today()
+    context = context or {}
     action = request.get("action")
     if action not in ACTIONS:
         raise ValueError("invalid action")
+    if action in {"accept_proposal", "dismiss_proposal"}:
+        if not can_create(principal):
+            raise PermissionError("operation_denied")
+        pid = request.get("proposal_id")
+        if not isinstance(pid, str) or not _PROPOSAL.match(pid):
+            raise ValueError("invalid proposal")
+        now = context.get("now") or datetime.combine(today, datetime.min.time())
+        current, _ = proposals(context.get("devices", ()), events, technicians, now, context.get("stock"))
+        proposal = next((p for p in current if p["id"] == pid), None)
+        if proposal is None:
+            # Signal gone, already handled or dismissed: the manager must reload.
+            raise PlanningConflict("proposal_unavailable", {"proposal_id": pid})
+        if action == "dismiss_proposal":
+            return new_event(principal, pid, "dismiss_proposal",
+                             {"reason": clean_text(request.get("reason"), 3, 200, "reason"),
+                              "equipment_id": proposal["equipment_id"], "basis": proposal["basis"]})
+        start = parse_when(request["start"]) if request.get("start") is not None else (
+            parse_when(proposal["start"]) if proposal["start"] else None)
+        if start is None:
+            raise ValueError("no free slot")
+        technician = request.get("technician", proposal["technician"])
+        if technician is not None and technician not in technicians:
+            raise ValueError("invalid technician")
+        check_window(start, proposal["minutes"], today)
+        data = {"kind": proposal["kind"], "equipment_id": proposal["equipment_id"], "title": proposal["title"],
+                "start": fmt(start), "minutes": proposal["minutes"], "technician": technician,
+                "origin": "ai_accepted", "proposal_id": pid, "basis": proposal["basis"],
+                "parts": [p["sku"] for p in proposal["parts"]], "dossier_id": _dossier(request, context)}
+        slot_id = "SLOT-" + uuid4().hex[:12]
+        clash = conflicts(fold(events, start.date(), 1), dict(data, id=slot_id, state="planned"))
+        if clash:
+            raise PlanningConflict("planning_conflict", {"conflicts": clash})
+        return new_event(principal, slot_id, "create", data)
+    if action == "absence":
+        technician = request.get("technician")
+        if principal.role == Role.TECHNICIAN and technician is None:
+            technician = principal.identity
+        if not principal.active or not (principal.role == Role.MANAGER or
+                                        (principal.role == Role.TECHNICIAN and technician == principal.identity)):
+            raise PermissionError("operation_denied")
+        if technician not in technicians:
+            raise ValueError("invalid technician")
+        start = parse_when(request.get("start"))
+        minutes = request.get("minutes")
+        check_window(start, minutes, today)
+        data = {"technician": technician, "start": fmt(start), "minutes": minutes}
+        slot_id = "ABS-" + uuid4().hex[:12]
+        clash = conflicts(fold(events, start.date(), 1), dict(data, id=slot_id, kind=ABSENCE, state="planned"))
+        if clash:
+            raise PlanningConflict("planning_conflict", {"conflicts": clash})
+        return new_event(principal, slot_id, "absence", data)
     if action == "create":
         if not can_create(principal):
             raise PermissionError("operation_denied")
@@ -264,6 +505,9 @@ def decide(principal, events, request, technicians, today=None):
             raise ValueError("invalid technician")
         data = {"kind": kind, "equipment_id": equipment, "title": clean_text(request.get("title"), 3, 80, "title"),
                 "start": fmt(start), "minutes": minutes, "technician": technician}
+        dossier = _dossier(request, context)
+        if dossier is not None:
+            data["dossier_id"] = dossier
         slot_id = "SLOT-" + uuid4().hex[:12]
         candidate = dict(data, id=slot_id, state="planned")
         clash = conflicts(fold(events, start.date(), 1), candidate)

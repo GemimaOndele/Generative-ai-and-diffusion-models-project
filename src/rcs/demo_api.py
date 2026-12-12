@@ -39,7 +39,7 @@ from . import lia_runtime
 from . import maintenance_planning as planning
 from zoneinfo import ZoneInfo
 PLANNING_TZ = ZoneInfo("Europe/Paris")
-from .inventory_demo import Inventory
+from .inventory_demo import Inventory, READ_ROLES as INVENTORY_READ_ROLES
 from .stripe_sandbox import Sandbox, PremiumSandbox
 from .data_preflight import inspect_batch
 from .ingestion import SOURCE_AI4I
@@ -51,7 +51,7 @@ from .research_evidence import research_evidence
 from .equipment_monitor import replay, ROLE_FOCUS, PHOTOS, visible
 from .assistant_llm import configured_models, converse, prepare_conversation
 from .pilot_receipts import receipt_metrics
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 DEMO_PASSWORD = "RoboCareDemo2026!"
 DEMO_USERNAMES = {"it_admin":"admin","biomedical_manager":"responsable","biomedical_technician":"technicien","clinical_staff":"medecin","operator":"manipulateur","midwife":"sage-femme","finance":"finance","procurement":"achats","supplier":"fournisseur"}
@@ -1549,14 +1549,34 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                     if technical else {"name": "Technicien biomédical", "is_me": False})
                 out["actions"] = planning.allowed_actions(principal, slot)
                 if technical:
+                    if slot.get("basis"):
+                        out["basis"] = slot["basis"]
+                        out["proposal_id"] = slot.get("proposal_id")
+                    if slot.get("parts"):
+                        out["parts"] = [stock_by_sku.get(sku, {"sku": sku}) for sku in slot["parts"]]
                     out["history"] = [{"action": h["action"], "role": h["role"], "timestamp_utc": h["timestamp_utc"],
                                        "data": h["data"], "technician": None if h["technician"] is None else names.get(h["technician"], "compte retiré")}
                                       for h in slot.get("history", [])]
                     for key in ("note", "reason"):
                         if slot.get(key):
                             out[key] = slot[key]
+                if slot.get("dossier_id") in dossiers:
+                    out["dossier"] = dossiers[slot["dossier_id"]]
                 return out
-            today = datetime.now(PLANNING_TZ).date()
+            now = datetime.now(PLANNING_TZ).replace(tzinfo=None, second=0, microsecond=0)
+            today = now.date()
+            stock = inventory.snapshot(principal)["items"] if principal.role in INVENTORY_READ_ROLES else None
+            stock_by_sku = {i["sku"]: {k: i[k] for k in ("sku", "label", "quantity", "minimum")} for i in stock or ()}
+            dossiers = {t["resource_id"]: {"id": t["resource_id"], "kind": t["kind"], "state": t["state"]}
+                        for t in workflow.task_view(principal)}
+            ai_devices = replay(principal, 7)["devices"] if planning.can_see_proposals(principal) else []
+            context = {"now": now, "devices": ai_devices, "stock": stock, "dossiers": set(dossiers)}
+            def present_proposal(p):
+                who = p["technician"]
+                return dict(p, equipment=planning.DEVICE.get(p["equipment_id"]),
+                            technician=None if who is None else {"id": technician_handle(who), "name": names.get(who, "compte retiré"),
+                                                                 "is_me": who == principal.identity},
+                            can_decide=planning.can_create(principal))
             if method == "GET":
                 match = re.fullmatch(r"/api/planning/(\d{4}-\d{2}-\d{2})/(\d{1,2})", path)
                 try:
@@ -1572,11 +1592,31 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                     events = workflow.planning_events()
                 except planning.PlanningUnavailable:
                     return reply("503 Service Unavailable", {"error":"planning_unavailable"})
-                slots = [present_slot(x) for x in planning.fold(events, first, days) if planning.visible_slot(principal, x)]
+                folded = [x for x in planning.fold(events, first, days) if planning.visible_slot(principal, x)]
+                slots = [present_slot(x) for x in folded]
                 devices = [planning.DEVICE[d[0]] for d in visible(principal)]
+                suggested, covered = planning.proposals(ai_devices, events, set(names), now, stock) if ai_devices else ([], [])
+                recent = [x for x in planning.fold(events, today - timedelta(days=7), 9) if planning.visible_slot(principal, x)]
+                if principal.role == Role.TECHNICIAN:
+                    recent = [x for x in recent if x.get("technician") == principal.identity]
+                watch = [dict(a, technician=names.get(a["technician"], "compte retiré") if technical and a["technician"] else None)
+                         for a in planning.alerts(recent, now)]
+                availability = []
+                if principal.role in {Role.ADMIN, Role.MANAGER}:
+                    for ident, name in sorted(names.items(), key=lambda x: x[1]):
+                        mine = [x for x in folded if x.get("technician") == ident and x["state"] != "cancelled"]
+                        availability.append({"id": technician_handle(ident), "name": name,
+                            "booked_minutes": sum(x["minutes"] for x in mine if x["kind"] != planning.ABSENCE),
+                            "absent_minutes": sum(x["minutes"] for x in mine if x["kind"] == planning.ABSENCE),
+                            "capacity_minutes": sum(1 for d in range(days) if (first + timedelta(days=d)).weekday() < 5)
+                                                * (planning.DAY_END - planning.DAY_START)})
                 return reply("200 OK", {"start": first.isoformat(), "days": days, "today": today.isoformat(),
-                    "timezone": "Europe/Paris", "slots": slots, "kinds": list(planning.KINDS), "equipment": devices,
-                    "can_create": planning.can_create(principal),
+                    "now": planning.fmt(now), "timezone": "Europe/Paris", "slots": slots, "kinds": list(planning.KINDS),
+                    "equipment": devices, "can_create": planning.can_create(principal),
+                    "can_declare_absence": principal.role in {Role.MANAGER, Role.TECHNICIAN},
+                    "proposals": [present_proposal(p) for p in suggested], "covered": covered,
+                    "alerts": watch, "availability": availability,
+                    "dossiers": list(dossiers.values()) if planning.can_create(principal) else [],
                     "technicians": [{"id": technician_handle(i), "name": n} for i, n in sorted(names.items(), key=lambda x: x[1])]
                                    if principal.role == Role.MANAGER else [],
                     "scope": "synthetic_plan_and_human_decisions", "automatic_equipment_action": False})
@@ -1584,7 +1624,8 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
             try:
                 data = json_body()
-                allowed_keys = {"action","slot_id","expected_version","kind","equipment_id","title","start","minutes","technician","note","reason"}
+                allowed_keys = {"action","slot_id","expected_version","kind","equipment_id","title","start","minutes","technician","note","reason",
+                                "proposal_id","dossier_id"}
                 if not set(data) <= allowed_keys:
                     raise ValueError()
                 request_data = dict(data)
@@ -1596,7 +1637,9 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             except (ValueError, TypeError, UnicodeError, KeyError):
                 return reply("400 Bad Request", {"error":"invalid_request"})
             try:
-                event = workflow.planning_decide(lambda events: planning.decide(principal, events, request_data, set(names), today))
+                event = workflow.planning_decide(lambda events: planning.decide(principal, events, request_data, set(names), today, context))
+                if event["action"] == "dismiss_proposal":
+                    return reply("200 OK", {"dismissed": event["slot_id"], "event_id": event["event_id"]})
                 slot = next(x for x in planning.fold(workflow.planning_events()) if x["id"] == event["slot_id"])
             except PermissionError:
                 return reply("403 Forbidden", {"error":"operation_denied"})
