@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from src.tp09_observability import JsonlTraceSink, load_events
 from src.orchestrator import CaseInput, DemoClient, Orchestrator
@@ -11,7 +12,7 @@ from src.orchestrator import CaseInput, DemoClient, Orchestrator
 class TP09TraceSinkTests(unittest.TestCase):
     def make_trace(self):
         return SimpleNamespace(
-            trace_id="trace-123", case_id="SYNTH-01", strategy="routing_a_b",
+            trace_id="trace-123", request_id="request-456", case_id="SYNTH-01", strategy="routing_a_b",
             model="model-a", model_version="v1", provider="local",
             latency_ms=125, call_count=1, status="ok", error_type=None,
             input_tokens=42, output_tokens=18, cost_eur=None, decision="routing_a_b",
@@ -24,13 +25,15 @@ class TP09TraceSinkTests(unittest.TestCase):
             JsonlTraceSink(path, run_id="run-test")(self.make_trace())
             event = load_events(path)[0]
             self.assertEqual(event["run_id"], "run-test")
-            self.assertEqual(event["request_id"], "trace-123")
+            self.assertEqual(event["request_id"], "request-456")
             self.assertEqual(event["trace_id"], "trace-123")
             self.assertEqual(event["latency_ms"], 125)
             self.assertIsNone(event["cost_eur"])
             self.assertNotIn("prompt", event)
             self.assertNotIn("answer", event)
             self.assertNotIn("text", event)
+            self.assertNotIn("prompt_hash", event)
+            self.assertNotIn("output_hash", event)
             self.assertTrue(event["timestamp_utc"].endswith("+00:00"))
 
     def test_appends_one_json_event_per_trace(self):
@@ -38,7 +41,9 @@ class TP09TraceSinkTests(unittest.TestCase):
             path = Path(directory) / "events.jsonl"
             sink = JsonlTraceSink(path, run_id="run-test")
             sink(self.make_trace())
-            sink(self.make_trace())
+            second = self.make_trace()
+            second.trace_id = "trace-124"
+            sink(second)
             self.assertEqual(len(load_events(path)), 2)
 
     def test_rejects_unknown_schema_version(self):
@@ -61,6 +66,37 @@ class TP09TraceSinkTests(unittest.TestCase):
             self.assertEqual(len(events), 1)
             self.assertEqual(events[0]["trace_id"], result.traces[0].trace_id)
             self.assertEqual(events[0]["run_id"], "run-integration")
+
+    def test_cascade_correlates_two_calls_without_reusing_request_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "events.jsonl"
+            orchestrator = Orchestrator(DemoClient("model-a", behavior={"synthetic": "invalid"}),
+                                        DemoClient("model-b"), trace_sink=JsonlTraceSink(path))
+            case = CaseInput(case_id="SYNTH-01", task="summarize", input="synthetic")
+            with patch.dict("os.environ", {"ALLOW_B_DATA": "1", "TP04_BUDGET_EXCEEDED": "0"}):
+                result = orchestrator.run_cascade(case)
+                orchestrator.run_cascade(case)
+            events = load_events(path)
+            self.assertEqual(result.status, "ok")
+            self.assertEqual(len(events), 4)
+            self.assertEqual(events[0]["request_id"], events[1]["request_id"])
+            self.assertEqual(events[2]["request_id"], events[3]["request_id"])
+            self.assertNotEqual(events[0]["request_id"], events[2]["request_id"])
+            self.assertEqual(len({event["trace_id"] for event in events}), 4)
+            self.assertTrue(all(event["request_id"] != event["trace_id"] for event in events))
+            from src.tp09_dashboard import build_dashboard
+            self.assertEqual(build_dashboard(events)["request_count"], 2)
+
+    def test_sink_rejects_missing_or_reused_request_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "events.jsonl"
+            sink = JsonlTraceSink(path)
+            trace = self.make_trace()
+            for bad in (None, "", trace.trace_id):
+                trace.request_id = bad
+                with self.assertRaisesRegex(ValueError, "request_id"):
+                    sink(trace)
+            self.assertFalse(path.exists())
 
     def test_sink_failure_does_not_change_model_result(self):
         def broken_sink(_trace):
@@ -110,6 +146,19 @@ class TP09DashboardTests(unittest.TestCase):
         ]
         report = build_dashboard(events, max_error_rate=0.25, max_p95_latency_ms=200)
         self.assertEqual([alert["type"] for alert in report["alerts"]], ["error_rate", "p95_latency_ms"])
+
+    def test_unknown_tokens_are_not_zero_and_empty_cost_is_not_complete(self):
+        from src.tp09_dashboard import build_dashboard
+        event = {"schema_version": "tp09.llm_trace.v1", "status": "ok",
+                 "input_tokens": None, "output_tokens": 0.5}
+        report = build_dashboard([event])
+        self.assertIsNone(report["tokens"]["input_sum_known"])
+        self.assertIsNone(report["tokens"]["output_sum_known"])
+        self.assertEqual(report["tokens"]["input_unknown_events"], 1)
+        self.assertIsNone(report["cost_eur"]["sum_known"])
+        self.assertFalse(build_dashboard([])["cost_eur"]["complete"])
+        event["input_tokens"] = 0
+        self.assertEqual(build_dashboard([event])["tokens"]["input_sum_known"], 0)
 
     def test_dashboard_rejects_unknown_schema(self):
         from src.tp09_dashboard import build_dashboard

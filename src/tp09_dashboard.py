@@ -45,6 +45,8 @@ def build_dashboard(
     output_tokens = [_number(row, "output_tokens") for row in rows]
     costs = [_number(row, "cost_eur") for row in rows]
     known_costs = [value for value in costs if value is not None]
+    known_input = [value for value in input_tokens if value is not None and value.is_integer()]
+    known_output = [value for value in output_tokens if value is not None and value.is_integer()]
     fallback_count = sum(
         1 for row in rows
         if "fallback" in str(row.get("decision") or "").lower()
@@ -72,24 +74,27 @@ def build_dashboard(
             "mean": round(statistics.fmean(latencies), 3) if latencies else None,
         },
         "tokens": {
-            "input_sum_known": int(sum(v for v in input_tokens if v is not None)),
-            "input_known_events": sum(v is not None for v in input_tokens),
-            "output_sum_known": int(sum(v for v in output_tokens if v is not None)),
-            "output_known_events": sum(v is not None for v in output_tokens),
+            "input_sum_known": int(sum(known_input)) if known_input else None,
+            "input_known_events": len(known_input),
+            "input_unknown_events": total - len(known_input),
+            "output_sum_known": int(sum(known_output)) if known_output else None,
+            "output_known_events": len(known_output),
+            "output_unknown_events": total - len(known_output),
         },
         "cost_eur": {
             "sum_known": round(sum(known_costs), 8) if known_costs else None,
             "known_events": len(known_costs),
             "unknown_events": total - len(known_costs),
-            "complete": total == len(known_costs),
+            "complete": bool(total) and total == len(known_costs),
         },
         "run_count": len({row.get("run_id") for row in rows if row.get("run_id")}),
+        "request_count": len({(row.get("run_id"), row["request_id"]) for row in rows if row.get("request_id")}),
         "alerts": alerts,
         "thresholds": {
             "max_error_rate": max_error_rate,
             "max_p95_latency_ms": max_p95_latency_ms,
         },
-        "measurement_note": "Agrégats calculés sur les événements fournis ; coûts/tokens absents non estimés. Les percentiles de latence portent sur les appels réussis uniquement.",
+        "measurement_note": "Agrégats calculés sur les événements fournis ; coûts/tokens absents non estimés. Les événements décrivent les appels LLM, pas les succès métier. Les percentiles de latence portent sur les appels réussis uniquement.",
     }
 
 

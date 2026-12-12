@@ -85,6 +85,12 @@ class TraceRecord:
     prompt_hash: Optional[str] = None
 
 
+@dataclass
+class CorrelatedTraceRecord(TraceRecord):
+    """Projection réservée au sink TP09 ; le contrat historique J2 reste inchangé."""
+    request_id: str = ""
+
+
 STRESS_CATEGORIES = {"no_source", "contradiction", "injection", "sensitive", "out_of_scope"}
 PRIVATE_CATEGORIES = {"sensitive", "out_of_scope"}
 ABSTAIN_MARKERS = (
@@ -388,6 +394,8 @@ class Orchestrator:
         timeout_s: float,
         ledger: CostLedger,
         reserved_cost: Optional[float] = None,
+        *,
+        request_id: str,
     ):
         trace_id = str(uuid.uuid4())
         # expected_behavior est volontairement exclu : il ne doit pas influencer la réponse.
@@ -446,7 +454,7 @@ class Orchestrator:
         # La télémétrie est best-effort : une panne du sink ne change pas le résultat métier.
         if self.trace_sink is not None:
             try:
-                self.trace_sink(trace)
+                self.trace_sink(CorrelatedTraceRecord(**asdict(trace), request_id=request_id))
             except Exception:
                 pass
         return trace, response
@@ -458,6 +466,7 @@ class Orchestrator:
         model = self.model_a if label == "A" else self.model_b
         spec = self.spec_a if label == "A" else self.spec_b
         strategy = f"mono_{label.lower()}"
+        request_id = str(uuid.uuid4())
         if model is None or spec is None:
             trace = self._blocked_trace(case, strategy, "model_not_configured", spec, "error", "model_not_configured")
             return OrchestratorResult("error", None, "model_not_configured", None, None, strategy, [trace])
@@ -474,7 +483,7 @@ class Orchestrator:
         effective_timeout = timeout_s if timeout_s is not None else (
             self.policy.timeout_a_s if label == "A" else self.policy.timeout_b_s
         )
-        trace, response = self._call(case, model, spec, strategy, strategy, effective_timeout, ledger, reserved)
+        trace, response = self._call(case, model, spec, strategy, strategy, effective_timeout, ledger, reserved, request_id=request_id)
         answer = response.text if trace.status == "ok" else None
         reason = "validated" if trace.status == "ok" else (trace.error_type or "not_validated")
         return OrchestratorResult(trace.status, answer, reason, spec.model_name, spec.version, strategy, [trace])
@@ -486,6 +495,7 @@ class Orchestrator:
         timeout_b: Optional[float] = None,
     ) -> OrchestratorResult:
         strategy = "cascade_a_b"
+        request_id = str(uuid.uuid4())
         ledger = CostLedger(self.policy.max_cost_eur_per_case)
         timeout_a = timeout_a if timeout_a is not None else self.policy.timeout_a_s
         timeout_b = timeout_b if timeout_b is not None else self.policy.timeout_b_s
@@ -500,7 +510,7 @@ class Orchestrator:
             reason = blocked_a.error_type or "budget_exceeded"
             return OrchestratorResult("abstain", None, reason, self.spec_a.model_name, self.spec_a.version, strategy, [blocked_a])
 
-        trace_a, resp_a = self._call(case, self.model_a, self.spec_a, strategy, "try_a", timeout_a, ledger, reserved_a)
+        trace_a, resp_a = self._call(case, self.model_a, self.spec_a, strategy, "try_a", timeout_a, ledger, reserved_a, request_id=request_id)
         traces = [trace_a]
         if trace_a.status == "ok":
             return OrchestratorResult("ok", resp_a.text, "validated_by_a", self.spec_a.model_name, self.spec_a.version, strategy, traces)
@@ -521,7 +531,7 @@ class Orchestrator:
             reason = blocked_b.error_type or "budget_exceeded"
             return OrchestratorResult("abstain", None, reason, trace_a.model, trace_a.model_version, strategy, traces)
 
-        trace_b, resp_b = self._call(case, self.model_b, self.spec_b, strategy, "fallback_to_b", timeout_b, ledger, reserved_b)
+        trace_b, resp_b = self._call(case, self.model_b, self.spec_b, strategy, "fallback_to_b", timeout_b, ledger, reserved_b, request_id=request_id)
         traces.append(trace_b)
         if trace_b.status == "ok":
             return OrchestratorResult("ok", resp_b.text, "validated_by_b", self.spec_b.model_name, self.spec_b.version, strategy, traces)
@@ -535,6 +545,7 @@ class Orchestrator:
 
     def run_routing(self, case: CaseInput) -> OrchestratorResult:
         strategy = "routing_a_b"
+        request_id = str(uuid.uuid4())
         route = self.choose_route(case)
         spec = self.spec_a if route == "A" else self.spec_b
         model = self.model_a if route == "A" else self.model_b
@@ -553,7 +564,7 @@ class Orchestrator:
             return OrchestratorResult("abstain", None, reason, spec.model_name, spec.version, strategy, [blocked])
 
         timeout = self.policy.timeout_a_s if route == "A" else self.policy.timeout_b_s
-        trace, response = self._call(case, model, spec, strategy, decision, timeout, ledger, reserved)
+        trace, response = self._call(case, model, spec, strategy, decision, timeout, ledger, reserved, request_id=request_id)
         answer = response.text if trace.status == "ok" else None
         reason = "validated" if trace.status == "ok" else (trace.error_type or "not_validated")
         return OrchestratorResult(trace.status, answer, reason, spec.model_name, spec.version, strategy, [trace])

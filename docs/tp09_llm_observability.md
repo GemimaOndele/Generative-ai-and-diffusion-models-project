@@ -11,10 +11,10 @@ ni les vues d'administration, ni le protocole scientifique TP06/TP08.
 Le sink `src.tp09_observability.JsonlTraceSink` écrit un événement
 `tp09.llm_trace.v1` par appel. Il corrèle `run_id`, `request_id` et
 `trace_id`, et conserve horodatage UTC, stratégie, modèle/fournisseur/version,
-statut, latence, tokens, coût connu, décision, types d'erreur et empreintes.
+statut, latence, tokens, coût connu, décision et types d'erreur. Le request_id est généré par exécution applicative (mono/routage/cascade) ; les deux appels d’une cascade partagent ce request_id, avec un trace_id distinct par appel. Les traces historiques du benchmark J2 ne changent pas de contrat. Les refus avant appel ne sont pas inclus dans ce sink.
 
 Les prompts, réponses, contextes, secrets et données personnelles ne sont pas
-copiés dans le journal. Les coûts/tokens inconnus restent `null` (ND), jamais
+copiés dans le journal. Les empreintes de prompt/réponse ne sont plus écrites dans ce journal opérationnel (risque de réidentification) ; les preuves historiques J2 restent distinctes. Les coûts/tokens inconnus restent `null` (ND), jamais
 estimés. Le coût distant ne devient mesurable que si le fournisseur renvoie
 l'usage et qu'un tarif vérifié est configuré.
 
@@ -26,7 +26,7 @@ Le backend qui construit l'orchestrateur peut injecter le callback :
 from src.tp09_observability import JsonlTraceSink
 from src.orchestrator import Orchestrator
 
-sink = JsonlTraceSink("experiments/results/tp09_llm_traces.jsonl")
+sink = JsonlTraceSink("/chemin-prive-hors-depot/tp09_llm_traces.jsonl")
 orchestrator = Orchestrator(model_a, model_b, trace_sink=sink)
 ```
 
@@ -37,7 +37,7 @@ Une erreur d'écriture de télémétrie ne doit pas transformer un résultat LLM
 ## Lecture et limites
 
 `load_events(path)` relit les événements et refuse les versions de schéma
-inconnues. Le fichier est une source de données pour le tableau de bord, pas un
+inconnues ainsi que les identifiants absents ou identiques. Les anciens journaux de brouillon avec request_id = trace_id ne doivent pas être interprétés comme des requêtes corrélées. Le fichier est une source de données pour le tableau de bord, pas un
 dashboard lui-même. Les métriques p50/p95, taux de succès, fallback, alertes et
 tests d'incident doivent être calculés sur un échantillon réel et daté. Aucun
 seuil SLO n'est déclaré validé par cette instrumentation.
@@ -60,9 +60,13 @@ la minimisation des données, pas une inférence LLM réelle ni des performances
 Aucun seuil n'est présumé validé. Les alertes ne sont émises que si un seuil est fourni explicitement :
 
 ```bash
-python -m src.tp09_dashboard experiments/results/tp09_llm_traces.jsonl \
+python -m src.tp09_dashboard /chemin-prive-hors-depot/tp09_llm_traces.jsonl \
   --max-error-rate 0.05 --max-p95-latency-ms 2500 \
-  --out experiments/results/tp09_dashboard.json
+  --out /chemin-prive-hors-depot/tp09_dashboard.json
 ```
 
 Les seuils de l'exemple sont illustratifs, pas des SLO approuvés. Le code de sortie vaut 1 si une alerte configurée est déclenchée, 0 sinon. Les tests utilisent des événements synthétiques et ne constituent pas une mesure de trafic réel.
+
+## Limites de sécurité à lever avant activation hors démonstration
+
+Le sink reste opt-in, réservé aux cas synthétiques et configurations autorisées. Le chemin privé ci-dessus est une consigne, pas une garantie technique : rotation/rétention, ACL, contrôle du chemin et validation des identifiants/valeurs de configuration restent à réaliser et revoir avec RCS-89/RCS-66. Ne pas utiliser de données patients ni de case_id nominatif. L'agrégat request_count compte les requêtes observées (au moins un appel journalisé), pas le trafic total ni les succès métier. Un total de tokens absent est null, distinct de zéro ; les valeurs fractionnaires sont ignorées et comptées inconnues. Aucun seuil SLO ni mesure live validé.

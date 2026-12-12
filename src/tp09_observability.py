@@ -18,11 +18,14 @@ class JsonlTraceSink:
         self._lock = threading.Lock()
 
     def __call__(self, trace: Any) -> None:
+        request_id = getattr(trace, "request_id", None)
+        if not isinstance(request_id, str) or not request_id or request_id == trace.trace_id:
+            raise ValueError("request_id distinct de trace_id requis")
         event: Dict[str, Any] = {
             "schema_version": "tp09.llm_trace.v1",
             "timestamp_utc": datetime.now(timezone.utc).isoformat(),
             "run_id": self.run_id,
-            "request_id": trace.trace_id,
+            "request_id": request_id,
             "trace_id": trace.trace_id,
             "case_id": trace.case_id,
             "strategy": trace.strategy,
@@ -37,8 +40,8 @@ class JsonlTraceSink:
             "output_tokens": trace.output_tokens,
             "cost_eur": trace.cost_eur,
             "decision": trace.decision,
-            "prompt_hash": trace.prompt_hash,
-            "output_hash": trace.output_hash,
+            # Pas d’empreintes de contenu dans le journal opérationnel : elles
+            # pourraient permettre une recherche par dictionnaire sur des entrées courtes.
         }
         self.path.parent.mkdir(parents=True, exist_ok=True)
         line = json.dumps(event, ensure_ascii=False, allow_nan=False)
@@ -62,5 +65,7 @@ def load_events(path: str | Path) -> list[dict[str, Any]]:
                 raise ValueError(f"événement JSONL non objet ligne {line_number}")
             if event.get("schema_version") != "tp09.llm_trace.v1":
                 raise ValueError(f"schema_version inconnu ligne {line_number}")
+            if not isinstance(event.get("request_id"), str) or not event["request_id"] or not isinstance(event.get("trace_id"), str) or not event["trace_id"] or event["request_id"] == event["trace_id"]:
+                raise ValueError(f"identifiants de corrélation invalides ligne {line_number}")
             events.append(event)
     return events
