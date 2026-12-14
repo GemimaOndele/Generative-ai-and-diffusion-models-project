@@ -212,11 +212,11 @@ class TestRCS92Service(unittest.TestCase):
     def test_truncated_http_body_is_rejected_without_orchestration(self):
         port = self.server.server_address[1]
         request = (
-            f"POST /v1/generate HTTP/1.1\\r\\n"
-            f"Host: 127.0.0.1:{port}\\r\\n"
-            "Content-Type: application/json\\r\\n"
-            "Content-Length: 40\\r\\n"
-            "Connection: close\\r\\n\\r\\n"
+            f"POST /v1/generate HTTP/1.1\r\n"
+            f"Host: 127.0.0.1:{port}\r\n"
+            "Content-Type: application/json\r\n"
+            "Content-Length: 40\r\n"
+            "Connection: close\r\n\r\n"
             '{"case_id":"T01"}'
         ).encode("ascii")
         with socket.create_connection(("127.0.0.1", port), timeout=3) as client:
