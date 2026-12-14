@@ -135,6 +135,27 @@ def run():
                                                                      animations="disabled")
                     report["scope_midwife"] = True
                     report["responsive_360"] = True
+                    # QR target is an ordinary URL fragment, not a credential.
+                    for role, asset, allowed in (("responsable", "SIM-006", True),
+                                                  ("sage-femme", "SIM-006", False),
+                                                  ("responsable", "SIM-999", False)):
+                        qr = browser.new_page(viewport={"width": 360, "height": 800})
+                        qr.on("pageerror", lambda e: errors.append(str(e)))
+                        qr.goto(BASE + "#asset=" + asset)
+                        expect(qr.locator("#workspace")).not_to_be_visible()
+                        qr.locator("#username").fill(role)
+                        qr.locator("#password").fill(DEMO_PASSWORD)
+                        qr.locator("#password-login").click()
+                        if allowed:
+                            expect(qr.locator("#equipment-monitor-select")).to_have_value(asset)
+                            expect(qr.locator("#equipment-sheet h3")).to_contain_text(asset)
+                            expect(qr.locator("#nav-equipment")).to_have_attribute("aria-current", "location")
+                        else:
+                            expect(qr.locator("#asset-link-notice")).to_be_visible()
+                            expect(qr.locator("#asset-link-notice")).not_to_contain_text(asset)
+                            expect(qr.locator("#nav-equipment")).not_to_have_attribute("aria-current", "location")
+                        qr.close()
+                    report["qr_asset_link_scope"] = True
                     assert not errors, errors
                     browser.close()
             finally:

@@ -455,6 +455,7 @@ function initDashboard(dash,role){showDashboard(dash,role);
  for(const [view,label] of [["overview","Vue d’ensemble"],["kpis","Indicateurs"],["charts","Analyses graphiques"]]){const b=document.createElement("button");b.type="button";b.dataset.view=view;b.textContent=T(label);b.addEventListener("click",()=>setView(view));tabs.append(b);}setView("overview");
  const root=el("role-shortcuts");root.replaceChildren();for(const [id,label] of [["equipment-monitor","Machines : images, vidéos, sons et flux"],["maintenance-assistant","Assistant maintenance"],["business-panel",role==="finance"?"Budgets et validations":role==="procurement"||role==="supplier"?"Achats et devis":"Dossiers et interventions"],["planning-panel","Planning de maintenance"],["inventory-panel","Stock et achats"],["account-panel","Comptes et sessions"],["data-panel","Bibliothèque multimodale"],["monitor-panel","Latences et traces"]]){if(!navAllowed(id))continue;const b=document.createElement("button");b.type="button";b.textContent=T(label);b.addEventListener("click",()=>navigateWorkspace(id));root.append(b);}navTrail=["role-dashboard"];navPosition=0;navigateWorkspace("role-dashboard",false);}
 function clearSession(){
+ el("asset-link-notice")?.remove();
  stopSessionClock();
  assistant?.dispose(); assistant=null; currentRole=null; focusedEquipment=null;lastDashboard=null;notificationSequence++;notificationSnapshot=null;el("notifications-menu").open=false;el("notifications-menu").hidden=true;el("notification-count").textContent="0";el("notification-status").textContent="";el("notification-list").replaceChildren();
  resetDiscussionMedia();clearDiscussionPlayers();updateDiscussions([]);
@@ -1037,7 +1038,22 @@ async function openSession(candidate,username,password,openedOverride=null){
     const equipAllowed=!!dash.equipment_count;
     el("equipment-monitor").hidden=!equipAllowed;el("nav-equipment").hidden=!equipAllowed;
     const technical=["it_admin","biomedical_manager","biomedical_technician"].includes(me.role);
-    if(equipAllowed)stopEquipment=mountEquipmentMonitor(el("equipment-monitor"),step=>request("/api/equipment/replay/"+step),{
+    // Demo asset labels contain only a fragment identifier; authorization is the server replay scope.
+    const assetLink=location.hash.startsWith("#asset=");
+    const requestedAsset=/^#asset=(SIM-\d{3})$/.exec(location.hash)?.[1]||null;
+    let assetSnapshot=null, assetId=null;
+    if(assetLink&&requestedAsset&&equipAllowed){
+      try{
+        const snap=await request("/api/equipment/replay/0");
+        if(g!==generation)return;
+        if(snap.devices.some(d=>d.id===requestedAsset)){assetId=requestedAsset;assetSnapshot=snap;}
+      }catch{if(g!==generation)return;}
+    }
+    if(equipAllowed)stopEquipment=mountEquipmentMonitor(el("equipment-monitor"),step=>{
+      if(step===0&&assetSnapshot){const snap=assetSnapshot;assetSnapshot=null;return Promise.resolve(snap);}
+      return request("/api/equipment/replay/"+step);
+    },{
+      deviceId:assetId,
       vigilance:ident=>request("/api/equipment/vigilance/"+ident),
       onDevice:device=>{focusedEquipment=device;if(navTrail[navPosition]==="equipment-monitor")assistant?.setEquipment(device);},
       openAudioLibrary:technical?()=>{
@@ -1048,6 +1064,15 @@ async function openSession(candidate,username,password,openedOverride=null){
       }:null
     });
     document.body.dataset.role=me.role;initDashboard(dash,me.role);
+    if(assetLink){
+      history.replaceState(null,"",location.pathname+location.search);
+      if(assetId&&navAllowed("equipment-monitor"))navigateWorkspace("equipment-monitor");
+      else{
+        const notice=document.createElement("p");notice.id="asset-link-notice";notice.setAttribute("role","status");
+        notice.textContent=L("Équipement introuvable ou non accessible dans votre périmètre.","Equipment not found or not accessible in your scope.");
+        el("role-dashboard").append(notice);
+      }
+    }
     if(me.role==="it_admin")await showAccounts(g);
     await refresh(g);if(g===generation)loadNotifications(g);
   }catch(e){if(g===generation){const failed=token;clearSession();if(failed)request("/api/session",null,failed,"DELETE").catch(()=>{});const named=username!==null&&!failed;el("status").textContent=named?"":e.message;if(named)showLoginAlert(e.status===401?L("Identifiant ou mot de passe incorrect.","Incorrect username or password."):e.status===400?L("Identifiant invalide : 3 à 40 caractères, lettres minuscules, chiffres, tiret ou souligné.","Invalid username: 3 to 40 characters, lowercase letters, digits, hyphen or underscore."):e.message,true);}}
