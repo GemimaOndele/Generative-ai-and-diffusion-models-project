@@ -202,6 +202,29 @@ class TP09TraceSinkTests(unittest.TestCase):
                              {"enabled": True, "attempted": 1, "failed": 0, "written": 1})
             self.assertFalse(Orchestrator(DemoClient("model-a")).telemetry_health()["enabled"])
 
+    def test_threaded_writes_remain_valid_jsonl(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "events.jsonl"
+            sink = JsonlTraceSink(path, run_id="run-threaded")
+
+            def write_batch(worker_id):
+                for index in range(20):
+                    trace = self.make_trace()
+                    trace.trace_id = f"trace-{worker_id}-{index}"
+                    trace.request_id = f"request-{worker_id}-{index}"
+                    sink(trace)
+
+            with ThreadPoolExecutor(max_workers=8) as executor:
+                list(executor.map(write_batch, range(8)))
+
+            events = load_events(path)
+            self.assertEqual(len(events), 160)
+            self.assertEqual(len({event["trace_id"] for event in events}), 160)
+            self.assertEqual(len({event["request_id"] for event in events}), 160)
+            self.assertTrue(all(event["run_id"] == "run-threaded" for event in events))
+
 
 class TP09DashboardTests(unittest.TestCase):
     def test_dashboard_aggregates_success_metrics_and_keeps_unknown_costs(self):
