@@ -123,3 +123,38 @@ Liens de preuve : [PR #53 — état du MVP et historique des recettes](https://g
 Les états CI sont rattachés au SHA indiqué ; ils ne valent pas ratification, recette live ou approbation métier.
 
 Complément RCS-90 : voir `docs/15_rcs90_budget_execution.md` sur le HEAD de la PR #53 précisé ci-dessus. Les valeurs inconnues restent `null` ; les prévisions sont distinctes des observations réelles. Les trois scénarios de sensibilité ne sont ni des tarifs fournisseurs ni des dépenses. Les preuves datées sont des instantanés, à recontrôler au moment de la décision.
+
+
+## 8. Revue GitHub — état des PR au 14/12/2026, 08:54 UTC
+
+Contrôle direct des HEAD de toutes les PR ouvertes du dépôt. Les nombres ci-dessous sont les check-runs observés sur le SHA indiqué ; ils ne sont ni des approbations humaines, ni une autorisation de fusion.
+
+| PR | HEAD contrôlé | Checks réussis | État observé | Lecture |
+|---|---|---:|---|---|
+| #83 — planification RCS-44 | `0aa7e290` | 40/41 | 1 en cours (Lia) | Attendre le contrôle final Lia ; PR en brouillon |
+| #82 — dossier RCS-95 | `0aa2e027` | 28/28 | Tous réussis | Dossier documentaire à faire ratifier collectivement |
+| #81 — observabilité TP09 | `6e458ba1` | 31/31 | Tous réussis | Contrat JSONL et intégration à faire valider avant sortie du brouillon |
+| #80 — Lia voix/vision | `b9df5d95` | 41/41 | Tous réussis | Essais physiques caméra/voix et validation de licence encore requis |
+| #79 — OCR local | `ec56c5ec` | 40/40 | Tous réussis | Validation fonctionnelle et licence du runtime à conserver dans le dossier |
+| #78 — UX-03 parc | `f9015ced` | 40/40 | Tous réussis | Dépend de la chaîne UX amont |
+| #77 — UX-02 sessions | `f26c505f` | 40/40 | Tous réussis | Dépend de la chaîne UX amont |
+| #76 — UX-04 interventions | `f2cfeaeb` | 40/40 | Tous réussis | Dépend de la chaîne UX amont |
+| #75 — UX-01 dossiers | `ba6dce7f` | 40/40 | Tous réussis | Dépend du socle de gouvernance |
+| #74 — RCS-93/94 charge/reprise | `89b617d8` | 31/31 | Tous réussis | Préparation seulement ; pas de preuve de charge/reprise réelle |
+| #73 — RCS-91 topologie | `9ed5e36e` | 28/28 | Tous réussis | Décision collective et ratification toujours requises |
+| #66 — schéma PostgreSQL multimodal | `a12027a2` | 30/30 | Tous réussis | Revue de migration, permissions et stratégie de données requise |
+| #56 — service RCS-92 | `63342be3` | 32/32 | Tous réussis | Service local limité aux fixtures ; pas de preuve d'inférence Ollama réelle |
+| #53 — socle RoboCare AI | `72559e17` | 51/51 | Tous réussis | État de fusion bloqué par les règles/revues ; revue indépendante requise |
+| #52 — benchmark RCS-77 | `1374e49b` | 33/33 | Tous réussis | Résultats historiques ; ne pas assimiler à un benchmark nouvellement gelé |
+| #51 — rapport RCS-64 | `485da911` | 30/30 | Tous réussis | Revue des preuves et des limites des mesures requise |
+| #50 — FinOps RCS-82 | `b7ff69d3` | 30/30 | Tous réussis | Revue des hypothèses et des sources tarifaires requise |
+| #25 — expérimentation RCS-71 | `93b9d902` | 33/33 | Tous réussis | Reste explicitement exploratoire ; cas non gelés |
+| #18 — MCD RCS-41 | `7aaa8ebf` | 34/34 | Tous réussis | Validation métier/diagramme requise ; PR en brouillon |
+
+### Ordre d'intégration à respecter
+
+Les PR UX sont empilées : #53 (socle) → #75 → #76 → #77 → #78 → #79 → #80 → #83. Ne pas fusionner une branche enfant avant que sa base réelle soit intégrée et que les checks soient recalculés sur le nouveau graphe. #83 est construite sur le HEAD de #80 ; ses 40 checks verts ne remplacent pas le check Lia encore en cours.
+
+### Conclusion de la revue
+
+Aucun échec CI n'a été observé sur les HEAD contrôlés. Cela ne rend pas les 19 PR toutes fusionnables : plusieurs restent en brouillon, certaines sont bloquées par les règles de revue, et les validations métier, appareils physiques, migrations distantes et preuves live restent distinctes des tests automatisés. Les garde-fous NO-GO TP08 et NO-GO production ci-dessus restent inchangés.
