@@ -90,7 +90,7 @@ def summarize(
     actual_count = estimate_count = excluded_count = missing_count = 0
     actual_hours = Decimal("0")
     estimated_hours = Decimal("0")
-    actual_hours_count = estimated_hours_count = 0
+    actual_hours_count = estimated_hours_count = unknown_hours_count = 0
     priced_labor = Decimal("0")
     labor_priced_count = 0
     for row in costs:
@@ -132,6 +132,7 @@ def summarize(
         if rate is not None and not row["rate_source"].strip():
             raise ValueError("Tout taux horaire hypothétique doit avoir une source")
         if hours is None:
+            unknown_hours_count += 1
             continue
         if status == "actual":
             actual_hours += hours
@@ -149,7 +150,8 @@ def summarize(
     return {
         "project": "RoboCare Sentinel",
         "report_scope": "décaissements observés, non nécessairement exhaustifs",
-        "status": "preparatory" if not (costs or worklogs) else "partial_observations",
+        "status": ("partial_observations" if actual_count or actual_hours_count else
+                   "forecast_only" if estimate_count or estimated_hours_count else "preparatory"),
         "cash_actual_observed_eur": _rounded(spent) if actual_count else None,
         "cash_estimated_entries_eur": _rounded(estimated) if estimate_count else None,
         "work_hours_actual_reported": _rounded(actual_hours) if actual_hours_count else None,
@@ -165,6 +167,9 @@ def summarize(
             "included_in_api_excluded": excluded_count,
             "unknown_amount_entries": missing_count,
             "worklog_entries": len(worklogs),
+            "actual_worklog_entries_counted": actual_hours_count,
+            "estimated_worklog_entries_counted": estimated_hours_count,
+            "unknown_hours_entries": unknown_hours_count,
             "labor_entries_with_hypothetical_rate": labor_priced_count,
         },
         "warnings": [
