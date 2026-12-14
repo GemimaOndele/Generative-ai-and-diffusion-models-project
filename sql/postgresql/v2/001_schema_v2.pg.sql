@@ -69,7 +69,10 @@ CREATE TABLE ref.utilisateur (
     pseudonyme      TEXT NOT NULL,
     -- Codes identiques aux 9 rôles du MVP (#53, src/rcs/access_policy.py.Role) ; aucun droit étendu ici.
     role            TEXT NOT NULL CHECK (role IN ('clinical_staff', 'operator', 'midwife', 'biomedical_technician',
-                                                  'biomedical_manager', 'finance', 'procurement', 'supplier', 'it_admin'))
+                                                  'biomedical_manager', 'finance', 'procurement', 'supplier', 'it_admin')),
+    -- Rôle PostgreSQL qui porte l'identité de cette personne (revue Elias du 14/12) : une décision n'est
+    -- acceptée que si decide_par correspond au rôle de la session (current_user).
+    role_db         TEXT UNIQUE
 );
 
 CREATE TABLE ref.scenario (                              -- catalogue SC-V1, SC-O2, SC-R3...
@@ -424,11 +427,23 @@ CREATE TRIGGER alerte_sur_anomalie BEFORE INSERT ON gold.alerte
 --            -> intervention possible seulement sur alerte validée (RG8) -> close.
 -- Rôles (alignés MVP #53) : biomedical_technician qualifie (surveiller, escalader) ;
 -- biomedical_manager valide ou rejette, et peut aussi surveiller ou escalader.
+-- Identité : hors propriétaire des tables (migrations, jeux de test), decide_par doit être l'utilisateur
+-- lié au rôle PostgreSQL de la session. Un rôle partagé (rcs_app) ne peut pas décider à la place d'autrui.
+CREATE FUNCTION gold.est_proprietaire() RETURNS BOOLEAN LANGUAGE sql STABLE AS $$
+    SELECT current_user = (SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = 'gold.decision'::regclass)
+        OR (SELECT rolsuper FROM pg_roles WHERE rolname = current_user)
+$$;
+
 CREATE FUNCTION gold.controler_decision() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE r TEXT; s TEXT;
 BEGIN
+    IF NOT gold.est_proprietaire() AND NEW.decide_par IS DISTINCT FROM
+           (SELECT id FROM ref.utilisateur WHERE role_db = current_user) THEN
+        RAISE EXCEPTION 'RCS_IDENTITE_NON_PROUVEE: decide_par % ne correspond pas au rôle de session %',
+            NEW.decide_par, current_user;
+    END IF;
     SELECT role INTO r FROM ref.utilisateur WHERE id = NEW.decide_par;
-    SELECT statut INTO s FROM gold.alerte WHERE id = NEW.alerte_id FOR UPDATE;
+    SELECT statut INTO s FROM gold.alerte WHERE id = NEW.alerte_id;
     IF s <> 'ouverte' THEN
         RAISE EXCEPTION 'RCS_DECISION_TERMINEE: alerte % déjà %', NEW.alerte_id, s;
     END IF;
@@ -444,7 +459,9 @@ CREATE TRIGGER decision_controlee BEFORE INSERT ON gold.decision
     FOR EACH ROW EXECUTE FUNCTION gold.controler_decision();
 
 -- Une décision terminale met à jour le statut de l'alerte ; toute décision laisse une trace d'audit.
-CREATE FUNCTION gold.tracer_decision() RETURNS trigger LANGUAGE plpgsql AS $$
+-- SECURITY DEFINER : seuls les triggers écrivent dans gold.audit ; aucun rôle applicatif n'a INSERT dessus.
+CREATE FUNCTION gold.tracer_decision() RETURNS trigger LANGUAGE plpgsql
+    SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     IF NEW.choix IN ('valider', 'rejeter') THEN
         UPDATE gold.alerte
@@ -477,14 +494,28 @@ BEGIN
         RETURN NEW;
     END IF;
     IF NEW.statut = 'close' AND OLD.statut IN ('validee', 'rejetee') THEN
-        INSERT INTO gold.audit (acteur, evenement, cible, detail)
-        VALUES (current_user, 'alerte.close', 'alerte:' || NEW.id, jsonb_build_object('depuis', OLD.statut));
+        -- Le rôle de la session est mémorisé ici (trigger exécuté avec les droits de l'appelant), puis
+        -- écrit dans l'audit par alerte_cloture_tracee (SECURITY DEFINER) dans la même instruction.
+        PERFORM set_config('rcs.acteur_cloture', current_user, true);
         RETURN NEW;
     END IF;
     RAISE EXCEPTION 'RCS_STATUT_ALERTE: % -> % sans décision', OLD.statut, NEW.statut;
 END $$;
 CREATE TRIGGER alerte_statut_controle BEFORE UPDATE ON gold.alerte
     FOR EACH ROW EXECUTE FUNCTION gold.controler_statut_alerte();
+
+CREATE FUNCTION gold.tracer_cloture() RETURNS trigger LANGUAGE plpgsql
+    SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    INSERT INTO gold.audit (acteur, evenement, cible, detail)
+    VALUES (coalesce(nullif(current_setting('rcs.acteur_cloture', true), ''), session_user),
+            'alerte.close', 'alerte:' || NEW.id, jsonb_build_object('depuis', OLD.statut));
+    PERFORM set_config('rcs.acteur_cloture', '', true);
+    RETURN NEW;
+END $$;
+CREATE TRIGGER alerte_cloture_tracee AFTER UPDATE OF statut ON gold.alerte
+    FOR EACH ROW WHEN (NEW.statut = 'close' AND OLD.statut IS DISTINCT FROM 'close')
+    EXECUTE FUNCTION gold.tracer_cloture();
 
 -- RG8 : une intervention corrective ou de remplacement liée à une alerte exige une alerte validée
 -- et le même équipement.

@@ -35,7 +35,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f sql/postgresql/v2/001_schema_v2.pg.sql
       - name: Test de fumée (parcours HITL, 41 refus par SQLSTATE)
         run: psql -v ON_ERROR_STOP=1 -q -f sql/postgresql/v2/001_smoke_test_v2.pg.sql
-      - name: Rôle applicatif rcs_app (privilèges, deux fois pour l'idempotence)
+      - name: Rôles rcs_app / rcs_decideur (privilèges, identité, audit ; deux fois pour l'idempotence)
         run: |
           psql -v ON_ERROR_STOP=1 -q -f sql/postgresql/v2/002_roles_v2.pg.sql
           psql -v ON_ERROR_STOP=1 -q -f sql/postgresql/v2/002_roles_v2.pg.sql

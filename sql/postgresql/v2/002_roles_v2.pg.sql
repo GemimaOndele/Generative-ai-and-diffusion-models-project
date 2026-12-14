@@ -8,15 +8,28 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rcs_app') THEN
         CREATE ROLE rcs_app NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
     END IF;
+    -- Groupe des personnes habilitées à décider : chaque personne a son propre rôle PostgreSQL membre de
+    -- rcs_decideur, lié à ref.utilisateur.role_db. Aucun rôle partagé n'en fait partie.
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rcs_decideur') THEN
+        CREATE ROLE rcs_decideur NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+    END IF;
 END $$;
 
 BEGIN;
 REVOKE ALL ON SCHEMA ref, bronze, silver, gold, rag, achats FROM PUBLIC;
 GRANT USAGE ON SCHEMA ref, bronze, silver, gold, rag, achats TO rcs_app;
-REVOKE ALL ON ALL TABLES IN SCHEMA ref, bronze, silver, gold, rag, achats FROM PUBLIC, rcs_app;
+REVOKE ALL ON ALL TABLES IN SCHEMA ref, bronze, silver, gold, rag, achats FROM PUBLIC, rcs_app, rcs_decideur;
 
 -- Lecture partout ; écriture par ajout seul par défaut.
 GRANT SELECT, INSERT ON ALL TABLES IN SCHEMA ref, bronze, silver, gold, rag, achats TO rcs_app;
+-- Ni décision ni audit en écriture directe pour le rôle partagé (revue Elias du 14/12) :
+-- l'audit n'est écrit que par les triggers SECURITY DEFINER ; une décision exige l'identité de la personne.
+REVOKE INSERT ON gold.decision, gold.audit FROM rcs_app;
+
+-- Décideurs : lecture minimale et INSERT sur gold.decision, sans aucun autre droit d'écriture.
+GRANT USAGE ON SCHEMA ref, gold TO rcs_decideur;
+GRANT SELECT ON ref.utilisateur, gold.alerte, gold.decision TO rcs_decideur;
+GRANT INSERT ON gold.decision TO rcs_decideur;
 
 -- Mises à jour limitées aux colonnes de suivi (les triggers contrôlent les transitions).
 GRANT UPDATE (statut) ON gold.alerte TO rcs_app;

@@ -8,8 +8,8 @@ Fichiers :
 |---|---|
 | `sql/postgresql/v2/001_schema_v2.pg.sql` | DDL PostgreSQL 16 : 6 schémas, 31 tables, 4 types énumérés, 12 fonctions (11 de trigger, 1 utilitaire) |
 | `sql/postgresql/v2/001_smoke_test_v2.pg.sql` | Parcours fictif INC-001 / RESP-001 de bout en bout, 41 refus vérifiés par SQLSTATE, contrôles de l'audit HITL |
-| `sql/postgresql/v2/002_roles_v2.pg.sql` | Rôle applicatif `rcs_app` sans propriété : SELECT/INSERT, UPDATE limité aux colonnes de suivi, aucun UPDATE/DELETE/TRUNCATE sur bronze, décisions, états et audit |
-| `sql/postgresql/v2/002_privileges_test_v2.pg.sql` | 9 refus attendus sous `rcs_app` (42501 ou garde RCS_*) et parcours de décision fonctionnel |
+| `sql/postgresql/v2/002_roles_v2.pg.sql` | Rôle partagé `rcs_app` sans propriété (SELECT/INSERT, UPDATE limité aux colonnes de suivi, **ni INSERT sur `gold.decision` ni sur `gold.audit`**) et groupe `rcs_decideur` des rôles nominatifs |
+| `sql/postgresql/v2/002_privileges_test_v2.pg.sql` | 17 refus attendus (42501, usurpation `RCS_IDENTITE_NON_PROUVEE`, gardes RCS_*) et parcours nominatif escalade → validation → clôture |
 | `tests/test_rcs42_postgres_v2.py` | Contrôles statiques (tables, couleurs, gardes HITL, absence de secret) |
 | `.github/workflows/rcs42-postgres-v2.yml` | Chargement réel dans `postgres:16` et test de fumée |
 
@@ -88,7 +88,7 @@ Chaque refus du test de fumée est vérifié par son **SQLSTATE** (23514 CHECK, 
 
 ## 5. Preuve et limites
 
-- **Mesuré** (08/12/2026, PostgreSQL 16.15 local, base vide) : `psql -v ON_ERROR_STOP=1 -f sql/postgresql/v2/001_schema_v2.pg.sql -f sql/postgresql/v2/001_smoke_test_v2.pg.sql` affiche « OK : parcours escalade -> validation -> intervention, 2 décisions tracées », « OK : 41 refus attendus obtenus, chacun avec son SQLSTATE et son code » et « OK : clôture après validation tracée », puis `002_roles_v2` (deux fois) et `002_privileges_test_v2` affichent « OK : 9 refus de privilège ou de garde obtenus pour rcs_app ». Le schéma compte 31 tables, et la CI refait le même contrôle.
+- **Mesuré** (08/12/2026, PostgreSQL 16.15 local, base vide) : `psql -v ON_ERROR_STOP=1 -f sql/postgresql/v2/001_schema_v2.pg.sql -f sql/postgresql/v2/001_smoke_test_v2.pg.sql` affiche « OK : parcours escalade -> validation -> intervention, 2 décisions tracées », « OK : 41 refus attendus obtenus, chacun avec son SQLSTATE et son code » et « OK : clôture après validation tracée », puis `002_roles_v2` (deux fois) et `002_privileges_test_v2` affichent « OK : 17 refus de privilège, d'identité ou de garde obtenus » et « OK : escalade (tech-1) -> validation (resp-1) -> clôture (rcs_app), audit écrit par les triggers ». Le schéma compte 31 tables, et la CI refait le même contrôle.
 - Données du test **entièrement fictives** (INC-001, RESP-001, SYN-01). Aucune donnée patient, aucun secret, aucun accès réel ni commande vers une machine.
 - Volumétrie, performances et coût de stockage : **ND**, faute de jeu réaliste chargé.
 - Le script n'est pas rejouable sur une base existante : les types et schémas sont créés sans `IF NOT EXISTS`. Une migration versionnée sera écrite après validation.
@@ -97,7 +97,11 @@ Chaque refus du test de fumée est vérifié par son **SQLSTATE** (23514 CHECK, 
 ## 6. Limites de sécurité, privilèges et rétention
 
 - Les triggers sont des **garde-fous de cohérence**. Ils ne protègent pas contre le propriétaire des tables ni contre un superutilisateur (`ALTER TABLE … DISABLE TRIGGER`). Le statut d'une alerte ne dépend d'aucun paramètre de session : passer à `validee` ou `rejetee` exige une décision correspondante en base, insérée par un rôle habilité.
-- Le durcissement est **livré et testé** dans `002_roles_v2.pg.sql` et `002_privileges_test_v2.pg.sql`. L'application se connecte avec un rôle membre de `rcs_app`, sans propriété. Ce rôle a SELECT et INSERT partout, et UPDATE uniquement sur les colonnes de suivi. Sous `rcs_app`, UPDATE/DELETE/TRUNCATE sur décisions, audit, états et bronze, `DISABLE TRIGGER` et la modification de `alerte_id` sont refusés (42501). Les migrations restent faites par le rôle propriétaire.
+- Le durcissement est **livré et testé** dans `002_roles_v2.pg.sql` et `002_privileges_test_v2.pg.sql`. Les migrations sont faites par le rôle propriétaire.
+  - **Rôle partagé `rcs_app`** (pool de l'API) : SELECT et INSERT, UPDATE seulement sur les colonnes de suivi. Il n'a **aucun** INSERT sur `gold.decision` ni sur `gold.audit`, et aucun UPDATE/DELETE/TRUNCATE sur décisions, audit, états et bronze.
+  - **Audit** : il n'est écrit que par les triggers `SECURITY DEFINER` (`tracer_decision`, `tracer_cloture`). Aucun rôle applicatif ne peut y insérer de ligne, donc pas de fausse trace possible.
+  - **Identité du décideur** : chaque personne habilitée a son propre rôle PostgreSQL, membre de `rcs_decideur` et relié à `ref.utilisateur.role_db`. Hors propriétaire, une décision est refusée si `decide_par` ne correspond pas au rôle de la session (`RCS_IDENTITE_NON_PROUVEE`). Le rôle partagé ne peut donc pas valider au nom d'un responsable, et un technicien ne peut pas se faire passer pour un responsable.
+- **Ce que la base prouve et ce qu'elle ne prouve pas** : elle prouve que la décision vient du rôle PostgreSQL de la session. Elle ne prouve l'identité humaine que si ce rôle est authentifié pour cette personne seule (connexion propre ou passerelle de confiance), et si `rcs_app` n'est **pas** membre des rôles nominatifs. Avec un pool unique sans rôles nominatifs, l'API ne peut tout simplement pas écrire de décision : c'est voulu. L'authentification elle-même reste hors du périmètre de ce POC.
 - Ce n'est pas une sécurité de production : il manque l'authentification, la RLS par site, le chiffrement et la sauvegarde. La cible reste **expérimentale**.
 - L'habilitation fine (qui commande, qui livre) reste **applicative** (#53, `access_policy.py`). Le SQL ne double que les règles qui portent sur des colonnes présentes en base.
 - **Rétention** : `rag.segment.texte`, `rag.question.texte`, `rag.reponse.texte`, `bronze.objet_media.meta` et `silver.observation.meta` peuvent contenir du texte libre. Ils ne doivent recevoir ni PHI/PII ni contenu hospitalier brut non autorisé. Une durée de conservation et une purge (hors Bronze, qui est immuable : on supprime par lot entier après décision tracée) restent **à définir** avec Aminata.

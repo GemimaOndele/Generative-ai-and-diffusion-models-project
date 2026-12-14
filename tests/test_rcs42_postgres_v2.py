@@ -84,3 +84,15 @@ def test_app_role_has_no_destructive_privilege():
             assert not any(w in line for w in ("DELETE", "TRUNCATE", "ALL PRIVILEGES"))
             assert "UPDATE" not in line or "(" in line          # UPDATE seulement par colonne
     assert "42501" in PRIVS.read_text(encoding="utf-8")
+
+
+def test_decision_identity_and_audit_are_not_writable_by_shared_role():
+    sql = SCHEMA.read_text(encoding="utf-8")
+    roles = ROLES.read_text(encoding="utf-8")
+    privs = PRIVS.read_text(encoding="utf-8")
+    assert "RCS_IDENTITE_NON_PROUVEE" in sql and "role_db" in sql
+    assert sql.count("SECURITY DEFINER SET search_path") == 2                      # seuls les triggers écrivent l'audit
+    assert "REVOKE INSERT ON gold.decision, gold.audit FROM rcs_app;" in roles
+    assert "GRANT INSERT ON gold.decision TO rcs_decideur;" in roles
+    assert "INSERT ON gold.audit" not in roles.replace("REVOKE INSERT ON gold.decision, gold.audit", "")
+    assert privs.count("RCS_IDENTITE_NON_PROUVEE") >= 2                # usurpation testée dans les deux sens
