@@ -1,6 +1,6 @@
 # RCS-95 — Consolidation TP08 : coûts, sécurité et décision GO/NO-GO
 
-**Mise à jour : 12/12/2026**  
+**Mise à jour : 14/12/2026**  
 **Statut : dossier de consolidation — décision collective non ratifiée.**
 
 Ce document rassemble les éléments de preuve disponibles et distingue les résultats CI, les recettes HTTPS, les tests simulés et les essais physiques. Il ne vaut ni autorisation de dépense, ni autorisation de déploiement, ni validation clinique.
@@ -20,7 +20,7 @@ Ce document rassemble les éléments de preuve disponibles et distingue les rés
 |---|---|---|---|
 | Render LIVE — MVP RoboCare AI | SHA `9446d8a4f0ace10286d1cdd4f1ace89345aba7eb`, déploiement `dep-dcd8n6jm8hqs7386fd10` | Le MVP de démonstration contrôlée a été signalé LIVE sur Render | Le déploiement des PR #75–80 ou une inférence canonique RCS-92 |
 | Recette HTTPS | Résultat documenté : 9/9 le 10/12/2026 | Les contrôles HTTPS consignés ont réussi dans leur périmètre | Disponibilité continue, inférence LLM réelle ou validation clinique |
-| PR #73 — RCS-91 | SHA courant `732d492a36a76439e17323467b42aa3c058206be`, 24/24 workflows terminés avec succès | Les contrôles automatisés associés à ce SHA ont réussi | Ratification de la topologie, validation humaine ou autorisation d'inférence live |
+| PR #73 — RCS-91 | SHA courant `9ed5e36ea9c3256938c7c63a3bd55205bdf662f9`, 28/28 checks GitHub Actions terminés avec succès | Les contrôles automatisés associés à ce SHA ont réussi | Ratification de la topologie, validation humaine ou autorisation d'inférence live |
 | PR #80 — voix/vision sur appareil RoboCare AI | Preuve historique : SHA `d94b75d60ddc5eee5e8a01759c1da94c8ef515fe`, 33/33 workflows réussis | Les workflows associés à ce commit ont réussi | Déploiement de la PR, fonctionnement sur appareils physiques ou latence LLM de bout en bout |
 | CI conversationnelle #80 | Tours conversationnels avec réponse serveur préparée | Le chemin de test conversationnel répond dans ce scénario de test | Une génération LLM réelle et sa latence bout en bout |
 | Essais physiques rapportés | Disponibilité intermittente du chatbot texte/voix ; aperçu caméra absent après réactivation | Des anomalies utilisateur doivent être reproduites | Leur cause racine ou leur correction |
