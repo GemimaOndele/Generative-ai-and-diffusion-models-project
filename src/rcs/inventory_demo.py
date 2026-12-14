@@ -7,6 +7,8 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 import sqlite3
+import os
+import tempfile
 from threading import RLock
 from uuid import uuid4
 
@@ -128,3 +130,46 @@ class Inventory:
                     db.execute("UPDATE stock_item SET quantity=quantity+? WHERE sku=? AND quantity IS NOT NULL",(line["quantity"],line["sku"]))
             db.execute("INSERT INTO stock_event(id,request_id,action,role,utc) VALUES(?,?,?,?,?)",(uuid4().hex,ident,action,principal.role.value,datetime.now(timezone.utc).isoformat()))
         return {"id":ident,"state":after,"payment":"not_connected"}
+
+
+def seed_demo_inventory(path):
+    """Populate a new, explicit local demo database, never an existing inventory.
+
+    All orders are fictitious and use the same validated purchase transitions
+    as the UI. Publish only after successful creation, without replacing a file.
+    No Stripe call, hosted database, patient data or real supplier is involved.
+    """
+    from .access_policy import Principal
+
+    target = Path(path)
+    if target.parent.is_symlink() or not target.parent.is_dir():
+        raise ValueError("dedicated local demo directory required")
+    if target.exists() or target.is_symlink():
+        raise FileExistsError("existing demo inventory preserved")
+    buyer = Principal("DEMO-seed-procurement", "DEMO", frozenset({"RAD"}), Role.PROCUREMENT)
+    finance = Principal("DEMO-seed-finance", "DEMO", frozenset({"RAD"}), Role.FINANCE)
+    fixtures = (
+        ([{"sku": "P-001", "quantity": 2}], ()),
+        ([{"sku": "P-002", "quantity": 3}], ("approve",)),
+        ([{"sku": "P-003", "quantity": 2}], ("approve", "order")),
+        ([{"sku": "P-001", "quantity": 12}, {"sku": "P-004", "quantity": 2}],
+         ("approve", "order", "receive")),
+        ([{"sku": "E-001", "quantity": 1}], ("reject",)),
+    )
+    with tempfile.TemporaryDirectory(prefix="rcs-inventory-seed-", dir=target.parent) as tmp:
+        staged = Path(tmp) / "inventory.sqlite"
+        inventory = Inventory(staged)
+        try:
+            for lines, actions in fixtures:
+                ident = inventory.submit(buyer, lines)["id"]
+                for action in actions:
+                    actor = finance if action in {"approve", "reject"} else buyer
+                    inventory.advance(actor, ident, action)
+            snapshot = inventory.snapshot(buyer)
+        finally:
+            inventory.db.close()
+        # Same-filesystem exclusive publication, including under concurrent launch.
+        # If hard links are unsupported, fail closed; never replace existing data.
+        os.link(staged, target)
+    return {"scope": "synthetic_inventory_demo", "requests": len(snapshot["requests"]),
+            "states": sorted(row["state"] for row in snapshot["requests"])}

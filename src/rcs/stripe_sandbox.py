@@ -55,14 +55,21 @@ class Sandbox:
         else:
             if not isinstance(session,str) or not re.fullmatch(r"cs_test_[A-Za-z0-9]{10,200}",session): raise ValueError("invalid session")
             result=self.transport("GET","/"+session)
-        if result.get("livemode") is not False or result.get("client_reference_id")!=ident or result.get("amount_total")!=amount or result.get("currency")!="eur" or result.get("metadata",{}).get("rcs_scope")!="synthetic_sandbox":
+        if (result.get("livemode") is not False or result.get("mode") != "payment" or
+            result.get("client_reference_id") != ident or type(result.get("amount_total")) is not int or
+            result.get("amount_total") != amount or result.get("currency") != "eur" or
+            result.get("metadata", {}).get("rcs_scope") != "synthetic_sandbox"):
             raise ValueError("unverified provider response")
         sid=result.get("id","")
         if not re.fullmatch(r"cs_test_[A-Za-z0-9]{10,200}",sid) or (session is not None and sid!=session):
             raise ValueError("invalid provider session")
         status=result.get("payment_status")
-        if status not in {"paid","unpaid","no_payment_required"}: raise ValueError("unexpected payment status")
-        output={"scope":"stripe_sandbox_only","session_id":sid,"payment_status":status,"order_id":ident,"amount_cents":amount,"fulfillment":False}
+        state = result.get("status")
+        if status not in {"paid","unpaid","no_payment_required"} or state not in {"open","complete","expired"}:
+            raise ValueError("unexpected checkout status")
+        output={"scope":"stripe_sandbox_only","session_id":sid,"payment_status":status,
+                "checkout_status":state,"test_checkout_complete":session is not None and state == "complete" and status == "paid",
+                "order_id":ident,"amount_cents":amount,"fulfillment":False}
         if session is None:
             url=result.get("url","")
             parts=urlsplit(url)

@@ -48,3 +48,16 @@ Recette conditionnelle : (1) disposer d'un sandbox autorisé et renseigner le se
 Inventaire d'interfaces par fabricant, autorisation hôpital/IT/biomédical, revue sécurité et confidentialité, banc d'essai hors soins, validation du mapping, déconnexion/reconnexion, événements dupliqués, état gris, mesures de latence/fraîcheur, contrôles d'accès, sauvegarde/rollback et validation humaine des alertes. Aucun déploiement, nouvelle dépense, certificat, raccordement ou conformité clinique revendiqués.
 
 Références : FDA, Medical Device Interoperability (https://www.fda.gov/medical-devices/digital-health-center-excellence/medical-device-interoperability) ; OASIS MQTT 5.0 (https://docs.oasis-open.org/mqtt/mqtt/v5.0/mqtt-v5.0.html) ; Stripe Testing (https://docs.stripe.com/testing). Références techniques de conception, non preuve de conformité réglementaire française/européenne.
+
+
+## 5. Recette des graphiques et confirmation Stripe — 14/12
+
+La base de stock démarre normalement avec le catalogue mais sans commande : les zéros sont alors exacts. Pour la soutenance, initialisation **facultative et exclusivement locale** d'une nouvelle base de stock avec cinq demandes fictives, via le même workflow que l'interface : soumise (70 €), approuvée (165 €), commandée (240 €), réceptionnée (580 €), refusée (2 500 €). La réception modifie effectivement les stocks concernés. Les montants ne sont pas injectés dans les graphiques. Le jeu ne crée pas de devis du module dossiers ; ces KPI peuvent rester à zéro jusqu'à la recette de leur parcours distinct.
+
+```powershell
+python scripts/run_rcs_mvp.py --seed-inventory-demo --state-dir "$env:LOCALAPPDATA\RoboCare-Soutenance-20261218"
+```
+
+Utiliser un dossier neuf ; si la base de stock existe, le lanceur refuse de la remplacer. Pour redémarrer ensuite, retirer `--seed-inventory-demo` et conserver le même dossier. Le serveur hébergé et son inventaire ne sont pas modifiés. Le script ne contacte pas Stripe.
+
+Confirmation Checkout renforcée : réponse `livemode=false`, mode payment, montant entier en centimes, référence/devise/métadonnées et statut attendus. Seule une relecture serveur d'une session `complete` et `paid` confirme le paiement de test ; `no_payment_required`, session ouverte ou création de lien ne suffisent pas. Aucun changement de commande, livraison ou droit payant. Tests avec transport simulé, pas de transaction Stripe. Le sandbox réel reste à configurer séparément.
