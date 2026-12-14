@@ -26,7 +26,7 @@ const monday=d=>{const x=parse(d);return addDays(d,-((x.getUTCDay()+6)%7));};
 const minutesOf=s=>Number(s.slice(11,13))*60+Number(s.slice(14,16));
 const hhmm=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
 const dayLabel=(d,opts)=>new Intl.DateTimeFormat(lang(),Object.assign({timeZone:"UTC"},opts)).format(parse(d));
-const localToday=()=>{const n=new Date();return n.getFullYear()+"-"+String(n.getMonth()+1).padStart(2,"0")+"-"+String(n.getDate()).padStart(2,"0");};
+const localToday=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+"-"+p.month+"-"+p.day;};
 
 window.mountRoboCarePlanning=function(root,opts){
  const request=opts.request;
