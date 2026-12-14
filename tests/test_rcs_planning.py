@@ -358,6 +358,49 @@ class PlanningApi(unittest.TestCase):
         self.assertEqual(self.call("/api/planning", Role.MANAGER, {"action": "create", "unexpected": 1})[0], 400)
 
 
+    def test_manager_can_remove_assignment_reassign_and_cancel(self):
+        monday, _ = self.monday()
+        day = monday + timedelta(days=14)
+        _, view = self.call("/api/planning/" + day.isoformat() + "/1", Role.MANAGER)
+        tech = view["technicians"][0]["id"]
+        path = "/api/planning"
+        code, result = self.call(path, Role.MANAGER, {
+            "action": "create", "kind": "correctif", "equipment_id": "SIM-008",
+            "title": "Créneau de recette", "start": day.isoformat() + "T17:00",
+            "minutes": 60, "technician": tech})
+        self.assertEqual(code, 200, result)
+        slot = result["slot"]
+        remove = {"action": "assign", "slot_id": slot["id"],
+                  "expected_version": slot["version"], "technician": None}
+        before = len(self.workflow.planning_events())
+        for role in (Role.ADMIN, Role.TECHNICIAN, Role.CLINICAL, Role.PROCUREMENT):
+            self.assertEqual(self.call(path, role, remove)[0], 403)
+        self.assertEqual(len(self.workflow.planning_events()), before)
+        code, result = self.call(path, Role.MANAGER, remove)
+        self.assertEqual(code, 200, result)
+        slot = result["slot"]
+        self.assertIsNone(slot["technician"])
+        self.assertEqual(slot["state"], "planned")
+        self.assertEqual(self.call(path, Role.TECHNICIAN, {
+            "action": "start", "slot_id": slot["id"],
+            "expected_version": slot["version"]})[0], 403)
+        code, result = self.call(path, Role.MANAGER,
+                                 dict(remove, expected_version=slot["version"], technician=tech))
+        self.assertEqual(code, 200, result)
+        slot = result["slot"]
+        cancel = {"action": "cancel", "slot_id": slot["id"],
+                  "expected_version": slot["version"], "reason": "Recette fictive annulée"}
+        before = len(self.workflow.planning_events())
+        self.assertEqual(self.call(path, Role.TECHNICIAN, cancel)[0], 403)
+        self.assertEqual(self.call(path, Role.MANAGER, dict(cancel, reason=""))[0], 400)
+        self.assertEqual(len(self.workflow.planning_events()), before)
+        code, result = self.call(path, Role.MANAGER, cancel)
+        self.assertEqual(code, 200, result)
+        self.assertEqual(result["slot"]["state"], "cancelled")
+        self.assertEqual(result["slot"]["actions"], [])
+        self.assertEqual([h["action"] for h in result["slot"]["history"]],
+                         ["create", "assign", "assign", "cancel"])
+
     def test_proposals_absences_and_alerts_through_the_api(self):
         monday, today = self.monday()
         path = "/api/planning/" + monday.isoformat() + "/7"
