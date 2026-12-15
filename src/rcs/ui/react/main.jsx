@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { Badge, Button, Card, Icon } from "./components.jsx";
 import "./design-system.css";
 
 const MODULE_LABELS = Object.freeze({
@@ -26,24 +27,6 @@ const ROLE_LABELS = Object.freeze({
   procurement: "Achats",
   supplier: "Fournisseur"
 });
-
-function Icon({ name }) {
-  const paths = {
-    search: "M20 20l-4.5-4.5M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z",
-    arrow: "M5 12h14m-6-6 6 6-6 6",
-    grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"
-  };
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="rcs-icon" fill="none"
-      stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d={paths[name] || paths.grid} />
-    </svg>
-  );
-}
-
-function StatusBadge({ children }) {
-  return <span className="rcs-status-badge"><span aria-hidden="true" />{children}</span>;
-}
 
 function CommandBar() {
   const [query, setQuery] = useState("");
@@ -117,7 +100,7 @@ function CommandBar() {
   }
 
   return (
-    <section className="rcs-command-bar" aria-label="Outils de navigation">
+    <Card as="section" className="rcs-command-bar" aria-label="Outils de navigation">
       <div className="rcs-context">
         <span className="rcs-context-icon"><Icon name="grid" /></span>
         <div className="rcs-context-copy">
@@ -163,7 +146,8 @@ function CommandBar() {
           <div className="rcs-command-results" id="rcs-module-results" role="listbox"
             aria-label="Modules disponibles">
             {results.map((item, index) => (
-              <button
+              <Button
+                variant="ghost"
                 type="button"
                 role="option"
                 aria-selected={index === highlighted}
@@ -175,14 +159,14 @@ function CommandBar() {
                 <span className="rcs-result-icon"><Icon name="grid" /></span>
                 <span>{item.label}</span>
                 <Icon name="arrow" />
-              </button>
+              </Button>
             ))}
           </div>
         )}
       </div>
 
-      <StatusBadge>Préproduction</StatusBadge>
-    </section>
+      <Badge tone="brand" dot>Préproduction</Badge>
+    </Card>
   );
 }
 
