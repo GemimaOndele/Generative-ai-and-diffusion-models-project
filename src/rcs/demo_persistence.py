@@ -14,7 +14,7 @@ from .access_policy import Principal, Resource, allowed
 from .discussion_media import metadata, encoded, TOTAL_LIMIT
 from .demo_workflow import (EDGES, Event, new_ticket, may_view_ticket_photo, validate_quote_amount,
                             may_view_quote, discussion_channel, dossier_message, check_expected_state,
-                            history_row, HISTORY_LIMIT)
+                            scoped_history, visible_to, HISTORY_LIMIT)
 
 
 SCHEMA_VERSION = "rcs-synthetic-workflow-v1"
@@ -43,13 +43,6 @@ FIXTURES = (
     ("DEMO-INCIDENT", "DEMO", "RAD", "incident", "new", None),
     ("DEMO-REPLACEMENT", "DEMO", "RAD", "replacement", "technical_review", "DEMO-SUPPLIER"),
 )
-
-
-def visible_to(principal, resource):
-    """Same rule as the dossier list: an allowed action from the current state, or the view right."""
-    return allowed(principal, "view", resource) or any(
-        kind == resource.kind and state == resource.state and allowed(principal, action, resource)
-        for kind, action, state in EDGES)
 
 
 class SQLiteDemoWorkflow:
@@ -262,7 +255,7 @@ class SQLiteDemoWorkflow:
                 rows = db.execute("SELECT trace_id, resource_id, role, action, before, after, timestamp_utc "
                                   "FROM demo_event WHERE resource_id=? ORDER BY timestamp_utc DESC, trace_id DESC "
                                   "LIMIT ?", (resource.resource_id, HISTORY_LIMIT)).fetchall()
-                history[resource.resource_id] = [history_row(Event(*row)) for row in reversed(rows)]
+                history[resource.resource_id] = scoped_history(principal, resource, [Event(*row) for row in reversed(rows)])
         result = []
         for resource in resources:
             actions = sorted(action for kind, action, state in EDGES
