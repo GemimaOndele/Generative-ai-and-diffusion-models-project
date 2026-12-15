@@ -42,5 +42,7 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Build React assets
         run: npm run build:ui
+      - name: Verify generated bundle
+        run: test -s src/rcs/ui/dist/app.mjs && test -s src/rcs/ui/dist/app.css && grep -q 'rcs-module-search' src/rcs/ui/dist/app.mjs && grep -q -- '--rcs-brand-950' src/rcs/ui/dist/app.css
       - name: Verify the design-system integration
         run: python -m unittest discover -s tests -p 'test_rcs_react_ui.py' -v
