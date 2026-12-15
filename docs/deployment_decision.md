@@ -153,7 +153,7 @@ Contrôle en lecture seule de Render et du projet Neon associé à RoboCare ; au
 | Version Render | 9446d8a4f0ace10286d1cdd4f1ace89345aba7eb ; dernier déploiement LIVE terminé le 10/12/2026 à 12:25:27 CET | Ne couvre pas les nouvelles PR UX ; recette distante du nouveau HEAD non exécutée |
 | Entrée et démarrage | /healthz ; scripts/run_rcs_render_preview.py | La configuration ne prouve pas l'absence de vulnérabilité ou la réussite de tous les parcours |
 | Projet Neon RoboCare | PostgreSQL 16, AWS eu-central-1, fenêtre de restauration configurée de 21 600 s (6 h) | Métadonnées de projet uniquement : aucune nouvelle recette de connexion/restauration, aucun contrôle du contenu ou du coût |
-| Modèle local TP08 | Service logiciel canonique #56 (nouveau HEAD 9e4cd21a), Ollama loopback et fixtures synthétiques | CI et revue du nouveau HEAD à confirmer ; aucun moteur live lancé |
+| Modèle local TP08 | Service logiciel canonique #56 (HEAD `bbcb7c2784b710d71b40d080215ea475936afc06`, commit documentaire du 15/12/2026), Ollama loopback et fixtures synthétiques | CI du nouveau HEAD à confirmer ; aucun moteur live lancé |
 | Cible cloud Azure/AWS/GCP | Aucun fournisseur cible ni budget ratifié | Pas de service cloud supplémentaire créé |
 
 ### 11.1. Deux périmètres indépendants
