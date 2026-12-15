@@ -1,0 +1,61 @@
+# RCS-68 / RCS-95 — Dossier de clôture pour la soutenance du 18 décembre 2026
+
+Instantané du 15/12, préparatoire, non ratifié. Ce dossier complète les livrables existants sans les remplacer. Démonstration sur données fictives, aucune qualification clinique.
+
+## 1. Références à figer pour le jour J
+
+| Preuve | Référence | Portée |
+|---|---|---|
+| Application intégrée | [#83](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/pull/83), c768d49f2911c5cd2182c6d0c6da488657bc8e04, 33/33 workflows réussis | Candidat local, non fusionné |
+| Socle | #53, 72559e1721d0b760708bcdb989036a3383c29a63, 41/41 | Revue par domaines encore nécessaire |
+| TP09 | #81, abbb73d60b63219f196898b8f4431157c3de36f0, 27/27 | Refus pré-appel tracés, pas de trafic live |
+| Render | 9446d8a4f0ace10286d1cdd4f1ace89345aba7eb ; dep-dcd8n6jm8hqs7386fd10 | MVP historique, recette 9/9 documentée le 10/12 |
+| RCS-91 | #73, 734865e59a471478895e723526edf283e00d4e9f | Correction stockage, ratification non obtenue |
+| RCS-95 | #82, b32d54a2496da2fc4a876defb65f4fbeca493b95, 24/24 avant ce dossier | GO historique seulement |
+| Jira | 42 terminés, 24 en revue, 29 en cours, 95 total | Aucun statut forcé |
+| GitHub | 19 PR ouvertes dont 18 brouillons ; 30 branches | 7 branches permanentes à conserver ; pas de suppression prématurée |
+
+## 2. Arbitrages et portes avant mise en ligne
+
+- RCS-91 : A local CPU sous conditions, C si une condition manque ; B distant non autorisé. PostgreSQL préproduction distinct de SQLite V1 local et du POC #66. Recueillir les cinq avis nominatifs réels, droits/licences, matériel, budget et topologie ; pas de vote présumé.
+- Fusion : #53 puis #75→#76→#77→#78→#79→#80→#83 dans l'ordre des bases et revues ; après chaque fusion vérifier graphe, checks et modifications. #18/#66 distincts. #81 reste séparée jusqu'à harmonisation RCS-89. #52→#50→#51 après gel/validation.
+- Avant Render : confirmer révision approuvée et migrations PostgreSQL nécessaires (v8.1, v9, v10), sauvegarde vérifiée et restauration testée, droits, politique de secrets, licences runtime, plan Free, healthz, démarrage et frontière de l'inférence. Aucun accès public à Ollama. Exécuter migrations seulement sur environnement autorisé, avec retour arrière testé. Ne pas supprimer le déploiement historique.
+- Après déploiement autorisé : contrôler SHA exact, HTTPS, healthz, comptes de test, droits négatifs, neuf rôles, planning, QR, historique, stock, indisponibilité réseau, confidentialité et journalisation. En cas d'échec critique revenir au dernier déploiement sain selon procédure validée. Ne pas déclarer la CI comme recette distante.
+- Stripe : sandbox et secrets test autorisés uniquement. Parcours achats→finance→Checkout test→relecture complète/paid ; aucun paiement réel, aucune livraison automatique. Si non configuré, démontrer le workflow fictif et annoncer la limite.
+
+## 3. Preuves scientifiques et limites à présenter
+
+J1 mini-DDPM 1D (RCS-57), 48 signaux synthétiques d'entraînement, 8 test, seed 42, deux époques ; run aefedbf6d93e. MSE prédiction du bruit base 3,00825 vs conditionnement temporel 1,72806. MSE reconstruction base 4,00753 vs adaptée 4,10161 : l'amélioration de prédiction du bruit n'implique pas une meilleure reconstruction. Source: experiments/results/rcs57_diffusion_variants.json et docs/10_rcs57_diffusion_j1.md. Reproductibilité logicielle, pas de validation de panne ou bénéfice clinique.
+
+AI4I : 10 000 lignes, 339 labels de panne, proxy industriel. #25 exploratoire (10 cas non gelés, correction de rappel non régénérée). Acoustique MIMII (docs/70_rcs_mimii_spectral_benchmark.md) : 70 lignes, 30/20/20, ventilateur industriel unique, score spectral accuracy 0,85 / AUROC 0,91 vs baseline 0,50 / 0,55. Échantillon très petit, pas de généralisation médicale.
+
+J2 Multi-LLM : #52 90 mesures historiques, correctif no-RAG sans rejeu ; #50/#51 coûts/CO2e et score proxy exploratoires. Cas T01–T10 non gelés, PASS métier, coûts complets et décision RCS-79 ND/NO_GO. Recette Windows du modèle A SmolLM2 : 3172 ms, réponse incohérente. Ne pas généraliser à B. Les tests de TP09 sont synthétiques. Ne pas inventer de coût, énergie, gain ou SLO.
+
+Pour un benchmark confirmatoire : geler les cas, corpus, modèles distincts et digests, seuils et droits avant campagne, mêmes conditions mono A/B/V2, preuves et appréciation humaine, coût et p95 cohérents. Aucune campagne live avant autorisation collective.
+
+## 4. Déroulé de démonstration de repli (proposition 6 minutes)
+
+1. 0:00–0:45 : problème métier et périmètre synthétique ; neuf rôles, QR ≠ télémétrie.
+2. 0:45–1:45 : parc et quatre états ; scanner SIM-005 sans mesure (gris), respirateur prioritaire, fiche et provenance.
+3. 1:45–3:00 : responsable crée/assigne un créneau fictif, désassigne/réassigne ; technicien démarre puis termine sa propre intervention. Vérifier historique.
+4. 3:00–4:00 : stock, cinq scénarios fictifs (soumise 70 €, approuvée 165 €, commandée 240 €, réceptionnée 580 €, refusée 2500 €), réception change le stock, refus hors montants. Stripe test uniquement si connecté.
+5. 4:00–5:00 : QR vers SIM-006 après authentification, test accès refusé ; RoboCare AI question d'identité puis outil métier, distinguer résultat d'outil et génération. Si voix/modèle indisponible utiliser texte, aucune simulation cachée.
+6. 5:00–6:00 : J1/J2, résultats/limites, architecture cible, GO/NO-GO.
+
+Candidat local épinglé : https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/archive/c768d49f2911c5cd2182c6d0c6da488657bc8e04.zip . Extraire dans un nouveau dossier, conserver l'ancien. Avec Python 3.12 et données fictives seulement, exécuter depuis la racine :
+
+```powershell
+python scripts/run_rcs_mvp.py --seed-inventory-demo --state-dir "$env:LOCALAPPDATA\RoboCare-Soutenance-20261218"
+```
+
+Dossier neuf ; au deuxième lancement retirer --seed-inventory-demo. AI4I absent n'empêche pas le MVP ; option --download-ai4i uniquement si nécessaire. Pour QR local ouvrir http://127.0.0.1:8765/#asset=SIM-006 depuis le navigateur du PC (le localhost du téléphone n'est pas celui du PC). Le QR HTTPS cible https://robotcare-sentinel.onrender.com/connexion#asset=SIM-006 n'est fonctionnel pour ouverture de fiche qu'après déploiement et recette du candidat ; ne pas exposer le serveur local. Aucun jeton ni secret dans le QR. Préparer captures datées hors données sensibles et vidéo de repli après recette réelle, pas de faux enregistrement.
+
+## 5. Rapport et slides — plan proposé, durée à adapter à la consigne
+
+Rapport : résumé, problématique, objectifs et périmètre ; architecture réelle/cible et données ; J1 diffusion ; J2 Multi-LLM/RAG ; parcours métier et sécurité ; TP05 FinOps/Green AI ; TP08/TP09 ; résultats, limites et décision ; contributions, références, annexes (SHA, CI, protocole, captures autorisées). 
+Slides : (1) problème et objectif ; (2) parcours métier ; (3) architecture et données ; (4) J1 ; (5) J2 et évaluation ; (6) sécurité/coûts/observabilité ; (7) démonstration ; (8) bilan et perspectives. Répétition : chaque membre explique son propre lot et les limites ; préparer les questions QR/IoT, gris, choix A/B, coût ND, rôle responsable, Stripe test et distinction CI/validation scientifique.
+OneDrive : consolider dans l'arborescence existante (CDC, bibliothèque, feuille de route, équipe, sources, résultats, rapport, présentation, vidéo, ZIP), sans doublons ni écrasement ; exporter depuis le dernier commit approuvé et joindre un manifeste de versions. Synchronisation réelle non effectuée : accès/dernière archive requis.
+
+## 6. Épuration et clôture
+
+Conserver main, gh-pages et les cinq dev/* permanentes. Branches temporaires : ne supprimer qu'après fusion ou archive vérifiée (SHA, PR, preuve d'absence de delta unique, accord propriétaire). Les historiques non fusionnés #11/#26/#37/#55 nécessitent conservation de provenance. Le correctif ancien de duplication de tests est candidat à suppression, pas supprimé. Clore uniquement les tickets dont tous critères et avis indépendants sont attestés. Ce dossier ne modifie aucun statut.
