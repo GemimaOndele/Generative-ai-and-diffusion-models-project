@@ -4,8 +4,10 @@
 
 ## Configuration candidate
 - Web Service Python, plan Free, Frankfurt, branche dev/governance-integration, auto-deploy désactivé.
-- Build : python -m compileall -q src scripts
-- Start : python scripts/run_rcs_render_preview.py
+- Node : 22 (fichier `.node-version`).
+- Build : `npm install --no-audit --no-fund && npm run build:ui && python -m compileall -q src scripts`.
+- Start : `python scripts/run_rcs_render_preview.py`.
+- Le build produit `src/rcs/ui/dist/app.mjs` et `app.css` ; le démarrage refuse de servir l’ancienne interface si ces deux artefacts sont absents. Après fusion, mettre à jour explicitement la commande Build du service Render ; aucun déploiement automatique n’est déclenché par cette PR.
 - Render fournit PORT et RENDER_EXTERNAL_HOSTNAME. Health public minimal /healthz.
 - RCS_RENDER_APPROVED=yes seulement après validation sécurité et budget ; RCS_RENDER_ACCESS_KEY (43+ caractères aléatoires) et RCS_PREVIEW_PASSWORDS_JSON (neuf secrets uniques aléatoires de 32+ caractères, noms admin, responsable, technicien, medecin, manipulateur, sage-femme, finance, achats, fournisseur) exclusivement dans Environment Render. Ne jamais les publier. Générer localement avec secrets.token_urlsafe(32).
 - Pas de disque ni base payants ; SQLite, sessions et lake éphémères, perdus lors d'un redémarrage ou spin-down.
