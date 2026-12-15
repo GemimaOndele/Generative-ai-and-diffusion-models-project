@@ -144,7 +144,7 @@ async function request(path, data, session=token, method=null) {
 const roleDashboardTitles=translatedMap({it_admin:"Console administrateur — supervision globale",biomedical_manager:"Pilotage du parc biomédical",biomedical_technician:"Atelier de maintenance biomédicale",clinical_staff:"Espace médecin — radiologie",operator:"Espace manipulateur — équipements et signalements",midwife:"Espace maternité et néonatologie",finance:"Pilotage financier — budgets",procurement:"Gestion des achats et devis",supplier:"Espace fournisseur — devis attribués"});
 let navTrail=[],navPosition=-1;
 function navAllowed(id){const link=Array.from(el("workspace").querySelectorAll("nav a")).find(a=>a.getAttribute("href")==="#"+id);const target=el(id);return !!token&&!!link&&!link.hidden&&!!target&&!target.closest("[hidden]");}
-function syncNavigation(){el("nav-back").disabled=navPosition<=0;el("nav-forward").disabled=navPosition>=navTrail.length-1;const id=navTrail[navPosition];const links=Array.from(el("workspace").querySelectorAll("nav a"));for(const a of links){if(a.getAttribute("href")==="#"+id)a.setAttribute("aria-current","location");else a.removeAttribute("aria-current");}el("nav-current").textContent=links.find(a=>a.getAttribute("href")==="#"+id)?.textContent||"Tableau de bord";}
+function syncNavigation(){el("nav-back").disabled=navPosition<=0;el("nav-forward").disabled=navPosition>=navTrail.length-1;const id=navTrail[navPosition];const links=Array.from(el("workspace").querySelectorAll("nav a"));for(const a of links){if(a.getAttribute("href")==="#"+id)a.setAttribute("aria-current","location");else a.removeAttribute("aria-current");}const title=links.find(a=>a.getAttribute("href")==="#"+id)?.textContent||"Tableau de bord";el("nav-current").textContent=title;window.dispatchEvent(new CustomEvent("rcs:navigate",{detail:{id,title}}));}
 function guidedMediaPath(){return location.pathname==="/connexion"||location.hostname==="robotcare-sentinel.onrender.com"?"/connexion/media/PORTAL-BIOMED-01.webm":"/media/PORTAL-BIOMED-01.webm";}
 function loadGuidedVideo(force=false){
  const video=el("guided-video"),status=el("guided-media-status"),retry=el("guided-video-retry"),src=guidedMediaPath();
@@ -859,7 +859,7 @@ async function openSession(candidate,username,password,openedOverride=null){
     });
     document.body.dataset.role=me.role;initDashboard(dash,me.role);
     if(me.role==="it_admin")await showAccounts(g);
-    await refresh(g);if(g===generation)loadNotifications(g);
+    await refresh(g);if(g===generation){window.dispatchEvent(new CustomEvent("rcs:workspace-ready",{detail:{role:me.role}}));loadNotifications(g);}
   }catch(e){if(g===generation){const failed=token;clearSession();if(failed)request("/api/session",null,failed,"DELETE").catch(()=>{});el("status").textContent=e.message;}}
 }
 function managedEmailAction(op,data){return request("/api/auth/email/"+op,data,"");}
