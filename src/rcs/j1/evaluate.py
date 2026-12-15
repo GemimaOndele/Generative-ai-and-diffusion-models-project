@@ -29,7 +29,10 @@ def evaluate(scores_test: np.ndarray, y_test: np.ndarray, thr: float,
     }
     if modes_test is not None:
         for m in modes_test.columns:
-            mask = modes_test[m].to_numpy() == 1
-            out[f"recall_{m}"] = float(pred[mask].mean()) if mask.any() else float("nan")
-            out[f"n_{m}"] = int(mask.sum())
+            # Recall denominator is positive failures of this mode, not every row carrying a mode flag.
+            positive_mode = (modes_test[m].to_numpy() == 1) & (y_test == 1)
+            n_positive_mode = int(positive_mode.sum())
+            tp_mode = int(((pred == 1) & positive_mode).sum())
+            out[f"recall_{m}"] = tp_mode / n_positive_mode if n_positive_mode else float("nan")
+            out[f"n_{m}"] = n_positive_mode
     return out
