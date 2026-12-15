@@ -7,7 +7,7 @@ Ce document rassemble les éléments de preuve disponibles et distingue les rés
 
 ## 1. Décision à date
 
-- **GO MVP :** le MVP RoboCare AI déjà démontré sur Render, dans le périmètre synthétique et contrôlé attesté par la recette HTTPS 9/9 du 10/12/2026.
+- **Périmètre déjà démontré (constat historique, non ratification d'un GO élargi) :** le MVP RoboCare AI sur Render, dans le périmètre synthétique et contrôlé attesté par la recette HTTPS 9/9 du 10/12/2026.
 - **NO-GO TP08 :** aucune inférence canonique RCS-92 n'est encore démontrée ; pas de smoke Ollama réel avant ratification RCS-91 et preuve dédiée.
 - **NO-GO production :** production clinique, traitement de données réelles ou exposition publique du service d'inférence restent exclus.
 - Aucun fournisseur cloud cible n'est sélectionné.
@@ -63,7 +63,7 @@ Ne pas lancer `--allow-live` tant que les portes de RCS-91 ne sont pas validées
 |---|---|---|---|
 | RCS-91 | Ratification topologie et frontières | Ayoub | Schéma réel/cible, droits, région, réseau, secrets et budget validés |
 | RCS-92 | Smoke d'inférence réelle | Elias | RCS-91 ratifié ; backend et modèle autorisés ; preuve minimisée |
-| RCS-93 | Charge | Omar | Environnement autorisé, seuils et scénarios fixés avant mesure |
+| RCS-93 | Charge | Omar | Mesure sur l'unique service canonique RCS-92 (#56), après validation des garde-fous de #55 désormais convergés dans #56 ; environnement autorisé, seuils et scénarios fixés avant mesure |
 | RCS-94 | Reprise après panne | Ayoub | Panne contrôlée, restauration et nouvelle inférence démontrées |
 | RCS-66 | Sécurité | Aminata | Revue des contrôles et des risques avant exposition |
 | RCS-81/82/89/90 | Comparabilité, coûts, monitoring | Équipe concernée | Mesures comparables, hypothèses et limites explicites |
@@ -101,7 +101,7 @@ Le GO historique est limité au MVP déjà démontré sur Render au SHA `9446d8a
 
 Un GO production clinique nécessiterait une validation distincte, beaucoup plus large, qui n'est pas couverte par TP08 et qui n'est pas accordée ici.
 
-**Décision à date : GO démonstration contrôlée uniquement ; NO-GO production clinique.**
+**Proposition à ratifier :** conserver le périmètre de démonstration contrôlée déjà attesté pour le MVP historique ; aucun GO élargi n'est accordé ici. **NO-GO** pour la production clinique.
 
 ## 7. Historique des preuves
 
@@ -122,6 +122,17 @@ Liens de preuve : [PR #53 — état du MVP et historique des recettes](https://g
 
 Les états CI sont rattachés au SHA indiqué ; ils ne valent pas ratification, recette live ou approbation métier.
 
+## 9. Mise à jour de suivi — 15/12/2026
+
+Cette mise à jour complète l'instantané historique du §8 ; elle ne le réécrit pas rétroactivement.
+
+- **PR #56 / RCS-92 :** commit documentaire `bbcb7c2784b710d71b40d080215ea475936afc06` : la section de minimisation HTTP indique désormais trois tests de régression (libellés de logs, clés JSON dupliquées et corps HTTP tronqués). Les workflows du nouveau commit ont été déclenchés et sont encore en cours au moment du relevé. Aucun smoke Ollama réel n'est revendiqué ; RCS-91 reste un prérequis.
+- **PR #73 / RCS-91 :** commit documentaire `746c5f505c1711f899ea2e26ac0a686e90ae55dd` : la référence au HEAD de #56 a été actualisée vers le commit ci-dessus. Aucun résultat de workflow n'était encore retourné pour ce commit au relevé.
+- **PR #66 / PostgreSQL V2 :** HEAD `0bcdf6a58372f79388dab3683cc7832e5bee59ca` ; 27 workflows terminés avec succès. Les contrôles de privilèges sont présents et testés ; la décision d'adoption reste collective et distincte de la PR #18 / SQLite V1.
+- **PR #82 :** ce dossier reçoit une correction documentaire supplémentaire sur la formulation du GO historique, la condition de mesure RCS-93 et les références de suivi. La CI de ce nouveau commit doit être vérifiée après publication.
+
+
+
 Complément RCS-90 : voir `docs/15_rcs90_budget_execution.md` sur le HEAD de la PR #53 précisé ci-dessus. Les valeurs inconnues restent `null` ; les prévisions sont distinctes des observations réelles. Les trois scénarios de sensibilité ne sont ni des tarifs fournisseurs ni des dépenses. Les preuves datées sont des instantanés, à recontrôler au moment de la décision.
 
 
@@ -132,7 +143,7 @@ Contrôle direct des HEAD de toutes les PR ouvertes du dépôt. Les nombres ci-d
 | PR | HEAD contrôlé | Checks réussis | État observé | Lecture |
 |---|---|---:|---|---|
 | #83 — planification RCS-44 | `0aa7e290` | 40/41 | 1 en cours (Lia) | Attendre le contrôle final Lia ; PR en brouillon |
-| #82 — dossier RCS-95 | `0aa2e027` | 28/28 | Tous réussis | Dossier documentaire à faire ratifier collectivement |
+| #82 — dossier RCS-95 | ce document (relevé du 14/12) | 24/24 workflows | Tous réussis | Dossier documentaire à faire ratifier collectivement |
 | #81 — observabilité TP09 | `6e458ba1` | 31/31 | Tous réussis | Contrat JSONL et intégration à faire valider avant sortie du brouillon |
 | #80 — Lia voix/vision | `b9df5d95` | 41/41 | Tous réussis | Essais physiques caméra/voix et validation de licence encore requis |
 | #79 — OCR local | `ec56c5ec` | 40/40 | Tous réussis | Validation fonctionnelle et licence du runtime à conserver dans le dossier |
@@ -142,7 +153,7 @@ Contrôle direct des HEAD de toutes les PR ouvertes du dépôt. Les nombres ci-d
 | #75 — UX-01 dossiers | `ba6dce7f` | 40/40 | Tous réussis | Dépend du socle de gouvernance |
 | #74 — RCS-93/94 charge/reprise | `89b617d8` | 31/31 | Tous réussis | Préparation seulement ; pas de preuve de charge/reprise réelle |
 | #73 — RCS-91 topologie | `9ed5e36e` | 28/28 | Tous réussis | Décision collective et ratification toujours requises |
-| #66 — schéma PostgreSQL multimodal | `a12027a2` | 30/30 | Tous réussis | Revue de migration, permissions et stratégie de données requise |
+| #66 — schéma PostgreSQL multimodal | `0bcdf6a5` | 27/27 workflows | Tous réussis | Correctifs de privilèges livrés et testés ; adoption de la V2 à arbitrer collectivement, sans migration ni usage production |
 | #56 — service RCS-92 | `63342be3` | 32/32 | Tous réussis | Service local limité aux fixtures ; pas de preuve d'inférence Ollama réelle |
 | #53 — socle RoboCare AI | `72559e17` | 51/51 | Tous réussis | État de fusion bloqué par les règles/revues ; revue indépendante requise |
 | #52 — benchmark RCS-77 | `1374e49b` | 33/33 | Tous réussis | Résultats historiques ; ne pas assimiler à un benchmark nouvellement gelé |
