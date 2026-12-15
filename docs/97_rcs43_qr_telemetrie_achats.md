@@ -61,3 +61,7 @@ python scripts/run_rcs_mvp.py --seed-inventory-demo --state-dir "$env:LOCALAPPDA
 Utiliser un dossier neuf ; si la base de stock existe, le lanceur refuse de la remplacer. Pour redémarrer ensuite, retirer `--seed-inventory-demo` et conserver le même dossier. Le serveur hébergé et son inventaire ne sont pas modifiés. Le script ne contacte pas Stripe.
 
 Confirmation Checkout renforcée : réponse `livemode=false`, mode payment, montant entier en centimes, référence/devise/métadonnées et statut attendus. Seule une relecture serveur d'une session `complete` et `paid` confirme le paiement de test ; `no_payment_required`, session ouverte ou création de lien ne suffisent pas. Aucun changement de commande, livraison ou droit payant. Tests avec transport simulé, pas de transaction Stripe. Le sandbox réel reste à configurer séparément.
+
+## 6. Recette API des tableaux de bord — 15/12
+
+Le graphique des demandes de stock inclut désormais également les demandes refusées, auparavant omises du décompte. Les montants restent limités aux états approuvé, commandé et réceptionné, sans assimiler un refus à une dépense. Un test de bout en bout de l'API crée une base SQLite fictive neuve et vérifie les cinq états, les trois montants exacts, la provenance, le stock réceptionné et l'absence des graphiques financiers pour les cinq profils non autorisés. Ce test ne constitue pas une recette humaine de l'interface ni une preuve Stripe réelle.

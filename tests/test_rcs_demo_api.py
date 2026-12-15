@@ -214,6 +214,38 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.call("/api/profile/premium")[0],401)
         self.assertEqual(self.call("/api/profile/premium",Role.CLINICAL,{"confirm_test":False})[0],400)
 
+    def test_seeded_inventory_dashboard_matches_persisted_transactions(self):
+        import tempfile
+        from rcs.demo_persistence import SQLiteDemoWorkflow
+        from rcs.inventory_demo import seed_demo_inventory
+
+        with tempfile.TemporaryDirectory() as root:
+            workflow = SQLiteDemoWorkflow(root)
+            seed_demo_inventory(workflow.path.with_name("rcs_inventory_demo.sqlite"))
+            self.tokens, identities = make_credentials()
+            self.app = validator(make_app(identities, workflow))
+            for role in (Role.ADMIN, Role.MANAGER, Role.FINANCE, Role.PROCUREMENT):
+                with self.subTest(role=role):
+                    code, dashboard = self.call("/api/dashboard", role)
+                    self.assertEqual(code, 200)
+                    charts = {x["key"]: x for x in dashboard["decision_charts"]}
+                    self.assertEqual(dict(charts["stock_orders"]["values"]),
+                                     dict.fromkeys(("submitted","approved","ordered","received","rejected"), 1))
+                    self.assertEqual(dict(charts["stock_amounts"]["values"]),
+                                     {"Approuvées": 16500, "Commandées": 24000, "Réceptionnées": 58000})
+                    self.assertEqual(charts["stock_amounts"]["source"], "inventory_demo")
+                    self.assertEqual(charts["stock_amounts"]["unit"], "cents")
+            for role in (Role.TECHNICIAN, Role.CLINICAL, Role.OPERATOR, Role.MIDWIFE, Role.SUPPLIER):
+                code, dashboard = self.call("/api/dashboard", role)
+                self.assertEqual(code, 200)
+                keys = {x["key"] for x in dashboard["decision_charts"]}
+                self.assertNotIn("stock_amounts", keys)
+                self.assertNotIn("stock_orders", keys)
+            code, inventory = self.call("/api/inventory", Role.PROCUREMENT)
+            self.assertEqual(code, 200)
+            self.assertEqual(len(inventory["requests"]), 5)
+            self.assertEqual(next(i["quantity"] for i in inventory["items"] if i["sku"] == "P-001"), 20)
+
     def test_inventory_permissions_and_transaction(self):
         path = "/api/inventory"
         self.assertEqual(self.call(path)[0],401)

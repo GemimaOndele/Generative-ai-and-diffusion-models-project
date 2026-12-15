@@ -138,7 +138,7 @@ def decision_charts(principal, tasks, metrics, inventory, telemetry):
         if principal.role in {Role.ADMIN,Role.FINANCE,Role.PROCUREMENT,Role.MANAGER}:
             states=Counter(r["state"] for r in stock["requests"])
             chart("stock_orders","Demandes de stock par étape",
-                  [[state,states[state]] for state in ("submitted","approved","ordered","received")],
+                  [[state,states[state]] for state in ("submitted","approved","ordered","received","rejected")],
                   "bars","count","inventory_demo","Transactions de démonstration enregistrées, sans achat réel.")
             amounts=[["Approuvées",sum(r["total_cents"] for r in stock["requests"] if r["state"]=="approved")],
                      ["Commandées",sum(r["total_cents"] for r in stock["requests"] if r["state"]=="ordered")],
