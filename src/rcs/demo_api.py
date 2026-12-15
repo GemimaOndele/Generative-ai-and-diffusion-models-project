@@ -56,6 +56,10 @@ from datetime import datetime, timedelta, timezone
 DEMO_PASSWORD = "RoboCareDemo2026!"
 DEMO_USERNAMES = {"it_admin":"admin","biomedical_manager":"responsable","biomedical_technician":"technicien","clinical_staff":"medecin","operator":"manipulateur","midwife":"sage-femme","finance":"finance","procurement":"achats","supplier":"fournisseur"}
 
+# Reserved, non-deliverable domain (RFC 2606 ".test"): lets the nine demo accounts sign in
+# by e-mail address as well as by username, without inventing a real mailbox.
+DEMO_EMAIL_DOMAIN = "demo.robocare.test"
+
 def password_record(password):
     salt=secrets.token_bytes(16)
     return salt,hashlib.pbkdf2_hmac("sha256",password.encode("utf-8"),salt,600000)
@@ -121,10 +125,19 @@ LIA_STATIC = {"/lia_local.js": ("lia_local.js", "application/javascript"),
               "/lia_vad_worker.js": ("lia_vad_worker.js", "application/javascript"),
               "/lia_capture_worklet.js": ("lia_capture_worklet.js", "application/javascript"),
               "/lia_models.json": ("lia_models.json", "application/json")}
+# RoboCare Sentinel visual identity: original SVG marks, the design-system layer and the
+# self-hosted Inter variable font (SIL OFL 1.1, @fontsource-variable/inter 5.3.2).
+BRAND_STATIC = {"/rcs_brand.css": ("rcs_brand.css", "text/css; charset=utf-8"),
+                "/brand/mark.svg": ("brand/mark.svg", "image/svg+xml"),
+                "/brand/mark-inverse.svg": ("brand/mark-inverse.svg", "image/svg+xml"),
+                "/brand/mark-mono.svg": ("brand/mark-mono.svg", "image/svg+xml"),
+                "/brand/logo.svg": ("brand/logo.svg", "image/svg+xml"),
+                "/brand/inter.woff2": ("brand/inter-latin-wght-normal.woff2", "font/woff2")}
+BRAND_FONT_SHA256 = "7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90"
 # Model weights come from Hugging Face at pinned revisions (src/rcs/ui/lia_models.json):
 # only model files are requested there, never user audio, images or text.
 LIA_MODEL_HOSTS = "https://huggingface.co https://*.hf.co"
-CSP = ("default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; "
+CSP = ("default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; font-src 'self'; "
        "img-src 'self' blob:; connect-src 'self' " + LIA_MODEL_HOSTS + "; manifest-src 'self'; "
        "media-src 'self' blob: https://upload.wikimedia.org; frame-src https://www.youtube-nocookie.com; "
        "form-action 'none'; frame-ancestors 'none'")
@@ -205,6 +218,16 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
         return time.time() if identity_state else time.monotonic()
     base_identities=dict(identities)
     base_passwords=dict(passwords)
+    # Account identity shown in the profile (first/last name, login e-mail). The name is
+    # display only: sign-in always uses a unique username or e-mail, never the name.
+    account_profiles={name:{"first_name":"","last_name":"","email":name+"@"+DEMO_EMAIL_DOMAIN} for name in passwords}
+    def login_username(identifier):
+        if "@" not in identifier:
+            if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{2,39}",identifier):
+                raise ValueError()
+            return identifier
+        email=email_value(identifier)
+        return next((name for name,profile in account_profiles.items() if profile.get("email")==email),"")
     identity_lock=Lock()
 
     # UX-04: technicians are named by their login (pseudonym), never by the
@@ -405,6 +428,12 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 for icon in manifest["icons"]:
                     icon["src"] = icon["src"].removeprefix("/connexion")
             return reply("200 OK", json.dumps(manifest).encode(), "application/manifest+json")
+        if method == "GET" and path in BRAND_STATIC:
+            filename, ctype = BRAND_STATIC[path]
+            payload = UI.parent.joinpath(filename).read_bytes()
+            if path == "/brand/inter.woff2" and hashlib.sha256(payload).hexdigest() != BRAND_FONT_SHA256:
+                return reply("503 Service Unavailable", {"error":"approved_asset_unavailable"})
+            return reply("200 OK", payload, ctype, cache="no-cache")
         if method == "GET" and path in {"/icon-192.png", "/icon-512.png"}:
             return reply("200 OK", UI.with_name(path[1:]).read_bytes(), "image/png")
         if method == "GET" and path in {"/","/demo.js","/demo.css","/media_helpers.js","/equipment_ui.js","/planning_ui.js"}:
@@ -419,7 +448,9 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if private_preview and path == "/" and env.get("rcs.direct_login") is True:
                 for asset in (b'/demo.css', b'/demo.js', b'/media_helpers.js', b'/equipment_ui.js', b'/lia_local.js', b'/planning_ui.js',
                               b'/media/SIM-001.jpg', b'/media/SIM-002.jpg', b'/media/SIM-005.jpg',
-                              b'/media/PORTAL-BIOMED-01.webm', b'/manifest.webmanifest', b'/icon-192.png'):
+                              b'/media/PORTAL-BIOMED-01.webm', b'/manifest.webmanifest', b'/icon-192.png',
+                              b'/rcs_brand.css', b'/brand/mark.svg', b'/brand/mark-inverse.svg', b'/brand/logo.svg',
+                              b'/media/SIM-003.jpg', b'/media/SIM-004.jpg'):
                     content = content.replace(b'"' + asset + b'"', b'"/connexion' + asset + b'"')
                 content=content.replace(b'data-next="/media/MRI-PHANTOM-01.webm"',b'data-next="/connexion/media/PORTAL-MRI.webm"')
                 content=content.replace(b'data-third="/media/CT-VID-01.webm"',b'data-third="/connexion/media/PORTAL-CT.webm"')
@@ -553,11 +584,11 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return reply("403 Forbidden", {"error":"password_login_disabled"})
             try:
                 data=json_body()
-                if set(data)!={"username","password"} or not all(isinstance(v,str) and 1<=len(v)<=128 for v in data.values()):
+                if set(data)!={"username","password"} or not all(isinstance(v,str) and 1<=len(v)<=254 for v in data.values()) or len(data["password"])>128:
                     raise ValueError()
-                username=data["username"].strip().lower()
-                if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{2,39}",username):
+                if len(data["username"])>254:
                     raise ValueError()
+                username=login_username(data["username"].strip().lower())
             except (ValueError,TypeError,UnicodeError):
                 return reply("400 Bad Request", {"error":"invalid_request"})
             now=time.monotonic()
@@ -590,8 +621,9 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             request_times.append(now_request)
             try:
                 data=json_body()
-                if not named_login or set(data)!={"username","password","requested_role"}:
+                if not named_login or set(data) not in ({"username","password","requested_role"},{"username","password","requested_role","first_name","last_name"}):
                     raise ValueError()
+                names=(name_value(data["first_name"]),name_value(data["last_name"])) if "first_name" in data else ("","")
                 username=data["username"]
                 password=data["password"]
                 role=Role(data["requested_role"])
@@ -608,6 +640,8 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 if len(account_requests)>=50:
                     return reply("503 Service Unavailable", {"error":"request_limit"})
                 account_requests[uuid4().hex]={"username":username,"role":role,"password_record":password_record(password)}
+                if names[0]:
+                    account_profiles[username]={"first_name":names[0],"last_name":names[1],"email":None}
             return reply("202 Accepted", {"status":"pending_admin_approval","persistence":persistence_label})
         if path == "/api/register":
             if method != "POST":
@@ -709,6 +743,24 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return reply("400 Bad Request",{"error":"invalid_preference"})
             except (sqlite3.Error,OSError):
                 return reply("503 Service Unavailable",{"error":"study_unavailable"})
+        if path=="/api/profile/identity":
+            # First and last name are display data of the signed-in account only.
+            if method!="POST":
+                return reply("405 Method Not Allowed",{"error":"method_not_allowed"})
+            username=next((name for name,(key,_,_) in passwords.items() if key==identity_key),None)
+            if username is None or principal.organisation!="DEMO":
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            try:
+                data=json_body(512)
+                if set(data)!={"first_name","last_name"}:
+                    raise ValueError()
+                first=name_value(data["first_name"]) if data["first_name"] else ""
+                last=name_value(data["last_name"]) if data["last_name"] else ""
+            except (ValueError,TypeError,UnicodeError):
+                return reply("400 Bad Request",{"error":"invalid_request"})
+            with identity_lock:
+                account_profiles.setdefault(username,{"email":None}).update(first_name=first,last_name=last)
+            return reply("200 OK",{"first_name":first,"last_name":last,"persistence":"memory_until_restart"})
         if path in {"/api/profile/account","/api/profile/sessions","/api/profile/password"}:
             if principal.organisation!="DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden",{"error":"operation_denied"})
@@ -716,7 +768,8 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             can_change=entry is not None and username is not None and username not in base_passwords and principal.identity in invited
             managed=next((subject for subject,r in managed_accounts.items() if r["account"]==principal.identity),None)
             if path=="/api/profile/account" and method=="GET":
-                return reply("200 OK",{"username":username if managed is None else "email-"+managed[:16],"role":principal.role.value,"active_sessions":sum(key==identity_key for key,_ in sessions.values()),"session_expires_in":max(0,int(entry[1]-now)) if entry else None,"password_change_available":can_change,"plan":"synthetic_demo_only"})
+                profile=account_profiles.get(username,{}) if managed is None else {}
+                return reply("200 OK",{"username":username if managed is None else "email-"+managed[:16],"first_name":profile.get("first_name",""),"last_name":profile.get("last_name",""),"email":profile.get("email"),"role":principal.role.value,"active_sessions":sum(key==identity_key for key,_ in sessions.values()),"session_expires_in":max(0,int(entry[1]-now)) if entry else None,"password_change_available":can_change,"plan":"synthetic_demo_only"})
             if path=="/api/profile/sessions" and method=="DELETE":
                 if entry is None:
                     return reply("403 Forbidden",{"error":"session_required"})

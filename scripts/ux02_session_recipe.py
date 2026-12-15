@@ -49,7 +49,7 @@ def run():
                     errors = []
                     page = browser.new_page(viewport={"width": 1280, "height": 900})
                     page.on("pageerror", lambda e: errors.append(str(e)))
-                    page.goto(BASE)
+                    page.goto(BASE); page.locator("#open-login").click()
 
                     # Wrong password: inline alert, invalid field, focus kept on it.
                     sign_in(page, password="mauvais-mot-de-passe")
@@ -126,7 +126,7 @@ def run():
 
                     mobile = browser.new_page(viewport={"width": 360, "height": 780})
                     mobile.on("pageerror", lambda e: errors.append(str(e)))
-                    mobile.goto(BASE)
+                    mobile.goto(BASE); mobile.locator("#open-login").click()
                     sign_in(mobile, password="mauvais-mot-de-passe")
                     expect(mobile.locator("#login-alert")).to_be_visible()
                     assert no_horizontal_overflow(mobile)

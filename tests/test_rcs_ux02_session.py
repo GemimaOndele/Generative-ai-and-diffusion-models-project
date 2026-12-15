@@ -139,10 +139,12 @@ class SignInUITests(unittest.TestCase):
                         "setItem(\"rcs-token", "setItem('token"):
             self.assertNotIn(storage, js)
 
-    def test_local_demo_hint_markup_unchanged_for_preview_masking(self):
+    def test_sign_in_page_exposes_no_demo_password(self):
+        # Refonte 2026-12: the nine accounts use the normal form; no credential is printed.
         html = (UI / "demo_roles.html").read_text(encoding="utf-8")
-        self.assertIn('<p class="demo-hint">Compte local de démonstration : <strong>admin</strong> · '
-                      '<code>RoboCareDemo2026!</code></p>', html)
+        self.assertNotIn("RoboCareDemo2026!", html)
+        self.assertNotIn('id="demo-account-select"', html)
+        self.assertIn('Adresse e-mail ou nom d’utilisateur', html)
 
 
 if __name__ == "__main__":

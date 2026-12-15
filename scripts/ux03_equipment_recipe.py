@@ -27,7 +27,7 @@ BASE = "http://127.0.0.1:8765/"
 
 
 def open_equipment(page, username):
-    page.goto(BASE)
+    page.goto(BASE); page.locator("#open-login").click()
     page.locator("#username").fill(username)
     page.locator("#password").fill(DEMO_PASSWORD)
     page.locator("#password-login").click()

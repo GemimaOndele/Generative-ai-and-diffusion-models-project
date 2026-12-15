@@ -597,14 +597,14 @@ window.mountRoboCareChat=function(opts={}){
  const attachmentNotice=E("p","","assistant-mode"),attachmentTray=E("div",null,"assistant-attachments");
  attachmentTray.hidden=true;
  const attachments=[],attachmentURLs=new Set();
- const attachmentButton=B("＋ Joindre",()=>attachmentInput.click());
+ const attachmentButton=B("Joindre",()=>attachmentInput.click());
  const cameraPanel=E("div",null,"assistant-camera-panel");cameraPanel.hidden=true;
  const cameraPreview=E("video");cameraPreview.autoplay=true;cameraPreview.muted=true;cameraPreview.playsInline=true;cameraPreview.setAttribute("aria-label","Aperçu caméra");
  const cameraNotice=E("p","","assistant-mode");cameraNotice.setAttribute("role","status");
  let cameraStream=null,cameraGeneration=0;
  const cameraFacing=E("select");cameraFacing.setAttribute("aria-label","Caméra à utiliser");
  for(const [value,name] of [["environment","Arrière / principale"],["user","Avant / webcam"]]){const option=E("option",name);option.value=value;cameraFacing.append(option);}
- const cameraButton=B("📷 Caméra",()=>{if(cameraPanel.hidden)openCamera();else stopCamera();});
+ const cameraButton=B("Caméra",()=>{if(cameraPanel.hidden)openCamera();else stopCamera();});
  cameraButton.setAttribute("aria-label","Caméra");cameraButton.setAttribute("aria-expanded","false");
  const captureButton=B("Prendre et scanner",capturePhoto);captureButton.disabled=true;
  const cancelCamera=B("Fermer la caméra",stopCamera);
@@ -1039,7 +1039,14 @@ window.mountRoboCareChat=function(opts={}){
  studyPanel.addEventListener("toggle",()=>{if(studyPanel.open&&opts.study)loadStudy();});
  if(!opts.study)studyPanel.hidden=true;
  history.append(welcome());
- chat.append(header, B(rcsTranslate("Fermer"), () => toggle(false)), scope, history, tools, composer, A(E("div",null,"assistant-capture-tools"),attachmentButton,cameraButton), attachmentInput, attachmentNotice, attachmentTray, cameraPanel, voiceControls, voiceSettings, voiceNotice, micResult, busyNote, turnLatency, audioLatency, liaMetrics, studyPanel, reset);
+ // Layout: header, context, conversation, suggestions, then one composer with every
+ // input mode in a single toolbar. Rare settings stay in the voice settings panel.
+ const closeChat=B(rcsTranslate("Fermer"), () => toggle(false));closeChat.classList.add("assistant-close");
+ voiceSettings.querySelector("div")?.append(micCheck);
+ const composerTools=A(E("div",null,"assistant-composer-tools"),attachmentButton,cameraButton,record,voice,finishTurn,listen,interrupt);
+ composer.append(composerTools);
+ const footer=A(E("div",null,"assistant-footer"),voiceSettings,studyPanel,reset);
+ chat.append(A(E("div",null,"assistant-topbar"),header,closeChat), scope, history, tools, attachmentInput, attachmentNotice, attachmentTray, cameraPanel, composer, voiceNotice, micResult, busyNote, turnLatency, audioLatency, liaMetrics, footer, voiceControls);
 
  document.body.append(chat, chatToggle);
  return {

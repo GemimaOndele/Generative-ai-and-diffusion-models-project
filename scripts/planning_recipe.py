@@ -42,7 +42,7 @@ def login(browser, username, width=1360, height=950):
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     page.on("console", lambda m: page.errors.append(m.text) if "Content Security Policy" in m.text else None)
-    page.goto(BASE)
+    page.goto(BASE); page.locator("#open-login").click()
     page.locator("#username").fill(username)
     page.locator("#password").fill(DEMO_PASSWORD)
     page.locator("#password-login").click()

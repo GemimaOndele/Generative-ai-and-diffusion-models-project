@@ -202,7 +202,7 @@ class ScriptedReply:
 
 
 def login(page):
-    page.goto(BASE)
+    page.goto(BASE); page.locator("#open-login").click()
     page.locator("#username").fill("technicien")
     page.locator("#password").fill(DEMO_PASSWORD)
     page.locator("#password-login").click()

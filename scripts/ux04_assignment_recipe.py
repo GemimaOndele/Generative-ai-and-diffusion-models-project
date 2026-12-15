@@ -29,7 +29,7 @@ SECOND = ("tech-deux", "LocalTest2026!x")
 
 
 def login(page, username, password=DEMO_PASSWORD):
-    page.goto(BASE)
+    page.goto(BASE); page.locator("#open-login").click()
     page.locator("#username").fill(username)
     page.locator("#password").fill(password)
     page.locator("#password-login").click()
@@ -71,7 +71,7 @@ def run():
                     expect(page.locator("#invite-code")).not_to_have_value("")
                     invitation = page.locator("#invite-code").input_value()
                     page.locator("#logout").click()
-                    page.locator("#registration summary").click()
+                    page.locator("#email-show-signup").click(); expect(page.locator("#invitation")).to_be_visible()
                     page.locator("#invitation").fill(invitation)
                     page.locator("#register-username").fill(SECOND[0])
                     page.locator("#register-password").fill(SECOND[1])

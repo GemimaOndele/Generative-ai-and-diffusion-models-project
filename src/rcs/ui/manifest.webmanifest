@@ -6,8 +6,8 @@
   "start_url": "/connexion",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#101820",
-  "theme_color": "#101820",
+  "background_color": "#F5F7F9",
+  "theme_color": "#163B45",
   "icons": [
     {
       "src": "/connexion/icon-192.png",

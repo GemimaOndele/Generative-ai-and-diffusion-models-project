@@ -54,7 +54,7 @@ def run():
                     page.on("pageerror", lambda e: errors.append(str(e)))
                     page.on("request", lambda r: foreign.append(r.url) if not r.url.startswith((BASE, "blob:", "data:")) else None)
                     page.on("console", lambda m: csp.append(m.text) if "Content Security Policy" in m.text else None)
-                    page.goto(BASE)
+                    page.goto(BASE); page.locator("#open-login").click()
                     page.locator("#username").fill("technicien")
                     page.locator("#password").fill(DEMO_PASSWORD)
                     page.locator("#password-login").click()

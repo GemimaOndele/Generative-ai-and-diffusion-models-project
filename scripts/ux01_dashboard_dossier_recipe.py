@@ -35,7 +35,7 @@ BASE = f"http://127.0.0.1:{PORT}/"
 
 
 def login(page, username):
-    page.goto(BASE)
+    page.goto(BASE); page.locator("#open-login").click()
     page.locator("#username").fill(username)
     page.locator("#password").fill(DEMO_PASSWORD)
     page.locator("#password-login").click()
@@ -103,6 +103,11 @@ def run():
                     page = browser.new_page(viewport={"width": 1440, "height": 1000})
                     page.on("pageerror", lambda e: errors.append(str(e)))
                     login(page, "responsable")
+                    # Refonte 2026-12: the "Priorités" view keeps only the decisions to take;
+                    # every indicator group stays available under "Tous les indicateurs".
+                    expect(page.locator('#role-kpis .kpi-group-title[data-group="priority"]')).to_be_visible()
+                    expect(page.locator("#role-shortcuts .role-action").first).to_be_visible()
+                    page.get_by_role("button", name="Tous les indicateurs").click()
                     cards = page.locator("#role-kpis > article")
                     expect(page.locator("#role-kpis .kpi-group-title").first).to_be_visible()
                     assert cards.count() >= 5
@@ -120,7 +125,7 @@ def run():
                         report["research_group_toggle"] = True
                     page.get_by_role("button", name="Analyses graphiques").click()
                     report["empty_chart_states"] = page.locator("#dash-distribution .chart-empty").count()
-                    page.get_by_role("button", name="Vue d’ensemble").click()
+                    page.get_by_role("button", name="Tous les indicateurs").click()
                     page.screenshot(path=str(output / "01_dashboard_responsable.png"), full_page=True, animations="disabled")
                     blocking, other = axe_audit(page, axe)
                     if blocking is not None:
