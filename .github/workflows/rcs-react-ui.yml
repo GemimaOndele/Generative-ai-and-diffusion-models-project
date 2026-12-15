@@ -1,0 +1,46 @@
+name: RCS React UI
+
+on:
+  pull_request:
+    paths:
+      - "package.json"
+      - "src/rcs/ui/react/**"
+      - "src/rcs/ui/demo_roles.html"
+      - "src/rcs/ui/demo_roles.js"
+      - "src/rcs/ui/demo_roles.css"
+      - "src/rcs/demo_api.py"
+      - "scripts/run_rcs_render_preview.py"
+      - "tests/test_rcs_react_ui.py"
+      - ".github/workflows/rcs-react-ui.yml"
+  push:
+    branches:
+      - "feat/rcs-react-design-system-20261215"
+    paths:
+      - "package.json"
+      - "src/rcs/ui/react/**"
+      - "src/rcs/ui/demo_roles.html"
+      - "src/rcs/ui/demo_roles.js"
+      - "src/rcs/demo_api.py"
+      - "scripts/run_rcs_render_preview.py"
+      - "tests/test_rcs_react_ui.py"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned frontend dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build React assets
+        run: npm run build:ui
+      - name: Verify the design-system integration
+        run: python -m unittest tests.test_rcs_react_ui -v
