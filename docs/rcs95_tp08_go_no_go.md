@@ -5,7 +5,7 @@
 
 Ce document rassemble les éléments de preuve disponibles et distingue les résultats CI, les recettes HTTPS, les tests simulés et les essais physiques. Il ne vaut ni autorisation de dépense, ni autorisation de déploiement, ni validation clinique.
 
-## 1. Décision à date
+## 1. Proposition de décision (à ratifier)
 
 - **Périmètre déjà démontré (constat historique, non ratification d'un GO élargi) :** le MVP RoboCare AI sur Render, dans le périmètre synthétique et contrôlé attesté par la recette HTTPS 9/9 du 10/12/2026.
 - **NO-GO TP08 :** aucune inférence canonique RCS-92 n'est encore démontrée ; pas de smoke Ollama réel avant ratification RCS-91 et preuve dédiée.
