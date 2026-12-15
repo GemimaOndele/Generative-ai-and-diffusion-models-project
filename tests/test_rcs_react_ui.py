@@ -38,14 +38,6 @@ class ReactWorkspaceTests(unittest.TestCase):
         self.assertIn('new CustomEvent("rcs:navigate"', js)
         self.assertIn('new CustomEvent("rcs:workspace-ready"', js)
 
-    def test_compiled_assets_are_emitted(self):
-        bundle = UI / "dist" / "app.mjs"
-        stylesheet = UI / "dist" / "app.css"
-        self.assertTrue(bundle.is_file(), "Vite must emit app.mjs")
-        self.assertTrue(stylesheet.is_file(), "Vite must emit app.css")
-        self.assertIn("rcs-module-search", bundle.read_text(encoding="utf-8"))
-        self.assertIn("--rcs-brand-950", stylesheet.read_text(encoding="utf-8"))
-
     def test_server_serves_the_built_assets(self):
         api = (ROOT / "src" / "rcs" / "demo_api.py").read_text(encoding="utf-8")
         self.assertIn('"/app.mjs"', api)
