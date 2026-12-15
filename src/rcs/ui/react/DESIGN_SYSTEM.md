@@ -39,7 +39,7 @@ The React workspace shell is the first integrated consumer of this system. The e
 ```bash
 npm install --no-audit --no-fund
 npm run build:ui
-python scripts/run_rcs_render_preview.py
+python scripts/run_rcs_mvp.py
 ```
 
 Vite writes the local bundle to `src/rcs/ui/dist/`. The Render start script refuses to start if the bundle is missing. Update the Render build command explicitly after this PR is reviewed and merged into the configured deployment branch.
