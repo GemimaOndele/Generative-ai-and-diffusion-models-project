@@ -68,3 +68,7 @@ tmp/
 
 # Journaux locaux de la démonstration mono-LLM
 experiments/results/rcs61_baseline_mono.jsonl
+
+# React/Vite build artifacts
+node_modules/
+src/rcs/ui/dist/
