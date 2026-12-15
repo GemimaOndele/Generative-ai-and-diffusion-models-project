@@ -140,7 +140,7 @@ Complément RCS-90 : voir `docs/15_rcs90_budget_execution.md` sur le HEAD de la 
 
 Contrôle direct des HEAD de toutes les PR ouvertes du dépôt. Les nombres ci-dessous sont les check-runs observés sur le SHA indiqué ; ils ne sont ni des approbations humaines, ni une autorisation de fusion.
 
-| PR | HEAD contrôlé | Checks réussis | État observé | Lecture |
+| PR | HEAD contrôlé | Contrôles réussis | État observé | Lecture |
 |---|---|---:|---|---|
 | #83 — planification RCS-44 | `0aa7e290` | 40/41 | 1 en cours (Lia) | Attendre le contrôle final Lia ; PR en brouillon |
 | #82 — dossier RCS-95 | ce document (relevé du 14/12) | 24/24 workflows | Tous réussis | Dossier documentaire à faire ratifier collectivement |
