@@ -128,6 +128,42 @@ def history_row(event, assignee=None):
     return row
 
 
+# Kind a dossier had before each transition (every action name is unique in EDGES).
+SOURCE_KIND = {action: kind for (kind, action, _state) in EDGES}
+assert len(SOURCE_KIND) == len(EDGES), "EDGES action names must stay unique"
+
+
+def visible_to(principal, resource):
+    """Same rule as the dossier list: an allowed action from the current state, or the view right."""
+    return allowed(principal, "view", resource) or any(
+        kind == resource.kind and state == resource.state and allowed(principal, action, resource)
+        for kind, action, state in EDGES)
+
+
+def scoped_history(principal, resource, events, assignees=None):
+    """Audit rows of one dossier that this principal may read (decision of 15/12/2026).
+
+    The full log is kept for traceability; a reader only sees the events that took the
+    dossier into, out of, or within their scope (the dossier, in the kind and state
+    just before or just after the event, was visible to them). A newly authorized role
+    (supplier, finance...) therefore starts at the event that brought the dossier into
+    its scope, and earlier internal stages stay hidden.
+    The caller must already have checked that the dossier itself is visible: losing
+    access to the dossier removes its whole history. `events` is chronological; the
+    kind is rebuilt backwards from the current one, so a bounded window is enough.
+    `assignees` maps an assignment event's trace id to the internal assignee identity.
+    """
+    rows, kind = [], resource.kind
+    for event in reversed(events):
+        before = SOURCE_KIND.get(event.action, kind)
+        if (visible_to(principal, replace(resource, kind=kind, state=event.after))
+                or visible_to(principal, replace(resource, kind=before, state=event.before))):
+            rows.append(history_row(event, (assignees or {}).get(event.trace_id)))
+        kind = before
+    rows.reverse()
+    return rows
+
+
 class StaleState(PermissionError):
     """The dossier changed since the client displayed it; nothing was written."""
 
@@ -271,10 +307,10 @@ class DemoWorkflow:
         """Project server-owned state and permitted next actions, without exposing other scopes."""
         with self._lock:
             rows = []
-            history = {}
+            events = {}
             assigned = {trace: who for rows in self._assignments.values() for trace, who in rows}
             for event in self._events:
-                history.setdefault(event.resource_id, []).append(history_row(event, assigned.get(event.trace_id)))
+                events.setdefault(event.resource_id, []).append(event)
             for resource in self._resources.values():
                 assignee = self._assignee(resource.resource_id)
                 actions = sorted(action for (kind, action, state) in EDGES
@@ -286,7 +322,9 @@ class DemoWorkflow:
                 if actions or allowed(principal, "view", resource):
                     rows.append({"resource_id": resource.resource_id, "kind": resource.kind,
                                  "state": resource.state, "actions": actions,
-                                 "history": history.get(resource.resource_id, [])[-HISTORY_LIMIT:],
+                                 "history": scoped_history(principal, resource,
+                                                           events.get(resource.resource_id, [])[-HISTORY_LIMIT:],
+                                                           assigned),
                                  "assignee_identity": assignee,
                                  **({"has_photo": True} if resource.resource_id in self._photos and
                                     may_view_ticket_photo(principal, resource, self._photos[resource.resource_id][0]) else {}),
