@@ -52,7 +52,7 @@ def main():
         if os.environ.get('RCS_RENDER_APPROVED') != 'yes':
             raise ValueError()
         ui_dist = ROOT / 'src' / 'rcs' / 'ui' / 'dist'
-        if not all((ui_dist / name).is_file() for name in ('app.mjs', 'app.css')):
+        if not args.prepare_only and not all((ui_dist / name).is_file() for name in ('app.mjs', 'app.css')):
             raise ValueError('React UI bundle missing; run npm install and npm run build:ui before start.')
         host = os.environ['RENDER_EXTERNAL_HOSTNAME']
         key = os.environ['RCS_RENDER_ACCESS_KEY']
