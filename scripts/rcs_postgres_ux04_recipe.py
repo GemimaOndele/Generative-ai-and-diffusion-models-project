@@ -97,7 +97,9 @@ class PostgresUX04Recipe(unittest.TestCase):
         self.assertEqual(self.fresh().advance(manager, intervention, "close", expected_state="recorded").after,
                          "closed")
         history = task(self.fresh(), manager, intervention)["history"]
-        self.assertEqual([h["action"] for h in history], ["create", "triage", "assign", "qualify", "validate",
+        # Decision of 15/12/2026: the manager enters at triage; the first-level "create"
+        # event before it stays in the audit log but is not exposed to them.
+        self.assertEqual([h["action"] for h in history], ["triage", "assign", "qualify", "validate",
                                                           "reassign", "record", "close"])
         self.assertEqual([h.get("assignee_identity") for h in history if h["action"] in {"assign", "reassign"}],
                          [TECH_A, TECH_B])

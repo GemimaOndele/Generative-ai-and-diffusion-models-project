@@ -71,3 +71,20 @@ Jira : aucun ticket UX dédié identifié (recherche JQL du 10/12) ; rattachemen
 ## Contrôles de changement de périmètre — 12/12/2026
 
 Deux scénarios de régression sont ajoutés au mixin exécuté en mémoire et SQLite : passage incident → intervention (retrait des dossiers pour les rôles cliniques, maintien du technicien et responsable) ; parcours remplacement → devis → achat (fournisseur assigné seulement, refus des autres fournisseurs, organisation/service différents et compte inactif). Ils vérifient la révocation de la visibilité du dossier entier, donc de son historique, pour les rôles qui n'ont plus ou n'ont jamais eu accès. Ils ne modifient pas les droits existants. La visibilité des événements des étapes antérieures pour un rôle nouvellement autorisé, notamment le fournisseur ou la finance, reste une décision métier d'Aminata à enregistrer, puis à tester spécifiquement. Aucune recette distante ni validation métier n'est déduite.
+
+## Historique après changement de périmètre — décision du 15/12/2026
+
+Décision métier d'Aminata, consignée sur la PR #75 le 15/12/2026 : le journal d'audit reste complet ; un rôle qui perd l'accès au dossier perd aussi son historique ; un rôle nouvellement autorisé ne lit que les événements à partir de celui qui fait entrer le dossier dans son périmètre ; les événements antérieurs restent réservés aux rôles toujours habilités. Cette décision n'est pas une approbation technique de la PR.
+
+Mise en œuvre côté serveur (`scoped_history` dans `src/rcs/demo_workflow.py`, utilisée par les stockages mémoire, SQLite et PostgreSQL) : un événement est montré à un rôle si le dossier, dans le type et l'état juste avant ou juste après cet événement, était visible par ce rôle (même règle que la liste des dossiers). Le type de chaque étape est reconstruit à rebours depuis le type courant, ce qui reste compatible avec la lecture bornée aux `HISTORY_LIMIT` derniers événements. Aucune donnée n'est effacée ni réécrite : le filtrage est fait à la lecture.
+
+Résultat calculé sur le parcours incident → intervention → remplacement → devis (tests) :
+
+| Rôle | Premier événement visible | Événements cachés |
+| --- | --- | --- |
+| Achats | `recommend_replacement` (entrée du dossier dans son périmètre) | `report`, `qualify`, `validate` |
+| Finance | `propose` | `report`, `qualify`, `validate`, `recommend_replacement` |
+| Fournisseur assigné | `request_quote` | toutes les étapes de remplacement antérieures |
+| Responsable biomédical (ticket créé) | `triage` | `create` (file de premier niveau) |
+
+Preuves : `test_newly_authorized_roles_never_see_earlier_internal_events` (mémoire et SQLite, parcours remplacement → devis → achat, aucune action ni trace_id antérieure exposée), assertion fournisseur ajoutée à `test_supplier_scope_changes_only_for_assigned_supplier`, et recette PostgreSQL 16 locale `scripts/rcs_postgres_ux01_recipe.py` (fournisseur via l'API : `request_quote`, `submit`). Limites : comme les événements masqués occupent la fenêtre des 20 derniers, un rôle peut voir moins de 20 lignes ; pas de recette sur la base hébergée.
