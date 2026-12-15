@@ -43,4 +43,4 @@ jobs:
       - name: Build React assets
         run: npm run build:ui
       - name: Verify the design-system integration
-        run: python -m unittest tests.test_rcs_react_ui -v
+        run: python -m unittest discover -s tests -p 'test_rcs_react_ui.py' -v
