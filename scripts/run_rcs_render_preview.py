@@ -120,7 +120,7 @@ def main():
                     if engine:
                         engine.close()
     except (KeyError, ValueError, TypeError, OSError, sqlite3.Error, subprocess.SubprocessError):
-        parser.error('Render preview refused: check private preview configuration and persistent storage readiness.')
+        parser.error('Render preview refused: check private preview configuration, React UI bundle, and persistent storage readiness.')
 
 if __name__ == '__main__':
     main()
