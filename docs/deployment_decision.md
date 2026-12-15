@@ -68,7 +68,7 @@ La comparaison doit couvrir au minimum les composants suivants, sans présumer d
 - observabilité, métriques et journaux minimisés ;
 - sauvegardes, restauration testée et procédure de rollback.
 
-Le schéma réel et la cible doivent être représentés séparément. SQLite (`sql/001_init_schema.sql`) reste la référence de recette ; PostgreSQL v2 (#66) reste une proposition non adoptée.
+Le schéma réel et la cible sont distincts : SQLite V1 est la référence de recette locale ; PostgreSQL (Neon) est le moteur de préproduction documenté, et PostgreSQL/JSONB la cible logique proposée. Le schéma PostgreSQL V2 (#66) est une proposition additive distincte, techniquement approuvée sur le HEAD `0bcdf6a` par Elias, mais dont l'adoption et la migration ne sont pas ratifiées.
 
 ## 5. Frontières de sécurité minimales
 
@@ -138,7 +138,7 @@ Une CI verte, un mock, un test HTTP ou une recette de l'application métier ne d
 
 ## 10. Précisions données / stockage et preuves RCS-93
 
-- Pour la recette TP08, le stockage de référence reste le schéma SQLite versionné dans `sql/001_init_schema.sql`. Le schéma PostgreSQL v2 présenté dans la PR #66 demeure une proposition non adoptée ; il ne constitue pas la cible retenue par cette décision.
+- SQLite V1 (`sql/001_init_schema.sql`) reste la référence canonique de recette locale. La préproduction documentée utilise Neon PostgreSQL 16 et ses propres migrations applicatives ; elle n'utilise pas nécessairement le schéma expérimental #66. La cible logique PostgreSQL/JSONB et stockage objet est cohérente avec le cadrage du 24/11 ; le choix de fournisseur et l'adoption/migration du schéma V2 restent des décisions distinctes à ratifier.
 - Les sorties de charge RCS-93 (`outputs/rcs93_load_*`, CSV par requête et résumé JSON) sont des artefacts de mesure minimisés : identifiant de fixture synthétique, stratégie, statuts HTTP, latences et métadonnées machine. Elles ne doivent contenir ni prompt, ni réponse, ni trace_id individuel.
 - Ces sorties ne sont pas versionnées dans Git tant que la campagne, les seuils et les conditions d'exécution n'ont pas été ratifiés. Les résultats restent ND tant qu'aucune campagne autorisée n'a été exécutée.
 
@@ -201,3 +201,7 @@ Ce deuxième schéma décrit une **cible logique** sans fournisseur choisi, SKU,
 - Après accord : épingler SHA de l'API, versions/digests des modèles, preuves de droits et matériel, exécuter d'abord le contrat et les tests négatifs autorisés, puis seulement le smoke RCS-92, les deux paliers RCS-93 et la reprise RCS-94. RCS-95 consolide les mesures réelles et leurs limites.
 
 Cette proposition de coordination ne remplace aucune signature du tableau §9. RCS-91 demeure NON RATIFIÉE ; aucune exécution live ni nouvelle dépense autorisée par cet ajout.
+
+## 12. Arbitrage préparé pour la clôture du 15/12/2026
+
+Réponse à la réserve de stockage d'Omar : trois périmètres explicitement séparés (§4 et §10). La préférence proposée est A local CPU si toutes les portes applicables sont levées, sinon C ; conserver Render/Neon pour la démonstration métier historique, sans coût nouveau. B/GPU distant et production clinique restent NO-GO. La recette Windows communiquée par Gémima a montré une génération applicative locale SmolLM2, route A, 3172 ms, avec réponse incohérente. Ce n'est pas le smoke canonique RCS-92, ni une validation qualité ou charge. Le contrôle CI du 15/12 sur ce document avant modification était 24/24. Aucun accord individuel n'est déduit des commentaires techniques. Les cinq décisions du §9 restent à signer par leurs auteurs ; aucun changement de statut, autorisation live ou choix fournisseur par ce document.
