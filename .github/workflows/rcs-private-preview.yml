@@ -5,6 +5,7 @@ on:
       - 'src/rcs/**'
       - 'tests/test_rcs_private_preview.py'
       - 'scripts/run_rcs_private_preview.py'
+      - 'scripts/run_rcs_render_preview.py'
       - 'scripts/create_rcs_preview_credentials.py'
       - 'deploy/private-preview/**'
       - '.github/workflows/rcs-private-preview.yml'
