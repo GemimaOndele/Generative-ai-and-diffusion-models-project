@@ -97,8 +97,62 @@ class WorkflowHistoryMixin:
         for role in (Role.CLINICAL, Role.OPERATOR, Role.MIDWIFE, Role.TECHNICIAN,
                      Role.MANAGER, Role.ADMIN):
             check_denied(principal(role))
-        # Deliberately do not decide which previous-stage events the newly
-        # authorized supplier should see; that requires a business decision.
+        # Business decision of 15/12/2026 (Aminata, PR #75): the newly authorized
+        # supplier starts at the event that brought the dossier into its scope.
+        self.assertEqual([h["action"] for h in tasks(assigned)[dossier]["history"]],
+                         ["request_quote", "submit", "order"])
+
+    def test_newly_authorized_roles_never_see_earlier_internal_events(self):
+        """Decision of 15/12/2026: replacement -> quote -> purchase, no leak of earlier stages."""
+        def history(user, dossier="DEMO-INCIDENT"):
+            row = next((t for t in self.w.task_view(user) if t["resource_id"] == dossier), None)
+            return None if row is None else [h["action"] for h in row["history"]]
+        internal = {"report", "qualify", "validate"}
+        steps = [(Role.CLINICAL, "report"), (Role.TECHNICIAN, "qualify"), (Role.MANAGER, "validate"),
+                 (Role.TECHNICIAN, "recommend_replacement"), (Role.MANAGER, "propose"),
+                 (Role.FINANCE, "financial_approve"), (Role.PROCUREMENT, "request_quote")]
+        for role, action in steps:
+            self.w.advance(principal(role), "DEMO-INCIDENT", action)
+        # The full log is kept for traceability.
+        self.assertGreaterEqual(self.w.event_count(), len(steps))
+        # Procurement enters when the replacement is recommended, finance when it is proposed.
+        self.assertEqual(history(principal(Role.PROCUREMENT)),
+                         ["recommend_replacement", "propose", "financial_approve", "request_quote"])
+        self.assertEqual(history(principal(Role.FINANCE)), ["propose", "financial_approve", "request_quote"])
+        # Roles that lost the dossier lose its whole history.
+        for role in (Role.CLINICAL, Role.OPERATOR, Role.MIDWIFE, Role.TECHNICIAN, Role.MANAGER, Role.ADMIN):
+            self.assertIsNone(history(principal(role)))
+        # Supplier path on the assigned replacement dossier, down to the purchase.
+        supplier = principal(Role.SUPPLIER, "DEMO-SUPPLIER")
+        self.w.advance(principal(Role.MANAGER), "DEMO-REPLACEMENT", "propose")
+        self.w.advance(principal(Role.FINANCE), "DEMO-REPLACEMENT", "financial_approve")
+        self.assertIsNone(history(supplier, "DEMO-REPLACEMENT"))
+        self.w.advance(principal(Role.PROCUREMENT), "DEMO-REPLACEMENT", "request_quote")
+        self.assertEqual(history(supplier, "DEMO-REPLACEMENT"), ["request_quote"])
+        self.w.advance(supplier, "DEMO-REPLACEMENT", "submit", quote_cents=49950)
+        self.w.advance(principal(Role.PROCUREMENT), "DEMO-REPLACEMENT", "order")
+        self.assertEqual(history(supplier, "DEMO-REPLACEMENT"), ["request_quote", "submit", "order"])
+        # No earlier internal event, trace id or role label of those stages reaches the new readers.
+        hidden = {h["trace_id"] for h in self.w_full_history("DEMO-INCIDENT") if h["action"] in internal | {"recommend_replacement"}}
+        for user, dossier in ((principal(Role.FINANCE), "DEMO-INCIDENT"),
+                              (principal(Role.PROCUREMENT), "DEMO-INCIDENT"),
+                              (supplier, "DEMO-REPLACEMENT")):
+            rows = next(t for t in self.w.task_view(user) if t["resource_id"] == dossier)["history"]
+            self.assertFalse(internal & {h["action"] for h in rows})
+            self.assertNotIn("clinical_staff", {h["role"] for h in rows})
+        finance_rows = json.dumps(next(t for t in self.w.task_view(principal(Role.FINANCE))
+                                       if t["resource_id"] == "DEMO-INCIDENT"))
+        for trace in hidden:
+            self.assertNotIn(trace, finance_rows)
+
+    def w_full_history(self, dossier):
+        """Events of one dossier straight from the stored log, for the test only."""
+        events = getattr(self.w, "_events", None)
+        if events is not None:
+            return [{"trace_id": e.trace_id, "action": e.action} for e in events if e.resource_id == dossier]
+        with self.w._connection() as db:
+            return [{"trace_id": t, "action": a} for t, a in
+                    db.execute("SELECT trace_id, action FROM demo_event WHERE resource_id=?", (dossier,))]
 
     def test_expected_state_matching_is_accepted(self):
         event = self.w.advance(principal(Role.CLINICAL), "DEMO-INCIDENT", "report", expected_state="new")

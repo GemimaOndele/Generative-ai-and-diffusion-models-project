@@ -15,7 +15,7 @@ from .discussion_media import metadata, encoded, TOTAL_LIMIT
 from .maintenance_planning import PlanningUnavailable, EVENT_LIMIT as PLANNING_EVENT_LIMIT, dump as planning_dump, load as planning_load
 from .demo_workflow import (EDGES, Event, new_ticket, may_view_ticket_photo, validate_quote_amount,
                             may_view_quote, discussion_channel, dossier_message, check_expected_state,
-                            history_row, HISTORY_LIMIT, check_assign, assignee_blocks,
+                            scoped_history, visible_to, HISTORY_LIMIT, check_assign, assignee_blocks,
                             AssignmentUnavailable)
 
 
@@ -45,13 +45,6 @@ FIXTURES = (
     ("DEMO-INCIDENT", "DEMO", "RAD", "incident", "new", None),
     ("DEMO-REPLACEMENT", "DEMO", "RAD", "replacement", "technical_review", "DEMO-SUPPLIER"),
 )
-
-
-def visible_to(principal, resource):
-    """Same rule as the dossier list: an allowed action from the current state, or the view right."""
-    return allowed(principal, "view", resource) or any(
-        kind == resource.kind and state == resource.state and allowed(principal, action, resource)
-        for kind, action, state in EDGES)
 
 
 class SQLiteDemoWorkflow:
@@ -353,7 +346,8 @@ class SQLiteDemoWorkflow:
                         assigned = dict(db.execute(
                             "SELECT trace_id, assignee FROM demo_assignment WHERE resource_id=? AND timestamp_utc >= ?",
                             (resource.resource_id, rows[-1][6])))
-                history[resource.resource_id] = [history_row(Event(*row), assigned.get(row[0])) for row in reversed(rows)]
+                history[resource.resource_id] = scoped_history(principal, resource,
+                                                               [Event(*row) for row in reversed(rows)], assigned)
         result = []
         for resource in resources:
             assignee = current.get(resource.resource_id)

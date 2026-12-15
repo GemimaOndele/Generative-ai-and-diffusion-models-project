@@ -61,13 +61,17 @@ class PostgresUX01Recipe(unittest.TestCase):
         with ThreadPoolExecutor(max_workers=2) as pool:
             self.assertEqual(sorted(pool.map(qualify, range(2))), ["ok", "stale"])
 
-        history = task(PostgresDemoWorkflow(self.store), Role.MANAGER, ticket)["history"]
+        history = task(PostgresDemoWorkflow(self.store), Role.OPERATOR, ticket)["history"]
         self.assertEqual([(h["action"], h["before"], h["after"]) for h in history],
                          [("create", "new", "awaiting_triage"), ("triage", "awaiting_triage", "reported"),
                           ("qualify", "reported", "qualified")])
-        for row in history:
+        # Decision of 15/12/2026: the manager only enters at triage, so the first-level
+        # queue event before it is not exposed to them.
+        manager = task(PostgresDemoWorkflow(self.store), Role.MANAGER, ticket)["history"]
+        self.assertEqual([h["action"] for h in manager], ["triage", "qualify"])
+        for row in history + manager:
             datetime.fromisoformat(row["timestamp_utc"])
-        self.assertNotIn("DEMO-PRIVATE-NAME", json.dumps(history))
+        self.assertNotIn("DEMO-PRIVATE-NAME", json.dumps(history + manager))
         # The runtime role still cannot rewrite the audit trail behind the history.
         with self.assertRaises(sqlite3.Error):
             with self.store.connection() as db:
@@ -114,6 +118,10 @@ class PostgresUX01Recipe(unittest.TestCase):
         finance_view = next(t for t in call("/api/tasks", Role.FINANCE)[1]["tasks"] if t["resource_id"] == replacement)
         self.assertEqual(finance_view["quote_cents"], 49950)
         self.assertEqual(finance_view["history"][-1]["action"], "submit")
+        # Decision of 15/12/2026: the newly authorized supplier only reads the events from
+        # the one that brought the dossier into its scope, never earlier internal stages.
+        supplier_view = next(t for t in call("/api/tasks", Role.SUPPLIER)[1]["tasks"] if t["resource_id"] == replacement)
+        self.assertEqual([h["action"] for h in supplier_view["history"]], ["request_quote", "submit"])
         self.assertEqual(call("/api/advance", Role.SUPPLIER, {"resource_id": replacement, "action": "submit",
                                                               "quote_cents": 1, "expected_state": "requested"}),
                          (409, {"error": "stale_state"}))
