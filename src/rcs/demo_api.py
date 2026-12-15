@@ -307,8 +307,8 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             return reply("200 OK", json.dumps(manifest).encode(), "application/manifest+json")
         if method == "GET" and path in {"/icon-192.png", "/icon-512.png"}:
             return reply("200 OK", UI.with_name(path[1:]).read_bytes(), "image/png")
-        if method == "GET" and path in {"/","/demo.js","/demo.css","/media_helpers.js","/equipment_ui.js"}:
-            filename, ctype = {"/":(UI,"text/html"),"/demo.js":(UI.with_name("demo_roles.js"),"application/javascript"),"/demo.css":(UI.with_name("demo_roles.css"),"text/css"),"/media_helpers.js":(UI.with_name("media_helpers.js"),"application/javascript"),"/equipment_ui.js":(UI.with_name("equipment_ui.js"),"application/javascript")}[path]
+        if method == "GET" and path in {"/","/demo.js","/demo.css","/media_helpers.js","/equipment_ui.js","/app.mjs","/app.css"}:
+            filename, ctype = {"/":(UI,"text/html"),"/demo.js":(UI.with_name("demo_roles.js"),"application/javascript"),"/demo.css":(UI.with_name("demo_roles.css"),"text/css"),"/media_helpers.js":(UI.with_name("media_helpers.js"),"application/javascript"),"/equipment_ui.js":(UI.with_name("equipment_ui.js"),"application/javascript"),"/app.mjs":(UI.parent/"dist"/"app.mjs","application/javascript"),"/app.css":(UI.parent/"dist"/"app.css","text/css")}[path]
             content=filename.read_bytes()
             if private_preview and path=="/":
                 content=content.replace(b"MVP LOCAL",b"MVP PREPRODUCTION").replace(b"SERVEUR LOCAL",b"TEST PRIVE")
@@ -317,7 +317,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 if b"RoboCareDemo2026!" in content:
                     return reply("503 Service Unavailable", {"error":"preview_ui_misconfigured"})
             if private_preview and path == "/" and env.get("rcs.direct_login") is True:
-                for asset in (b'/demo.css', b'/demo.js', b'/media_helpers.js', b'/equipment_ui.js',
+                for asset in (b'/demo.css', b'/demo.js', b'/media_helpers.js', b'/equipment_ui.js', b'/app.css', b'/app.mjs',
                               b'/media/SIM-001.jpg', b'/media/SIM-002.jpg', b'/media/SIM-005.jpg',
                               b'/media/PORTAL-BIOMED-01.webm', b'/manifest.webmanifest', b'/icon-192.png'):
                     content = content.replace(b'"' + asset + b'"', b'"/connexion' + asset + b'"')
