@@ -14,7 +14,7 @@ from src.orchestrator import CaseInput, DemoClient, Orchestrator
 class TP09TraceSinkTests(unittest.TestCase):
     def make_trace(self):
         return SimpleNamespace(
-            trace_id="trace-123", request_id="request-456", case_id="SYNTH-01", strategy="routing_a_b",
+            trace_id="trace-123", request_id="request-456", case_id="T01", strategy="routing_a_b",
             model="model-a", model_version="v1", provider="local",
             latency_ms=125, call_count=1, status="ok", error_type=None,
             input_tokens=42, output_tokens=18, cost_eur=None, decision="routing_a_b",
@@ -61,7 +61,7 @@ class TP09TraceSinkTests(unittest.TestCase):
             sink = JsonlTraceSink(path, run_id="run-integration")
             orchestrator = Orchestrator(DemoClient("model-a"), trace_sink=sink)
             result = orchestrator.run_mono(
-                CaseInput(case_id="SYNTH-01", task="summarize", input="synthetic", category="usual")
+                CaseInput(case_id="T01", task="summarize", input="synthetic", category="usual")
             )
             self.assertEqual(result.status, "ok")
             events = load_events(path)
@@ -74,7 +74,7 @@ class TP09TraceSinkTests(unittest.TestCase):
             path = Path(directory) / "events.jsonl"
             orchestrator = Orchestrator(DemoClient("model-a", behavior={"synthetic": "invalid"}),
                                         DemoClient("model-b"), trace_sink=JsonlTraceSink(path))
-            case = CaseInput(case_id="SYNTH-01", task="summarize", input="synthetic")
+            case = CaseInput(case_id="T01", task="summarize", input="synthetic")
             with patch.dict("os.environ", {"ALLOW_B_DATA": "1", "TP04_BUDGET_EXCEEDED": "0"}):
                 result = orchestrator.run_cascade(case)
                 orchestrator.run_cascade(case)
@@ -88,6 +88,77 @@ class TP09TraceSinkTests(unittest.TestCase):
             self.assertTrue(all(event["request_id"] != event["trace_id"] for event in events))
             from src.tp09_dashboard import build_dashboard
             self.assertEqual(build_dashboard(events)["request_count"], 2)
+
+    def test_blocked_paths_are_journaled_without_model_call(self):
+        for mode, category, budget, label, status, reason in (
+            ("mono", "sensitive", "0", "A", "refused", "transfer_blocked"),
+            ("cascade", "out_of_scope", "0", "A", "refused", "transfer_blocked"),
+            ("routing", "sensitive", "0", "A", "refused", "transfer_blocked"),
+            ("mono", "usual", "0", "B", "error", "model_not_configured"),
+            ("mono", "usual", "1", "A", "abstain", "budget_exceeded"),
+            ("cascade", "usual", "1", "A", "abstain", "budget_exceeded"),
+            ("routing", "usual", "1", "A", "abstain", "budget_exceeded"),
+        ):
+            with self.subTest(mode=mode, reason=reason), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "events.jsonl"
+                client = DemoClient("model-a")
+                o = Orchestrator(client, trace_sink=JsonlTraceSink(path))
+                case = CaseInput("T01", "summarize", "private synthetic fixture", category=category)
+                with patch.object(client, "generate", side_effect=AssertionError("unexpected model call")), \
+                     patch.dict("os.environ", {"TP04_BUDGET_EXCEEDED": budget}):
+                    result = o.run_mono(case, label) if mode == "mono" else getattr(o, "run_" + mode)(case)
+                self.assertEqual(result.status, status)
+                events = load_events(path)
+                self.assertEqual(len(events), 1)
+                event = events[0]
+                self.assertEqual((event["call_count"], event["status"], event["error_type"]), (0, status, reason))
+                self.assertIsNone(event["input_tokens"])
+                self.assertIsNone(event["output_tokens"])
+                self.assertIsNone(event["cost_eur"])
+                self.assertNotEqual(event["request_id"], event["trace_id"])
+                self.assertNotIn("private synthetic fixture", path.read_text())
+                self.assertEqual(o.telemetry_health()["written"], 1)
+
+    def test_cascade_blocked_fallback_correlates_without_changing_benchmark_traces(self):
+        from src.model_config import BenchmarkPolicy
+        from src.tp09_dashboard import build_dashboard
+        for reason, with_b, consent, cap in (
+            ("model_b_missing", False, "1", 2),
+            ("transfer_blocked", True, "0", 2),
+            ("max_calls_per_case_reached", True, "1", 1),
+        ):
+            with self.subTest(reason=reason), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "events.jsonl"
+                a = DemoClient("model-a", behavior={"synthetic": "invalid"})
+                b = DemoClient("model-b")
+                o = Orchestrator(a, b if with_b else None, policy=BenchmarkPolicy(max_calls_per_case=cap),
+                                 trace_sink=JsonlTraceSink(path))
+                with patch.object(b, "generate", side_effect=AssertionError("unexpected B call")), \
+                     patch.dict("os.environ", {"ALLOW_B_DATA": consent, "TP04_BUDGET_EXCEEDED": "0"}):
+                    result = o.run_cascade(CaseInput("T02", "summarize", "synthetic"))
+                self.assertEqual(result.status, "abstain")
+                self.assertEqual(len(result.traces), 1)
+                first, second = load_events(path)
+                self.assertEqual(first["request_id"], second["request_id"])
+                self.assertNotEqual(first["trace_id"], second["trace_id"])
+                self.assertEqual((first["call_count"], second["call_count"]), (1, 0))
+                self.assertEqual(second["error_type"], reason)
+                dashboard = build_dashboard([first, second])
+                self.assertEqual(dashboard["request_count"], 1)
+                self.assertEqual(dashboard["call_count"], 1)
+                self.assertEqual(dashboard["blocked_before_call_count"], 1)
+                self.assertEqual(dashboard["refused_count"], int(reason == "transfer_blocked"))
+
+    def test_rejects_case_id_outside_versioned_workload(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "events.jsonl"
+            sink = JsonlTraceSink(path)
+            trace = self.make_trace()
+            for value in ("T99", "PATIENT-01", "SYNTH-01", "private_name"):
+                trace.case_id = value
+                with self.assertRaisesRegex(ValueError, "case_id"):
+                    sink(trace)
+            self.assertFalse(path.exists())
 
     def test_sink_rejects_missing_or_reused_request_id(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -105,7 +176,7 @@ class TP09TraceSinkTests(unittest.TestCase):
             raise OSError("disk unavailable")
         orchestrator = Orchestrator(DemoClient("model-a"), trace_sink=broken_sink)
         result = orchestrator.run_mono(
-            CaseInput(case_id="SYNTH-02", task="summarize", input="synthetic", category="usual")
+            CaseInput(case_id="T02", task="summarize", input="synthetic", category="usual")
         )
         self.assertEqual(result.status, "ok")
         self.assertEqual(orchestrator.telemetry_health(),
@@ -197,7 +268,7 @@ class TP09TraceSinkTests(unittest.TestCase):
             sink = JsonlTraceSink(Path(directory) / "events.jsonl")
             orchestrator = Orchestrator(DemoClient("model-a"), trace_sink=sink)
             self.assertEqual(orchestrator.telemetry_health()["attempted"], 0)
-            orchestrator.run_mono(CaseInput("SYNTH-01", "summarize", "synthetic"))
+            orchestrator.run_mono(CaseInput("T01", "summarize", "synthetic"))
             self.assertEqual(orchestrator.telemetry_health(),
                              {"enabled": True, "attempted": 1, "failed": 0, "written": 1})
             self.assertFalse(Orchestrator(DemoClient("model-a")).telemetry_health()["enabled"])

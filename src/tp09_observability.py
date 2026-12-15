@@ -22,6 +22,22 @@ EVENT_FIELDS = frozenset({
 LABEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/@+\-]{0,127}", re.ASCII)
 
 
+# Explicit versioned fixture identifiers (TP04 and RCS-61); not a general ID regex.
+SYNTHETIC_CASE_IDS = frozenset({
+    "T01", "T02", "T03", "T04", "T05", "T06", "T07", "T08", "T09", "T10",
+    "M01", "M02", "M03", "M04", "M05",
+})
+BLOCKED_REASONS = {
+    "transfer_blocked": "refused",
+    "model_not_configured": "error",
+    "model_b_missing": "abstain",
+    "max_calls_per_case_reached": "abstain",
+    "budget_exceeded": "abstain",
+    "budget_exceeded_forecast": "abstain",
+    "cost_nd_with_cap": "abstain",
+}
+
+
 def validate_event(event: Any) -> None:
     """Contrat fermé du journal opérationnel, sans valeur brute dans les erreurs."""
     if not isinstance(event, dict):
@@ -30,8 +46,16 @@ def validate_event(event: Any) -> None:
         raise ValueError("schema_version inconnu")
     if set(event) != EVENT_FIELDS:
         raise ValueError("champs JSONL non conformes")
-    for key in ("run_id", "request_id", "trace_id", "case_id", "model",
-                "model_version", "provider"):
+    count = event["call_count"]
+    if type(count) is not int or count not in (0, 1):
+        raise ValueError("call_count invalide")
+    if not isinstance(event["case_id"], str) or event["case_id"] not in SYNTHETIC_CASE_IDS:
+        raise ValueError("case_id hors workload synthétique")
+    for key in ("run_id", "request_id", "trace_id", "model", "model_version", "provider"):
+        if (count == 0 and key in ("model", "model_version", "provider")
+                and event["error_type"] in ("model_not_configured", "model_b_missing")
+                and event[key] is None):
+            continue
         value = event[key]
         if not isinstance(value, str) or not LABEL.fullmatch(value):
             raise ValueError(f"{key} invalide")
@@ -46,16 +70,30 @@ def validate_event(event: Any) -> None:
         raise ValueError("timestamp_utc invalide") from None
     if event["strategy"] not in ("mono_a", "mono_b", "cascade_a_b", "routing_a_b"):
         raise ValueError("strategy invalide")
-    if event["decision"] not in ("mono_a", "mono_b", "try_a", "fallback_to_b",
-                                  "route_to_a", "route_to_b", "routing_a_b"):
+    decisions = ("mono_a", "mono_b", "try_a", "fallback_to_b", "route_to_a", "route_to_b", "routing_a_b")
+    if count == 0:
+        decisions += ("transfer_blocked", "model_not_configured")
+    if event["decision"] not in decisions:
         raise ValueError("decision invalide")
-    if event["status"] not in ("ok", "error", "abstain"):
+    if event["status"] not in ("ok", "error", "abstain", "refused"):
         raise ValueError("status invalide")
     error = event["error_type"]
     if error is not None and (not isinstance(error, str) or not LABEL.fullmatch(error)):
         raise ValueError("error_type invalide")
-    if type(event["call_count"]) is not int or event["call_count"] != 1:
-        raise ValueError("call_count invalide")
+    if count == 0:
+        if not isinstance(error, str) or BLOCKED_REASONS.get(error) != event["status"]:
+            raise ValueError("statut/motif de blocage invalide")
+        if type(event["latency_ms"]) is not int or event["latency_ms"] != 0:
+            raise ValueError("latence avant appel invalide")
+        if any(event[key] is not None for key in ("input_tokens", "output_tokens", "cost_eur")):
+            raise ValueError("mesures avant appel non autorisées")
+        if event["decision"] in ("transfer_blocked", "model_not_configured") and event["decision"] != error:
+            raise ValueError("décision/motif incohérent")
+        identities = [event[key] for key in ("model", "model_version", "provider")]
+        if any(value is None for value in identities) and not all(value is None for value in identities):
+            raise ValueError("identité modèle partielle")
+    elif event["status"] == "refused":
+        raise ValueError("refus avant appel exige call_count=0")
     for key in ("latency_ms", "input_tokens", "output_tokens"):
         value = event[key]
         if value is not None and (type(value) is not int or not 0 <= value <= 2**53-1):

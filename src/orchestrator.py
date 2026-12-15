@@ -339,6 +339,19 @@ class Orchestrator:
                     "failed": self._trace_sink_failures,
                     "written": self._trace_sink_attempts - self._trace_sink_failures}
 
+    def _emit_trace(self, trace: TraceRecord, request_id: str) -> None:
+        # La télémétrie est best-effort : une panne du sink ne change pas le résultat métier.
+        if self.trace_sink is not None:
+            failed = False
+            try:
+                self.trace_sink(CorrelatedTraceRecord(**asdict(trace), request_id=request_id))
+            except Exception:
+                failed = True
+            finally:
+                with self._telemetry_lock:
+                    self._trace_sink_attempts += 1
+                    self._trace_sink_failures += int(failed)
+
     @staticmethod
     def _blocked_trace(
         case: CaseInput, strategy: str, decision: str,
@@ -463,17 +476,7 @@ class Orchestrator:
             notes="; ".join(notes),
             prompt_hash=prompt_hash,
         )
-        # La télémétrie est best-effort : une panne du sink ne change pas le résultat métier.
-        if self.trace_sink is not None:
-            failed = False
-            try:
-                self.trace_sink(CorrelatedTraceRecord(**asdict(trace), request_id=request_id))
-            except Exception:
-                failed = True
-            finally:
-                with self._telemetry_lock:
-                    self._trace_sink_attempts += 1
-                    self._trace_sink_failures += int(failed)
+        self._emit_trace(trace, request_id)
         return trace, response
 
     def run_mono(self, case: CaseInput, model_label: str = "A", timeout_s: Optional[float] = None) -> OrchestratorResult:
@@ -486,15 +489,18 @@ class Orchestrator:
         request_id = str(uuid.uuid4())
         if model is None or spec is None:
             trace = self._blocked_trace(case, strategy, "model_not_configured", spec, "error", "model_not_configured")
+            self._emit_trace(trace, request_id)
             return OrchestratorResult("error", None, "model_not_configured", None, None, strategy, [trace])
         if not _transfer_allowed(case, spec):
             trace = self._blocked_trace(case, strategy, "transfer_blocked", spec, "refused", "transfer_blocked")
+            self._emit_trace(trace, request_id)
             return OrchestratorResult("refused", None, "transfer_blocked", spec.model_name, spec.version, strategy, [trace])
 
         ledger = CostLedger(self.policy.max_cost_eur_per_case)
         blocked, reserved = self._preflight(case, strategy, strategy, spec, ledger)
         if blocked is not None:
             reason = blocked.error_type or "budget_exceeded"
+            self._emit_trace(blocked, request_id)
             return OrchestratorResult("abstain", None, reason, spec.model_name, spec.version, strategy, [blocked])
 
         effective_timeout = timeout_s if timeout_s is not None else (
@@ -519,12 +525,14 @@ class Orchestrator:
 
         if not _transfer_allowed(case, self.spec_a):
             trace = self._blocked_trace(case, strategy, "try_a", self.spec_a, "refused", "transfer_blocked")
+            self._emit_trace(trace, request_id)
             return OrchestratorResult("refused", None, "transfer_blocked", self.spec_a.model_name, self.spec_a.version, strategy, [trace])
 
         # Le garde-fou budget s'applique au premier appel A, avant tout réseau.
         blocked_a, reserved_a = self._preflight(case, strategy, "try_a", self.spec_a, ledger)
         if blocked_a is not None:
             reason = blocked_a.error_type or "budget_exceeded"
+            self._emit_trace(blocked_a, request_id)
             return OrchestratorResult("abstain", None, reason, self.spec_a.model_name, self.spec_a.version, strategy, [blocked_a])
 
         trace_a, resp_a = self._call(case, self.model_a, self.spec_a, strategy, "try_a", timeout_a, ledger, reserved_a, request_id=request_id)
@@ -534,17 +542,22 @@ class Orchestrator:
 
         if self.model_b is None or self.spec_b is None:
             traces[0].notes += "; model_b_missing"
+            self._emit_trace(self._blocked_trace(case, strategy, "fallback_to_b", self.spec_b,
+                                                "abstain", "model_b_missing"), request_id)
             return OrchestratorResult("abstain", None, "model_b_missing", trace_a.model, trace_a.model_version, strategy, traces)
 
         # Compatibilité : le garde-fou historique ALLOW_B_DATA reste actif en démo.
         demo_consent = not self.spec_b.is_demo or privacy_authorizes(case, "B")
         if not _transfer_allowed(case, self.spec_b) or not demo_consent:
             traces[0].notes += "; fallback_blocked"
+            self._emit_trace(self._blocked_trace(case, strategy, "fallback_to_b", self.spec_b,
+                                                "refused", "transfer_blocked"), request_id)
             return OrchestratorResult("abstain", None, "fallback_blocked", trace_a.model, trace_a.model_version, strategy, traces)
 
         blocked_b, reserved_b = self._preflight(case, strategy, "fallback_to_b", self.spec_b, ledger)
         if blocked_b is not None:
             traces[0].notes += "; fallback_blocked"
+            self._emit_trace(blocked_b, request_id)
             reason = blocked_b.error_type or "budget_exceeded"
             return OrchestratorResult("abstain", None, reason, trace_a.model, trace_a.model_version, strategy, traces)
 
@@ -568,9 +581,11 @@ class Orchestrator:
         model = self.model_a if route == "A" else self.model_b
         if model is None or spec is None:
             trace = self._blocked_trace(case, strategy, f"route_to_{route.lower()}", spec, "error", "model_not_configured")
+            self._emit_trace(trace, request_id)
             return OrchestratorResult("error", None, "model_not_configured", None, None, strategy, [trace])
         if not _transfer_allowed(case, spec):
             trace = self._blocked_trace(case, strategy, f"route_to_{route.lower()}", spec, "refused", "transfer_blocked")
+            self._emit_trace(trace, request_id)
             return OrchestratorResult("refused", None, "transfer_blocked", spec.model_name, spec.version, strategy, [trace])
 
         ledger = CostLedger(self.policy.max_cost_eur_per_case)
@@ -578,6 +593,7 @@ class Orchestrator:
         blocked, reserved = self._preflight(case, strategy, decision, spec, ledger)
         if blocked is not None:
             reason = blocked.error_type or "budget_exceeded"
+            self._emit_trace(blocked, request_id)
             return OrchestratorResult("abstain", None, reason, spec.model_name, spec.version, strategy, [blocked])
 
         timeout = self.policy.timeout_a_s if route == "A" else self.policy.timeout_b_s

@@ -41,6 +41,8 @@ def build_dashboard(
     successes = [row for row in rows if row.get("status") == "ok"]
     failures = sum(1 for row in rows if row.get("status") == "error")
     abstentions = sum(1 for row in rows if row.get("status") == "abstain")
+    refusals = sum(1 for row in rows if row.get("status") == "refused")
+    blocked = sum(1 for row in rows if row.get("call_count") == 0)
     latencies = [value for row in successes if (value := _number(row, "latency_ms")) is not None]
     input_tokens = [_number(row, "input_tokens") for row in rows]
     output_tokens = [_number(row, "output_tokens") for row in rows]
@@ -67,6 +69,9 @@ def build_dashboard(
         "success_count": len(successes),
         "error_count": failures,
         "abstain_count": abstentions,
+        "refused_count": refusals,
+        "blocked_before_call_count": blocked,
+        "call_count": sum(1 for row in rows if row.get("call_count", 1) == 1),
         "error_rate": round(error_rate, 6) if error_rate is not None else None,
         "fallback_count": fallback_count,
         "latency_success_ms": {
@@ -96,7 +101,7 @@ def build_dashboard(
             "max_error_rate": max_error_rate,
             "max_p95_latency_ms": max_p95_latency_ms,
         },
-        "measurement_note": "Agrégats calculés sur les événements fournis ; coûts/tokens absents non estimés. Les événements décrivent les appels LLM, pas les succès métier. Les statuts abstain sont comptés séparément des erreurs. Les percentiles de latence portent sur les appels réussis uniquement et utilisent la méthode nearest-rank (rang ceil(p*n)).",
+        "measurement_note": "Agrégats calculés sur les événements fournis ; coûts/tokens absents non estimés. Les événements décrivent les appels LLM et les blocages avant appel, pas les succès métier. Les statuts refused et abstain sont comptés séparément des erreurs. Le taux d’erreur reste un taux par événement. Les percentiles de latence portent sur les appels réussis uniquement et utilisent la méthode nearest-rank (rang ceil(p*n)).",
     }
 
 
