@@ -1,0 +1,15 @@
+{
+  "name": "robocare-sentinel-ui",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:ui": "vite build --config src/rcs/ui/react/vite.config.mjs"
+  },
+  "dependencies": {
+    "react": "19.1.1",
+    "react-dom": "19.1.1"
+  },
+  "devDependencies": {
+    "vite": "7.1.12"
+  }
+}
