@@ -16,7 +16,7 @@
   --rc-surface-2:#F9FAFB;
   --rc-text:#25313B;
   --rc-text-2:#56636F;
-  --rc-text-3:#6F7B86;
+  --rc-text-3:#56626C;
   --rc-line:#E2E7EC;
   --rc-line-strong:#CBD3DA;
   --rc-focus:#2F80ED;
@@ -242,6 +242,7 @@ html[data-theme=dark] .role-action{background:var(--rc-surface);color:var(--rc-t
 
 /* ---------- RoboCare AI ---------- */
 .assistant-launcher{background:var(--rc-primary)!important;border-color:var(--rc-primary)!important;color:#fff!important;border-radius:999px!important;box-shadow:var(--rc-shadow-pop)!important;padding:10px 16px!important}
+html[data-theme=dark] .assistant-launcher{color:#0F171C!important}
 .maintenance-chat{background:var(--rc-surface)!important;border:1px solid var(--rc-line)!important;border-radius:14px!important;box-shadow:var(--rc-shadow-pop)!important;color:var(--rc-text)}
 .maintenance-chat-log{background:var(--rc-surface-2)!important;border-radius:var(--rc-radius)}
 .maintenance-chat textarea{border-radius:var(--rc-radius);resize:vertical}
