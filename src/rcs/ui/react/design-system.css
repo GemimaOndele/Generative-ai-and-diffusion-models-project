@@ -419,3 +419,16 @@ html[data-theme="dark"] body:not(.signed-in) main { background: radial-gradient(
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+
+/* Shared primitive variants */
+.rcs-card { min-width: 0; }
+.rcs-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.rcs-button--primary { background: var(--rcs-brand-700); color: #fff; }
+.rcs-button--secondary { background: var(--rcs-surface); color: var(--rcs-ink-soft); border-color: var(--rcs-border-strong); }
+.rcs-button--ghost { min-height: 42px; padding: 6px 8px; border-color: transparent; background: transparent; color: var(--rcs-ink); box-shadow: none; text-align: left; }
+.rcs-button--ghost:hover:not(:disabled) { border-color: transparent; background: var(--rcs-brand-50); color: var(--rcs-brand-700); box-shadow: none; }
+.rcs-badge { display: inline-flex; align-items: center; gap: 7px; flex: 0 0 auto; padding: 7px 10px; border: 1px solid var(--rcs-border); border-radius: 999px; font-size: 10px; font-weight: 750; white-space: nowrap; }
+.rcs-badge--brand { border-color: #d5e9e5; background: var(--rcs-brand-50); color: var(--rcs-brand-700); }
+.rcs-badge-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--rcs-success); box-shadow: 0 0 0 3px rgb(33 133 101 / 12%); }
+html[data-theme="dark"] .rcs-badge--brand { border-color: #315b60; background: #17343c; color: #a9e3dc; }
