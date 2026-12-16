@@ -132,6 +132,7 @@ BRAND_STATIC = {"/rcs_brand.css": ("rcs_brand.css", "text/css; charset=utf-8"),
                 "/brand/mark-inverse.svg": ("brand/mark-inverse.svg", "image/svg+xml"),
                 "/brand/mark-mono.svg": ("brand/mark-mono.svg", "image/svg+xml"),
                 "/brand/logo.svg": ("brand/logo.svg", "image/svg+xml"),
+                "/brand/logo-signature.svg": ("brand/logo-signature.svg", "image/svg+xml"),
                 "/brand/inter.woff2": ("brand/inter-latin-wght-normal.woff2", "font/woff2")}
 BRAND_FONT_SHA256 = "7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90"
 # Model weights come from Hugging Face at pinned revisions (src/rcs/ui/lia_models.json):
@@ -453,7 +454,8 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                               b'/media/SIM-001.jpg', b'/media/SIM-002.jpg', b'/media/SIM-005.jpg',
                               b'/media/PORTAL-BIOMED-01.webm', b'/manifest.webmanifest', b'/icon-192.png',
                               b'/rcs_brand.css', b'/brand/mark.svg', b'/brand/mark-inverse.svg', b'/brand/logo.svg',
-                              b'/media/SIM-003.jpg', b'/media/SIM-004.jpg'):
+                              b'/media/SIM-003.jpg', b'/media/SIM-004.jpg', b'/media/SIM-007.jpg',
+                              b'/brand/logo-signature.svg', b'/brand/mark-mono.svg'):
                     content = content.replace(b'"' + asset + b'"', b'"/connexion' + asset + b'"')
                 content=content.replace(b'data-next="/media/MRI-PHANTOM-01.webm"',b'data-next="/connexion/media/PORTAL-MRI.webm"')
                 content=content.replace(b'data-third="/media/CT-VID-01.webm"',b'data-third="/connexion/media/PORTAL-CT.webm"')

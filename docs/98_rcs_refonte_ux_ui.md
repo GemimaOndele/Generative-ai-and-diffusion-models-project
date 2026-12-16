@@ -148,3 +148,29 @@ Revue de coordination : le verrou d'identité du wrapper WSGI durable est désor
 
 - **Connexion et création de compte** : le logo ne figure plus dans le formulaire. Sur ordinateur, il est placé dans le panneau de gauche, en version inversée, au-dessus de la photo, avec le titre, le sous-titre et la liste d'atouts cochés, comme sur la maquette. Le formulaire est seul à droite. Sur tablette et mobile, le panneau est masqué : le logo reste dans l'en-tête, au-dessus du formulaire. La variante `mark-inverse.svg` a maintenant des tuiles blanches, conformément à sa fonction.
 - **Prononciation** : en français, la synthèse vocale dit « Robotquère éyaye » pour « RoboCare AI », et « Robotquère » pour « RoboCare » seul. Le texte affiché et la voix anglaise ne changent pas. Test : `tests/test_rcs_speech_alias.py`.
+
+## 13. Fidélité à la maquette du cahier (16/12)
+
+Demande d'Omar (16/12 12:32) : reproduire la maquette du cahier, pas s'en inspirer. Audit point par point et état après correction. Captures côte à côte : `/mnt/project-files/robocare/refonte/maquette_vs_app/` (1 identité, 2 accueil, 3 connexion, 4 tableau de bord, 5 mobile, plus les 9 espaces).
+
+| Élément de la maquette | Avant | Après |
+|---|---|---|
+| Logo : croix médicale formée de deux maillons entrelacés (sarcelle + bleu pétrole) | carreaux + cercle | redessiné en SVG plat (`brand/mark.svg`), 3 variantes : couleur, blanche sur fond foncé, monochrome ; signature avec « Superviser. Anticiper. Maintenir. » (`brand/logo-signature.svg`) |
+| Palette #163B45 / #287C78 / #F5F7F9 / #FFFFFF / #25313B, Inter | déjà conforme | inchangée |
+| En-tête : Accueil (souligné) · Solution ▾ · Fonctionnalités · Tarifs · À propos + Se connecter (contour) + Créer un compte (plein) | Solution/Fonctionnalités/Métiers/À propos/Assistance, pas de Tarifs ni « Créer un compte » | conforme ; Métiers et Assistance passent dans le menu Solution ▾ et le pied de page ; nouvelle section Tarifs (démonstration gratuite, Premium en mode test Stripe, aucun paiement réel) |
+| Héros : titre, phrase exacte, « Se connecter → » + « Découvrir la solution », photo à droite avec découpe oblique | photo encadrée, autre texte | conforme (texte exact, découpe oblique sans dégradé) |
+| Bandeau des 4 atouts posé sous le héros | 4 cartes au texte différent | conforme (titres, sous-titres et icônes de la maquette) |
+| Connexion : panneau photo + titre + 4 promesses cochées ; formulaire blanc, icônes utilisateur/cadenas, œil, « Mot de passe oublié ? » sous le champ, « Vous n’avez pas de compte ? Créer un compte » | carte, bouton « Afficher », lien au-dessus du champ, 3 promesses | conforme ; textes exacts |
+| Icônes métier : jauge, écran + tracé, calendrier, outils, cartons, chariot, histogramme | autres pictogrammes | conformes dans la navigation |
+| Tableau de bord (fig. 4) : « Bonjour, … », « Voici les actions qui nécessitent votre attention. », bouton d'action principal, cartes sobres, « Interventions à traiter » (tableau), « Planning du jour » | titre de pilotage, cartes à liseré coloré, pas de tableau ni de planning du jour | conforme pour les 9 rôles, données réelles du serveur (dossiers et créneaux du périmètre) |
+| Mobile (fig. 5) : titre compact, action principale pleine largeur, indicateurs en lignes, barre de navigation basse | cartes empilées | conforme |
+
+### Écarts qui restent, et pourquoi
+
+1. **Photos** : celles de la maquette sont générées (technicien en blouse, moniteur flou) et ne sont pas réutilisables. Remplacées par des photos sous licence déjà vérifiées dans le dépôt : respirateur (SIM-001, CC BY-SA 3.0) pour l'accueil, moniteur patient (SIM-007, CC BY-SA 4.0) pour la connexion. Le dépôt n'a aucune photo d'une personne au travail ; en ajouter une demande une source libre identifiée.
+2. **Logo dans le formulaire de connexion** : volontairement absent (décision d'Aminata et d'Omar), placé en haut du panneau photo.
+3. **Dégradé du logo** : la maquette montre un léger dégradé sarcelle ; le cahier interdit les dégradés, d'où des aplats aux couleurs de la palette.
+4. **Boutons Sombre et EN** dans l'en-tête public : absents de la maquette mais exigés par le cahier (thème sombre, version anglaise) ; affichés en discret.
+5. **Bandeau de rôle avec « Se déconnecter »** dans l'espace connecté et les onglets Priorités / Tous les indicateurs / Analyses graphiques : absents de la fig. 4, conservés parce qu'ils portent la déconnexion, la vue complète des indicateurs et les graphiques exigés ailleurs dans le cahier.
+6. **Colonne « Priorité » du tableau** : l'API des dossiers ne fournit pas de niveau de priorité ; la colonne n'est pas inventée. Le tableau affiche Dossier, État, Action.
+7. **« Supervision en temps réel »** : texte exact de la maquette ; la préproduction n'utilise que des données fictives, ce que rappelle la mention sous la photo.
