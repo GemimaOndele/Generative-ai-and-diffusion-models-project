@@ -166,3 +166,10 @@ Le manifeste `experiments/j1_diffusion/case_inventory.json` identifie les 10 cas
 ### Environnement de reproduction
 
 Le fichier `.python-version` fixe Python 3.12.10, et `requirements-rcs71.txt` fixe les versions observées pour NumPy 2.5.4, scikit-learn 1.9.1 et PyTorch CPU 2.15.0+cpu. Les versions patch de pandas, SciPy et pytest n'avaient pas été consignées dans la preuve du 24/11 ; elles restent bornées dans le fichier, pas présentées comme verrouillées. Une capture `pip freeze` de la prochaine reproduction complète est encore nécessaire pour produire un lock intégral sans inventer de versions.
+
+
+## 10. Reproduction automatisée par CI — 16/12/2026
+
+Le workflow RCS-71 exécute désormais, en plus des tests unitaires sur données jouets, une reproduction complète sur runner Ubuntu/Python 3.12 : téléchargement du jeu AI4I depuis UCI avec vérification SHA-256, exécution de `src/run_j1_diffusion.py` (raw + physics, seeds 0/1/2), exécution de `src/run_j1_cases.py` puis validation par `tests/test_rcs71_j1.py`. Les six fichiers de résultats et le JSONL des dix cas sont publiés comme artefact GitHub Actions pour 30 jours, rattaché au SHA de la PR.
+
+**Limite importante :** les artefacts générés par ce job ne sont pas automatiquement commités dans le dépôt. Les tableaux §§2 et 6 de ce document restent explicitement historiques jusqu'à examen des artefacts du run complet et mise à jour des résultats/documents à partir de ces fichiers. Le manifeste conserve `freeze_commit: null` : une reproduction actuelle ne peut pas prouver rétroactivement que les dix cas avaient été gelés avant les premières évaluations. La campagne reste exploratoire, non confirmatoire.
