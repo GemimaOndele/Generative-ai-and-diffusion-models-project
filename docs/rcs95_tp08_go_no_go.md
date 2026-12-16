@@ -180,6 +180,11 @@ Aucun échec CI n'a été observé sur les HEAD contrôlés. Cela ne rend pas le
 Cette entrée est un instantané de preuve CI et de documentation ; elle ne remplace ni la ratification RCS-91/RCS-95, ni une revue indépendante.
 
 
-## 11. Relevé de clôture actualisé — 16/12/2026
+## 11. Premier relevé de clôture — 16/12/2026 (historique, actualisé au §12)
 
-Le dossier compagnon `docs/98_rcs68_dossier_cloture_2026-12-15.md` §7 donne les références courantes : #53 `1a624ee` 43/43, #86 `c73e6e5` 40/40, #74 `ed5785e` 27/27, #81 `abbb73d` 27/27. #18 fusionnée, RCS-41/42 terminés ; #73 fusionnée, décision complétée par Ayoub sur `dev/platform-monitoring` `0cbda74`, §9 non ratifié. #75–80/#83 sont fermées et remplacées par #86 ; les anciennes références de pile du §8 sont historiques. GitHub : 12 PR, 22 branches (9 supprimées par Gémima) ; Jira : 44/95 terminés. Render reste sur `9446d8a`, déploiement du 10/12. Les CI vérifiées ne constituent ni approbation indépendante ni preuve d'inférence, charge, reprise ou recette distante du candidat. La proposition GO/NO-GO du §1 reste non ratifiée. Aucun lancement live, dépense ou migration.
+Le dossier compagnon `docs/99_rcs68_dossier_cloture_2026-12-15.md` §7 donne les références courantes : #53 `1a624ee` 43/43, #86 `c73e6e5` 40/40, #74 `ed5785e` 27/27, #81 `abbb73d` 27/27. #18 fusionnée, RCS-41/42 terminés ; #73 fusionnée, décision complétée par Ayoub sur `dev/platform-monitoring` `0cbda74`, §9 non ratifié. #75–80/#83 sont fermées et remplacées par #86 ; les anciennes références de pile du §8 sont historiques. GitHub : 12 PR, 22 branches (9 supprimées par Gémima) ; Jira : 44/95 terminés. Render reste sur `9446d8a`, déploiement du 10/12. Les CI vérifiées ne constituent ni approbation indépendante ni preuve d'inférence, charge, reprise ou recette distante du candidat. La proposition GO/NO-GO du §1 reste non ratifiée. Aucun lancement live, dépense ou migration.
+
+
+## 12. Consolidation et correction de référence — 16/12/2026
+
+Le dossier compagnon `docs/99_rcs68_dossier_cloture_2026-12-15.md` §8 remplace les références opérationnelles anciennes. #25/#50/#51/#52/#66 ont été fermées sans fusion dans main, leurs HEAD sont ancêtres de `dev/data-benchmark` ; la voie d'intégration est #86 et non plus #52→#50→#51. Le POC V2 reste distinct et non adopté. #53 `e9c0666` 44/44, #86 `aa4bf83` 40/40 ; RCS-65 terminé après revue Omar, RCS-71 en revue après reproduction AI4I. Jira : 45/25/25, GitHub : 7 PR ouvertes et 22 branches. Le numéro 99 évite la collision avec le document UX/UI de #86. Les propositions d'arbitrage React et POC, et le GO/NO-GO RCS-91/95, restent à ratifier. Aucune nouvelle preuve de déploiement, migration, charge ou reprise réelle.

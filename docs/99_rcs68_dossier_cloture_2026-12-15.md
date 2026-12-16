@@ -1,6 +1,6 @@
 # RCS-68 / RCS-95 — Dossier de clôture pour la soutenance du 18 décembre 2026
 
-Instantané historique du 15/12 (§1–6), complété par le relevé opérationnel du 16/12 (§7). Préparatoire, non ratifié. En cas de divergence, suivre le §7 pour les références courantes. Ce dossier complète les livrables existants sans les remplacer. Démonstration sur données fictives, aucune qualification clinique.
+Instantané historique du 15/12 (§1–6), complété par les relevés opérationnels du 16/12 (§7–8). Préparatoire, non ratifié. En cas de divergence, suivre le §8, dernier relevé, pour les références courantes. Ce dossier complète les livrables existants sans les remplacer. Démonstration sur données fictives, aucune qualification clinique.
 
 ## 1. Références à figer pour le jour J
 
@@ -61,7 +61,7 @@ OneDrive : consolider dans l'arborescence existante (CDC, bibliothèque, feuille
 Conserver main, gh-pages et les cinq dev/* permanentes. Branches temporaires : ne supprimer qu'après fusion ou archive vérifiée (SHA, PR, preuve d'absence de delta unique, accord propriétaire). Les historiques non fusionnés #11/#26/#37/#55 nécessitent conservation de provenance. Le correctif ancien de duplication de tests est candidat à suppression, pas supprimé. Clore uniquement les tickets dont tous critères et avis indépendants sont attestés. Ce dossier ne modifie aucun statut.
 
 
-## 7. Relevé opérationnel du 16/12/2026 — remplace les références courantes du §1
+## 7. Premier relevé opérationnel du 16/12/2026 — historique, actualisé au §8
 
 | Lot | SHA / preuve vérifiée | Porte restante |
 |---|---|---|
@@ -85,3 +85,21 @@ Conserver main, gh-pages et les cinq dev/* permanentes. Branches temporaires : n
 **Épuration :** neuf branches supprimées par Gémima via script après simulation et vérification d'ascendance ; GitHub confirme 22 branches restantes. Ne pas archiver publiquement ni réintégrer les anciennes traces de #11/#26/#37 avant traitement de la confidentialité historique. #55 a été remplacée par #56 sans fusion ; vérifier la conservation de provenance hors réintroduction du service concurrent. Le fix RCS-81 a un fichier identique au socle, mais un commit divergent. Aucune autre suppression autorisée par le seul tableau.
 
 **Décision à présenter tant que les portes restent ouvertes :** démonstration pédagogique locale sur données synthétiques, GO historique du MVP hébergé dans son périmètre constaté, NO-GO pour preuve canonique d'inférence/charge/reprise non réalisée et pour production clinique. Pas de dépense, migration, déploiement ou ratification implicite. Ne pas présenter le QR hébergé comme opérationnel sur le candidat tant que la recette distante n'est pas prouvée. OneDrive non synchronisé lors de ce relevé.
+
+
+## 8. Relevé après consolidation Omar — 16/12/2026
+
+Le dossier porte désormais le numéro 99 pour éviter la collision avec `docs/98_rcs_refonte_ux_ui.md` de #86. Les §1–7 sont des instantanés historiques, non des instructions de fusion actuelles.
+
+| Lot | Dernier état vérifié |
+|---|---|
+| #53 socle | `e9c0666abf244685436c1efcc53a8dd1fc3eada8`, 44/44 workflows ; revue ciblée Omar favorable (RCS-65/90), approbation globale encore attendue |
+| #86 candidat | `aa4bf83096edcbaf112db12f57bdb505b25d262a`, 40/40 workflows ; 0 retard sur le socle au relevé, revue indépendante requise |
+| #25/#50/#51/#52/#66 | Fermées sans fusion main ; 0 commit unique sur leurs branches par comparaison avec dev/data-benchmark ; historique et conditions de validation conservés dans #86 |
+| RCS-65 | Terminé(e) après revue Omar ; scénarios pédagogiques -74/+17/+351 % non mesurés, ni budget ni GO |
+| RCS-71 | Revue en cours ; reproduction AI4I raw/physics seeds 0/1/2 réussie (run 49751579024, artefact 16976754032), aucun gel rétroactif |
+| GitHub/Jira | 7 PR ouvertes ; 22 branches dont 7 permanentes ; 45 terminés, 25 en revue, 25 en cours |
+
+**Ordre de convergence courant :** #53 puis #86 après validation indépendante ; l'ancien ordre #52→#50→#51 est caduc puisque les trois PR sont fermées et regroupées. Conserver les portes scientifiques RCS-64/71/77/82 ; la fusion du candidat ne constitue pas un PASS humain ou une nouvelle campagne. Le POC PostgreSQL V2 #66 reste expérimental, distinct de V1 et des migrations applicatives v9/v10. Proposition à ratifier : conserver le POC sans adoption ni migration V2 avant la soutenance ; préserver #86 comme référence fonctionnelle et reporter la migration progressive React #85 après stabilisation, sans fusion des shells concurrents. Aucun accord collectif présumé.
+
+Candidat local épinglé à ce relevé : https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/archive/aa4bf83096edcbaf112db12f57bdb505b25d262a.zip . Recette humaine requise. Cinq branches supplémentaires (#25/#50/#51/#52/#66) ont une ascendance intégralement conservée ; le propriétaire prévoit leur suppression après fusion de #86. Pas de suppression constatée. Render et les portes RCS-91/95 restent inchangés. Aucun déploiement, nouvelle dépense ou migration autorisé par cette mise à jour.
