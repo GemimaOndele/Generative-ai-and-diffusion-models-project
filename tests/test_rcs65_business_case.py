@@ -172,6 +172,18 @@ class Rcs65BusinessCaseTests(unittest.TestCase):
             self.assertFalse(ok)
             self.assertTrue(any("obsolète" in reason for reason in reasons))
 
+    def test_versioned_sensitivity_matches_canonical_outputs(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        report = build_report(str(root / "planning/rcs90_hypothetical_scenarios.json"))
+        self.assertTrue(report["claim_ready"])
+        self.assertFalse(report["financial_claim"])
+        self.assertEqual(report["decision"], "À VALIDER")
+        self.assertEqual(report["reviewer"], ND)
+        self.assertEqual([report["scenarios"][n]["result"]["roi"] for n in SCENARIOS],
+                         ["-0.74", "0.17", "3.51"])
+        ok, reasons = check_outputs(root, report)
+        self.assertTrue(ok, reasons)
+
     def test_shipped_doc_has_no_invented_financial_value(self) -> None:
         report = build_report()
         doc = render_doc(report)
