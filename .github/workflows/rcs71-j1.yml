@@ -15,3 +15,37 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-rcs71.txt
       - run: python -m pytest -q tests/test_rcs71_j1.py
+
+  reproduce:
+    name: Reproduction complète AI4I (3 seeds)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Installer l'environnement CPU versionné
+        run: python -m pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-rcs71.txt
+      - name: Télécharger AI4I et vérifier SHA-256 UCI
+        run: python scripts/download_ai4i.py
+      - name: Régénérer les métriques complètes (raw + physics, seeds 0/1/2)
+        run: python src/run_j1_diffusion.py
+      - name: Régénérer les dix cas avec les graines du protocole
+        run: python src/run_j1_cases.py
+      - name: Valider les artefacts régénérés
+        run: python -m pytest -q tests/test_rcs71_j1.py
+      - name: Publier les résultats reproductibles comme artefact CI
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rcs71-reproduction-${{ github.sha }}
+          path: |
+            experiments/results/j1_runs.jsonl
+            experiments/results/j1_summary.csv
+            experiments/results/j1_generation.json
+            experiments/results/j1_config.json
+            experiments/results/j1_cases_results.csv
+            experiments/j1_diffusion/test_cases.jsonl
+          if-no-files-found: warn
+          retention-days: 30
