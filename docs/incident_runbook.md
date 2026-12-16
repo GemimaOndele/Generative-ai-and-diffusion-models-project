@@ -40,21 +40,35 @@ Le service API n'est pas volontairement arrêté : le scénario cible la panne d
 
 ## 4. Preuve minimale
 
-Consigner SHA Git, date UTC, environnement, responsable, versions/digests A/B avant/après, heures panne/reprise/readiness, statuts health/readiness, statut de la génération, stratégie, latence, trace_id, résultat attendu/observé et relecteur. Ne jamais stocker prompt, réponse, secret, token d'accès ou données sensibles. Le délai de reprise doit être défini avant le test, pas estimé a posteriori.
+Consigner SHA Git, date UTC, environnement, responsable, versions/digests A/B avant/après, statuts health/readiness, statut de la génération, stratégie, latence, trace_id, résultat attendu/observé et relecteur. Ne jamais stocker prompt, réponse, secret, token d'accès ou données sensibles.
+
+Table horodatée à remplir pendant une campagne autorisée :
+
+| Repère | Événement | Horodatage UTC | Preuve minimale |
+|---|---|---|---|
+| `t0` | Smoke T01 avant panne | ND | `smoke_before.json`, SHA et digests |
+| `t_failure` | Arrêt contrôlé d'Ollama | ND | `/healthz`, `/readyz`, `smoke_during.json` |
+| `t_restart` | Redémarrage d'Ollama | ND | Action opérateur et version |
+| `t_ready` | Première readiness HTTP 200 | ND | Réponse `/readyz` |
+| `t2` | Smoke T01 valide après reprise | ND | `smoke_after.json`, nouveau `trace_id` |
+
+Calculer le RTO observé comme `t2 - t_restart` (retour readiness puis génération T01 valide). Les valeurs restent `ND` tant que le test n'a pas été autorisé et exécuté. Ne jamais fabriquer de preuve ni horodatage.
 
 ## 5. Critères d'acceptation à ratifier avant essai
 
-- /healthz reste 200 si le processus HTTP reste vivant.
-- /readyz signale HTTP 503 pendant l'indisponibilité backend.
+- `/healthz` reste 200 si le processus HTTP reste vivant.
+- `/readyz` signale HTTP 503 pendant l'indisponibilité backend.
 - Aucune génération n'est qualifiée de succès avant retour readiness.
 - Après reprise : readiness 200, puis génération réelle T01 valide avec modèle/version/digest attendus.
 - Traces minimisées et artefact lié au commit testé.
-- Délai maximal de reprise fixé avant campagne.
+- Ratifier un seuil de RTO avant campagne ; **proposition à faire approuver : RTO <= 60 s**, mesuré de `t_restart` à `t2`.
 
 Sans seuil ratifié, résultat descriptif uniquement, sans validation de SLO. Une panne simulée par mock ne prouve pas la reprise d'Ollama réel.
 
 ## 6. Arrêt / escalade
 
 Arrêter immédiatement en cas d'accès non autorisé, fuite, exposition réseau, digest inattendu, redémarrage non maîtrisé, impact sur un autre utilisateur ou dépense non approuvée. Préserver uniquement les journaux minimisés autorisés et escalader à Ayoub (exploitation), Elias (service), Aminata (sécurité) et Gémima (décision).
+
+Pour le ticket RCS-94, consigner également : **cause probable**, **cause confirmée** (ou `ND`), **risque résiduel**, **stratégie Multi-LLM autorisée** (`repli`, `attente` ou `refus`) et confirmation que le Plan 1 (voie critique locale/edge) reste indépendant d'une indisponibilité LLM.
 
 **État : ND — aucune panne contrôlée ni reprise live revendiquée.**
