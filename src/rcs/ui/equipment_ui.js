@@ -1206,7 +1206,7 @@ window.mountEquipmentMonitor=function(root,fetchSnapshot,opts={}){
 
  function renderSheet(device, last) {
   const tr = rcsTranslate;
-  const title = E("h3", tr("Fiche équipement") + " · " + device.family + " · " + device.id); title.id = "equipment-sheet-title";
+  const title = E("h3", tr("Fiche équipement") + " · " + device.family + " · " + device.id); title.id = "equipment-sheet-title"; queueMicrotask(()=>document.dispatchEvent(new CustomEvent("rcs:detail",{detail:{label:tr("Fiche équipement")+" "+device.id,node:title}})));
   const facts = E("dl", null, "equipment-facts");
   const state = E("span", labels[device.status], "fleet-state"); state.dataset.health = device.status;
   for (const [k, v] of [["Identifiant", device.id], ["Famille", device.family], ["Service", device.service],

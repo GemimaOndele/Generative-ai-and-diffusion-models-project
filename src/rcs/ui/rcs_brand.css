@@ -226,7 +226,7 @@ body.signed-in #logout{margin:0 0 0 auto;background:var(--rc-surface);color:var(
 #role-kpis article[data-tone=unobserved]{border-left-color:var(--rc-none);background:var(--rc-surface)}
 #role-kpis article[data-tone=action]{border-left-color:var(--rc-accent);background:var(--rc-surface)}
 /* Overview: only what needs a decision now; every indicator stays one click away. */
-#role-dashboard[data-view=overview] #role-kpis>article:not([data-group=priority]),
+#role-dashboard[data-view=overview] #role-kpis>article:not([data-group=priority]):not([data-overview=essential]),
 #role-dashboard[data-view=overview] #role-kpis>.kpi-group-title:not([data-group=priority]),
 #role-dashboard[data-view=overview] #role-kpis>.dashboard-coverage{display:none!important}
 .role-shortcuts{display:block}
@@ -366,3 +366,16 @@ body:not(.signed-in) #session-panel .login-brand{display:flex!important}
   #dashboard-views button{font-size:12.5px;padding:6px 8px}
 }
 body.signed-in #logout{white-space:nowrap}
+/* Fil d'Ariane (cahier §4) */
+.breadcrumb{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--rc-text-2);order:-1;flex:1;min-width:0}
+.breadcrumb .crumb-root{background:none!important;border:0!important;padding:2px 4px!important;min-height:0!important;color:var(--rc-accent-strong,var(--rc-accent))!important;font-weight:600;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.breadcrumb .crumb-sep{color:var(--rc-text-3)}
+.breadcrumb #nav-current{margin:0!important;color:var(--rc-text);font-weight:600}
+.breadcrumb #crumb-detail{color:var(--rc-text);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-theme=dark] .breadcrumb .crumb-root{color:var(--rc-primary)!important}
+#role-dashboard[data-view=overview] #role-kpis>article[data-overview=essential]{display:grid!important}
+.workspace-history .breadcrumb span,.workspace-history .breadcrumb button{flex:none!important;order:0!important;margin:0!important}
+.workspace-history .breadcrumb #crumb-detail{flex:0 1 auto!important}
+.workspace .workspace-history nav.breadcrumb{display:flex!important;flex-direction:row!important;grid-template-columns:none!important;margin:0!important;padding:0!important;background:none!important;border:0!important;box-shadow:none!important;overflow:visible!important;position:static!important}
+.public-locale{background:var(--rc-surface)!important;color:var(--rc-text)!important;border:1px solid var(--rc-line)!important;font-weight:600;min-width:44px}
+body.signed-in .public-locale{display:none!important}

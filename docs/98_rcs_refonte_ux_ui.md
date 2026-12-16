@@ -115,3 +115,31 @@ l'ancienne exigence (liste de comptes de démonstration visible) ont été rempl
 ## 10. Correctifs de sûreté du profil — 16/12/2026
 
 Revue de coordination : le verrou d'identité du wrapper WSGI durable est désormais réentrant pour éviter une attente sur soi-même lors de la modification du nom. Les noms d'une demande de compte restent associés à son identifiant de demande jusqu'à décision ; un rejet ne laisse plus de nom rattaché à un identifiant réutilisable. Les champs non textuels sont refusés. Trois tests synthétiques (dont wrapper durable avec état simulé, sans réseau) couvrent ces points. Aucune migration, persistance distante du nom ni recette PostgreSQL physique revendiquée par ce changement. Les noms restent en mémoire, conformément à la limite du §3.
+
+## 11. Écarts du cahier comblés (16/12/2026)
+
+- **En-tête et pied de page** : ajout de la section « À propos » (équipe, mode démonstration, transparence) dans l'en-tête, le menu mobile et le pied de page. Ajout d'un bloc « Contact » : administrateur de l'espace ou tickets du dépôt GitHub. Aucune adresse e-mail publique n'est inventée, et l'exemple `prenom.nom@hopital.fr` a été retiré du champ de connexion.
+- **Fil d'Ariane** (§4) : « Mon espace › rubrique › détail ». Le niveau « détail » s'affiche quand une fiche équipement est ouverte (évènement `rcs:detail`). `#nav-current` est conservé pour les recettes existantes. Sur mobile, la barre d'onglets du bas tient lieu de navigation.
+- **3 à 5 indicateurs par défaut** (§4) : la vue « Priorités » complète les signaux « à traiter » avec les indicateurs essentiels du périmètre (dossiers, maintenance, parc), jamais une estimation. Résultat mesuré : 3 à 5 indicateurs pour chacun des 9 profils.
+- **FR/EN côté public** (§6) : bouton EN/FR dans l'en-tête des pages publiques (accueil, connexion, pied de page). Le choix est conservé dans le navigateur. Une fois connecté, la langue du profil s'applique.
+
+### Tableau des exigences du cahier
+
+| Exigence | État |
+|---|---|
+| Logo original, variantes, favicon, PWA, tokens | Fait (§1) |
+| Accueil sans vidéo ni carrousel, sans jargon technique | Fait (§2) |
+| En-tête Solution, Fonctionnalités, À propos, Assistance, Se connecter | Fait (§11) |
+| Pied de page : contact, aide, confidentialité, mentions, crédits | Fait (§11) |
+| Connexion unique, rôle déterminé par le serveur, 9 comptes | Fait (§3), testé |
+| Nom et prénom à l'inscription et dans le profil | Fait. Conservés en mémoire uniquement (limite §3) |
+| Google/Microsoft et vérification e-mail seulement si configurés | Fait (masqués sinon) |
+| Navigation latérale, barre mobile, fil d'Ariane | Fait (§4, §11) |
+| 3 à 5 KPI par défaut, détails à la demande | Fait (§11) |
+| Espace technique séparé | Fait (§4) |
+| Assistant : bouton discret, états honnêtes, prononciation | Fait (§5) |
+| 360, 768 et 1440 px, clavier, contraste AA, thème sombre | Fait : recettes axe-core sans violation serious ni critical |
+| FR/EN | Fait pour l'espace connecté et les pages publiques |
+| Harmonisation fiches, planning, stock, achats, paramètres | Partiel : tokens et composants communs appliqués, pas de refonte écran par écran (voir §9, #85) |
+| Revue humaine Gémima/Aminata, acceptation visuelle | À faire par l'équipe |
+| Déploiement Render | Non effectué (approbation requise) |

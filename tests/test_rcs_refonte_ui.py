@@ -173,6 +173,29 @@ class RefonteTests(unittest.TestCase):
         self.assertNotIn("gradient(", css)
         self.assertNotIn("@keyframes", css)
 
+    def test_cahier_header_footer_breadcrumb_and_public_english(self):
+        html = (UI / "demo_roles.html").read_text(encoding="utf-8")
+        js = (UI / "demo_roles.js").read_text(encoding="utf-8")
+        # Header and footer zones required by the redesign brief (About, Contact).
+        self.assertEqual(html.count('href="#a-propos"'), 3)
+        self.assertIn('id="a-propos"', html)
+        self.assertIn('id="footer-contact"', html)
+        # No invented e-mail address in the public pages, not even as a placeholder.
+        self.assertNotIn("@hopital", html)
+        # Breadcrumb for detail levels, keeping #nav-current for existing recipes.
+        self.assertIn('<nav class="breadcrumb" aria-label="Fil d’Ariane">', html)
+        self.assertIn('id="nav-current"', html)
+        self.assertIn('"rcs:detail"', (UI / "equipment_ui.js").read_text(encoding="utf-8"))
+        # Signed-out visitors can switch the public pages to English.
+        self.assertIn('id="public-locale"', html)
+        self.assertIn('"rcs-public-locale"', js)
+        for fr, en in (("La gestion biomédicale, simplifiée.", "Biomedical management, simplified."),
+                       ("Adresse e-mail ou nom d’utilisateur", "Email address or username"),
+                       ("Mentions légales", "Legal notice")):
+            self.assertIn(json.dumps(fr, ensure_ascii=False) + ":", js.replace('": "', '":"'))
+        # Priority view keeps 3 to 5 indicators: fill-in rule is present.
+        self.assertIn('dataset.overview="essential"', js)
+
 
 if __name__ == "__main__":
     unittest.main()
