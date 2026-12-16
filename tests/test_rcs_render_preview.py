@@ -138,6 +138,15 @@ class RenderPreview(unittest.TestCase):
         self.assertEqual(status, 206)
         self.assertEqual(part, video[:32])
         self.assertEqual(headers['Content-Range'], 'bytes 0-31/123842')
+        # Home hero: silent looping hospital scenes, self-hosted and integrity-checked.
+        self.assertIn(b'/connexion/media/HOSP-HERO.webm', raw)
+        self.assertIn(b'poster="/connexion/media/HOSP-HERO.jpg"', raw)
+        for asset, ctype in (('HOSP-HERO.webm','video/webm'),('HOSP-HERO.mp4','video/mp4'),('HOSP-HERO.jpg','image/jpeg')):
+            status, payload, headers = self.call('/connexion/media/'+asset)
+            self.assertEqual((status, headers['Content-Type']), (200, ctype))
+            self.assertLess(len(payload), 1_000_000)
+        status, part, headers = self.call('/connexion/media/HOSP-HERO.mp4', HTTP_RANGE='bytes=0-15')
+        self.assertEqual((status, headers['Content-Type'], len(part)), (206, 'video/mp4', 16))
         body = {'username':'admin', 'password':self.passwords['admin']}
         for origin in ('https://other.invalid', 'null', ''):
             self.assertEqual(self.call('/connexion/api/login', body, HTTP_ORIGIN=origin)[0], 403)

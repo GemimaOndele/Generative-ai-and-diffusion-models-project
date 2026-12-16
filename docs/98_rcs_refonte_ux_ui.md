@@ -167,10 +167,31 @@ Demande d'Omar (16/12 12:32) : reproduire la maquette du cahier, pas s'en inspir
 
 ### Écarts qui restent, et pourquoi
 
-1. **Photos** : celles de la maquette sont générées (technicien en blouse, moniteur flou) et ne sont pas réutilisables. Remplacées par des photos sous licence déjà vérifiées dans le dépôt : respirateur (SIM-001, CC BY-SA 3.0) pour l'accueil, moniteur patient (SIM-007, CC BY-SA 4.0) pour la connexion. Le dépôt n'a aucune photo d'une personne au travail ; en ajouter une demande une source libre identifiée.
+1. **Photos** : celles de la maquette sont générées et ne sont pas réutilisables. Depuis le 16/12 (section 14), l'accueil montre des scènes hospitalières réelles sous licence libre (vidéo muette en boucle) ; la connexion garde le moniteur patient (SIM-007, CC BY-SA 4.0).
 2. **Logo dans le formulaire de connexion** : volontairement absent (décision d'Aminata et d'Omar), placé en haut du panneau photo.
 3. **Dégradé du logo** : la maquette montre un léger dégradé sarcelle ; le cahier interdit les dégradés, d'où des aplats aux couleurs de la palette.
 4. **Boutons Sombre et EN** dans l'en-tête public : absents de la maquette mais exigés par le cahier (thème sombre, version anglaise) ; affichés en discret.
 5. **Bandeau de rôle avec « Se déconnecter »** dans l'espace connecté et les onglets Priorités / Tous les indicateurs / Analyses graphiques : absents de la fig. 4, conservés parce qu'ils portent la déconnexion, la vue complète des indicateurs et les graphiques exigés ailleurs dans le cahier.
 6. **Colonne « Priorité » du tableau** : l'API des dossiers ne fournit pas de niveau de priorité ; la colonne n'est pas inventée. Le tableau affiche Dossier, État, Action.
-7. **« Supervision en temps réel »** : texte exact de la maquette ; la préproduction n'utilise que des données fictives, ce que rappelle la mention sous la photo.
+7. **« Supervision en temps réel »** : texte exact de la maquette ; la préproduction n'utilise que des données fictives, ce que rappellent le pied de page, la connexion et la section À propos.
+
+## 14. Accueil : scènes hospitalières à la place des appareils (16/12/2026)
+
+Retour d'Omar : l'accueil montrait un appareil (respirateur) au lieu de l'hôpital et de ses soignants, comme sur la maquette.
+Le héros garde la mise en page de la maquette (texte à gauche, média à droite avec découpe oblique, bandeau des quatre atouts),
+seul le média change.
+
+- **Média** : vidéo muette en boucle de 17,5 s, montée à partir de quatre photographies réelles (aucune image générée) :
+  échographie d'une patiente, auscultation au stéthoscope en chambre, mammographie, bloc opératoire. Fondu enchaîné et
+  léger zoom ; la dernière image revient sur la première pour une boucle sans saut.
+- **Poids** : `HOSP-HERO.webm` (VP9, 1280×800) 790 Ko, `HOSP-HERO.mp4` (H.264, repli Safari) 907 Ko,
+  affiche `HOSP-HERO.jpg` 63 Ko. Auto-hébergés, servis avec contrôle de taille et SHA-256 (`HERO_MEDIA`, `demo_api.py`)
+  et lecture par plages d'octets ; aucun hébergeur externe.
+- **Accessibilité** : pas d'attribut `autoplay` ; le script ne lance la lecture que sans préférence « mouvement réduit »
+  ni économiseur de données ; sinon l'affiche fixe reste affichée. Bouton Pause / Lecture toujours présent (WCAG 2.2.2).
+  `aria-label` et texte de description (FR/EN) décrivant les quatre scènes ; image de repli avec `alt`.
+- **Crédits** : mention courte sur le média (« Photos : Wikimedia Commons · crédits ») qui ouvre les Crédits médias du
+  pied de page ; détail et empreintes dans `src/rcs/ui/media/ATTRIBUTION.md`. La photo d'échographie étant CC BY-SA 4.0,
+  la vidéo dérivée est diffusée sous CC BY-SA 4.0.
+- **Preuves** : captures `refonte/apres/accueil_*.png` (ordinateur, mobile, anglais, mouvement réduit) et test
+  `tests/test_rcs_render_preview.py` (types, tailles, plage d'octets via `/connexion/media/`).

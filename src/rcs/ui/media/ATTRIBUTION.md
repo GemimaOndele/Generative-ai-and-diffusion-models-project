@@ -45,3 +45,24 @@ US-PHANTOM-01.webm : [Imaging video taken on a COVID-19 lung ultrasound phantom]
 ## Extrait documentaire d'accueil — 07/12/2026
 
 `PORTAL-BIOMED-01.webm` : SPDarchive, [Arthrex Arthroscopic Shaver Handpiece switch removal & installation.webm](https://commons.wikimedia.org/wiki/File:Arthrex_Arthroscopic_Shaver_Handpiece_switch_removal_%26_installation.webm), œuvre propre datée du 19/08/2024, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Auteur et licence vérifiés sur la fiche Commons le 08/12/2026. SHA-1 original `a64ee4674c58deb21d0061841054f580dbcb56b9` consigné dans `docs/57_rcs_demo_api_and_operational_decisions.md` lors de l'intégration `e185d56`. Dérivé : extrait muet de 4,52 s, WebM VP9, 123 842 octets ; SHA-256 attendu `8e937a44502bb133c320f2657197d2ec7a91fce49c293e8805394146384e6c1b`, également contrôlé par `src/rcs/demo_api.py` avant service HTTP. Empreinte reprise des preuves et du contrat existants, pas de nouveau calcul sur le binaire dans cette revue documentaire. Média d'illustration de l'accueil, non issu des équipements SIM ; aucune donnée de télémétrie, preuve de panne, instruction de maintenance validée ni approbation clinique.
+
+## Vidéo d'accueil — scènes hospitalières (16/12/2026)
+
+`HOSP-HERO.webm` (VP9), `HOSP-HERO.mp4` (H.264) et l'affiche `HOSP-HERO.jpg` sont un montage RoboCare (recadrage 16:10,
+1280×800, zoom lent, fondus, sans son) de quatre photographies réelles de Wikimedia Commons. Aucune image générée par IA.
+Acquisition le 16/12/2026 depuis Commons, redimensionnement à 1920 px, métadonnées retirées. Patients non nommés ; aucune donnée
+clinique. Le dérivé reprend une œuvre CC BY-SA 4.0 : la vidéo et l'affiche sont diffusées sous
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+| Scène | Auteur / source | Licence |
+|---|---|---|
+| Échographie abdominale en cabinet | RG72, [Commons](https://commons.wikimedia.org/wiki/File:Kuracistino_ekzamenas_per_ultrasono_abdomenon_de_juna_virino_ku%C5%9Danta_sur_benko_en_kliniko_(Tjumeno).jpg) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Auscultation au stéthoscope en chambre | National Cancer Institute, [Commons](https://commons.wikimedia.org/wiki/File:Doctor_examines_patient_with_stethoscope_(1).jpg) | Domaine public (gouvernement fédéral américain) |
+| Mammographie | U.S. Navy, Joseph Moon, [Commons](https://commons.wikimedia.org/wiki/File:US_Navy_080922-N-2688M-004_Lead_Mammography_Technologist_Carmen_Waters_assists_a_patient.jpg) | Domaine public (U.S. Navy) |
+| Bloc opératoire | John Crawford, [Commons](https://commons.wikimedia.org/wiki/File:Operating_room.jpg) | Domaine public |
+
+| Fichier | Octets | SHA-256 |
+|---|---|---|
+| HOSP-HERO.webm | 789641 | ca4db20a750feb3eaaa07078f4702ad1534456b346a44f222d31004cbc4411eb |
+| HOSP-HERO.mp4 | 907118 | db3f6dfc7b921af1adeab06f66af8fa5a78fb2a5dc192bbfc0f8fa5259d96d80 |
+| HOSP-HERO.jpg | 63108 | 2b887eb80366d2ea4c9f10b19e40d0e4c1e9c557643f5774d43a6d511124a192 |

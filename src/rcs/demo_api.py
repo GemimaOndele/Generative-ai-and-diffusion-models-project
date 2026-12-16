@@ -52,6 +52,12 @@ from .equipment_monitor import replay, ROLE_FOCUS, PHOTOS, visible
 from .assistant_llm import configured_models, converse, prepare_conversation
 from .pilot_receipts import receipt_metrics
 from datetime import datetime, timedelta, timezone
+# Hospital scenes for the public home hero (media/ATTRIBUTION.md): size, SHA-256, type.
+HERO_MEDIA={
+    "/media/HOSP-HERO.webm":(789641,"ca4db20a750feb3eaaa07078f4702ad1534456b346a44f222d31004cbc4411eb","video/webm"),
+    "/media/HOSP-HERO.mp4":(907118,"db3f6dfc7b921af1adeab06f66af8fa5a78fb2a5dc192bbfc0f8fa5259d96d80","video/mp4"),
+    "/media/HOSP-HERO.jpg":(63108,"2b887eb80366d2ea4c9f10b19e40d0e4c1e9c557643f5774d43a6d511124a192","image/jpeg"),
+}
 
 DEMO_PASSWORD = "RoboCareDemo2026!"
 DEMO_USERNAMES = {"it_admin":"admin","biomedical_manager":"responsable","biomedical_technician":"technicien","clinical_staff":"medecin","operator":"manipulateur","midwife":"sage-femme","finance":"finance","procurement":"achats","supplier":"fournisseur"}
@@ -396,13 +402,14 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             except (OSError,ValueError):
                 return reply("503 Service Unavailable",{"error":"approved_media_unavailable"})
             return reply("200 OK",payload,"image/jpeg")
-        if method == "GET" and path in {"/media/CT-VID-01.webm","/media/MRI-PHANTOM-01.webm","/media/US-PHANTOM-01.webm","/media/PORTAL-BIOMED-01.webm"}:
-            expected={
+        if method == "GET" and path in {"/media/CT-VID-01.webm","/media/MRI-PHANTOM-01.webm","/media/US-PHANTOM-01.webm","/media/PORTAL-BIOMED-01.webm"}|set(HERO_MEDIA):
+            expected={**{k:v[:2] for k,v in HERO_MEDIA.items()},
                 "/media/US-PHANTOM-01.webm":(90306,"00a0b23a7b71cfc8bdcd87b6ce5c956ca8e713be80c35c62fe39c6646ad98d34"),
                 "/media/CT-VID-01.webm":(3119471,"dde6840b860a861c33eae62430dc6eb7790db1cc0b8454f8542d281d95046a14"),
                 "/media/MRI-PHANTOM-01.webm":(263624,"9c20ec38e90c339477ab6b885b8eb1a6ffa1a09c1280d00b777919049d8fadba"),
                 "/media/PORTAL-BIOMED-01.webm":(123842,"8e937a44502bb133c320f2657197d2ec7a91fce49c293e8805394146384e6c1b")}
             size,sha=expected[path]
+            media_type=HERO_MEDIA.get(path,(0,"","video/webm"))[2]
             try:
                 payload=(UI.parent/"media"/path.rsplit("/",1)[1]).read_bytes()
                 if len(payload)!=size or hashlib.sha256(payload).hexdigest()!=sha:
@@ -420,11 +427,11 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                     else:
                         lo = max(0, size-int(match[2])); hi = size-1
                     if 0 <= lo <= hi < size:
-                        return reply("206 Partial Content", payload[lo:hi+1], "video/webm",
+                        return reply("206 Partial Content", payload[lo:hi+1], media_type,
                                      headers+[("Content-Range", f"bytes {lo}-{hi}/{size}")])
-                return reply("416 Range Not Satisfiable", b"", "video/webm",
+                return reply("416 Range Not Satisfiable", b"", media_type,
                              headers+[("Content-Range", f"bytes */{size}")])
-            return reply("200 OK",payload,"video/webm",headers)
+            return reply("200 OK",payload,media_type,headers)
         if method == "GET" and path == "/manifest.webmanifest":
             manifest = json.loads(UI.with_name("manifest.webmanifest").read_text(encoding="utf-8"))
             if not private_preview:
@@ -455,7 +462,8 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                               b'/media/PORTAL-BIOMED-01.webm', b'/manifest.webmanifest', b'/icon-192.png',
                               b'/rcs_brand.css', b'/brand/mark.svg', b'/brand/mark-inverse.svg', b'/brand/logo.svg',
                               b'/media/SIM-003.jpg', b'/media/SIM-004.jpg', b'/media/SIM-007.jpg',
-                              b'/brand/logo-signature.svg', b'/brand/mark-mono.svg'):
+                              b'/brand/logo-signature.svg', b'/brand/mark-mono.svg',
+                              b'/media/HOSP-HERO.webm', b'/media/HOSP-HERO.mp4', b'/media/HOSP-HERO.jpg'):
                     content = content.replace(b'"' + asset + b'"', b'"/connexion' + asset + b'"')
                 content=content.replace(b'data-next="/media/MRI-PHANTOM-01.webm"',b'data-next="/connexion/media/PORTAL-MRI.webm"')
                 content=content.replace(b'data-third="/media/CT-VID-01.webm"',b'data-third="/connexion/media/PORTAL-CT.webm"')

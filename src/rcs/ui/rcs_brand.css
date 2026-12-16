@@ -416,9 +416,14 @@ body:not(.signed-in) .brandbar .theme-toggle,body:not(.signed-in) .brandbar .pub
 .public-home .home-cta .button-secondary{padding:12px 22px;border:1px solid var(--rc-primary);color:var(--rc-primary);background:var(--rc-surface);font-weight:600}
 .btn-arrow{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .public-home .home-hero-media{position:absolute;top:0;right:0;bottom:0;width:60%;margin:0;clip-path:polygon(17% 0,100% 0,100% 100%,0 100%)}
-.public-home .home-hero-media img{width:100%;height:100%;aspect-ratio:auto;object-fit:cover;border:0;border-radius:0}
+.public-home .home-hero-media img,.public-home .home-hero-media video{display:block;width:100%;height:100%;aspect-ratio:auto;object-fit:cover;border:0;border-radius:0;background:var(--rc-primary)}
+.public-home .home-hero-media .home-hero-toggle{position:absolute;right:16px;bottom:110px;z-index:1;min-width:0;margin:0;padding:4px 10px;border:1px solid rgba(255,255,255,.55);border-radius:4px;background:rgba(22,59,69,.78);color:#fff;font-size:11.5px;font-weight:600;line-height:1.4;box-shadow:none}
+.public-home .home-hero-media .home-hero-toggle:hover{background:var(--rc-primary);color:#fff}
+.public-home .home-hero-media .home-hero-toggle:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .public-home .home-hero-media figcaption{position:absolute;right:16px;bottom:78px;margin:0;max-width:70%;padding:4px 9px;border-radius:4px;background:rgba(22,59,69,.78);color:#fff;font-size:11px;line-height:1.4;text-align:right}
 .public-home .home-hero-media .home-note{display:block;color:#fff;font-size:11px;margin:0}
+.public-home .home-hero-media figcaption a{color:#fff;text-decoration:none}
+.public-home .home-hero-media figcaption a:hover,.public-home .home-hero-media figcaption a:focus-visible{text-decoration:underline}
 /* Bandeau des quatre atouts, posé sur le bas du héros. */
 .public-home section.home-values{position:relative;z-index:2;max-width:1200px;margin:-58px auto 48px;border-radius:12px;box-shadow:var(--rc-shadow-pop)}
 .public-home .home-values article{display:flex;align-items:flex-start;gap:16px;padding:24px 22px}
@@ -454,6 +459,8 @@ body:not(.signed-in) #session-title{font-size:28px;margin:0 0 4px}
   .public-home .home-hero{display:flex;flex-direction:column;min-height:0}
   .public-home .home-hero-media{position:relative;order:-1;width:100%;height:240px;clip-path:none}
   .public-home .home-hero-media figcaption{bottom:8px}
+  .public-home .home-hero-media{height:260px}
+  .public-home .home-hero-media .home-hero-toggle{top:auto;bottom:8px;left:8px;right:auto}
   .public-home .home-hero-text{padding:28px 18px 40px}
   .public-home section.home-values{margin:0 16px 24px}
   .pricing-grid{grid-template-columns:1fr!important}
