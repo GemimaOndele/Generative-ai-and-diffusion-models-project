@@ -43,3 +43,16 @@ python scripts/run_rcs_mvp.py
 ```
 
 Vite writes the local bundle to `src/rcs/ui/dist/`. The Render start script refuses to start if the bundle is missing. Update the Render build command explicitly after this PR is reviewed and merged into the configured deployment branch.
+
+
+## Architecture boundary and integration decision
+
+The intended integration is an incremental React presentation layer over the existing RoboCare application, not a second application or a replacement for its backend.
+
+- The existing Python API remains the only owner of authentication, sessions, role authorization, data access, and business actions.
+- React may render navigation and migrate screens behind explicit mount points. It must not infer permissions from client state or create routes/actions that bypass server checks.
+- Legacy DOM workflows remain the compatibility baseline until each screen has a React replacement with equivalent role coverage, keyboard/screen-reader behavior, and regression tests.
+- The UI consolidation in PR #86 remains the functional reference. This PR (#85) supplies the reusable React/Vite shell and design-system primitives. Shared files (demo_roles.html, demo_roles.js, demo_api.py) must be reconciled deliberately when the branches converge; neither branch should overwrite the other's work.
+- No Render build-command change, deployment, or public exposure is authorized by this PR.
+
+**Status:** architecture proposal pending product/technical ratification and independent review of the converged branch. Green checks on the two separate heads do not establish that the combined branch is conflict-free or regression-free.
