@@ -88,6 +88,7 @@ def summarize(
     spent = Decimal("0")
     estimated = Decimal("0")
     actual_count = estimate_count = excluded_count = missing_count = 0
+    actual_excluded_count = estimated_excluded_count = 0
     actual_hours = Decimal("0")
     estimated_hours = Decimal("0")
     actual_hours_count = estimated_hours_count = unknown_hours_count = 0
@@ -114,6 +115,10 @@ def summarize(
             raise ValueError("Toute dépense réelle doit citer une facture / preuve")
         if inc == "yes":
             excluded_count += 1
+            if status == "actual":
+                actual_excluded_count += 1
+            else:
+                estimated_excluded_count += 1
             continue
         if status == "actual":
             spent += amount
@@ -150,8 +155,8 @@ def summarize(
     return {
         "project": "RoboCare Sentinel",
         "report_scope": "décaissements observés, non nécessairement exhaustifs",
-        "status": ("partial_observations" if actual_count or actual_hours_count else
-                   "forecast_only" if estimate_count or estimated_hours_count else "preparatory"),
+        "status": ("partial_observations" if actual_count or actual_excluded_count or actual_hours_count else
+                   "forecast_only" if estimate_count or estimated_excluded_count or estimated_hours_count else "preparatory"),
         "cash_actual_observed_eur": _rounded(spent) if actual_count else None,
         "cash_estimated_entries_eur": _rounded(estimated) if estimate_count else None,
         "work_hours_actual_reported": _rounded(actual_hours) if actual_hours_count else None,
@@ -165,6 +170,8 @@ def summarize(
             "actual_cost_entries_counted": actual_count,
             "estimated_cost_entries_counted": estimate_count,
             "included_in_api_excluded": excluded_count,
+            "actual_cost_entries_excluded": actual_excluded_count,
+            "estimated_cost_entries_excluded": estimated_excluded_count,
             "unknown_amount_entries": missing_count,
             "worklog_entries": len(worklogs),
             "actual_worklog_entries_counted": actual_hours_count,

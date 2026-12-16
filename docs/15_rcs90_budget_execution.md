@@ -121,3 +121,8 @@ Le calculateur distingue désormais trois états : `preparatory` (aucun montant 
 | Immobilisation / intervention métier | heures d'arrêt, interventions | scénario métier autorisé et source | coût indirect séparé, jamais facture projet |
 
 Pour comparer S1 démonstration, S2 préproduction et S3 charge/cible, relever séparément utilisateurs simultanés, tâches par mois, tokens moyens, heures de calcul, stockage et trafic. Région, SKU, quotas et durée des crédits doivent être datés pour chaque fournisseur étudié. Les paramètres et montants non observés restent ND. Coût par succès = décaissements observés attribués au même workload / nombre de succès validés, uniquement si ce nombre est strictement positif ; ne pas assimiler succès proxy et succès métier. Aucune ratification RCS-81/RCS-91 ni autorisation de dépense n'est déduite.
+
+
+## Couverture des postes déjà inclus dans une facture API — 16/12/2026
+
+Suite à la revue d'Omar sur #53, une ligne chiffrée `included_in_api=yes` contribue à l'état de couverture (`partial_observations` pour une preuve réelle, `forecast_only` pour une estimation), mais jamais aux sommes ni au coût par succès. Les compteurs `actual_cost_entries_excluded` et `estimated_cost_entries_excluded` distinguent ces deux cas. Un registre ne contenant que des montants exclus garde les totaux à `null`, pas à zéro : la facture principale manque ou doit être rapprochée. Les lignes sans montant restent inconnues. Trois tests fictifs couvrent ces cas ; aucun montant réel ajouté, aucune validation budgétaire ou dépense autorisée.
