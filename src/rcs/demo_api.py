@@ -6,7 +6,7 @@ this HTTP demo server to a public network.
 """
 from dataclasses import asdict
 from collections import Counter, deque
-from threading import RLock
+from threading import Lock, RLock
 import argparse
 import os
 import sqlite3
