@@ -2,6 +2,11 @@
 original brand assets and the public pages without video controls."""
 import io
 import json
+from copy import deepcopy
+from queue import Queue
+from threading import Thread
+from unittest.mock import patch
+import secrets
 from pathlib import Path
 import sys
 import unittest
@@ -10,6 +15,8 @@ from wsgiref.validate import validator
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from rcs.demo_api import make_app, make_credentials, DEMO_PASSWORD, DEMO_USERNAMES, DEMO_EMAIL_DOMAIN
+from rcs.demo_workflow import DemoWorkflow
+from rcs.inventory_demo import Inventory
 
 UI = Path(__file__).resolve().parents[1] / "src" / "rcs" / "ui"
 
@@ -77,6 +84,76 @@ class RefonteTests(unittest.TestCase):
         self.assertEqual(code, 202)
         code, _, _ = self.call("/api/account-requests", body={"username": "camille-n", "password": "Un-mot-de-passe-long", "requested_role": "operator", "first_name": "", "last_name": "Martin"})
         self.assertEqual(code, 400)
+
+    def test_rejected_display_name_does_not_follow_reused_username(self):
+        admin=self.login("admin")[1]["session_token"]
+        password="Un-mot-de-passe-long"
+        username="personne-test"
+        def request_profile(names):
+            data={"username":username,"password":password,"requested_role":"operator",**names}
+            self.assertEqual(self.call("/api/account-requests",body=data)[0],202)
+            pending=self.call("/api/account-requests",admin)[1]["requests"]
+            return next(row["id"] for row in pending if row["username"]==username)
+        rejected=request_profile({"first_name":"Camille","last_name":"Martin"})
+        self.assertEqual(self.call("/api/account-decisions",admin,{"request_id":rejected,"approve":False})[0],200)
+        approved=request_profile({})
+        self.assertEqual(self.call("/api/account-decisions",admin,{"request_id":approved,"approve":True})[0],200)
+        token=self.login(username,password)[1]["session_token"]
+        account=self.call("/api/profile/account",token)[1]
+        self.assertEqual((account["first_name"],account["last_name"]),("",""))
+
+    def test_approved_request_transfers_only_its_own_display_name(self):
+        admin=self.login("admin")[1]["session_token"]
+        password="Un-mot-de-passe-long"
+        self.assertEqual(self.call("/api/account-requests",body={"username":"profil-neuf","password":password,"requested_role":"operator","first_name":"Lou","last_name":"Test"})[0],202)
+        rows=self.call("/api/account-requests",admin)[1]["requests"]
+        request_id=next(row["id"] for row in rows if row["username"]=="profil-neuf")
+        self.assertEqual(self.call("/api/account-decisions",admin,{"request_id":request_id,"approve":True})[0],200)
+        token=self.login("profil-neuf",password)[1]["session_token"]
+        account=self.call("/api/profile/account",token)[1]
+        self.assertEqual((account["first_name"],account["last_name"]),("Lou","Test"))
+        for bad in (False,0,[],None):
+            self.assertEqual(self.call("/api/profile/identity",token,{"first_name":bad,"last_name":""})[0],400)
+
+    def test_profile_save_under_durable_identity_wrapper_does_not_deadlock(self):
+        class FakeIdentityState:
+            # Exercise the actual durable wrapper without a database or network.
+            def __init__(self,store):
+                self.revision=0
+                self.state={}
+            def load(self):
+                return self.revision,deepcopy(self.state)
+            def save(self,revision,state):
+                if revision!=self.revision:
+                    raise ValueError("revision")
+                self.revision+=1
+                self.state=deepcopy(state)
+        workflow=DemoWorkflow()
+        workflow.persistence="cloud_postgresql"
+        workflow.store=object()
+        inventory=Inventory()
+        self.addCleanup(inventory.db.close)
+        passwords={name:secrets.token_urlsafe(32) for name in DEMO_USERNAMES.values()}
+        _,identities=make_credentials()
+        with patch("rcs.demo_api.IdentityState",FakeIdentityState):
+            self.app=validator(make_app(identities,workflow=workflow,inventory=inventory,private_preview_passwords=passwords))
+        token=self.login("technicien",passwords["technicien"])[1]["session_token"]
+        results=Queue()
+        def save():
+            try:
+                results.put(self.call("/api/profile/identity",token,{"first_name":"Lou","last_name":"Test"}))
+            except Exception as exc:
+                results.put(exc)
+        worker=Thread(target=save,daemon=True)
+        worker.start()
+        worker.join(timeout=10)
+        self.assertFalse(worker.is_alive(),"nested identity lock blocked profile save")
+        result=results.get_nowait()
+        if isinstance(result,Exception):
+            raise result
+        self.assertEqual(result[0],200)
+        account=self.call("/api/profile/account",token)[1]
+        self.assertEqual((account["first_name"],account["last_name"]),("Lou","Test"))
 
     def test_brand_assets_and_font_are_served_under_csp(self):
         for path, ctype in (("/rcs_brand.css", "text/css"), ("/brand/mark.svg", "image/svg+xml"), ("/brand/logo.svg", "image/svg+xml"), ("/brand/inter.woff2", "font/woff2")):

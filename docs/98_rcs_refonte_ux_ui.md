@@ -110,3 +110,8 @@ l'ancienne exigence (liste de comptes de démonstration visible) ont été rempl
 - Reviewer indépendant et décision d'équipe enregistrés.
 
 **Statut : proposition d'architecture, non ratifiée.** Les HEAD actuels des PR #85 et #86 sont verts séparément, mais ils n'ont pas encore été intégrés/testés ensemble. Cette section ne vaut ni approbation humaine ni autorisation de déploiement.
+
+
+## 10. Correctifs de sûreté du profil — 16/12/2026
+
+Revue de coordination : le verrou d'identité du wrapper WSGI durable est désormais réentrant pour éviter une attente sur soi-même lors de la modification du nom. Les noms d'une demande de compte restent associés à son identifiant de demande jusqu'à décision ; un rejet ne laisse plus de nom rattaché à un identifiant réutilisable. Les champs non textuels sont refusés. Trois tests synthétiques (dont wrapper durable avec état simulé, sans réseau) couvrent ces points. Aucune migration, persistance distante du nom ni recette PostgreSQL physique revendiquée par ce changement. Les noms restent en mémoire, conformément à la limite du §3.

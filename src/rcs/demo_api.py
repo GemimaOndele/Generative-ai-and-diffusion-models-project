@@ -6,7 +6,7 @@ this HTTP demo server to a public network.
 """
 from dataclasses import asdict
 from collections import Counter, deque
-from threading import Lock
+from threading import RLock
 import argparse
 import os
 import sqlite3
@@ -228,7 +228,10 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             return identifier
         email=email_value(identifier)
         return next((name for name,profile in account_profiles.items() if profile.get("email")==email),"")
-    identity_lock=Lock()
+    # The durable WSGI wrapper already holds this lock when a profile is saved.
+    identity_lock=RLock()
+    # Pending display names belong to the request, never to an unapproved username.
+    pending_profile_names={}
 
     # UX-04: technicians are named by their login (pseudonym), never by the
     # internal identity; the client only sees an opaque handle.
@@ -639,9 +642,10 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if username not in passwords and not any(r["username"]==username for r in account_requests.values()):
                 if len(account_requests)>=50:
                     return reply("503 Service Unavailable", {"error":"request_limit"})
-                account_requests[uuid4().hex]={"username":username,"role":role,"password_record":password_record(password)}
+                request_id=uuid4().hex
+                account_requests[request_id]={"username":username,"role":role,"password_record":password_record(password)}
                 if names[0]:
-                    account_profiles[username]={"first_name":names[0],"last_name":names[1],"email":None}
+                    pending_profile_names[request_id]=names
             return reply("202 Accepted", {"status":"pending_admin_approval","persistence":persistence_label})
         if path == "/api/register":
             if method != "POST":
@@ -679,6 +683,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             record_session("registration",principal)
             if username is not None:
                 passwords[username]=(identity_key,*password_record(data["password"]))
+                account_profiles[username]={"first_name":"","last_name":"","email":None}
                 return reply("201 Created", {"account":account,"role":role.value,"username":username})
             return reply("201 Created", {"account":account,"role":role.value,"bootstrap_token":credential})
         auth = env.get("HTTP_AUTHORIZATION","")
@@ -754,8 +759,8 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 data=json_body(512)
                 if set(data)!={"first_name","last_name"}:
                     raise ValueError()
-                first=name_value(data["first_name"]) if data["first_name"] else ""
-                last=name_value(data["last_name"]) if data["last_name"] else ""
+                first="" if data["first_name"]=="" else name_value(data["first_name"])
+                last="" if data["last_name"]=="" else name_value(data["last_name"])
             except (ValueError,TypeError,UnicodeError):
                 return reply("400 Bad Request",{"error":"invalid_request"})
             with identity_lock:
@@ -1280,6 +1285,9 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                     managed_accounts[pending["managed_subject"]]={"account":account,"email_digest":pending["email_digest"]}
                 else:
                     passwords[pending["username"]]=(identity_key,*pending["password_record"])
+                    first,last=pending_profile_names.get(data["request_id"],("",""))
+                    account_profiles[pending["username"]]={"first_name":first,"last_name":last,"email":None}
+            pending_profile_names.pop(data["request_id"],None)
             account_requests.pop(data["request_id"])
             record_session("approve_account" if data["approve"] else "reject_account",principal)
             return reply("200 OK", {"status":"approved" if data["approve"] else "rejected"})
