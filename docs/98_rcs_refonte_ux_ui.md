@@ -143,3 +143,8 @@ Revue de coordination : le verrou d'identité du wrapper WSGI durable est désor
 | Harmonisation fiches, planning, stock, achats, paramètres | Partiel : tokens et composants communs appliqués, pas de refonte écran par écran (voir §9, #85) |
 | Revue humaine Gémima/Aminata, acceptation visuelle | À faire par l'équipe |
 | Déploiement Render | Non effectué (approbation requise) |
+
+## 12. Corrections du 16/12/2026 (retours d'Omar et d'Aminata)
+
+- **Connexion et création de compte** : le logo ne figure plus dans le formulaire. Sur ordinateur, il est placé dans le panneau de gauche, en version inversée, au-dessus de la photo, avec le titre, le sous-titre et la liste d'atouts cochés, comme sur la maquette. Le formulaire est seul à droite. Sur tablette et mobile, le panneau est masqué : le logo reste dans l'en-tête, au-dessus du formulaire. La variante `mark-inverse.svg` a maintenant des tuiles blanches, conformément à sa fonction.
+- **Prononciation** : en français, la synthèse vocale dit « Robotquère éyaye » pour « RoboCare AI », et « Robotquère » pour « RoboCare » seul. Le texte affiché et la voix anglaise ne changent pas. Test : `tests/test_rcs_speech_alias.py`.

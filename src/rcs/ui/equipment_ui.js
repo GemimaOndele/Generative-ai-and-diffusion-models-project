@@ -278,7 +278,8 @@ function robocareSpeechText(value,lang){
   .replace(/\n+/g,". ").replace(/\.\s*\./g,". ").replace(/\s+/g," ").trim();
  // Pronunciation aliases are used exclusively for TTS, not displayed or stored.
  if (!/^fr(?:-|$)/i.test(String(lang??""))) return clean;
- return clean.replace(/\bRobo\s*Care\s+AI\b/gi,"Roboquère éyaye")
+ // « RoboCare AI » se dit « Robotquère éyaye » : RoboCare à l’anglaise, puis les lettres A I.
+ return clean.replace(/\bRobo\s*Care\s+A\.?I\b/gi,"Robotquère éyaye").replace(/\bRobo\s*Care\b/gi,"Robotquère")
   .replace(/^chat$/i,"tchat")
   .replace(/\b(ouvrir|ouvrez|fermer|fermez|utiliser|utilisez|consulter|consultez|lancer|lancez|dans|via|sur)\s+(le\s+|du\s+|un\s+|ce\s+|notre\s+|votre\s+)?chat\b/gi,(_,verb,article)=>verb+" "+(article||"")+"tchat")
   .replace(/\bchat(?=\s+(?:vocal|textuel|en ligne|de RoboCare|de l’assistant|de l'assistant)\b)/gi,"tchat");

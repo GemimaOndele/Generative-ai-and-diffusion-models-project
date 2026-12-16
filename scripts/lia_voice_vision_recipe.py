@@ -347,7 +347,7 @@ def run(args):
                                 label: speech('Chat vocal', 'fr-FR'),
                                 standalone: speech('chat', 'fr-FR')};
                     }""")
-                    assert aliases["fr"] == "Bonjour, je suis Roboquère éyaye. Ouvrez le tchat.", aliases
+                    assert aliases["fr"] == "Bonjour, je suis Robotquère éyaye. Ouvrez le tchat.", aliases
                     assert aliases["en"] == "Bonjour, je suis RoboCare AI. Ouvrez le chat.", aliases
                     assert aliases["animal"] == "Un chat dort.", aliases
                     assert aliases["label"] == "tchat vocal", aliases

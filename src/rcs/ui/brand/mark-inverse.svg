@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="RoboCare Sentinel">
   <title>RoboCare Sentinel</title>
-  <path d="M4 10A6 6 0 0 1 10 4H21v17H4Z" fill="#163B45"/>
-  <path d="M4 27h17v17H10a6 6 0 0 1-6-6Z" fill="#163B45"/>
-  <path d="M27 27h17v11a6 6 0 0 1-6 6H27Z" fill="#163B45"/>
+  <path d="M4 10A6 6 0 0 1 10 4H21v17H4Z" fill="#FFFFFF"/>
+  <path d="M4 27h17v17H10a6 6 0 0 1-6-6Z" fill="#FFFFFF"/>
+  <path d="M27 27h17v11a6 6 0 0 1-6 6H27Z" fill="#FFFFFF"/>
   <circle cx="35.5" cy="12.5" r="8.5" fill="#6CC3BC"/>
   <circle cx="35.5" cy="12.5" r="3" fill="#163B45"/>
 </svg>
