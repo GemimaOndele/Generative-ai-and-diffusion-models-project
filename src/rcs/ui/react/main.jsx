@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Badge, Button, Card, Icon } from "./components.jsx";
+import { Badge, Card, Icon } from "./components.jsx";
 import "./design-system.css";
 
 const MODULE_LABELS = Object.freeze({
@@ -85,6 +85,9 @@ function CommandBar() {
 
   const activeLabel = MODULE_LABELS[activeId] || "Espace de travail";
   const role = ROLE_LABELS[document.body.dataset.role] || "Espace métier";
+  const activeOptionId = open && results[highlighted]
+    ? `rcs-module-option-${results[highlighted].id}`
+    : undefined;
 
   function navigate(item) {
     const link = document.querySelector(
@@ -124,6 +127,7 @@ function CommandBar() {
           role="combobox"
           aria-expanded={open && results.length > 0}
           aria-controls="rcs-module-results"
+          aria-activedescendant={activeOptionId}
           aria-autocomplete="list"
           onFocus={() => { setModules(readModules()); setOpen(true); }}
           onChange={(event) => { setQuery(event.target.value); setOpen(true); setHighlighted(0); }}
@@ -146,9 +150,8 @@ function CommandBar() {
           <div className="rcs-command-results" id="rcs-module-results" role="listbox"
             aria-label="Modules disponibles">
             {results.map((item, index) => (
-              <Button
-                variant="ghost"
-                type="button"
+              <div
+                id={`rcs-module-option-${item.id}`}
                 role="option"
                 aria-selected={index === highlighted}
                 className="rcs-command-result"
@@ -159,7 +162,7 @@ function CommandBar() {
                 <span className="rcs-result-icon"><Icon name="grid" /></span>
                 <span>{item.label}</span>
                 <Icon name="arrow" />
-              </Button>
+              </div>
             ))}
           </div>
         )}
