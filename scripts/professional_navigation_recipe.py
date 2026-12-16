@@ -1,5 +1,5 @@
 """Navigation regression recipe: real Chromium, synthetic local accounts only."""
-import json, os, tempfile, threading
+import json, os, re, tempfile, threading
 from pathlib import Path
 from wsgiref.simple_server import make_server, WSGIServer
 from socketserver import ThreadingMixIn
@@ -53,14 +53,14 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
             assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
             page.screenshot(path=str(out/'connexion-desktop.png'),full_page=True)
             page.locator('#email-show-signup').click()
-            expect(page.locator('#email-signup')).to_be_visible()
-            expect(page.locator('#email-signup-confirm')).to_be_visible()
-            expect(page.locator('#email-role')).to_be_visible()
+            # Local server without an e-mail service: a single sign-up form (account request), no duplicate.
+            expect(page.locator('#email-auth')).to_have_class(re.compile(r'\bemail-off\b'))
+            expect(page.locator('#email-signup-form')).to_be_hidden()
+            expect(page.locator('#auth-show-verify')).to_be_hidden()
+            expect(page.locator('#register-first')).to_be_visible()
+            expect(page.locator('#register-username')).to_be_visible()
             expect(page.locator('#password-form')).to_be_hidden()
             expect(page.locator('#email-verify-form')).to_be_hidden()
-            page.locator('#auth-show-verify').click()
-            expect(page.locator('#email-verify-form')).to_be_visible()
-            expect(page.locator('#email-signup-form')).to_be_hidden()
             page.locator('#auth-show-login').click()
             expect(page.locator('#password-form')).to_be_visible()
             page.locator('#email-show-recover').click()
@@ -144,7 +144,7 @@ with make_server('127.0.0.1',8765,make_app(identities,demo_password_login=True),
             expect(page.locator('#dash-distribution figure[data-decision-chart=http_history]')).to_be_visible()
             page.locator('#dashboard-refresh').click()
             expect(page.locator('#dashboard-refresh')).to_be_enabled()
-            expect(page.locator('#dashboard-freshness')).to_contain_text('Actualisé le')
+            expect(page.locator('#dashboard-freshness')).to_contain_text('Mis à jour à')
             expect(page.locator('#dash-distribution figure[data-chart-type="radar"]')).to_be_visible()
             expect(page.locator('#dash-distribution')).to_contain_text('Dossiers visibles par métier')
             page.locator('#dashboard-views').get_by_role('button',name='Tous les indicateurs',exact=True).click()

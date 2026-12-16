@@ -114,7 +114,7 @@ def run():
                     assert page.locator("#role-kpis > article:not(:has(.provenance-badge))").count() == 0
                     assert page.locator("#role-kpis > article:not([data-group])").count() == 0
                     expect(page.locator('#role-kpis .kpi-group-title[data-group="priority"]')).to_be_visible()
-                    expect(page.locator("#dashboard-freshness")).to_contain_text("calculé par le serveur")
+                    expect(page.locator("#dashboard-freshness")).to_contain_text("Mis à jour à")
                     research = page.locator('#role-kpis .kpi-group-title[data-group="research"]')
                     if research.count():
                         toggle = research.get_by_role("button")
