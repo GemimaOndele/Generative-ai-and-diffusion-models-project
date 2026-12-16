@@ -914,6 +914,7 @@ html[data-theme=dark] .planning-ai-badge{background:var(--k-ai);color:#0f1922}
 .planning-views button[aria-pressed=true]:hover:not(:disabled){background:var(--rcs-navy);color:#fff;border-color:var(--rcs-navy)}
 html[data-theme=dark] .planning-views button[aria-pressed=true]:hover:not(:disabled){background:var(--accent);color:#0f1922;border-color:var(--accent)}
 
+.workspace nav .nav-short{display:none}
 /* RCS-43 finition 16/12 : rendu d'application professionnelle (moins d'éléments techniques visibles). */
 :is(.kpi-info,.chart-info,.media-credits,.nav-help,.app-footer details)>summary{list-style:none}
 :is(.kpi-info,.chart-info,.media-credits,.nav-help,.app-footer details)>summary::-webkit-details-marker{display:none}
@@ -922,9 +923,8 @@ html[data-theme=dark] .planning-views button[aria-pressed=true]:hover:not(:disab
 #dashboard-freshness{margin:0}
 @media(max-width:600px){
  /* Barre basse : libellés courts, comme la fig. 5 du cahier (Accueil, Parc, Planning…). */
- .signed-in .workspace nav a[data-short]{font-size:0;min-width:64px}
- .signed-in .workspace nav a[data-short]::after{content:attr(data-short) / "";font-size:.7rem;line-height:1.2}
- html[lang^=en] .signed-in .workspace nav a[data-short]::after{content:attr(data-short-en) / ""}
+ .signed-in .workspace nav .nav-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .signed-in .workspace nav .nav-short{display:inline;font-size:.7rem}
  .signed-in .workspace nav .nav-section-title{display:none}
 }
 /* Sans service e-mail : un seul formulaire d'inscription (demande de compte), pas de doublon. */
