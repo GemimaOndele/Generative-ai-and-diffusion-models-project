@@ -178,3 +178,8 @@ Aucun échec CI n'a été observé sur les HEAD contrôlés. Cela ne rend pas le
 - **Porte RCS-94** : avant tout essai de panne, ratifier le seuil RTO, l'environnement, l'opérateur, les critères d'arrêt et la stratégie Multi-LLM autorisée. Consigner cause probable/confirmée, risque résiduel et choix repli/attente/refus. Aucun test live ni dépense n'est autorisé par cette mise à jour.
 
 Cette entrée est un instantané de preuve CI et de documentation ; elle ne remplace ni la ratification RCS-91/RCS-95, ni une revue indépendante.
+
+
+## 11. Relevé de clôture actualisé — 16/12/2026
+
+Le dossier compagnon `docs/98_rcs68_dossier_cloture_2026-12-15.md` §7 donne les références courantes : #53 `1a624ee` 43/43, #86 `c73e6e5` 40/40, #74 `ed5785e` 27/27, #81 `abbb73d` 27/27. #18 fusionnée, RCS-41/42 terminés ; #73 fusionnée, décision complétée par Ayoub sur `dev/platform-monitoring` `0cbda74`, §9 non ratifié. #75–80/#83 sont fermées et remplacées par #86 ; les anciennes références de pile du §8 sont historiques. GitHub : 12 PR, 22 branches (9 supprimées par Gémima) ; Jira : 44/95 terminés. Render reste sur `9446d8a`, déploiement du 10/12. Les CI vérifiées ne constituent ni approbation indépendante ni preuve d'inférence, charge, reprise ou recette distante du candidat. La proposition GO/NO-GO du §1 reste non ratifiée. Aucun lancement live, dépense ou migration.

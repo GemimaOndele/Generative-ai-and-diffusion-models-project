@@ -1,6 +1,6 @@
 # RCS-68 / RCS-95 — Dossier de clôture pour la soutenance du 18 décembre 2026
 
-Instantané du 15/12, préparatoire, non ratifié. Ce dossier complète les livrables existants sans les remplacer. Démonstration sur données fictives, aucune qualification clinique.
+Instantané historique du 15/12 (§1–6), complété par le relevé opérationnel du 16/12 (§7). Préparatoire, non ratifié. En cas de divergence, suivre le §7 pour les références courantes. Ce dossier complète les livrables existants sans les remplacer. Démonstration sur données fictives, aucune qualification clinique.
 
 ## 1. Références à figer pour le jour J
 
@@ -42,7 +42,7 @@ Pour un benchmark confirmatoire : geler les cas, corpus, modèles distincts et d
 5. 4:00–5:00 : QR vers SIM-006 après authentification, test accès refusé ; RoboCare AI question d'identité puis outil métier, distinguer résultat d'outil et génération. Si voix/modèle indisponible utiliser texte, aucune simulation cachée.
 6. 5:00–6:00 : J1/J2, résultats/limites, architecture cible, GO/NO-GO.
 
-Candidat local épinglé : https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/archive/c768d49f2911c5cd2182c6d0c6da488657bc8e04.zip . Extraire dans un nouveau dossier, conserver l'ancien. Avec Python 3.12 et données fictives seulement, exécuter depuis la racine :
+Candidat local historique de repli du 15/12 (le §7 indique le candidat actuel) : https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/archive/c768d49f2911c5cd2182c6d0c6da488657bc8e04.zip . Extraire dans un nouveau dossier, conserver l'ancien. Avec Python 3.12 et données fictives seulement, exécuter depuis la racine :
 
 ```powershell
 python scripts/run_rcs_mvp.py --seed-inventory-demo --state-dir "$env:LOCALAPPDATA\RoboCare-Soutenance-20261218"
@@ -59,3 +59,29 @@ OneDrive : consolider dans l'arborescence existante (CDC, bibliothèque, feuille
 ## 6. Épuration et clôture
 
 Conserver main, gh-pages et les cinq dev/* permanentes. Branches temporaires : ne supprimer qu'après fusion ou archive vérifiée (SHA, PR, preuve d'absence de delta unique, accord propriétaire). Les historiques non fusionnés #11/#26/#37/#55 nécessitent conservation de provenance. Le correctif ancien de duplication de tests est candidat à suppression, pas supprimé. Clore uniquement les tickets dont tous critères et avis indépendants sont attestés. Ce dossier ne modifie aucun statut.
+
+
+## 7. Relevé opérationnel du 16/12/2026 — remplace les références courantes du §1
+
+| Lot | SHA / preuve vérifiée | Porte restante |
+|---|---|---|
+| Socle #53 | `1a624ee11641da415405cc94491f4188ea082bad`, 43/43 workflows | Revue indépendante par périmètre, pas fusionné |
+| Candidat #86 | `c73e6e57b4f0ae3fa1ff7262a6fea1310c1bb0dc`, 40/40 workflows | Revue humaine neuf rôles, levée du CHANGES_REQUESTED, arbitrage #85 |
+| JMerise V1 #18 | fusion main `420510f5c37106e631559188d972a252412ca79a`, RCS-41/42 terminés | Pas une adoption PostgreSQL V2 |
+| Topologie RCS-91 | #73 fusionnée ; `dev/platform-monitoring` `0cbda7494fe0fe0dffb402fbf9d1a6ff1ba7c321` | §9 non ratifié, aucun workflow associé retourné sur ce dernier SHA au relevé |
+| Charge/reprise #74 | `ed5785ed549d85400c998d86eeeeff24166109fc`, 27/27 | Protocole préparatoire, RTO <= 60 s proposé et non mesuré |
+| TP09 #81 | `abbb73d60b63219f196898b8f4431157c3de36f0`, 27/27 | Revue indépendante et contrat RCS-89 |
+| Dossier #82 | HEAD avant ce complément `7e49b756815aff34c5728b92a23f1e9f4cfb17ef`, 24/24 | Nouvelle CI après ce complément, revue documentaire, ratification distincte |
+| Render | `9446d8a4f0ace10286d1cdd4f1ace89345aba7eb`, deploy `dep-dcd8n6jm8hqs7386fd10` live, terminé le 10/12 | Aucun déploiement du candidat constaté |
+| Jira | 44 terminés, 22 en revue, 29 en cours sur 95 | Critères et revues encore nécessaires |
+| GitHub | 12 PR ouvertes, 22 branches dont 7 permanentes | 15 temporaires restantes, 9 avec PR ouverte |
+
+**Convergence actualisée :** #75–80/#83 fermées comme remplacées, leurs commits conservés dans `dev/data-benchmark`. Après validation du socle #53 et de la refonte #86, vérifier les bases, HEAD et CI à chaque fusion ; ne pas superposer les deux shells #85/#86. La proposition React progressive du §9 de `docs/98_rcs_refonte_ux_ui.md` est non ratifiée. Pour la soutenance, préserver le candidat #86 déjà testé indépendamment de #85. Le correctif profil (verrou réentrant et isolation des noms de demande) est présent dans le candidat ; aucune persistance durable du nom revendiquée.
+
+**ZIP du candidat actuel :** https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/archive/c73e6e57b4f0ae3fa1ff7262a6fea1310c1bb0dc.zip . Extraire dans un nouveau dossier et utiliser un dossier d'état neuf spécifique à cette version ; ne pas écraser la démo précédente. Les commandes et limites du §4 restent applicables, sous réserve de recette locale humaine. Le formulaire de connexion est unifié : identifiant ou adresse de démonstration réservée, mot de passe transmis séparément, rôle serveur. Aucun secret à inclure dans les livrables.
+
+**Migrations :** le candidat contient `sql/rcs_demo_postgres_v8_1_event_index.sql`, `sql/rcs_demo_postgres_v9_assignment.sql`, `sql/rcs_demo_postgres_v10_planning.sql` ; vérifier l'état effectif et les dépendances avant toute opération distante, sauvegarde/restauration et autorisation spécifiques. Le POC V2 `sql/postgresql/v2/` reste distinct et ne doit pas être appliqué automatiquement.
+
+**Épuration :** neuf branches supprimées par Gémima via script après simulation et vérification d'ascendance ; GitHub confirme 22 branches restantes. Ne pas archiver publiquement ni réintégrer les anciennes traces de #11/#26/#37 avant traitement de la confidentialité historique. #55 a été remplacée par #56 sans fusion ; vérifier la conservation de provenance hors réintroduction du service concurrent. Le fix RCS-81 a un fichier identique au socle, mais un commit divergent. Aucune autre suppression autorisée par le seul tableau.
+
+**Décision à présenter tant que les portes restent ouvertes :** démonstration pédagogique locale sur données synthétiques, GO historique du MVP hébergé dans son périmètre constaté, NO-GO pour preuve canonique d'inférence/charge/reprise non réalisée et pour production clinique. Pas de dépense, migration, déploiement ou ratification implicite. Ne pas présenter le QR hébergé comme opérationnel sur le candidat tant que la recette distante n'est pas prouvée. OneDrive non synchronisé lors de ce relevé.
