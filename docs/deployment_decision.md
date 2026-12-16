@@ -1,126 +1,238 @@
 # RCS-91 — Décision de topologie TP08
 
-**Version de travail — 12/12/2026. Statut : NON RATIFIÉE.**  
+**Version de travail — 16/12/2026 (mise à jour sur `dev/platform-monitoring`, prête pour séance de ratification collective). Statut : NON RATIFIÉE.**  
 Pilote Jira : Ayoub Manie. Contributions attendues : Omar (données/stockage), Gémima (arbitrage architecture/coûts), Aminata (sécurité et revue métier), Elias (service d'inférence).
 
-Ce document prépare la décision demandée par le sujet TP08. Il ne constate pas une infrastructure réellement déployée et ne vaut ni autorisation de dépense, ni autorisation de traitement de données, ni GO production.
+Ce document prépare la décision demandée par le sujet TP08. Il ne constate pas une infrastructure cible déployée et ne vaut ni autorisation de dépense, ni autorisation de traitement de données, ni GO production. Conformément à la discipline scientifique du dépôt, chaque valeur chiffrée ou factuelle est qualifiée explicitement : **mesuré**, **calculé**, **estimé**, **hypothétique** ou **ND** (non disponible).
 
 ## 1. Décision à ce stade
 
 **NO-GO pour l'inférence live et tout déploiement exposé tant que la topologie, les droits et les frontières de sécurité ne sont pas collectivement validés.**
 
-Le cadrage de coordination du 12/12 propose de conserver **Render Free / Neon pour la préproduction**, d'étudier **Azure en priorité** pour une cible future, puis de comparer AWS et GCP. Cette orientation est une proposition de travail, pas une décision d'architecture ratifiée. Azure for Students n'est envisageable que si des crédits sont effectivement disponibles et si les quotas, conditions et régions conviennent.
+Le cadrage de coordination des 12–15/12 propose de :
+1. **Conserver Render Free / Neon PostgreSQL 16 pour la préproduction** applicative synthétique existante, sans nouvelle dépense ;
+2. **Retenir le Parcours A (local CPU/Apple Silicon + Ollama sur `127.0.0.1`) sous conditions** pour la preuve pédagogique TP08 (`RCS-92` / `RCS-93` / `RCS-94`), avec le **Parcours C comme repli honnête** dès qu'une porte de validation manque ;
+3. **Adopter une architecture hybride cible** découplant la détection critique rapide en local/edge (sans blocage sur la latence d'un LLM) de l'assistance documentaire Multi-LLM asynchrone sous validation humaine (HITL) ;
+4. **Étudier Microsoft Azure en priorité** (avec vérification des conditions *Azure for Students*) face à **AWS** et **Google Cloud (GCP)** pour une éventuelle cible cloud future, **sans engagement ni dépense** à ce stade.
 
-Le parcours A est la préférence pédagogique à instruire, pas un choix ratifié. Le parcours C demeure le repli honnête si aucun environnement autorisé et vérifiable n'est disponible. Le parcours B est optionnel et exige un budget et des autorisations distincts.
+Le parcours B (GPU distant + vLLM + tunnel SSH) reste optionnel et **non autorisé** (exige budget, région, droits et autorisations distincts).
 
 ## 2. Comparaison des parcours TP08
 
-| Parcours | Architecture envisagée | Avantages | Conditions et risques | État |
-|---|---|---|---|---|
-| A — local CPU | Docker Compose privé, Ollama local, FastAPI liée à 127.0.0.1 | Périmètre maîtrisable, pas de GPU distant, adapté à une démonstration pédagogique | Matériel/RAM à confirmer ; droits et licence de chaque modèle ; réseau Docker privé ; aucun port d'inférence public ; secrets hors Git ; preuve de génération réelle sur le SHA final | Préférence à instruire, non validée |
-| B — GPU distant | VM NVIDIA Linux autorisée, moteur compatible vLLM, accès par tunnel SSH | Capacité potentiellement supérieure | Dépenses, identité et accès, région/rétention, sécurité réseau, arrêt des ressources, justificatifs et coût complet à approuver avant création | Option non autorisée |
-| C — sans inférence | Tests logiciels, vérifications de contrat et démonstration explicitement simulée | Permet de poursuivre la préparation sans prétendre à une génération réelle | Ne satisfait pas la preuve d'inférence TP08 ; afficher explicitement NO-GO technique | Repli si A/B indisponibles |
+| Critère | Parcours A — Local CPU / Apple Silicon (recommandé sous conditions) | Parcours B — GPU Cloud + vLLM + tunnel SSH (optionnel, non autorisé) | Parcours C — Repli NO-GO sans inférence live |
+|---|---|---|---|
+| Architecture | Service canonique PR #56 (`tools/rcs92_inference_service.py`, HTTP standard-library lié à `127.0.0.1:8080`, divergence vs FastAPI TP08 à acter) + Ollama local sur `127.0.0.1:11434` (et réseau Docker privé si conteneurisé) | VM Linux NVIDIA autorisée + moteur compatible vLLM sur port privé interne + accès exclusif par tunnel SSH chiffré ; aucun port d'inférence public | Tests unitaires/contrat (`FakeOrchestrator`), smoke sans `--allow-live` (readiness/NO-GO), démonstration explicitement simulée |
+| Flux de données | Fixture synthétique versionnée (`experiments/tp04_cases.jsonl`, ex. `T01`) -> `POST /v1/generate` (`127.0.0.1:8080`) -> Ollama local (`127.0.0.1:11434`) -> réponse validée + métadonnées minimisées (`evidence/smoke.json`) | Fixture synthétique -> tunnel SSH -> API/vLLM sur VM distante -> retour chiffré. Exige vérification de résidence régionale, rétention et transfert hors poste | Aucune transmission vers un moteur d'inférence réel ; exécution locale ou CI uniquement |
+| Administration et mises à jour | Maîtrise directe par l'équipe sur poste identifié ; versions/digests A et B épinglés (`sha256`), mise à jour manuelle tracée | Provisioning VM, durcissement OS/SSH, pilotes CUDA, rotation de clés, arrêt systématique hors séance pour éviter toute dérive de coût | Gestion 100 % Git/CI (`unittest`, `compileall`), aucune infra d'inférence à administrer |
+| Localisation des prompts et logs | Prompts reconstruits côté serveur depuis les fixtures Git uniquement ; logs minimisés (route/méthode sur listes fermées, date uniquement) ; ni prompt, ni réponse, ni secret dans les logs ou `evidence/smoke.json` | Exige de prouver la désactivation de toute journalisation de prompts côté vLLM/cloud et la localisation régionale des disques/logs | Aucun prompt envoyé en inférence ; seuls les journaux CI/unitaires minimisés existent |
+| Facturation / coût | **0 €** de facturation cloud (`calculé`, hors amortissement du poste personnel et électricité locale `ND` ; CodeCarbon mesure uniquement `local_compute`) | Facturation horaire VM GPU + stockage + trafic sortant + IP/réseau (**ND** sans devis horodaté ; risque de dépassement si VM non arrêtée) | **0 €** (`calculé`, ressources CI/poste existantes) |
+| Plan de repli | Si Ollama indisponible, digest modifié ou porte §7 non levée -> bascule immédiate en Parcours C (`NO-GO` explicite) | Si quota GPU refusé, budget dépassé ou fuite potentielle -> arrêt/suppression immédiate de la VM et bascule Parcours A ou C | Maintien du `NO-GO` technique transparent ; documentation des blocages dans `RCS-95` |
+| État | **Préférence pédagogique à instruire, non ratifiée** | **Option non autorisée (NO-GO)** | **Repli actif par défaut tant que RCS-91 n'est pas ratifié** |
+
+### 2.1. Contrat technique aligné sur la PR #56 (`RCS-92`) et la PR #53 (`deploy/render`)
+
+Contrôle direct des sources canoniques :
+- **Service local d'inférence `RCS-92` (PR #56, branche `dev/genai-diffusion-llm`, HEAD `bbcb7c2784b710d71b40d080215ea475936afc06`)** :
+  - Implémentation : `tools/rcs92_inference_service.py` (serveur HTTP standard-library Python, et **non FastAPI** — écart documenté à accepter explicitement en séance ou à migrer ultérieurement).
+  - Interfaces et ports par défaut (`mesuré` dans le code) :
+    - API `RCS-92` : `http://127.0.0.1:8080` (`--host 127.0.0.1`, `--port 8080` ; hôte limité strictement à `127.0.0.1` / `localhost`, client smoke paramétrable via `RCS92_SERVICE_URL`, défaut `http://127.0.0.1:8080`).
+    - Backend Ollama local : `http://127.0.0.1:11434` (`RCS92_OLLAMA_URL`, défaut `http://127.0.0.1:11434`, appels `/api/tags` et `/api/generate`, proxy environnement ignoré via `ProxyHandler({})`, redirections HTTP refusées, réponse backend plafonnée à `1 000 000` octets).
+  - Endpoints et codes HTTP contractuels (`mesuré` dans le code) :
+    - `GET /healthz` : HTTP `200` `{"status":"ok","service":"rcs92"}` (disponibilité du processus HTTP uniquement).
+    - `GET /readyz` : HTTP `200` uniquement si l'activation, les droits, l'accès `/api/tags` et les digests exacts A/B sont valides ; sinon HTTP `503` avec `inference_mode=NO_GO` (cache interne de 2 s hors `/readyz` + revérification forcée avant `/readyz` et après chaque génération).
+    - `POST /v1/generate` : accepte exclusivement `{"case_id", "strategy"}` (`strategy` ∈ `{mono_a, mono_b, v2}`, corps plafonné à `4096` octets, clés JSON dupliquées et corps tronqués rejetés, `MAX_OUTPUT_TOKENS = 64`, fixtures `sensitive` / `out_of_scope` dont `T10` refusées). Retourne `200` (succès vérifié), `409` (refus/abstention), `502` (erreur/génération incomplète) ou `503` (runtime non prêt ou digest modifié).
+  - Variables d'environnement requises (`RCS92_*`, toutes hors Git ; `allow_paid_calls=False`, aucune variable de clé API fournisseur distante, `TP04_ALLOW_PAID_CALLS` non utilisé) :
+    - Activation et transport : `RCS92_LIVE_INFERENCE_ENABLED=1`, `RCS92_DATA_AUTHORIZED=1`, `RCS92_OLLAMA_URL=http://127.0.0.1:11434`, `RCS92_SERVICE_URL=http://127.0.0.1:8080` (client `scripts/tp08_smoke.py`).
+    - Modèle A : `RCS92_MODEL_A`, `RCS92_MODEL_A_VERSION`, `RCS92_MODEL_A_DIGEST` (`sha256:<64 hex>`), `RCS92_MODEL_A_LICENSE`, `RCS92_MODEL_A_RIGHTS_VERIFIED=1`.
+    - Modèle B (digest obligatoirement distinct de A) : `RCS92_MODEL_B`, `RCS92_MODEL_B_VERSION`, `RCS92_MODEL_B_DIGEST` (`sha256:<64 hex>`), `RCS92_MODEL_B_LICENSE`, `RCS92_MODEL_B_RIGHTS_VERIFIED=1`.
+- **Préproduction académique Render (`deploy/render/README.md`, PR #53, branche `dev/governance-integration`)** :
+  - Web Service Python, plan Free, Frankfurt, 1 instance, auto-deploy désactivé. Build : `python -m compileall -q src scripts` ; Start : `python scripts/run_rcs_render_preview.py`.
+  - Variables plateforme : `PORT`, `RENDER_EXTERNAL_HOSTNAME` ; health public minimal : `/healthz`.
+  - Variables de sécurité (exclusivement dans Environment Render, jamais dans Git) : `RCS_RENDER_APPROVED=yes`, `RCS_RENDER_ACCESS_KEY` (43+ caractères aléatoires), `RCS_PREVIEW_PASSWORDS_JSON` (9 secrets uniques de 32+ caractères pour `admin`, `responsable`, `technicien`, `medecin`, `manipulateur`, `sage-femme`, `finance`, `achats`, `fournisseur`). Cookie signé `Secure`, `HttpOnly`, `SameSite=Strict`. Aucun disque ni base payants sur Render (SQLite/sessions/lake locaux Render éphémères au spin-down ; persistance documentée assurée par Neon PostgreSQL 16).
+
+### 2.2. Relevé matériel réel de l'hôte candidat Parcours A (poste Ayoub Manie, 16/12/2026)
+
+Relevé effectué en lecture seule sur le poste local (identifiants matériels uniques tels que numéro de série et UUID volontairement omis pour minimisation) :
+
+| Caractéristique | Valeur relevée | Qualification | Impact pour le Parcours A |
+|---|---|---|---|
+| Machine / architecture | MacBook Pro (`Mac14,10`), Apple Silicon `arm64` | `mesuré` (`system_profiler`) | Architecture `arm64` native pour Ollama et conteneurs multi-arch |
+| Puce / CPU | Apple M2 Pro — **12 cœurs CPU** (8 Performance + 4 Efficiency) | `mesuré` (`sysctl`, `system_profiler`) | Capacité CPU adaptée aux petits modèles quantifiés (1B–7B) |
+| GPU intégré | Apple M2 Pro — **19 cœurs GPU** (Metal 4) | `mesuré` (`system_profiler`) | Accélération Metal disponible côté hôte macOS ; dans Docker Linux, exécution CPU uniquement |
+| Mémoire unifiée (RAM) | **16 Go** (`17 179 869 184` octets) | `mesuré` (`sysctl -n hw.memsize`) | Compatible avec 2 petits modèles quantifiés (ex. Q4_K_M <= 4 Go chacun) chargés séquentiellement ; surveiller l'empreinte OS + IDE + Docker |
+| Stockage disponible (`/`) | **112 GiB libres** sur 460 GiB | `mesuré` (`df -h /`) | Espace suffisant pour images Docker, poids modèles quantifiés et preuves locales |
+| Système d'exploitation | **macOS 27.2.1** (`Build 26B131`, `arm64`) | `mesuré` (`sw_vers`) | Compatible Python 3.12, Docker Desktop et Ollama macOS |
+| Python local | **Python 3.12.16** (`/opt/homebrew/opt/python@3.12/libexec/bin/python3`) ; `.venv` local avec **`requests 2.34.2`** | `mesuré` (`python3 --version`, `pip`) | Chaîne PR #56 vérifiée localement (22/22 tests unitaires `FakeOrchestrator` OK ; smoke à blanc sans `--allow-live` -> `/healthz=200`, `/readyz=503`, `NO_GO_TECHNIQUE`) |
+| Docker / Compose | Docker Desktop installé (`/Applications/Docker.app`), CLI **Docker 29.8.2**, **Docker Compose v5.6.0** ; **démon arrêté au relevé** (`docker.sock` absent) | `mesuré` / ressources VM Docker `ND` | Démarrer Docker Desktop et relever CPU/RAM alloués au démon avant tout essai conteneurisé |
+| Ollama et modèles locaux | **Ollama `0.40.22`** installé via Homebrew (`/opt/homebrew/bin/ollama`) ; test temporaire `127.0.0.1:11434/api/tags` = **`HTTP 200`** (`{"models":[]}`) puis arrêté proprement ; **0 modèle pré-téléchargé** | `mesuré` (`ollama --version`, `/api/tags`, `ollama list`) | Runtime prêt pour `RCS-92` / `RCS-94` ; télécharger les 2 modèles A/B validés (digests `sha256` distincts et licences vérifiées) uniquement après ratification collective `RCS-91` |
 
 ## 3. Comparaison des hébergements — étude sans engagement
 
-Le cadrage du 12/12 demande de comparer Azure (priorité d'étude), AWS et Google Cloud pour une éventuelle cible future. **Aucun fournisseur n'est sélectionné.** Les pages officielles suivantes servent uniquement de points d'entrée ; elles ne constituent ni un devis ni une preuve d'éligibilité à un programme gratuit.
-
-| Option | Usage à étudier | Vérifications obligatoires avant décision | Statut |
-|---|---|---|---|
-| Render Free / Neon | Préproduction actuelle | Limites du plan gratuit, veille/suspension, stockage, sauvegardes, quotas, localisation et conditions de conservation | À conserver pour la préproduction, sous réserve de revalidation des limites |
-| Microsoft Azure | Première option à chiffrer pour la cible ; vérifier Azure for Students | Crédits réellement disponibles, expiration, quotas GPU, régions, coûts réseau/stockage, identité, logs, sauvegardes, conditions d'usage | Priorité d'étude, non approuvée |
-| AWS | Comparateur cloud | Éligibilité Free Tier, durée et plafonds, quotas GPU, régions, coûts réseau/stockage, IAM, sauvegardes et arrêt des ressources | À comparer |
-| Google Cloud | Comparateur cloud | Crédits et échéance, quotas GPU, régions, coûts réseau/stockage, IAM, sauvegardes et arrêt des ressources | À comparer |
+Le cadrage du 12/12 demande de conserver **Render Free / Neon** pour la préproduction et de comparer **Microsoft Azure (option prioritaire, avec vérification d'Azure for Students)** face à **AWS** et **Google Cloud (GCP)** pour une éventuelle cible future. **Aucun fournisseur cloud cible n'est sélectionné et aucune ressource payante n'est créée.** Les pages officielles suivantes servent uniquement de points d'entrée ; elles ne constituent ni un devis ni une preuve d'éligibilité à un programme gratuit.
 
 Références officielles consultées comme points de départ (conditions et tarifs à revérifier au moment du chiffrage) :
 - Azure for Students : https://azure.microsoft.com/fr-fr/free/students/
 - AWS Free Tier : https://aws.amazon.com/free/
 - Google Cloud Free : https://cloud.google.com/free
 
-### 3.1 Scénarios de dimensionnement et de coût
+### 3.1. Synthèse comparative — Préproduction actuelle vs Cloud cible (Azure prioritaire vs AWS vs GCP)
 
-Les trois scénarios ci-dessous sont des **profils de calcul à renseigner**, pas des volumes observés ni des estimations tarifaires. Aucun montant ne doit être publié comme coût réel avant sélection de région, SKU, durée, stockage et trafic.
+| Dimension | Préproduction actuelle (Render Free + Neon) | Microsoft Azure (**option prioritaire**) | AWS (comparateur) | Google Cloud — GCP (comparateur) |
+|---|---|---|---|---|
+| Statut dans le projet | **Maintien proposé en préproduction** (démonstration synthétique, sans nouvelle dépense) | **Priorité d'étude cible**, non approuvée | Comparateur cloud, non approuvé | Comparateur cloud, non approuvé |
+| Hébergement conteneurs | Render Web Service Python (Free, 1 instance, veille/spin-down, pas de réseau privé) | **Azure Container Apps** (managé, scale-to-zero possible, révisions) ou AKS (si orchestration avancée justifiée) | **Amazon ECS on Fargate** ou AWS App Runner | **Cloud Run** (managé, scale-to-zero, révisions) ou GKE |
+| Base PostgreSQL | **Neon PostgreSQL 16** (managé, `eu-central-1`, restauration 6 h configurée) | **Azure Database for PostgreSQL – Flexible Server** (JSONB, PITR, haute dispo optionnelle) | **Amazon RDS for PostgreSQL** (ou Aurora PostgreSQL) | **Cloud SQL for PostgreSQL** |
+| Stockage objet multimodal (Bronze / Silver / Gold) | Éphémère sur Render Free (pas de disque payant ; médias de démo limités) | **Azure Blob Storage** (conteneurs privés, immutabilité WORM/lifecycle, tiers Cool/Archive) | **Amazon S3** (buckets privés, Object Lock, règles de cycle de vie) | **Google Cloud Storage** (buckets privés, retention policy, lifecycle) |
+| Service IA séparé (CPU/GPU ou API) | **Aucun service IA live RCS-92** (pas de lien public vers Ollama local) | Azure Container Apps (CPU ou GPU dédiés selon région/quota), Azure ML ou Azure AI Foundry (API managée sous budget) | EC2 GPU (familles G5/G6), SageMaker ou Amazon Bedrock (API managée sous budget) | Cloud Run GPU / Compute Engine (L4/T4) ou Vertex AI (API managée sous budget) |
+| IAM et gestion des secrets | `RCS_RENDER_ACCESS_KEY` + `RCS_PREVIEW_PASSWORDS_JSON` en variables Render ; RBAC applicatif 9 rôles | **Microsoft Entra ID** + Managed Identities (sans secret statique inter-services) + **Azure Key Vault** (rotation, audit) | **AWS IAM** (rôles temporaires STS) + **AWS Secrets Manager** / Parameter Store | **Cloud IAM** + Workload Identity + **Secret Manager** |
+| Réseau privé et contrôle des sorties | **Domaine HTTPS public** (non privé ; protégé par clé + cookie signé + RBAC) | **Azure VNet**, sous-réseaux privés, **Private Endpoints** (PostgreSQL/Blob/Key Vault), NSG et contrôle egress (NAT/Firewall) | **Amazon VPC**, sous-réseaux privés, **AWS PrivateLink** / VPC Endpoints, Security Groups, NAT Gateway | **Google VPC**, **Private Service Connect**, Serverless VPC Access, pare-feu egress |
+| Observabilité et journaux minimisés | Logs Render de base (rétention limitée Free) ; aucune télémétrie avancée | **Azure Monitor**, Log Analytics Workspace, Application Insights (alertes, filtres anti-PII, rétention configurable) | **Amazon CloudWatch** (Logs/Metrics/Alarms) + AWS X-Ray | **Cloud Monitoring**, Cloud Logging (filtres d'exclusion), Cloud Trace |
+| Sauvegarde, restauration et rollback | Neon PITR 6 h (non testé lors du relevé) ; rollback Render par redéploiement commit + suspension/révocation secrets | PITR PostgreSQL Flexible Server (7–35 j), redondance ZRS/GRS Blob, rollback natif par révision Container Apps | Snapshots/PITR RDS, versioning S3, déploiement blue/green ECS | Backups automatisés + PITR Cloud SQL, versioning GCS, rollback par révision Cloud Run |
+| Régions UE et résidence | Render **Frankfurt** (DE) + Neon **AWS `eu-central-1`** (Francfort, DE) — `mesuré` | **France Central** (Paris) ou **West Europe** (Pays-Bas) ; résidence UE contractuelle à vérifier par service IA | **`eu-west-3`** (Paris) ou **`eu-central-1`** (Francfort) | **`europe-west9`** (Paris) ou **`europe-west1`** (Belgique) |
+| Crédits / Free Tier et quotas | Plan Free partagé (limites bande passante/build/veille à revalider ; gratuité totale non garantie) | **Azure for Students** : crédit étudiant temporaire à vérifier (**solde réel = `ND`**), sans carte bancaire selon conditions du programme ; **quotas GPU souvent à 0 par défaut** (demande explicite requise) et expiration à anticiper | AWS Free Tier (durée/plafonds limités, carte bancaire requise, quotas GPU soumis à approbation) | GCP Free Tier + crédits temporaires d'essai (carte bancaire requise, expiration fixe, quotas GPU soumis à approbation) |
+| Points de vigilance pour RoboCare | Acceptable uniquement pour démo/préprod synthétique ; impropre à une charge cible ou à un réseau privé | Très cohérent avec l'écosystème académique (Azure for Students) et `France Central`, mais vérifier le coût réel post-crédit et les quotas GPU/Private Endpoints | Écosystème mature et finement granulaire, mais coût NAT Gateway/PrivateLink et courbe IAM à maîtriser | Cloud Run très agile pour API stateless, mais vérifier le coût Cloud SQL + egress + disponibilité GPU UE |
 
-| Paramètre | S1 — Démonstration | S2 — Préproduction | S3 — Charge / cible |
-|---|---:|---:|---:|
-| Utilisateurs simultanés | À mesurer / confirmer | À définir | À définir |
-| Requêtes IA par jour | À mesurer / confirmer | À définir | À définir |
-| Tokens moyens entrée / sortie | À mesurer / confirmer | À définir | À définir |
-| Heures de calcul par mois | À mesurer / confirmer | À définir | À définir |
-| Stockage objet / logs | À mesurer / confirmer | À définir | À définir |
-| Région et résidence des données | À confirmer | À confirmer | À confirmer |
-| GPU ou API externe | Non présumé | À comparer | À comparer |
-| Coût mensuel estimé (compute + réseau + stockage + observabilité) | ND | ND | ND |
-| Plafond budgétaire autorisé | Aucun | Aucun | Aucun |
+### 3.2. Scénarios de dimensionnement et de coût (S1, S2, S3)
 
-Pour chaque fournisseur, le chiffrage doit inclure le coût total mensuel et les coûts variables : calcul CPU/GPU ou API, stockage, trafic sortant, base de données, sauvegardes, observabilité, secrets/identité et éventuels frais de support. Indiquer les hypothèses, les dates de consultation, les crédits réellement éligibles et le coût après expiration des crédits. **Ne pas assimiler un crédit promotionnel à un service durablement gratuit.**
+Les trois scénarios ci-dessous définissent des **profils de dimensionnement explicites** afin de préparer un chiffrage comparable entre fournisseurs. Chaque valeur est qualifiée (`mesuré`, `calculé`, `estimé`, `hypothétique`, `ND`). **Aucun montant tarifaire cloud n'est publié comme devis réel tant que la région, les SKU, les quotas et les tarifs officiels horodatés n'ont pas été vérifiés.**
 
-## 4. Architecture cible à instruire
+| Paramètre | S1 — Démonstration / TP08 local (Parcours A) | S2 — Préproduction académique | S3 — Charge cible (multi-équipes, hors clinique) |
+|---|---|---|---|
+| Périmètre technique | Poste local Ayoub (Apple M2 Pro, 16 Go RAM) + `RCS-92` loopback + Ollama local | Actuel : Render Free + Neon PostgreSQL 16 (sans LLM live) ; comparatif cible légère Azure/AWS/GCP | Architecture hybride cible cloud managée (API + PostgreSQL/JSONB + Objet + Service IA isolé) |
+| Utilisateurs simultanés | **1–2** (`estimé`, opérateur + relecteur en séance) | **3–9** (`estimé`, aligné sur les 9 profils métier Render `mesuré`) | **20–50** (`hypothétique`, équipe biomédicale + ateliers) |
+| Requêtes IA / jour | **20–50** (`estimé` ; protocole RCS-93 = 12 + 18 = **30** requêtes/campagne `calculé`) | **0** actuellement sur Render (`mesuré`) ; **50–150** si assistant IA isolé activé (`hypothétique`) | **500–2 000** (`hypothétique`, soit **15 000–60 000** req/mois `calculé` sur 30 j) |
+| Tokens moyens entrée / sortie | **250–400** entrée (`estimé`) / **<= 64** sortie (`mesuré`, plafond `MAX_OUTPUT_TOKENS=64` PR #56) | **400–800** entrée / **64–256** sortie (`hypothétique`) | **600–1 200** entrée / **150–400** sortie (`hypothétique`, soit **11,25–96 M** tokens/mois `calculé`) |
+| Heures de calcul / mois | **10–20 h/mois** (`estimé`, exécutions ponctuelles en séance) | **120–240 h actives** (`estimé`) ou **730 h** avec mise en veille Render Free (`calculé`) | **730 h/mois** en continu 24/7 (`calculé` = 24 × 30,4 j) |
+| Stockage objet / base / logs | **< 500 Mo** artefacts/logs (`estimé`) + poids modèles locaux (`ND` selon choix A/B) | **2–10 Go** (`estimé`, médias synthétiques + BDD Neon + logs minimisés) | **50–250 Go** (`hypothétique`, couches Bronze/Silver/Gold + Parquet + sauvegardes PITR) |
+| Région et résidence | Local France sur poste autorisé (`mesuré`), zéro transfert externe pendant inférence | EU : Frankfurt / `eu-central-1` (`mesuré` pour Render/Neon) ; `France Central` / `West Europe` proposé en cible | UE obligatoire (`France Central` / `eu-west-3` / `europe-west9`, `hypothétique` à ratifier) |
+| GPU ou API externe | **Aucun** — CPU/Apple Silicon local uniquement (`allow_paid_calls=False`, `mesuré`) | **Aucun actuellement** (`mesuré`) ; en cible S2 : CPU dédié ou API plafonnée à arbitrer (`ND`) | Service IA isolé dédié (GPU managé ou API EU sous contrat et budget distincts, `ND`) |
+| Coût mensuel (compute + réseau + stockage + observabilité) | **0 €** de facturation cloud (`calculé`) ; électricité locale et amortissement poste = **`ND`** (CodeCarbon = `local_compute` uniquement) | Render Free/Neon = **0 €** hors dépassement éventuel (`estimé`, dépassements = **`ND`**) ; équivalent cloud managé = **`ND`** | **`ND`** (devis officiel horodaté requis par fournisseur/SKU avant tout arbitrage ; inclure calcul, BDD, objet, egress, logs, sauvegardes, secrets) |
+| Plafond budgétaire autorisé | **0 €** (`mesuré`, aucune dépense autorisée) | **0 €** (`mesuré`, aucune dépense autorisée) | **Aucun (`ND`)** — hors périmètre TP08 |
 
-La comparaison doit couvrir au minimum les composants suivants, sans présumer de leur création :
-- API métier conteneurisée ;
-- PostgreSQL, en distinguant clairement la base de préproduction actuelle de la cible future ;
-- stockage objet pour les seuls artefacts autorisés ;
-- service IA séparé (CPU/GPU local ou distant, ou API externe sous budget et autorisation) ;
-- identité et gestion des rôles ;
-- secrets hors dépôt et rotation ;
-- réseau privé, segmentation et contrôle des sorties ;
-- observabilité, métriques et journaux minimisés ;
-- sauvegardes, restauration testée et procédure de rollback.
+Pour chaque fournisseur, le chiffrage final (consolidé avec `tools/rcs90_finops.py` de `RCS-90`, qui distingue dépenses réelles, prévisions et temps humain) devra inclure : calcul CPU/GPU ou API, stockage, trafic sortant (egress), base de données, sauvegardes, observabilité, gestion des secrets/identité et coût après expiration des crédits. **Ne jamais assimiler un crédit promotionnel (ex. Azure for Students) à un service durablement gratuit.** Conformément à la frontière CodeCarbon du dépôt, aucune consommation électrique cloud distante n'est déduite de la latence (`energy_kwh_status = "ND"` pour tout appel distant).
 
-Le schéma réel et la cible sont distincts : SQLite V1 est la référence de recette locale ; PostgreSQL (Neon) est le moteur de préproduction documenté, et PostgreSQL/JSONB la cible logique proposée. Le schéma PostgreSQL V2 (#66) est une proposition additive distincte, techniquement approuvée sur le HEAD `0bcdf6a` par Elias, mais dont l'adoption et la migration ne sont pas ratifiées.
+## 4. Architecture hybride cible à instruire
 
-## 5. Frontières de sécurité minimales
+Pour répondre à l'exigence métier et pédagogique (ne jamais bloquer la détection d'anomalies critiques sur la latence d'un LLM tout en conservant une préproduction fonctionnelle et une trajectoire cloud maîtrisée), l'architecture repose sur **trois plans découplés** :
 
-- API locale liée à `127.0.0.1`, jamais exposée directement à Internet.
-- Réseau interne Docker ; seuls les composants nécessaires communiquent entre eux.
-- Aucun port Ollama/vLLM publié ; pour B, accès par tunnel SSH et autorisation explicite.
-- Secrets et jetons dans un fichier local non versionné ; aucun secret dans les logs, captures ou artefacts.
-- Aucun prompt, réponse, donnée patient ou identifiant direct dans Git ou `evidence/smoke.json`.
-- Données synthétiques/fictives uniquement pour la recette ; aucun accès hospitalier ou fabricant sans droit documenté.
-- Redirections, proxy implicite et endpoints non locaux interdits au transport Ollama du service RCS-92.
-- Modèles A/B : nom, version, empreinte, licence, droits d'usage et éventuelle autorisation de transfert consignés avant exécution.
-- Pour chaque cloud : région, sous-réseaux, règles entrantes/sortantes, identité, secrets, journalisation, rétention, sauvegardes et procédure de suppression documentés.
-- Arrêt immédiat en cas de fuite, d'exposition réseau, de modèle non autorisé ou de configuration non conforme.
+1. **Plan 1 — Voie critique rapide locale / edge (détection sans latence LLM)** :
+   - Les règles métier validées et les modèles spécialisés (baseline ML / J1 diffusion hors chemin synchrone bloquant) évaluent les mesures/signaux en local/edge.
+   - L'état d'alerte 4 niveaux (`vert` normal documenté, `orange` anomalie à examiner, `rouge` critique selon règle validée, `gris` inconnu/incomplet) est produit immédiatement, **même si le service LLM est lent ou en `HTTP 503`**.
+   - **Sécurité biomédicale** : aucune commande automatique, configuration ou réparation sur un équipement médical réel ; toute validation/rejet d'alerte ou ouverture d'intervention impose une **validation humaine (HITL)** tracée dans `audit`.
+2. **Plan 2 — Préproduction applicative actuelle (maintenue sans dépense nouvelle)** :
+   - **Render Free (Frankfurt) + Neon PostgreSQL 16 (`eu-central-1`)** hébergent le démonstrateur applicatif synthétique 9 profils.
+   - Périmètre strictement indépendant du service local `RCS-92` (aucun pont public entre Render et Ollama local).
+3. **Plan 3 — Voie documentaire Multi-LLM asynchrone et Cible Cloud structurée (Azure prioritaire à chiffrer)** :
+   - L'assistant Multi-LLM (J2) est isolé dans un service IA séparé, invoqué de façon asynchrone ou à la demande avec timeout, abstention explicite et revue humaine (HITL).
+   - Composants minimaux à couvrir dans la comparaison cloud sans présumer de leur création :
+     - API métier conteneurisée ;
+     - PostgreSQL/JSONB managé (distinct de la base de préproduction Neon) ;
+     - stockage objet privé pour artefacts multimodaux autorisés (couches logiques Bronze -> Silver/quarantaine -> Gold/Parquet) ;
+     - service IA séparé (CPU/GPU privé ou API externe sous budget et autorisation) ;
+     - identité et gestion des rôles (IAM / RBAC) ;
+     - gestionnaire de secrets hors dépôt et rotation ;
+     - réseau privé, segmentation et contrôle strict des sorties (egress) ;
+     - observabilité, métriques et journaux minimisés (sans prompt/réponse/PHI) ;
+     - sauvegardes, restauration PITR testée et procédure de rollback.
+
+```mermaid
+flowchart TB
+  subgraph EDGE["Plan 1 — Voie critique rapide locale / edge (sans blocage LLM)"]
+    SIG["Flux télémétrie autorisés / fixtures synthétiques"] --> DET["Règles métier + modèles spécialisés (ML / J1)"]
+    DET --> ALERT["État 4 niveaux (vert/orange/rouge/gris) — latence faible"]
+    ALERT --> HITL1["Validation humaine obligatoire (HITL) — aucune commande machine"]
+  end
+
+  subgraph PREPROD["Plan 2 — Préproduction existante (maintenue)"]
+    U["Navigateur / 9 profils métier"] -->|HTTPS + clé + cookie signé| R["Render Free Frankfurt / API métier"]
+    R --> NEON["Neon PostgreSQL 16 (eu-central-1, PITR 6 h)"]
+  end
+
+  subgraph CLOUD["Plan 3 — Architecture hybride cible (Azure prioritaire à comparer AWS/GCP)"]
+    API["API métier conteneurisée (réseau privé + IAM/RBAC)"] --> PG["PostgreSQL / JSONB managé"]
+    API --> OBJ["Stockage objet privé (Bronze / Silver / Gold-Parquet)"]
+    API -.->|Appel asynchrone non bloquant| AI["Service IA isolé (J2 Multi-LLM CPU/GPU ou API EU)"]
+    AI --> HITL2["Contrôles de sortie / abstention / HITL"]
+    HITL2 --> API
+    API --> SEC["Secrets managés + Observabilité minimisée + Backup/Rollback"]
+    AI --> SEC
+  end
+
+  HITL1 -.->|Enrichissement documentaire optionnel| API
+```
+
+Le schéma réel et la cible restent explicitement distincts : **SQLite V1** (`sql/001_init_schema.sql`) est la référence canonique de recette locale ; **PostgreSQL 16 (Neon)** est le moteur de préproduction documenté ; **PostgreSQL/JSONB + stockage objet** constituent la cible logique proposée. Le schéma PostgreSQL V2 (#66) est une proposition additive distincte, techniquement approuvée sur le HEAD `0bcdf6a` par Elias, mais dont l'adoption et la migration ne sont pas ratifiées.
+
+## 5. Frontières de sécurité minimales, checklist et SLO proposés
+
+### 5.1. Checklist de sécurité vérifiable
+
+| Exigence de sécurité | Mesure technique attendue | État au 16/12/2026 | Preuve / vérification requise |
+|---|---|---|---|
+| API locale uniquement en loopback | Liaison stricte sur `127.0.0.1:8080` (`tools/rcs92_inference_service.py`), validation exacte `Host` et `Origin` loopback, rejet IP non loopback | **Vérifié (code & CI #56)** | Tests unitaires `test_rcs92_inference_service.py` + contrôle `netstat`/`lsof` sur hôte au lancement |
+| Aucun port d'inférence public | Ollama limité à `127.0.0.1:11434` ; réseau Docker interne privé si conteneurisé (`ports` non publiés sur `0.0.0.0`) ; pour B, tunnel SSH obligatoire | **Vérifié (code #56) / À contrôler sur hôte** | Audit `docker compose` / ports ouverts avant tout smoke live |
+| Transport backend durci | `ProxyHandler({})` (ignore proxy env), refus redirections HTTP, rejet URL non loopback, réponse backend plafonnée à `1 Mo` | **Vérifié (code & CI #56)** | Tests négatifs PR #56 (HEAD `bbcb7c2`) |
+| Durcissement requêtes HTTP | Liste blanche stricte `{case_id, strategy}`, `MAX_BODY = 4096` octets, rejet clés JSON dupliquées et corps tronqués, refus fixtures `sensitive`/`out_of_scope` (`T10`) | **Vérifié (code & CI #56)** | Tests de régression socket réel PR #56 |
+| Secrets et `.env` hors Git | Aucun fichier `.env`, clé API ou mot de passe dans Git ; variables `RCS92_*` en session locale uniquement ; secrets Render dans Environment Render | **Vérifié (dépôt & #53)** | Contrôle `.gitignore` + revue diff avant tout commit |
+| Minimisation des logs et preuves | Routes/méthodes normalisées sur listes fermées ; ni prompt, ni réponse, ni secret, ni PHI/PII dans logs, `evidence/smoke.json` ou `outputs/rcs93_load_*` | **Vérifié (code #56 & #74)** | Revue de `evidence/smoke.json` et des CSV/JSON RCS-93 avant publication |
+| Intégrité et droits des modèles A/B | Deux modèles distincts, `version` + `sha256` distincts, `RIGHTS_VERIFIED=1`, licence vérifiée, revérification des digests avant `/readyz` et après chaque génération | **Contrat vérifié / Preuves modèles `ND`** | Fiches licences + digests réels à renseigner par Elias / Gémima / Aminata |
+| Sécurité biomédicale & données | Données synthétiques/fictives uniquement ; HITL obligatoire ; aucune commande automatique d'équipement médical réel ; pas de données patient (PHI/PII) | **En vigueur (règle globale)** | Revue sécurité/métier Aminata (§9) |
+| Isolation cloud cible (si validée) | Réseau privé (VNet/VPC), Private Endpoints, IAM moindre privilège, coffre à secrets, contrôle egress, chiffrement au repos/transit, procédure de suppression | **Cible à auditer avant création** | Revue d'architecture et budget approuvé avant toute création cloud |
+| Arrêt immédiat et plan de repli | Arrêt immédiat du processus Ollama/`RCS-92` en cas de fuite, exposition réseau ou mismatch de digest -> bascule Parcours C ; sur Render : suspension service + révocation secrets | **Procédure documentée (`RCS-94`, #53)** | Exécution sur incident ou exercice contrôlé `RCS-94` |
+
+### 5.2. SLO proposés (candidats à ratifier AVANT campagnes RCS-93 / RCS-94)
+
+**Statut : PROPOSITIONS CANDIDATES — NON RATIFIÉES.** Conformément à `docs/64_rcs93_tp08_load_test_protocol.md` et `docs/incident_runbook.md`, les seuils doivent être figés et validés collectivement *avant* toute mesure live. Deux petits paliers (12 et 18 requêtes) servent de vérification de capacité pédagogique et **ne prouvent pas un SLO de production hospitalière**.
+
+| Périmètre | Indicateur (SLI) | Objectif proposé (SLO candidat) | Qualification | Méthode de mesure / limite |
+|---|---|---|---|---|
+| Plan 1 — Détection critique locale/edge (hors LLM) | Latence de détection règles/ML locale (p95) | **< 500 ms** ; indépendance totale vis-à-vis de `/readyz` LLM | `hypothétique` (à ratifier) | Bench local sur fixtures autorisées ; jamais bloqué par une panne LLM |
+| Parcours A — Disponibilité API (`RCS-92`) | Disponibilité `GET /healthz` pendant la campagne | **100 %** (`HTTP 200`, hors arrêt volontaire API) | `hypothétique` (à ratifier) | Vérifié avant/pendant/après `scripts/tp08_smoke.py` et `tp08_load_test.py` |
+| Parcours A — Fiabilité readiness (`RCS-94`) | Détection de panne backend Ollama sur `GET /readyz` | **100 %** de `HTTP 503` tant qu'Ollama est arrêté ; `0` génération classée succès avant retour `200` | `hypothétique` (à ratifier) | Exercice de panne contrôlée `RCS-94` (`docs/incident_runbook.md`) |
+| Parcours A — Taux d'erreur en charge (`RCS-93`) | Erreurs `5xx`, timeouts ou mismatch de digest aux paliers 1 (c=1, N=12) et 2 (c=3, N=18) | **0 %** d'erreur sur `T01` (toute erreur / perte readiness / mismatch digest = `NO-GO` du palier) | `hypothétique` (à ratifier) | `scripts/tp08_load_test.py` (CSV par requête + JSON agrégé) |
+| Parcours A — Latence bout-en-bout (`http_elapsed_ms`, `RCS-93`) | p95 `http_elapsed_ms` (client smoke/load, `MAX_OUTPUT_TOKENS=64`) sur MacBook Pro M2 Pro 16 Go | Palier 1 (c=1) : **<= 15 000 ms** ; Palier 2 (c=3) : **<= 35 000 ms** | `hypothétique` (à ajuster après choix des modèles A/B) | p95 sur N=12 / N=18 est indicatif uniquement ; distinguer `latency_ms` orchestrateur et `http_elapsed_ms` |
+| Parcours A — Reprise après panne (`RTO`, `RCS-94`) | Délai entre redémarrage d'Ollama et retour `GET /readyz = 200` suivi d'une génération `T01` valide | **<= 60 s** | `hypothétique` (à ratifier avant essai) | Chronométrage horodaté UTC consigné dans la preuve `RCS-94` |
+| Résilience données (`RPO`) | Perte maximale de données tolérée | TP08 local (fixtures Git) : **RPO = 0** (`calculé`) ; Préprod Neon : fenêtre PITR configurée **6 h** (`mesuré`, test de restauration **`ND`**) | `calculé` / `mesuré` / `ND` | Restauration réelle à tester avant toute utilisation au-delà de la préprod synthétique |
+| Cible cloud future (S2 / S3, hors TP08) | Disponibilité API métier / p95 CRUD / RTO BDD managée | Disponibilité >= **99,5 %** (S2) à **99,9 %** (S3) ; p95 API CRUD **< 300 ms** ; RTO **< 15 min** ; RPO **< 5 min** (PITR) | `hypothétique` (hors TP08) | À réviser et contractualiser seulement si une cible cloud est financée et validée |
 
 ## 6. Éléments à renseigner par l'équipe
 
-| Élément | Valeur constatée | Responsable / validation |
-|---|---|---|
-| Parcours retenu A/B/C | À décider collectivement | Ayoub + Gémima + Omar + Aminata |
-| Préproduction | Render Free / Neon, proposition de maintien | Équipe exploitation |
-| Fournisseur cible | Azure / AWS / GCP à comparer ; aucun choix | Ayoub + Gémima + Omar + Aminata |
-| Crédits Azure for Students | ND — éligibilité et solde à vérifier | Gémima |
-| Machine / OS / CPU / RAM | ND — à relever sur l'hôte autorisé | Ayoub |
-| Runtime et version | ND — à relever | Ayoub / Elias |
-| Modèle(s), version(s), empreintes | ND — à relever et vérifier | Elias |
-| Licence et droits d'utilisation | ND — preuve documentaire requise | Gémima / Aminata |
-| Région, rétention, transferts | ND — à vérifier par service et fournisseur | Aminata / Gémima |
-| Réseau, ports, comptes, secrets | Schéma réel à joindre | Ayoub |
-| Trois scénarios de coût | ND — hypothèses et devis à produire | Gémima / Omar |
-| Coût et plafond autorisé | Aucun budget autorisé par ce document | Gémima / Omar |
-| Plan de repli et arrêt | À confirmer selon parcours retenu | Ayoub |
+| Élément | Valeur constatée au 16/12/2026 | Qualification | Responsable / validation |
+|---|---|---|---|
+| Parcours retenu A/B/C | Préférence proposée : **A** sous conditions (repli **C**) ; **à ratifier collectivement** | En attente | Ayoub + Gémima + Omar + Aminata |
+| Préproduction | **Render Free (Frankfurt) / Neon PostgreSQL 16 (`eu-central-1`)**, maintien proposé sans coût nouveau | `mesuré` (métadonnées) | Équipe exploitation |
+| Fournisseur cible | **Azure** (option prioritaire à chiffrer) vs **AWS** vs **GCP** ; **aucun fournisseur choisi** | Étude sans engagement | Ayoub + Gémima + Omar + Aminata |
+| Crédits Azure for Students | **ND** — éligibilité, solde exact et date d'expiration à vérifier avant chiffrage | `ND` | Gémima |
+| Machine / OS / CPU / RAM (hôte candidat A) | **MacBook Pro (`Mac14,10`), Apple M2 Pro (12 cœurs CPU / 19 cœurs GPU), 16 Go RAM unifiée, 112 GiB libres, macOS 27.2.1 (`arm64`)** | `mesuré` (16/12/2026) | Ayoub |
+| Runtime et version (hôte candidat A) | **Python 3.12.16** + `.venv` (`requests 2.34.2`, 22/22 tests PR #56 & dry-run `NO_GO_TECHNIQUE` OK) ; **Ollama `0.40.22`** (`/api/tags` 200 OK loopback vérifié puis arrêté, 0 modèle local) ; **Docker 29.8.2 / Compose v5.6.0** (démon arrêté, allocation VM `ND`) ; service PR #56 HEAD `bbcb7c2` (HTTP stdlib) | `mesuré` / `ND` | Ayoub / Elias |
+| Modèle(s), version(s), empreintes | **ND** — deux modèles A/B distincts + digests `sha256` à choisir et épingler après ratification | `ND` | Elias |
+| Licence et droits d'utilisation | **ND** — preuve documentaire requise pour A, B et jeux de données (`RCS92_MODEL_*_RIGHTS_VERIFIED=1`) | `ND` | Gémima / Aminata |
+| Région, rétention, transferts | Parcours A : local France (zéro transfert live) ; Préprod : DE (`Frankfurt`/`eu-central-1`) ; Cloud cible : **UE à ratifier** | `mesuré` / En attente | Aminata / Gémima |
+| Réseau, ports, comptes, secrets | Loopback `127.0.0.1:8080` (`RCS-92`), `127.0.0.1:11434` (Ollama), 13 variables `RCS92_*` hors Git ; Render : HTTPS public + `RCS_RENDER_ACCESS_KEY` + 9 comptes privés (§2.1 et §4) | `mesuré` (code/config) | Ayoub |
+| Trois scénarios de dimensionnement et coût | Profils S1/S2/S3 documentés (§3.2) ; coûts cloud managés = **ND** (devis horodatés à produire) | `estimé` / `hypothétique` / `ND` | Ayoub + Gémima + Omar |
+| Coût et plafond autorisé | **0 €** (aucun budget autorisé par ce document) | `mesuré` | Gémima / Omar |
+| Plan de repli et arrêt | Bascule Parcours C (`NO-GO`) + arrêt processus Ollama/`RCS-92` (§2, §5.1) ; préprod Render : suspension service + révocation secrets (`deploy/render/README.md`) | Documenté, à ratifier | Ayoub |
 
 ## 7. Portes de validation avant RCS-92 live
 
-1. Le schéma réel et la cible sont documentés, comparés et approuvés.
+1. Le schéma réel (préproduction + local) et la cible hybride sont documentés, comparés et approuvés (incluant l'arbitrage sur l'écart HTTP standard-library vs FastAPI de la PR #56).
 2. Les droits, licences, régions, transferts et rétentions sont vérifiés pour chaque modèle et jeu de données.
 3. Les secrets, interfaces réseau et journaux sont contrôlés ; les tests négatifs pertinents passent.
-4. Le matériel et les limites de ressources sont connus.
-5. Les trois scénarios de coût sont documentés ; le budget éventuel est explicitement autorisé. Aucun cloud payant ne doit être créé avant cette autorisation.
+4. Le matériel et le runtime local sont relevés (§2.2 : Ollama `0.40.22` vérifié en loopback, Python 3.12.16 / `requests 2.34.2` validés en dry-run `NO_GO_TECHNIQUE`) ; les prérequis restants (démarrage/limites Docker si conteneurisé, téléchargement des 2 modèles A/B épinglés) sont exécutés et consignés après accord.
+5. Les trois scénarios de dimensionnement et de coût sont documentés (§3.2) ; le budget éventuel est explicitement autorisé (**0 €** pour Parcours A). Aucun cloud payant ne doit être créé avant cette autorisation.
 6. L'équipe autorise explicitement une recette locale, synthétique et non clinique.
-7. Le commit et la configuration de la recette sont épinglés pour permettre la preuve RCS-92.
-8. Le fournisseur et la région sont ratifiés collectivement ; crédits gratuits et conditions de sortie ne sont pas supposés acquis.
+7. Le commit et la configuration (`RCS92_*`, digests A/B, seuils SLO §5.2) de la recette sont épinglés pour permettre la preuve `RCS-92`, puis `RCS-93` et `RCS-94`.
+8. Pour toute cible cloud future, le fournisseur et la région sont ratifiés collectivement ; crédits gratuits et conditions de sortie ne sont pas supposés acquis.
 
 En cas d'absence d'une de ces validations, rester sur le parcours C et ne pas exécuter `--allow-live`.
 
 ## 8. Liens avec les autres tickets TP08
 
-- RCS-92 : service local et preuve d'une inférence réelle, uniquement après les portes ci-dessus.
-- RCS-93 : charge, avec deux paliers sur un environnement autorisé et des seuils définis avant mesure.
-- RCS-94 : panne contrôlée, reprise, readiness et nouvelle inférence.
-- RCS-95 : consolidation des preuves, coûts, sécurité et décision GO/NO-GO.
-- RCS-66 / RCS-89 : exigences de sécurité, minimisation des traces et monitoring.
+- **RCS-92** : service local (`127.0.0.1:8080`) et preuve d'une inférence réelle (`evidence/smoke.json`), uniquement après levée des portes §7.
+- **RCS-93** : charge (`scripts/tp08_load_test.py`), avec deux paliers (c=1/N=12 et c=3/N=18) sur l'environnement autorisé et seuils §5.2 ratifiés avant mesure.
+- **RCS-94** : panne contrôlée backend Ollama (`docs/incident_runbook.md`), readiness `503`, reprise sous RTO ratifié et nouvelle inférence valide.
+- **RCS-95** : consolidation des preuves, coûts (`RCS-90`), sécurité et décision GO/NO-GO.
+- **RCS-43 / RCS-66 / RCS-89** : architecture applicative/multimodale, exigences de sécurité/RGPD, minimisation des traces et monitoring.
 
 Une CI verte, un mock, un test HTTP ou une recette de l'application métier ne démontrent pas à eux seuls une inférence réelle, une capacité de charge ou une reprise du backend.
 
@@ -134,14 +246,13 @@ Une CI verte, un mock, un test HTTP ou une recette de l'application métier ne d
 | Données / stockage | En attente | Omar | — | — |
 | Service / preuve d'inférence | En attente | Elias | — | — |
 
-**Statut final de ce document : BROUILLON — NON RATIFIÉ.** La mise à jour des champs ci-dessus et l'accord explicite de l'équipe sont requis avant de faire évoluer le statut de RCS-91 ou d'autoriser l'inférence live.
+**Statut final de ce document : BROUILLON — NON RATIFIÉ.** La mise à jour des champs ci-dessus et l'accord explicite de l'équipe sont requis avant de faire évoluer le statut de `RCS-91` ou d'autoriser l'inférence live.
 
 ## 10. Précisions données / stockage et preuves RCS-93
 
-- SQLite V1 (`sql/001_init_schema.sql`) reste la référence canonique de recette locale. La préproduction documentée utilise Neon PostgreSQL 16 et ses propres migrations applicatives ; elle n'utilise pas nécessairement le schéma expérimental #66. La cible logique PostgreSQL/JSONB et stockage objet est cohérente avec le cadrage du 24/11 ; le choix de fournisseur et l'adoption/migration du schéma V2 restent des décisions distinctes à ratifier.
-- Les sorties de charge RCS-93 (`outputs/rcs93_load_*`, CSV par requête et résumé JSON) sont des artefacts de mesure minimisés : identifiant de fixture synthétique, stratégie, statuts HTTP, latences et métadonnées machine. Elles ne doivent contenir ni prompt, ni réponse, ni trace_id individuel.
-- Ces sorties ne sont pas versionnées dans Git tant que la campagne, les seuils et les conditions d'exécution n'ont pas été ratifiés. Les résultats restent ND tant qu'aucune campagne autorisée n'a été exécutée.
-
+- **SQLite V1** (`sql/001_init_schema.sql`) reste la référence canonique de recette locale. La préproduction documentée utilise **Neon PostgreSQL 16** et ses propres migrations applicatives ; elle n'utilise pas nécessairement le schéma expérimental #66. La cible logique **PostgreSQL/JSONB et stockage objet** est cohérente avec le cadrage du 24/11 ; le choix de fournisseur et l'adoption/migration du schéma V2 restent des décisions distinctes à ratifier.
+- Les sorties de charge `RCS-93` (`outputs/rcs93_load_*`, CSV par requête et résumé JSON) sont des artefacts de mesure minimisés : identifiant de fixture synthétique, stratégie, statuts HTTP, latences et métadonnées machine. Elles ne doivent contenir ni prompt, ni réponse, ni `trace_id` individuel.
+- Ces sorties ne sont pas versionnées dans Git tant que la campagne, les seuils et les conditions d'exécution n'ont pas été ratifiés. Les résultats restent **ND** tant qu'aucune campagne autorisée n'a été exécutée.
 
 ## 11. Actualisation de la topologie constatée et arbitrage proposé — 12/12/2026
 
@@ -149,11 +260,11 @@ Contrôle en lecture seule de Render et du projet Neon associé à RoboCare ; au
 
 | Composant | Configuration constatée | Limite de la preuve |
 |---|---|---|
-| Render | Web service Python, plan de service Free, Frankfurt, 1 instance, branche dev/governance-integration, auto-déploiement désactivé | Le domaine HTTPS est public au niveau réseau ; ne pas le présenter comme réseau cloud privé |
-| Version Render | 9446d8a4f0ace10286d1cdd4f1ace89345aba7eb ; dernier déploiement LIVE terminé le 10/12/2026 à 12:25:27 CET | Ne couvre pas les nouvelles PR UX ; recette distante du nouveau HEAD non exécutée |
-| Entrée et démarrage | /healthz ; scripts/run_rcs_render_preview.py | La configuration ne prouve pas l'absence de vulnérabilité ou la réussite de tous les parcours |
-| Projet Neon RoboCare | PostgreSQL 16, AWS eu-central-1, fenêtre de restauration configurée de 21 600 s (6 h) | Métadonnées de projet uniquement : aucune nouvelle recette de connexion/restauration, aucun contrôle du contenu ou du coût |
-| Modèle local TP08 | Service logiciel canonique #56 (HEAD `bbcb7c2784b710d71b40d080215ea475936afc06`, commit documentaire du 15/12/2026), Ollama loopback et fixtures synthétiques | CI du nouveau HEAD à confirmer ; aucun moteur live lancé |
+| Render | Web service Python, plan de service Free, Frankfurt, 1 instance, branche `dev/governance-integration`, auto-déploiement désactivé | Le domaine HTTPS est public au niveau réseau ; ne pas le présenter comme réseau cloud privé |
+| Version Render | `9446d8a4f0ace10286d1cdd4f1ace89345aba7eb` ; dernier déploiement LIVE terminé le 10/12/2026 à 12:25:27 CET | Ne couvre pas les nouvelles PR UX ; recette distante du nouveau HEAD non exécutée |
+| Entrée et démarrage | `/healthz` ; `scripts/run_rcs_render_preview.py` | La configuration ne prouve pas l'absence de vulnérabilité ou la réussite de tous les parcours |
+| Projet Neon RoboCare | PostgreSQL 16, AWS `eu-central-1`, fenêtre de restauration configurée de `21 600 s` (6 h) | Métadonnées de projet uniquement : aucune nouvelle recette de connexion/restauration, aucun contrôle du contenu ou du coût |
+| Modèle local TP08 | Service logiciel canonique #56 (HEAD `bbcb7c2784b710d71b40d080215ea475936afc06`, commit documentaire du 15/12/2026), Ollama `0.40.22` loopback (`127.0.0.1:11434`) et fixtures synthétiques | CI du nouveau HEAD à confirmer ; Ollama `0.40.22` installé et vérifié à vide (`0` modèle téléchargé, §2.2) ; aucun moteur live lancé |
 | Cible cloud Azure/AWS/GCP | Aucun fournisseur cible ni budget ratifié | Pas de service cloud supplémentaire créé |
 
 ### 11.1. Deux périmètres indépendants
@@ -166,13 +277,13 @@ flowchart LR
     R --> M["Médias de démonstration autorisés"]
   end
   subgraph LOCAL["TP08 — parcours A candidat, non activé"]
-    S["Client smoke / fixture autorisée"] -->|loopback| A["API RCS-92"]
-    A --> O["Ollama local, A/B épinglés"]
+    S["Client smoke / fixture autorisée"] -->|loopback 127.0.0.1:8080| A["API RCS-92"]
+    A -->|loopback 127.0.0.1:11434| O["Ollama local, A/B épinglés"]
     A --> E["Preuves locales minimisées hors Git avant validation"]
   end
 ```
 
-Le lien Render → Neon représente le périmètre de préproduction documenté dans les recettes antérieures ; la lecture actuelle des métadonnées des deux services ne constitue pas un nouveau test de connexion. Il n'existe pas dans cette décision de liaison publique autorisée entre Render et Ollama local.
+Le lien Render -> Neon représente le périmètre de préproduction documenté dans les recettes antérieures ; la lecture actuelle des métadonnées des deux services ne constitue pas un nouveau test de connexion. Il n'existe pas dans cette décision de liaison publique autorisée entre Render et Ollama local.
 
 ```mermaid
 flowchart LR
@@ -195,13 +306,18 @@ Ce deuxième schéma décrit une **cible logique** sans fournisseur choisi, SKU,
 ### 11.2. Proposition soumise à ratification — architecture et coût
 
 - Maintenir le MVP Render/Neon existant, sans nouveau forfait ni déploiement à ce stade ; vérifier les coûts et quotas réels avant tout changement. Le plan Free n'est pas une preuve de gratuité totale.
-- Préférer le parcours A local CPU pour la preuve pédagogique, si les modèles et la machine sont autorisés et les critères de sécurité et coût sont satisfaits. Le service #56 est actuellement HTTP standard-library, pas FastAPI : cette divergence du parcours A décrit dans le sujet doit être acceptée explicitement ou corrigée avant de revendiquer une conformité stricte au TP08. Le réseau Docker et le placement de l'API sur l'hôte restent à vérifier.
-- Pour A, la région d'un fournisseur distant est sans objet si le chemin d'exécution est intégralement local ; la localisation de la machine, des données, des artefacts et les éventuels téléchargements restent à documenter. L'arbitrage Azure/AWS/GCP relève de la cible future et non d'une obligation de créer un service cloud pour prouver A. Cette distinction clarifie les portes §7, sous réserve d'accord collectif.
+- Préférer le parcours A local CPU/Apple Silicon pour la preuve pédagogique, si les modèles et la machine sont autorisés et les critères de sécurité et coût satisfaits (Ollama `0.40.22` déjà installé et vérifié à vide sur l'hôte candidat). Le service #56 est actuellement HTTP standard-library, pas FastAPI : cette divergence du parcours A décrit dans le sujet doit être acceptée explicitement ou corrigée avant de revendiquer une conformité stricte au TP08. Le réseau Docker et le placement de l'API sur l'hôte restent à vérifier après démarrage de Docker Desktop.
+- Pour A, la région d'un fournisseur distant est sans objet si le chemin d'exécution est intégralement local ; la localisation de la machine (France), des données, des artefacts et les éventuels téléchargements restent documentés. L'arbitrage Azure/AWS/GCP relève de la cible future et non d'une obligation de créer un service cloud pour prouver A. Cette distinction clarifie les portes §7, sous réserve d'accord collectif.
 - B reste non autorisé (GPU distant et dépenses) ; C reste le repli en l'absence d'une seule porte applicable. Aucun compte de crédit Azure, coût de GPU, seuil SLO ratifié ou droit de transfert n'est présumé acquis.
-- Après accord : épingler SHA de l'API, versions/digests des modèles, preuves de droits et matériel, exécuter d'abord le contrat et les tests négatifs autorisés, puis seulement le smoke RCS-92, les deux paliers RCS-93 et la reprise RCS-94. RCS-95 consolide les mesures réelles et leurs limites.
+- Après accord : télécharger les modèles A/B validés sous Ollama `0.40.22`, épingler SHA de l'API, versions/digests des modèles, preuves de droits et matériel, exécuter d'abord le contrat et les tests négatifs autorisés, puis seulement le smoke `RCS-92`, les deux paliers `RCS-93` et la reprise `RCS-94`. `RCS-95` consolide les mesures réelles et leurs limites.
 
-Cette proposition de coordination ne remplace aucune signature du tableau §9. RCS-91 demeure NON RATIFIÉE ; aucune exécution live ni nouvelle dépense autorisée par cet ajout.
+Cette proposition de coordination ne remplace aucune signature du tableau §9. `RCS-91` demeure **NON RATIFIÉE** ; aucune exécution live ni nouvelle dépense autorisée par cet ajout.
 
-## 12. Arbitrage préparé pour la clôture du 15/12/2026
+## 12. Arbitrage préparé pour la clôture du 15/12/2026 et compléments du 16/12/2026
 
-Réponse à la réserve de stockage d'Omar : trois périmètres explicitement séparés (§4 et §10). La préférence proposée est A local CPU si toutes les portes applicables sont levées, sinon C ; conserver Render/Neon pour la démonstration métier historique, sans coût nouveau. B/GPU distant et production clinique restent NO-GO. La recette Windows communiquée par Gémima a montré une génération applicative locale SmolLM2, route A, 3172 ms, avec réponse incohérente. Ce n'est pas le smoke canonique RCS-92, ni une validation qualité ou charge. Le contrôle CI du 15/12 sur ce document avant modification était 24/24. Aucun accord individuel n'est déduit des commentaires techniques. Les cinq décisions du §9 restent à signer par leurs auteurs ; aucun changement de statut, autorisation live ou choix fournisseur par ce document.
+- **15/12/2026** : Réponse à la réserve de stockage d'Omar : trois périmètres explicitement séparés (§4 et §10). La préférence proposée est A local CPU si toutes les portes applicables sont levées, sinon C ; conserver Render/Neon pour la démonstration métier historique, sans coût nouveau. B/GPU distant et production clinique restent NO-GO. La recette Windows communiquée par Gémima a montré une génération applicative locale SmolLM2, route A, `3172 ms`, avec réponse incohérente : ce n'est pas le smoke canonique `RCS-92`, ni une validation qualité ou charge. Le contrôle CI du 15/12 sur PR #73 avant modification était 24/24.
+- **16/12/2026 (préparation ratification collective sur `dev/platform-monitoring`)** :
+  - Alignement technique complet sur le contrat PR #56 (`bbcb7c2`, ports `127.0.0.1:8080` et `127.0.0.1:11434`, 13 variables `RCS92_*` + `RCS92_SERVICE_URL`, `/healthz`, `/readyz`, `/v1/generate`) et sur `deploy/render/README.md` (PR #53).
+  - Intégration du relevé matériel et runtime réel de l'hôte candidat Ayoub Manie (MacBook Pro Apple M2 Pro, 12 cœurs CPU / 19 cœurs GPU, 16 Go RAM unifiée, macOS 27.2.1, Python 3.12.16 + `.venv` `requests 2.34.2`, Ollama `0.40.22` installé et vérifié `200 OK` sur `127.0.0.1:11434/api/tags` puis arrêté, 0 modèle téléchargé, Docker 29.8.2 démon arrêté ; 22/22 tests unitaires PR #56 et test à blanc `NO_GO_TECHNIQUE` réussis sans inférence live).
+  - Formalisation de l'architecture hybride cible (voie critique locale/edge sans blocage LLM + préprod Render/Neon + cible cloud découplée), du comparatif multi-axes Azure (prioritaire) vs AWS vs GCP, des 3 scénarios S1/S2/S3 qualifiés rigoureusement, de la checklist de sécurité vérifiable et des SLO candidats (dont RTO `RCS-94`).
+  - Aucun accord individuel n'est déduit des commentaires techniques. Les cinq décisions du §9 restent à signer par leurs auteurs ; aucun changement de statut, autorisation live ou choix fournisseur par ce document.
