@@ -116,3 +116,8 @@ Candidat local épinglé à ce relevé : https://github.com/GemimaOndele/Generat
 - #53 reste ouverte ; les protections de `main` exigent une approbation indépendante et les validations par domaine. Aucun déploiement Render, migration distante ou GO clinique ne découle de ces CI.
 
 Ce relevé est un état GitHub horodaté, pas une ratification RCS-91/RCS-95 ni une décision de fusion.
+
+
+### Addendum CI après mise à jour documentaire — HEAD `415c753a2a8cba902370fc39b707accdbe26e8a5`
+
+La mise à jour du présent dossier a déclenché de nouveaux contrôles sur #82. Au relevé, **22 exécutions** sont associées à ce HEAD : 1 succès, 2 en cours et 19 en attente. Le résultat historique 24/24 mentionné ci-dessus concerne le HEAD précédent `5ab41e5`, et ne doit pas être reporté sur ce nouveau commit. Attendre la fin des workflows avant de considérer la validation CI de cette mise à jour documentaire comme acquise.
