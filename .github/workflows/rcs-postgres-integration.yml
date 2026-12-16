@@ -68,6 +68,13 @@ jobs:
           RCS_TEST_POSTGRES_URL: postgresql://rcs_runtime:local_ci_runtime_only@127.0.0.1:5432/robocare
           RCS_EXPECT_ASSIGNMENT_UNAVAILABLE: '1'
         run: python scripts/rcs_postgres_ux04_recipe.py
+      - name: Read-only preflight before v9/v10 (v1-v8.1 present, v9/v10 reported missing)
+        env:
+          PGPASSWORD: local_ci_owner_only
+          RCS_PREFLIGHT_DSN: host=127.0.0.1 user=postgres dbname=robocare
+        run: |
+          python scripts/rcs_pg_migration_preflight.py --expect-applied 8.1 --json "$RUNNER_TEMP/preflight_before.json"
+          if python scripts/rcs_pg_migration_preflight.py --expect-applied 10; then echo "v9/v10 unexpectedly present"; exit 1; fi
       - name: Apply v9 assignment migration
         env:
           PGPASSWORD: local_ci_owner_only
@@ -89,3 +96,10 @@ jobs:
         env:
           RCS_TEST_POSTGRES_URL: postgresql://rcs_runtime:local_ci_runtime_only@127.0.0.1:5432/robocare
         run: python scripts/rcs_postgres_planning_recipe.py
+      - name: Read-only preflight after v10 (all migrations present, no table lost rows)
+        env:
+          PGPASSWORD: local_ci_owner_only
+          RCS_PREFLIGHT_DSN: host=127.0.0.1 user=postgres dbname=robocare
+        run: |
+          python scripts/rcs_pg_migration_preflight.py --expect-applied 10 --json "$RUNNER_TEMP/preflight_after.json"
+          python scripts/rcs_pg_migration_preflight.py --compare "$RUNNER_TEMP/preflight_before.json" "$RUNNER_TEMP/preflight_after.json"
