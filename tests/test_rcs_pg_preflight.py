@@ -26,6 +26,9 @@ class PreflightTests(unittest.TestCase):
         self.assertEqual(v10["tables"], [["rcs_demo", "demo_planning_event"]])
         self.assertNotIn("UPDATE", {g[2] for g in v10["grants"]})
         self.assertNotIn("DELETE", {g[2] for g in v10["grants"]})
+        # BIGSERIAL insert needs USAGE on the sequence: checked, not only the table grants.
+        self.assertEqual(v10["sequence_grants"], [["rcs_demo", "demo_planning_event_ordinal_seq", "USAGE"]])
+        self.assertEqual(v9["sequence_grants"], [])
 
     def test_added_columns_are_detected(self):
         v7 = preflight.expected_objects((ROOT / "sql" / "rcs_demo_postgres_v7_interface.sql").read_text(encoding="utf-8"))

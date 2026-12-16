@@ -41,7 +41,7 @@ def migration_files() -> list[Path]:
 def expected_objects(sql: str) -> dict[str, list]:
     """Objects a migration file creates, parsed from its DDL statements."""
     sql = re.sub(r"--[^\n]*", "", sql)
-    tables, columns, indexes, grants = [], [], [], []
+    tables, columns, indexes, grants, sequence_grants = [], [], [], [], []
     for stmt in (s.strip() for s in sql.split(";")):
         flat = " ".join(stmt.split())
         m = re.match(r"CREATE TABLE (?:IF NOT EXISTS )?([a-z_]+)\.([a-z_]+)", flat, re.I)
@@ -54,11 +54,18 @@ def expected_objects(sql: str) -> dict[str, list]:
         m = re.match(r"CREATE (?:UNIQUE )?INDEX (?:IF NOT EXISTS )?([a-z_]+) ON ([a-z_]+)\.", flat, re.I)
         if m:
             indexes.append([m.group(2), m.group(1)])
+        m = re.match(r"GRANT (.+?) ON SEQUENCE ([a-z_]+)\.([a-z_]+) TO ([a-z_]+)$", flat, re.I)
+        if m:
+            if m.group(4) == RUNTIME_ROLE:
+                for priv in re.findall(r"(USAGE|SELECT|UPDATE)", m.group(1), re.I):
+                    sequence_grants.append([m.group(2), m.group(3), priv.upper()])
+            continue
         m = re.match(r"GRANT (.+?) ON (?:TABLE )?([a-z_]+)\.([a-z_]+) TO ([a-z_]+)$", flat, re.I)
         if m and m.group(4) == RUNTIME_ROLE:
             for priv in re.findall(r"(SELECT|INSERT|UPDATE|DELETE)", m.group(1), re.I):
                 grants.append([m.group(2), m.group(3), priv.upper()])
-    return {"tables": tables, "columns": columns, "indexes": indexes, "grants": grants}
+    return {"tables": tables, "columns": columns, "indexes": indexes, "grants": grants,
+            "sequence_grants": sequence_grants}
 
 
 def inspect(cur) -> dict:
@@ -95,6 +102,15 @@ def inspect(cur) -> dict:
                 cur.execute("SELECT has_table_privilege(%s,%s,%s)", (RUNTIME_ROLE, f"{schema}.{table}", priv))
             if not cur.fetchone()[0]:
                 missing.append(f"grant {priv} on {schema}.{table} to {RUNTIME_ROLE}")
+        # A BIGSERIAL insert by the runtime role also needs USAGE on its sequence (v10 planning).
+        for schema, seq, priv in exp["sequence_grants"] if role_exists else []:
+            cur.execute("SELECT to_regclass(%s) IS NOT NULL", (f"{schema}.{seq}",))
+            if not cur.fetchone()[0]:
+                missing.append(f"sequence {schema}.{seq}")
+                continue
+            cur.execute("SELECT has_sequence_privilege(%s,%s,%s)", (RUNTIME_ROLE, f"{schema}.{seq}", priv))
+            if not cur.fetchone()[0]:
+                missing.append(f"grant {priv} on sequence {schema}.{seq} to {RUNTIME_ROLE}")
         report["migrations"].append({"file": path.name, "version": ".".join(map(str, version_key(path))),
                                      "applied": not missing, "missing": missing})
     cur.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='rcs_demo' AND table_type='BASE TABLE' ORDER BY 1")

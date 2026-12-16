@@ -103,3 +103,12 @@ jobs:
         run: |
           python scripts/rcs_pg_migration_preflight.py --expect-applied 10 --json "$RUNNER_TEMP/preflight_after.json"
           python scripts/rcs_pg_migration_preflight.py --compare "$RUNNER_TEMP/preflight_before.json" "$RUNNER_TEMP/preflight_after.json"
+      - name: Preflight detects a missing sequence privilege (v10 BIGSERIAL), then passes again
+        env:
+          PGPASSWORD: local_ci_owner_only
+          RCS_PREFLIGHT_DSN: host=127.0.0.1 user=postgres dbname=robocare
+        run: |
+          psql -h 127.0.0.1 -U postgres -d robocare -v ON_ERROR_STOP=1 -c "REVOKE USAGE ON SEQUENCE rcs_demo.demo_planning_event_ordinal_seq FROM rcs_runtime"
+          if python scripts/rcs_pg_migration_preflight.py --expect-applied 10; then echo "missing sequence grant not detected"; exit 1; fi
+          psql -h 127.0.0.1 -U postgres -d robocare -v ON_ERROR_STOP=1 -c "GRANT USAGE ON SEQUENCE rcs_demo.demo_planning_event_ordinal_seq TO rcs_runtime"
+          python scripts/rcs_pg_migration_preflight.py --expect-applied 10
