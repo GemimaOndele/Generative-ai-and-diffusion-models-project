@@ -103,3 +103,16 @@ Le dossier porte désormais le numéro 99 pour éviter la collision avec `docs/9
 **Ordre de convergence courant :** #53 puis #86 après validation indépendante ; l'ancien ordre #52→#50→#51 est caduc puisque les trois PR sont fermées et regroupées. Conserver les portes scientifiques RCS-64/71/77/82 ; la fusion du candidat ne constitue pas un PASS humain ou une nouvelle campagne. Le POC PostgreSQL V2 #66 reste expérimental, distinct de V1 et des migrations applicatives v9/v10. Proposition à ratifier : conserver le POC sans adoption ni migration V2 avant la soutenance ; préserver #86 comme référence fonctionnelle et reporter la migration progressive React #85 après stabilisation, sans fusion des shells concurrents. Aucun accord collectif présumé.
 
 Candidat local épinglé à ce relevé : https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/archive/aa4bf83096edcbaf112db12f57bdb505b25d262a.zip . Recette humaine requise. Cinq branches supplémentaires (#25/#50/#51/#52/#66) ont une ascendance intégralement conservée ; le propriétaire prévoit leur suppression après fusion de #86. Pas de suppression constatée. Render et les portes RCS-91/95 restent inchangés. Aucun déploiement, nouvelle dépense ou migration autorisé par cette mise à jour.
+
+
+## Relevé GitHub complémentaire — 16/12/2026 après revue des PR
+
+État du dépôt contrôlé sur GitHub :
+- **7 PR ouvertes** : #53, #56, #74, #81, #82, #85 et #86.
+- **15 branches** au total : les 7 branches permanentes convenues et 8 branches temporaires. Les branches temporaires ne doivent être supprimées qu'après vérification de leur contenu et de leur lien avec une PR.
+- CI observée sur les HEAD contrôlés : #53 44/44, #56 27/27, #74 27/27, #81 27/27, #82 24/24, #86 40/40. Ces résultats ne remplacent pas les approbations ni les recettes métier/scientifiques.
+- #85 a reçu un correctif d'accessibilité du combobox de navigation (HEAD `5b425cb663f719f88b39e1347b86beb983e7ea33`). Le workflow React dédié est en attente au moment de ce relevé. L'absence de `package-lock.json` demeure une réserve : générer un lockfile npm vérifié puis utiliser `npm ci` avant fusion.
+- #86 reste une PR de consolidation à faire relire sur son HEAD courant ; l'ancien verdict `CHANGES_REQUESTED` doit être réexaminé par son auteur.
+- #53 reste ouverte ; les protections de `main` exigent une approbation indépendante et les validations par domaine. Aucun déploiement Render, migration distante ou GO clinique ne découle de ces CI.
+
+Ce relevé est un état GitHub horodaté, pas une ratification RCS-91/RCS-95 ni une décision de fusion.
