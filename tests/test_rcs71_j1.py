@@ -149,3 +149,17 @@ def test_copy_indicator_is_descriptive_only():
     doc = (root / "docs" / "32_rcs71_baseline_vs_diffusion.md").read_text(encoding="utf-8")
     assert "DESCRIPTIF" in gen and "aucun signal de copie" not in doc
     assert "double le rappel" not in doc
+
+
+def test_ci_reproduces_full_benchmark_and_ten_cases():
+    """La CI de la PR doit régénérer les résultats, pas seulement tester des données jouets."""
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github" / "workflows" / "rcs71-j1.yml").read_text(encoding="utf-8")
+    for required in (
+        "python scripts/download_ai4i.py",
+        "python src/run_j1_diffusion.py",
+        "python src/run_j1_cases.py",
+        "actions/upload-artifact@v4",
+        "experiments/results/j1_cases_results.csv",
+    ):
+        assert required in workflow
