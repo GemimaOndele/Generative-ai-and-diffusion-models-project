@@ -169,3 +169,12 @@ Les PR UX sont empilées : #53 (socle) → #75 → #76 → #77 → #78 → #79 �
 ### Conclusion de la revue
 
 Aucun échec CI n'a été observé sur les HEAD contrôlés. Cela ne rend pas les 19 PR toutes fusionnables : plusieurs restent en brouillon, certaines sont bloquées par les règles de revue, et les validations métier, appareils physiques, migrations distantes et preuves live restent distinctes des tests automatisés. Les garde-fous NO-GO TP08 et NO-GO production ci-dessus restent inchangés.
+
+
+## 10. Mise à jour vérifiée — 16/12/2026
+
+- **PR #74 / RCS-93/RCS-94** : le runbook de reprise a été complété sur le HEAD `ed5785ed549d85400c998d86eeeeff24166109fc`. Il définit une table de preuve horodatée à renseigner, le calcul du RTO observé et une proposition de seuil `<= 60 s` explicitement soumise à ratification. Les valeurs d'essai restent ND : aucun arrêt/redémarrage Ollama réel n'a été exécuté.
+- **CI du HEAD #74 ci-dessus** : 27/27 workflows GitHub Actions terminés avec succès, aucun échec ni job annulé au relevé du 16/12/2026. Cela valide les contrôles automatisés attachés à ce SHA, pas une mesure de charge, un test de panne réel ou une disponibilité SLO.
+- **Porte RCS-94** : avant tout essai de panne, ratifier le seuil RTO, l'environnement, l'opérateur, les critères d'arrêt et la stratégie Multi-LLM autorisée. Consigner cause probable/confirmée, risque résiduel et choix repli/attente/refus. Aucun test live ni dépense n'est autorisé par cette mise à jour.
+
+Cette entrée est un instantané de preuve CI et de documentation ; elle ne remplace ni la ratification RCS-91/RCS-95, ni une revue indépendante.
