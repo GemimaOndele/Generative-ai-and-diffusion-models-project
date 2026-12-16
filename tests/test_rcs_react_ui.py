@@ -21,12 +21,16 @@ class ReactWorkspaceTests(unittest.TestCase):
         self.assertIn('id="rcs-react-command-bar"', html)
         self.assertIn('href="/app.css"', html)
         self.assertIn('src="/app.mjs"', html)
-        for required in ("id=\"theme-toggle\"", "id=\"session-panel\"", "id=\"workspace\"", "id=\"nav-inventory\""):
+        for required in ("id=\\"theme-toggle\\"",
+                         "id=\\"session-panel\\"",
+                         "id=\\"workspace\\"",
+                         "id=\\"nav-inventory\\""):
             self.assertIn(required, html)
 
     def test_design_tokens_and_accessibility_are_present(self):
         css = (REACT / "design-system.css").read_text(encoding="utf-8")
-        for token in ("--rcs-brand-950", "--rcs-surface", "--rcs-border", "--rcs-radius-lg", "--rcs-shadow-sm"):
+        for token in ("--rcs-brand-950", "--rcs-surface", "--rcs-border",
+                      "--rcs-radius-lg", "--rcs-shadow-sm"):
             self.assertIn(token, css)
         self.assertIn(":focus-visible", css)
         self.assertIn("prefers-reduced-motion", css)
@@ -37,6 +41,14 @@ class ReactWorkspaceTests(unittest.TestCase):
         js = (UI / "demo_roles.js").read_text(encoding="utf-8")
         self.assertIn('new CustomEvent("rcs:navigate"', js)
         self.assertIn('new CustomEvent("rcs:workspace-ready"', js)
+
+    def test_module_combobox_exposes_active_option_to_assistive_technology(self):
+        main = (REACT / "main.jsx").read_text(encoding="utf-8")
+        self.assertIn("aria-activedescendant={activeOptionId}", main)
+        self.assertIn('role="listbox"', main)
+        self.assertIn('role="option"', main)
+        self.assertIn('id={`rcs-module-option-${item.id}`}', main)
+        self.assertNotIn('role="option"\n                className="rcs-command-result"', main)
 
     def test_server_serves_the_built_assets(self):
         api = (ROOT / "src" / "rcs" / "demo_api.py").read_text(encoding="utf-8")
