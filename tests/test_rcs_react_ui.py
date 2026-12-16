@@ -21,10 +21,10 @@ class ReactWorkspaceTests(unittest.TestCase):
         self.assertIn('id="rcs-react-command-bar"', html)
         self.assertIn('href="/app.css"', html)
         self.assertIn('src="/app.mjs"', html)
-        for required in ("id=\\"theme-toggle\\"",
-                         "id=\\"session-panel\\"",
-                         "id=\\"workspace\\"",
-                         "id=\\"nav-inventory\\""):
+        for required in ('id="theme-toggle"',
+                         'id="session-panel"',
+                         'id="workspace"',
+                         'id="nav-inventory"'):
             self.assertIn(required, html)
 
     def test_design_tokens_and_accessibility_are_present(self):
