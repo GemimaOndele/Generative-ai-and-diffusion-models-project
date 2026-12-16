@@ -79,3 +79,34 @@ l'ancienne exigence (liste de comptes de démonstration visible) ont été rempl
 
 - La PR #85 (système de design React + Vite) recouvre une partie de cette refonte : à arbitrer en équipe.
 - Déploiement Render : seulement après validation (non effectué).
+
+
+## 9. Arbitrage d'architecture UI — proposition de convergence du 16/12/2026
+
+**Décision proposée à ratifier par les responsables produit et technique : React devient la couche de présentation progressive ; le backend, les règles métier, les permissions et les parcours existants restent canoniques.**
+
+### Répartition des responsabilités
+
+- **PR #86 — socle métier et refonte fonctionnelle** : conserve l'authentification, les sessions, les contrôles d'accès côté serveur, les API, les workflows métier, les recettes UX et les écrans existants. Elle reste la référence fonctionnelle.
+- **PR #85 — couche React** : apporte Vite, les tokens, les composants partagés et la barre de navigation/commande. Elle ne crée aucun droit, ne remplace aucun endpoint et ne duplique aucune règle métier.
+- **Migration incrémentale** : un écran peut migrer vers React seulement si son contrat DOM/API, ses neuf profils, ses permissions, son clavier et ses tests de non-régression sont conservés. Pas de réécriture globale en une seule PR.
+- **Compatibilité temporaire** : les écrans historiques restent servis pendant la migration. Les composants React se montent sur des points d'entrée explicitement identifiés ; aucun accès direct à une donnée ou action métier ne contourne l'API.
+- **Déploiement** : aucun changement de commande Render ni déploiement n'est déclenché par cet arbitrage. Le build React doit être intégré dans le pipeline de build après revue et validation du propriétaire du déploiement.
+
+### Ordre de convergence
+
+1. Revue indépendante de #85 : build reproductible, accessibilité clavier/lecteur d'écran, montage/démontage React, absence de régression des contrôles historiques.
+2. Revue indépendante de #86 : sécurité des routes, authentification/permissions, workflows et recettes des neuf profils.
+3. Intégrer le socle #85 dans la branche d'intégration #86 en résolvant explicitement les conflits dans demo_roles.html, demo_roles.js et demo_api.py ; ne pas écraser l'une des deux implémentations.
+4. Exécuter la CI complète et les recettes UX sur le HEAD convergé ; faire approuver ce SHA exact par des reviewers qui ne sont pas auteurs du changement.
+5. Le responsable produit/technique ratifie le choix et l'ordre de migration avant de sortir les PR du brouillon.
+
+### Critères de sortie
+
+- Un seul propriétaire par règle métier et par contrôle d'accès : le backend existant.
+- Aucun doublon de navigation ou de gestion d'état entre React et l'ancien script.
+- Aucun profil ne voit un module non autorisé ; aucun endpoint ne devient plus permissif.
+- Tests de build, tests Python, tests UI et recettes des neuf profils verts sur le même SHA.
+- Reviewer indépendant et décision d'équipe enregistrés.
+
+**Statut : proposition d'architecture, non ratifiée.** Les HEAD actuels des PR #85 et #86 sont verts séparément, mais ils n'ont pas encore été intégrés/testés ensemble. Cette section ne vaut ni approbation humaine ni autorisation de déploiement.
