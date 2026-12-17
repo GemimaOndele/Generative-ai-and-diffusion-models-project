@@ -29,7 +29,7 @@ class AzureGatewayTests(unittest.TestCase):
             setup_testing_defaults(env)
             env.update(HTTP_HOST=host, HTTP_X_FORWARDED_PROTO=scheme, HTTP_ORIGIN=origin, PATH_INFO='/')
             statuses = []
-            body = b''.join(gateway(env, lambda status, headers: statuses.append(int(status[:3]))))
+            body = b''.join(gateway(env, lambda status, headers, exc_info=None: statuses.append(int(status[:3]))))
             self.assertEqual(len(statuses), 1)
             if allowed:
                 self.assertEqual(statuses[0], 200)
