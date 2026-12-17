@@ -79,3 +79,22 @@ Ce sont les mêmes étapes que la CI `rcs-postgres-integration`, qui applique v9
 
 - `pg_dump -Fc` puis `pg_restore --no-owner --exit-on-error` dans une base neuve : restauration OK, `--compare` → PASS, droits de `rcs_runtime` présents.
 - Retrait du droit `USAGE` sur `rcs_demo.demo_planning_event_ordinal_seq` : le contrôle signale v10 MISSING (code 1) ; droit rétabli : v10 OK (code 0). Le même scénario est ajouté à la CI `rcs-postgres-integration`.
+
+
+## 7. Répétition effective sur copie Neon — 17/12/2026
+
+Précontrôle de la base hébergée en lecture seule : v1–v8 35/35 objets/droits contrôlés présents, v8.1/v9/v10 absentes. Une copie isolée de la branche principale a été créée uniquement pour répétition (`rcs-migration-rehearsal-20261217`, expiration automatique 18/12 à 15 h heure de Paris ; plan Free maintenu). Aucun changement sur la branche principale ni donnée utilisateur exposée.
+
+| Contrôle sur la copie | Résultat observé |
+|---|---|
+| Initial | 16 tables existantes, 24 lignes au total (agrégats seulement) |
+| v8.1 → v9 → v10 | 8 instructions DDL/GRANT du HEAD #86, une transaction, succès |
+| Réexécution des 8 instructions | Succès, idempotence |
+| Comptes avant/après | Identiques pour chacune des 16 tables historiques, total 24 |
+| Index v8.1, v9 et v10 | Présents |
+| v9, v10, rôles | SELECT/INSERT présents ; UPDATE/DELETE absents pour runtime |
+| Séquence v10 | USAGE présent |
+| Nouvelles tables avant recette fonctionnelle | 0 ligne chacune |
+| Branche principale après répétition | v8.1/v9/v10 toujours absentes |
+
+Répétition sur clone Neon : applicabilité et isolement SQL, pas un test de restauration d'un dump complet ni recette fonctionnelle hébergée. Avant opération sur branche principale : gel écritures, sauvegarde et restauration/point de retour T0 éprouvé, contrôle exact, autorisation coordonnée et recette des neuf espaces. Render reste sur le SHA historique `9446d8a4f0ace10286d1cdd4f1ace89345aba7eb` (déploiement manuel, plan Free, Frankfurt) ; aucune migration principale ni redéploiement réalisé.

@@ -63,3 +63,21 @@ La contribution de coordination est documentée avec des liens vérifiables, san
 | IA générative | Protocoles et intégration de préparation ; aucune inférence réelle revendiquée | ND — à déclarer |
 
 À valider par chacun des cinq membres : niveau 0–3 par compétence, objectif de progression, preuve et confirmation de la matrice. Aminata contrôle les critères. Ce complément termine la collecte des preuves disponibles de coordination, pas l'autoévaluation des personnes.
+
+
+## Décision de coordination — 17/12/2026
+
+Gémima confirme le périmètre : **Omar est responsable de la refonte UX/UI et Lia ; #86 est la référence fonctionnelle du rendu.** Elias conserve IA générative/diffusion/Multi-LLM ; les idées React pourront être réutilisées après arbitrage, mais #85 est différée et fermée sans fusion (HEAD `5b425cb663f719f88b39e1347b86beb983e7ea33`, archive épinglée, branche conservée jusqu'au contrôle de provenance). #86 fusionnée avec historique dans `dev/governance-integration` au commit `b2ef92a390ca2dca27f431f9639df2e3b85565ec`. Exception de coordination limitée à cette intégration de développement, sans assimilation à une recette humaine, approbation indépendante ou GO hébergé. Protection de main maintenue ; revue et CI du nouveau #53 requises.
+
+**Règle de travail décidée** : exclusivement les cinq branches de rôle existantes, aucune nouvelle branche temporaire GitHub :
+
+| Branche permanente | Responsable |
+|---|---|
+| dev/governance-integration | Gémima |
+| dev/data-benchmark | Omar |
+| dev/functional-ux-quality | Aminata |
+| dev/genai-diffusion-llm | Elias |
+| dev/platform-monitoring | Ayoub |
+| main / gh-pages | Intégration et publication contrôlées par la coordination |
+
+Chaque responsable pousse uniquement sur sa branche ; contribution transversale via revue et coordination, sans force-push ni réécriture. Épurer les anciennes branches temporaires après preuve de conservation des commits ou archivage de provenance. L'interdiction opérationnelle est décidée ; **elle n'est pas encore techniquement imposée** : lecture GitHub du 17/12, ruleset 27460937 sur main imposant 1 approbation/CI, et 28145351 empêchant suppression et push non fast-forward sur dev/*, mais aucune restriction de création ni ACL individuelle dans ces deux règles. Le connecteur ne propose pas l'administration des rulesets ni la suppression des références ; action administrateur GitHub à effectuer, sans désactiver les protections existantes. Une branche isolée Neon de recette n'est pas une branche de développement GitHub.
