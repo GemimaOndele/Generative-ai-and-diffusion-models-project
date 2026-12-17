@@ -212,3 +212,16 @@ Render Free a servi de MVP/préproduction pour valider les parcours, les session
 ## Distribution utilisateur : adresse et inventaire modèles
 
 Adresse Azure actuelle : https://robocare-sentinel.redcoast-3909ee01.francecentral.azurecontainerapps.io. Cible UX : domaine personnalisé HTTPS, DNS sous contrôle de l'équipe, certificat valide, vérification des cookies, OAuth et redirections ; aucun achat ni changement DNS sans accord. Conserver l'adresse native comme secours technique. Inventaire IA : distinguer génération LFM2-350M CPU rapportée sur Azure et service canonique Multi-LLM #56 encore Draft ; Elias doit confirmer modèle/version, emplacement d'exécution, image, licence et preuve par modèle. Ne pas présenter tous les modèles comme hébergés sur Azure sans inventaire vérifié. #89 fusionnée dans main efc2e9a46cf2571c5ffe2142e645c795ac19cc2e ; déploiement distant distinct.
+
+
+## Archive de coordination issue de main — relevé antérieur du 17/12
+
+Ce relevé est historique ; les décisions et preuves plus récentes du présent document prévalent.
+
+### Relevé historique de coordination
+
+Ce relevé décrit un état antérieur. La refonte Omar #86 est fusionnée dans `dev/governance-integration` (b2ef92a), #85 fermée sans fusion sur décision de coordination, React différé. Le candidat applicatif `a06b96f18c8dd14d33ecc0a2430e0c2bd089e83d` est en préproduction Render (déploiement `dep-dchj3tqvcj2c73c5rg1g`, healthz alive). Le commit documentaire `8c24b47282eba407702076e2a888687960bb7a7e` avait 61/61 check-runs réussis. Les migrations v8.1/v9/v10 ont été exécutées sur Neon avec instantané et restauration isolée contrôlés (16 tables, 79 colonnes, 24 lignes historiques), voir [procédure et preuve](100_rcs_migrations_v9_v10_procedure.md). Ce n'est pas une adoption du POC V2 ni une preuve de recette humaine distante de neuf profils. Lia : CI synthétique, actifs locaux et moteur réel à vérifier sur Render.
+
+#82 est fusionnée dans dev/platform-monitoring (`3666773701df5e5d0dcf788f1f65fa2bdd4fe26b`) après revue documentaire de coordination; aucune ratification implicite. RCS-23/26/27 terminés par coordination sur leur périmètre documentaire/faisabilité, 49/95 Jira terminés à ce relevé. OneDrive consolidé le 17/12 et mis à jour en ligne par Gémima (confirmation de la coordinatrice). Aminata doit compléter les documents existants, sans inventer de preuves ni dupliquer le dossier.
+
+**Décision de pilotage :** Azure cible à réaliser pour les modèles et capacités, Render+Neon repli stable. Azure for Students annoncé par Ayoub ; aucun solde, quota, coût ni instance miroir réellement vérifiés ici. La cible ne vaut pas accord pour dépense, exposition publique d'Ollama, inférence live ni production clinique. Conserver les portes RCS-91 à 95 ; autorisation et preuves distinctes. #53 reste soumise à la protection de main et à l'approbation indépendante du HEAD intégré. Le dossier de clôture est préparatoire, pas un GO de production.
