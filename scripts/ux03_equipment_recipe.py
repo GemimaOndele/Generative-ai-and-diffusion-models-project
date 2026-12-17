@@ -183,7 +183,8 @@ def run():
                     # Refresh failure after a successful snapshot: preserve the last view and mark it stale.
                     stale = browser.new_page(viewport={"width": 1280, "height": 900})
                     open_equipment(stale, "responsable")
-                    expect(stale.locator("#equipment-monitor-status")).to_contain_text("Normal")
+                    expect(stale.locator("#equipment-monitor-status")).to_have_attribute("data-health", "green")
+                    expect(stale.locator("#equipment-monitor-status")).to_contain_text("normal simulé")
                     stale.route("**/api/equipment/replay/*", lambda route: route.fulfill(
                         status=503, content_type="application/json", body='{"error":"unavailable"}'))
                     stale.locator("#equipment-monitor").get_by_role("button", name="Point suivant", exact=True).click()
