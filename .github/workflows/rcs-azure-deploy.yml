@@ -1,0 +1,106 @@
+name: RCS Azure deployment (main, opt-in)
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/rcs/**'
+      - 'scripts/run_rcs_render_preview.py'
+      - 'requirements-rcs-postgres-linux.txt'
+      - 'deploy/azure/Dockerfile'
+      - '.github/workflows/rcs-azure-deploy.yml'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: rcs-azure-main-deployment
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && vars.RCS_AZURE_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AZURE_CLIENT_ID: ${{ vars.RCS_AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.RCS_AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.RCS_AZURE_SUBSCRIPTION_ID }}
+      AZURE_CORE_OUTPUT: none
+      RG: rg-robocare-sentinel
+      ACR: rcsreg5d564eeb
+      APP: robocare-sentinel
+      EXPECTED_HOST: robocare-sentinel.redcoast-3909ee01.francecentral.azurecontainerapps.io
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Azure OIDC (main only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for v in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID; do
+            test -n "${!v}"
+          done
+          token="$(curl --fail --silent --show-error \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=api%3A%2F%2FAzureADTokenExchange" | jq -er .value)"
+          echo "::add-mask::$token"
+          az login --service-principal -u "$AZURE_CLIENT_ID" --tenant "$AZURE_TENANT_ID" \
+            --federated-token "$token" --output none
+          unset token
+          az account set --subscription "$AZURE_SUBSCRIPTION_ID"
+      - name: Build exact source and deploy by digest
+        shell: bash
+        run: |
+          set -euo pipefail
+          host="$(az containerapp show -g "$RG" -n "$APP" --query properties.configuration.ingress.fqdn -o tsv)"
+          test "$host" = "$EXPECTED_HOST"
+          server="$(az acr show -g "$RG" -n "$ACR" --query loginServer -o tsv)"
+          test "$server" = "$ACR.azurecr.io"
+          previous="$(az containerapp show -g "$RG" -n "$APP" --query 'properties.template.containers[0].image' -o tsv)"
+          previous_rev="$(az containerapp show -g "$RG" -n "$APP" --query properties.latestRevisionName -o tsv)"
+          previous_health="$(az containerapp revision show -g "$RG" -n "$APP" --revision "$previous_rev" --query properties.healthState -o tsv)"
+          # Promotion requires a healthy, immutable rollback candidate.
+          test "$previous_health" = "Healthy"
+          [[ "$previous" =~ ^rcsreg5d564eeb\.azurecr\.io/robocare-sentinel@sha256:[0-9a-f]{64}$ ]]
+          ctx="$(mktemp -d)"
+          trap 'rm -rf "$ctx"' EXIT
+          git archive "$GITHUB_SHA" src/rcs scripts/run_rcs_render_preview.py requirements-rcs-postgres-linux.txt deploy/azure/Dockerfile | tar -x -C "$ctx"
+          cp "$ctx/deploy/azure/Dockerfile" "$ctx/Dockerfile"
+          tag="$GITHUB_SHA"
+          (cd "$ctx" && az acr build --registry "$ACR" --image "robocare-sentinel:$tag" --file Dockerfile .)
+          digest="$(az acr repository show -n "$ACR" --image "robocare-sentinel:$tag" --query digest -o tsv)"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          image="$server/robocare-sentinel@$digest"
+          echo "Deploying $GITHUB_SHA at $digest"
+          if [[ "$image" == "$previous" ]]; then
+            echo "Image already deployed"; exit 0
+          fi
+          ready() {
+            local expected="$1"
+            for attempt in $(seq 1 24); do
+              local revision health configured
+              revision="$(az containerapp show -g "$RG" -n "$APP" --query properties.latestRevisionName -o tsv)" || return 1
+              health="$(az containerapp revision show -g "$RG" -n "$APP" --revision "$revision" --query properties.healthState -o tsv)" || return 1
+              configured="$(az containerapp show -g "$RG" -n "$APP" --query 'properties.template.containers[0].image' -o tsv)" || return 1
+              if [[ "$configured" == "$expected" && "$health" == Healthy ]]; then
+                if [[ "$(curl --fail --silent --max-time 20 "https://$host/healthz" || true)" == alive ]]; then
+                  return 0
+                fi
+              fi
+              sleep 10
+            done
+            return 1
+          }
+          if az containerapp update -g "$RG" -n "$APP" --image "$image" --output none && ready "$image"; then
+            echo "Azure revision healthy; HTTPS health probe passed."
+          else
+            echo "::error::Azure promotion failed; restoring previous image"
+            az containerapp update -g "$RG" -n "$APP" --image "$previous" --output none
+            ready "$previous" || echo "::error::Rollback readiness not confirmed; keep Render fallback."
+            exit 1
+          fi
+      - name: Sign out
+        if: always()
+        run: az logout --output none || true
