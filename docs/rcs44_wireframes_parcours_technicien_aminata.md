@@ -210,24 +210,27 @@ Schéma fonctionnel de cet état, reconstitué à partir des assertions du scén
 
 Objectif : expliquer l'erreur sans déclencher une action métier non maîtrisée.
 
-### D1. Erreurs documentées dans UX-04
+### D1. Erreurs et contrôles attestés par les recettes et spécifications
 
-| Situation | Réponse documentée | Présentation UX proposée |
+| Situation | Preuve disponible | Présentation UX à conserver |
 |---|---|---|
-| Accès refusé (403 `operation_denied`) | Action interdite selon rôle/état | « Vous n'êtes pas autorisé à effectuer cette action » ; retour au dossier et contact du responsable |
-| État périmé (409 `stale_state`) | L'état attendu ne correspond plus à l'état serveur | « Ce dossier a été modifié depuis son ouverture » ; recharger, sans rejouer automatiquement l'action |
-| Assignation indisponible (503 `assignment_unavailable`) | Migration v9 absente ou fonctionnalité indisponible | « L'assignation est temporairement indisponible » ; ne pas simuler une assignation réussie et suivre la procédure manuelle |
+| Identifiant ou mot de passe incorrect | Capture UX-02 `01_connexion_erreur.png` (également visible sur mobile) | Message explicite « Identifiant ou mot de passe incorrect », au-dessus du formulaire ; ne pas révéler lequel des deux champs est erroné |
+| Session bientôt expirée | Capture UX-02 `02_avertissement_expiration.png` | Avertissement avec temps restant et deux choix : « Rester connecté » / « Se déconnecter » |
+| Accès refusé (403 `operation_denied`) | Contrat API et règles RBAC documentés dans UX-04 | Action interdite selon le rôle ou l'état ; expliquer le refus sans révéler d'information hors périmètre |
+| État périmé (409 `stale_state`) | Contrat UX-01 : comparaison de `expected_state`, aucune écriture en cas de conflit ; recette UX-01 vérifie le 409 sans écriture | « Ce dossier a été modifié depuis son ouverture » ; recharger, sans rejouer automatiquement l'action |
+| Assignation indisponible (503 `assignment_unavailable`) | UX-04 : repli documenté et testé sans migration v9 | « L'assignation est temporairement indisponible » ; ne pas simuler une assignation réussie et suivre la procédure prévue |
 
-### D2. Cas à vérifier — non démontrés par les captures UX-04
+Les captures UX-02 sont des artefacts de recette navigateur automatisée sur environnement local et données synthétiques ; elles attestent le rendu capturé, pas une validation par des utilisateurs réels.
+
+### D2. Cas proposés — encore à vérifier
 
 | Situation | Présentation UX proposée | Vérification nécessaire |
 |---|---|---|
-| Session expirée | « Votre session a expiré » | Vérifier le comportement réel de reconnexion |
-| Aucun dossier assigné | État vide explicite, sans graphique à zéro | Tester avec un compte technicien sans assignation |
-| Service ou source indisponible | Afficher l'indisponibilité et l'horodatage de la dernière donnée | Vérifier les réponses API et la fraîcheur des données |
+| Aucun dossier assigné | État vide explicite, sans graphique à zéro | Tester avec un compte technicien sans assignation et confirmer le texte réel |
+| Service ou source indisponible | Afficher l'indisponibilité et l'horodatage de la dernière donnée | Vérifier les réponses API et la fraîcheur des données sur cet écran |
 | Donnée inconnue | Afficher « ND », sans déduire une valeur | Vérifier les champs absents ou inconnus dans l'interface |
 
-Les messages de cette seconde table sont des propositions UX, pas des comportements attestés par les captures ou par la documentation UX-04. Ils doivent être vérifiés avant validation du wireframe.
+Ces trois lignes restent des propositions UX, pas des comportements attestés par les captures ou les documents examinés.
 
 ## 7. Parcours de navigation
 
@@ -256,6 +259,7 @@ flowchart TD
 - [ ] Ajouter à la recette UX-04 une capture de l'état `recorded`, avant la clôture par le responsable ; la capture actuelle montre seulement l'état clôturé.
 - [ ] Vérifier les vues avec au moins un compte technicien assigné, un autre technicien et un responsable biomédical.
 - [ ] Vérifier les états 403, 409, 503 et l'absence de dossier.
+- [ ] Confronter les messages de connexion incorrecte et d'avertissement d'expiration aux captures UX-02 ; tester la reconnexion effective, pas seulement le rendu de l'avertissement.
 - [ ] Confirmer que le technicien ne peut pas assigner, réassigner ou clôturer.
 - [ ] Faire relire les parcours par Omar (binôme), Gémima (relais) et Elias (relecteur).
 - [ ] Consigner explicitement la validation du groupe dans Jira.
@@ -264,6 +268,7 @@ flowchart TD
 
 - Ce livrable est une spécification/wireframe fonctionnel, pas une preuve de test utilisateur.
 - La recette TP09 run #486 a validé l'étape UX-04 (assignation, réassignation, consignation, clôture réservée au responsable, historique, libellés anglais et contrôles d'accessibilité).
+- Les captures UX-02 de la même exécution montrent l'erreur d'identifiants invalides et l'avertissement de session bientôt expirée avec ses deux actions.
 - La capture desktop UX-04 disponible montre l'état clôturé ; aucune capture de l'état intermédiaire `recorded` n'est encore produite.
 - Les tests locaux décrits dans UX-04 ne prouvent ni validation par des utilisateurs réels, ni recette Render, ni migration distante.
 - Le document ne ratifie pas les décisions d'équipe et ne vaut pas validation ergonomique collective.
