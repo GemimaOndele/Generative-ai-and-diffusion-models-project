@@ -362,6 +362,33 @@ class TP09DashboardTests(unittest.TestCase):
         event["input_tokens"] = 0
         self.assertEqual(build_dashboard([event])["tokens"]["input_sum_known"], 0)
 
+    def test_dashboard_does_not_infer_missing_model_calls(self):
+        from src.tp09_dashboard import build_dashboard
+
+        events = [
+            {"schema_version": "tp09.llm_trace.v1", "status": "ok", "latency_ms": 100},
+            {"schema_version": "tp09.llm_trace.v1", "status": "error", "call_count": 0},
+            {"schema_version": "tp09.llm_trace.v1", "status": "ok", "call_count": 1},
+        ]
+        report = build_dashboard(events)
+        self.assertEqual(report["call_count"], 1)
+        self.assertEqual(report["blocked_before_call_count"], 1)
+
+    def test_dashboard_rejects_invalid_thresholds_from_python_api(self):
+        from src.tp09_dashboard import build_dashboard
+
+        invalid_error_rates = (-0.01, 1.01, float("nan"), float("inf"), True)
+        for threshold in invalid_error_rates:
+            with self.subTest(max_error_rate=threshold):
+                with self.assertRaisesRegex(ValueError, "max_error_rate"):
+                    build_dashboard([], max_error_rate=threshold)
+
+        invalid_latencies = (-1, float("nan"), float("inf"), True)
+        for threshold in invalid_latencies:
+            with self.subTest(max_p95_latency_ms=threshold):
+                with self.assertRaisesRegex(ValueError, "max_p95_latency_ms"):
+                    build_dashboard([], max_p95_latency_ms=threshold)
+
     def test_dashboard_rejects_unknown_schema(self):
         from src.tp09_dashboard import build_dashboard
         with self.assertRaisesRegex(ValueError, "schema_version"):
