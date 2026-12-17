@@ -33,6 +33,8 @@ def request_json(base, path, payload=None, timeout=90.0):
 
 def one_request(index, base, strategy, timeout):
     status, result, elapsed = request_json(base, "/v1/generate", {"case_id":CASE_ID,"strategy":strategy}, timeout)
+    # Validate that the service emitted a trace, but deliberately discard its ID:
+    # RCS-93 campaign exports retain aggregate metrics only (RCS-91 §10).
     ok = status == 200 and result.get("status") == "ok" and isinstance(result.get("trace_id"), str) and bool(result.get("trace_id"))
     return {"request_index":index,"http_status":status,"elapsed_ms":elapsed,"success":ok,"error_code":"" if ok else str(result.get("reason") or result.get("status") or "request_failed")[:80]}
 
