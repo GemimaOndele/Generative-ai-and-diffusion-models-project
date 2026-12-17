@@ -182,15 +182,26 @@ Les permissions sont établies par la documentation UX-04, mais les captures fou
 
 ## 6. Wireframe D — États d'erreur et cas particuliers
 
-| Situation | Présentation attendue | Action proposée |
+Objectif : expliquer l'erreur sans déclencher une action métier non maîtrisée.
+
+### D1. Erreurs documentées dans UX-04
+
+| Situation | Réponse documentée | Présentation UX proposée |
 |---|---|---|
-| Session expirée | « Votre session a expiré » | Se reconnecter |
-| Accès refusé (403) | « Vous n'êtes pas autorisé à effectuer cette action » | Retour au dossier / contacter responsable |
-| État périmé (409) | « Ce dossier a été modifié depuis son ouverture » | Recharger ; ne pas rejouer automatiquement l'action |
-| Assignation indisponible (503) | « Fonction d'assignation temporairement indisponible » | Conserver le dossier ; procédure manuelle |
-| Aucun dossier assigné | État vide explicite, sans graphique à zéro | Consulter le responsable |
-| Service ou source indisponible | Afficher l'indisponibilité et la dernière donnée horodatée | Réessayer ; ne pas présenter l'ancienne donnée comme fraîche |
-| Donnée inconnue | Afficher « ND » | Ne pas déduire une valeur |
+| Accès refusé (403 `operation_denied`) | Action interdite selon rôle/état | « Vous n'êtes pas autorisé à effectuer cette action » ; retour au dossier et contact du responsable |
+| État périmé (409 `stale_state`) | L'état attendu ne correspond plus à l'état serveur | « Ce dossier a été modifié depuis son ouverture » ; recharger, sans rejouer automatiquement l'action |
+| Assignation indisponible (503 `assignment_unavailable`) | Migration v9 absente ou fonctionnalité indisponible | « L'assignation est temporairement indisponible » ; ne pas simuler une assignation réussie et suivre la procédure manuelle |
+
+### D2. Cas à vérifier — non démontrés par les captures UX-04
+
+| Situation | Présentation UX proposée | Vérification nécessaire |
+|---|---|---|
+| Session expirée | « Votre session a expiré » | Vérifier le comportement réel de reconnexion |
+| Aucun dossier assigné | État vide explicite, sans graphique à zéro | Tester avec un compte technicien sans assignation |
+| Service ou source indisponible | Afficher l'indisponibilité et l'horodatage de la dernière donnée | Vérifier les réponses API et la fraîcheur des données |
+| Donnée inconnue | Afficher « ND », sans déduire une valeur | Vérifier les champs absents ou inconnus dans l'interface |
+
+Les messages de cette seconde table sont des propositions UX, pas des comportements attestés par les captures ou par la documentation UX-04. Ils doivent être vérifiés avant validation du wireframe.
 
 ## 7. Parcours de navigation
 
