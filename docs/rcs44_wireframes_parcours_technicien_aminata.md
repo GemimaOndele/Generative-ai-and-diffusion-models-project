@@ -31,38 +31,46 @@ Règles transverses :
 - Ne jamais afficher une action si le rôle ou l'état ne l'autorise pas.
 - FR/EN, navigation clavier, focus visible et adaptation mobile.
 
-## 3. Wireframe A — Tableau de bord technicien
+## 3. Wireframe A — Espace interventions technicien (écran existant)
 
-Objectif : permettre au technicien d'identifier rapidement ses interventions et les actions attendues.
+Objectif : retrouver les dossiers, repérer ceux qui sont assignés au technicien connecté et ouvrir leur suivi.
+
+La capture mobile UX-04 disponible montre cet écran « Maintenance et interventions ». Le wireframe ci-dessous décrit donc l'interface observée, sans ajouter de compteurs ou de filtres qui ne sont pas démontrés.
 
 ```text
-┌──────────────────────────────────────────────────────────────┐
-│ RoboCare Sentinel     Mon activité > Tableau de bord   FR/EN │
-│ Espace : TECHNICIEN                         [Profil] [Quitter]│
-├──────────────────────────────────────────────────────────────┤
-│ Bonjour, [Prénom]                                             │
-│ Voici les actions qui nécessitent votre attention.            │
-│                                                              │
-│ [Interventions assignées] [À qualifier] [En cours] [En attente]│
-│                                                              │
-│ FILTRES : [Toutes] [Assignées à moi] [État v] [Période v]      │
-│                                                              │
-│ MES INTERVENTIONS                                             │
-│ ┌──────────┬─────────────┬──────────────┬───────────┐         │
-│ │ Dossier  │ Équipement  │ État         │ Action    │         │
-│ ├──────────┼─────────────┼──────────────┼───────────┤         │
-│ │ RCS-…    │ EQ-…        │ À qualifier  │ [Ouvrir]  │         │
-│ │ RCS-…    │ EQ-…        │ En cours     │ [Ouvrir]  │         │
-│ └──────────┴─────────────┴──────────────┴───────────┘         │
-│                                                              │
-│ Source : données de démonstration / provenance affichée      │
-└──────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────┐
+│ RoboCare Sentinel     [Paramètres] [Compte]  │
+├──────────────────────────────────────────────┤
+│ Technicien biomédical           [Déconnexion]│
+│                                              │
+│ Maintenance et interventions                 │
+│ [Toutes] [Assignées à moi]                   │
+│                                              │
+│ ┌──────────────────────────────────────────┐ │
+│ │ Intervention                             │ │
+│ │ Réf. [DEMO-INCIDENT]                     │ │
+│ │ [Intervention clôturée]  Étape 6 / 6     │ │
+│ │ [Messages du dossier]                    │ │
+│ │ Technicien assigné : [nom] (vous)        │ │
+│ │ [Historique du dossier]                  │ │
+│ └──────────────────────────────────────────┘ │
+│                                              │
+│ Accueil | Dossiers | Planning | Parc | Stock │
+└──────────────────────────────────────────────┘
 ```
 
-Comportement :
-- Le filtre « Assignées à moi » limite la liste aux dossiers de l'utilisateur connecté.
-- Le badge « Intervention consignée » ne doit pas être confondu avec « Intervention clôturée ».
-- Sur mobile, tableau converti en cartes lisibles, sans défilement horizontal obligatoire.
+Éléments observés dans la capture mobile :
+- En-tête « Technicien biomédical » et bouton de déconnexion.
+- Section « Maintenance et interventions ».
+- Filtres « Toutes » et « Assignées à moi ».
+- Carte d'intervention avec référence, statut, progression, messages, technicien assigné et historique.
+- Navigation basse : Accueil, Dossiers, Planning, Parc et Stock.
+
+Limites de la preuve :
+- La capture montre un dossier de démonstration déjà clôturé ; elle ne prouve pas à elle seule les états « à qualifier » ou « en cours ».
+- Les compteurs « À qualifier / En cours / En attente » et les filtres par état/période de la première proposition ne sont pas visibles : ils sont retirés de ce wireframe.
+- La capture desktop disponible dans UX-01 est le tableau de bord du responsable biomédical, pas celui du technicien. Elle ne doit pas être utilisée comme preuve d'un tableau de bord technicien.
+- Le comportement responsive du tableau de bord technicien complet reste à vérifier avec un compte technicien et des dossiers dans plusieurs états.
 
 ## 4. Wireframe B — Alerte et fiche équipement
 
