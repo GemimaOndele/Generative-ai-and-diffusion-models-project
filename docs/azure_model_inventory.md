@@ -19,7 +19,7 @@ L'instantané initial de l'environnement Azure documenté contient l'application
 
 La réponse `/healthz` démontre que le processus web répond. Elle ne démontre ni le chargement d'un modèle, ni une génération LLM. La recette applicative 9/9 documentée est une recette d'authentification/navigation/préférences/notifications ; ce n'est pas un test d'inférence.
 
-**Conclusion à présenter :** Azure héberge actuellement le runtime applicatif et son endpoint HTTPS ; aucun endpoint Azure OpenAI / Azure AI Foundry ni aucune inférence LLM Azure ne sont attestés dans l'inventaire opérationnel disponible. Les modèles ci-dessous sont présents dans le code du projet, mais ne doivent pas être présentés comme actifs sur Azure.
+**Conclusion à présenter :** Azure héberge actuellement le runtime applicatif et son endpoint HTTPS ; aucun endpoint Azure OpenAI / Azure AI Foundry ni aucune inférence LLM sur la révision Azure courante ne sont attestés dans l'inventaire opérationnel disponible. Les deux générations LFM2 historiques (FR 6 920 ms, EN 3 612 ms) rapportées dans RCS-94 ne sont pas une preuve de qualité ni de l'état courant. Les modèles ci-dessous sont présents dans le code du projet, mais ne doivent pas être présentés comme actifs sur Azure.
 
 ## 2. Modèles identifiés dans le code
 
@@ -44,7 +44,7 @@ Les références suivantes proviennent de `src/rcs/hosted_assistant.py`. Elles s
 
 ## 3. Choix technique recommandé pour Azure
 
-**Choix Elias pour le prochain candidat Azure : Qwen2.5-0.5B-Instruct, sous forme GGUF quantifiée Q4, à intégrer et évaluer sur CPU dans le conteneur existant.** Ce n'est pas un modèle actuellement déployé : aucun modèle n'est actif sur Azure à ce relevé.
+**Choix Elias pour le prochain candidat Azure : Qwen2.5-0.5B-Instruct, sous forme GGUF quantifiée Q4, à intégrer et évaluer sur CPU dans le conteneur existant.** Ce n'est pas un modèle dont le déploiement est attesté : l'état courant d'activation des modèles sur Azure est ND.
 
 Motifs du choix :
 1. le test CPU HTTP isolé du projet a donné le seul exact-match réussi parmi les deux modèles comparés (Qwen = true ; SmolLM2 = false), sur une génération chacun ;
@@ -103,7 +103,7 @@ Je considère acceptable comme cible de démonstration contrôlée :
 - aucune ressource GPU ni API fournisseur payante ajoutée.
 
 Les conditions suivantes restent bloquantes avant le GO live :
-1. ratification collective RCS-91 et accord explicite du propriétaire de l'environnement sur le périmètre, la région et les coûts ;
+1. RCS-91 §9 : les cinq avis favorables sous conditions sont consignés sur la branche de décision ; cette ratification de principe ne vaut pas GO live. Intégration du livrable et accord explicite du propriétaire de l'environnement sur le périmètre, la région et les coûts restent nécessaires ;
 2. confirmation de la licence LFM1.0 pour l'usage prévu et conservation des notices ;
 3. confirmation des secrets/configuration réellement déployés et de la valeur effective de `RCS_HOSTED_CHAT` sur l'application Azure ;
 4. test de démarrage et génération réelle sur Azure, d'abord avec fixture synthétique approuvée ;
