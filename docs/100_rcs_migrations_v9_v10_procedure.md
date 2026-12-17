@@ -1,8 +1,8 @@
 # 100 — Migrations PostgreSQL v9/v10 : procédure, sauvegarde, restauration et recette
 
 Jira : RCS-30 (v9, assignation nominative), RCS-44 (v10, planification). À préparer avec Ayoub
-(intégration, persistance, retour arrière). **Rien n'a été appliqué sur la base hébergée (Neon/Render).**
-L'exécution demande l'accord explicite d'Omar et de l'équipe, après validation du candidat #86.
+(intégration, persistance, retour arrière). **État actualisé le 17/12 : migrations appliquées en préproduction Neon, voir §8.**
+Procédure d'origine à valider avec Omar et Ayoub ; exception opérationnelle autorisée par la coordination exclusivement pour la préproduction académique après vérification des sauvegardes et du candidat.
 
 ## 1. Ce que font les deux migrations
 
@@ -33,7 +33,7 @@ python scripts/rcs_pg_migration_preflight.py --compare avant.json apres.json  # 
 ## 3. Procédure proposée (à valider avec Ayoub)
 
 1. **Gel** : annoncer la fenêtre de maintenance et arrêter les écritures de démonstration. Relever le SHA déployé.
-2. **État initial** : lancer le contrôle avec `--expect-applied 8`. L'hébergé ne contient pas v8.1 : ce script est ajouté par #86 et n'existe pas sur `dev/governance-integration`. Si v1 à v8 ne sont pas toutes présentes, s'arrêter et analyser l'écart. Noter l'horodatage UTC exact (T0) : il sert au retour arrière par PITR.
+2. **État initial** : lancer le contrôle avec `--expect-applied 8`. L'hébergé ne contient pas v8.1 : ce script est ajouté par #86 et a depuis été intégré dans `dev/governance-integration`. Si v1 à v8 ne sont pas toutes présentes, s'arrêter et analyser l'écart. Noter l'horodatage UTC exact (T0) : il sert au retour arrière par PITR.
 3. **Sauvegarde** : `pg_dump -Fc -f robocare_AAAAMMJJ.dump <base>`, puis `--json avant.json` **immédiatement après** le dump. La sauvegarde est conservée hors dépôt.
 4. **Test de restauration avant migration**, sur une base jetable et jamais sur la base hébergée : soit PostgreSQL 16 local, soit une branche Neon neuve créée pour l'occasion. Sur un PostgreSQL local neuf, créer d'abord le rôle `rcs_runtime` (`CREATE ROLE rcs_runtime NOLOGIN`), sinon les `GRANT` du dump échouent ; une branche Neon copie déjà les rôles. Commandes : `createdb robocare_restore && pg_restore --no-owner --exit-on-error -d robocare_restore robocare_AAAAMMJJ.dump` (les droits de `rcs_runtime` sont restaurés avec le dump), puis lancer le contrôle sur cette base avec `--expect-applied 8 --json restaure.json` et `--compare avant.json restaure.json`. Le résultat doit être PASS. Supprimer ensuite la base ou la branche jetable.
 5. **Migration**, dans l'ordre et avec le rôle propriétaire du schéma `rcs_demo` (à confirmer avec Ayoub, voir §6) : `psql -v ON_ERROR_STOP=1 -f sql/rcs_demo_postgres_v8_1_event_index.sql`, puis v9, puis v10. v8.1 crée un index sur `demo_event` : `CREATE INDEX` pose un verrou `SHARE` bref qui bloque les écritures sur cette table pendant sa construction (quelques secondes pour le volume de démonstration), d'où le gel de l'étape 1.
@@ -66,7 +66,7 @@ Ce sont les mêmes étapes que la CI `rcs-postgres-integration`, qui applique v9
 
 ## 5. Limites
 
-- La base hébergée n'a pas été inspectée : il faut exécuter le contrôle de l'étape 2 avec ses identifiants, qui ne figurent pas dans le dépôt.
+- Avant le 17/12 la base hébergée n'avait pas été inspectée ; contrôles effectués depuis (voir §7–8). Les identifiants ne figurent pas dans le dépôt.
 - La durée de verrouillage sur Neon n'est pas mesurée. Les migrations ne créent que des tables vides, donc l'impact attendu est faible, mais cela n'a pas été vérifié.
 - Le POC PostgreSQL V2 (#66, RCS-42) est un sujet distinct : il n'est pas concerné par cette procédure.
 
@@ -98,3 +98,11 @@ Précontrôle de la base hébergée en lecture seule : v1–v8 35/35 objets/droi
 | Branche principale après répétition | v8.1/v9/v10 toujours absentes |
 
 Répétition sur clone Neon : applicabilité et isolement SQL, pas un test de restauration d'un dump complet ni recette fonctionnelle hébergée. Avant opération sur branche principale : gel écritures, sauvegarde et restauration/point de retour T0 éprouvé, contrôle exact, autorisation coordonnée et recette des neuf espaces. Render reste sur le SHA historique `9446d8a4f0ace10286d1cdd4f1ace89345aba7eb` (déploiement manuel, plan Free, Frankfurt) ; aucune migration principale ni redéploiement réalisé.
+
+## 8. Exécution de préproduction — 17/12/2026 (exception de coordination)
+
+- Candidat applicatif `a06b96f18c8dd14d33ecc0a2430e0c2bd089e83d`, 61/61 contrôles GitHub réussis. [Recette PostgreSQL 16](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/49943243651), [UX navigateur](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/49943243458), [Lia voix/vision](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/49943243395).
+- Instantané Neon avant migration créé le 17/12 à 00:49:14 UTC ; restauration dans une nouvelle base isolée (sans remplacement de main Neon) réussie. Comparaison exacte des 16 tables, 79 colonnes, 24 lignes et empreintes de données identique. Instantané et branche restaurée expirent le 19/12 à 15 h (Paris). Il ne s'agit pas d'une restauration `pg_dump` distante ; la preuve locale de cette procédure reste §4.
+- Base Neon de préproduction : application des huit instructions DDL/GRANT v8.1/v9/v10 en une seule transaction. Verrou SHARE NOWAIT des tables historiques, lock_timeout 2s, statement_timeout 15s ; contrôle des comptes et empreintes par rapport à la sauvegarde avant et après DDL dans la même transaction, échec entraînant rollback. Cela remplace le gel manuel des écritures pour cette migration additive et de faible volume. Aucun écrasement ou suppression des données historiques. Tous les contrôles post-migration vrais : index v8.1/v9/v10, droits SELECT/INSERT sans UPDATE/DELETE, USAGE séquence v10, nouvelles tables vides à l'instant de migration.
+- Render, forfait Free, branche permanente `dev/governance-integration`, déploiement manuel `dep-dchj3tqvcj2c73c5rg1g`, terminé **live** à 00:52:13 UTC (01:52 Paris). Build réussi, Python 3.12.8 déjà fixé par environnement, schéma PostgreSQL vérifié au démarrage, 10 000 observations AI4I vérifiées, modèle CPU a généré une réponse de démarrage, endpoint `/healthz` répond `alive`, accueil privé visible. SHA précédent conservé : `9446d8a4f0ace10286d1cdd4f1ace89345aba7eb`. Aucun changement de plan ni des protections GitHub. 
+- Recette fonctionnelle distante des neuf comptes et human UX/Lia non acquise : portail privé nécessite une clé de test et comptes autorisés. La CI automatisée synthétique est une preuve distincte. Aucune validation clinique, SLA ni ratification RCS-91/92/93 présumée. `main` GitHub demeure protégée, #53 nécessite approbation indépendante.
