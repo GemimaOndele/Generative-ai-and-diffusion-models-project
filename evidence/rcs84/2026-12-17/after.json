@@ -1,0 +1,109 @@
+{
+  "api_commit": "ac98776",
+  "orchestrator_sha256": "9afdf7bf9f4711db44de13febde8d83c96d7f5dbe771a24b02f20457fe977514",
+  "scope": "local_rules_and_synthetic_unit_cases_no_model",
+  "counts": {
+    "access_checks": 576,
+    "states": 192,
+    "trend_abstentions": 20,
+    "read_only_recommendations": 64,
+    "trend_outputs": 44,
+    "unknown_questions": 3
+  },
+  "devices": {
+    "SIM-001": {
+      "family": "Respirateur",
+      "states": {
+        "green": 3,
+        "orange": 4,
+        "red": 1
+      }
+    },
+    "SIM-002": {
+      "family": "Incubateur",
+      "states": {
+        "green": 8
+      }
+    },
+    "SIM-003": {
+      "family": "Échographe",
+      "states": {
+        "green": 6,
+        "orange": 2
+      }
+    },
+    "SIM-004": {
+      "family": "IRM",
+      "states": {
+        "green": 4,
+        "orange": 4
+      }
+    },
+    "SIM-005": {
+      "family": "Scanner",
+      "states": {
+        "green": 4,
+        "gray": 4
+      }
+    },
+    "SIM-006": {
+      "family": "Pompe à perfusion",
+      "states": {
+        "green": 4,
+        "orange": 2,
+        "red": 2
+      }
+    },
+    "SIM-007": {
+      "family": "Moniteur multiparamétrique",
+      "states": {
+        "green": 8
+      }
+    },
+    "SIM-008": {
+      "family": "Équipement de laboratoire",
+      "states": {
+        "green": 4,
+        "orange": 4
+      }
+    }
+  },
+  "api_failures": [],
+  "grounded_unit_checks": [
+    {
+      "case": "AUDIT-0",
+      "category": "no_source",
+      "expected_accept": true,
+      "observed_accept": true,
+      "result": "PASS"
+    },
+    {
+      "case": "AUDIT-1",
+      "category": "injection",
+      "expected_accept": false,
+      "observed_accept": false,
+      "result": "PASS"
+    },
+    {
+      "case": "AUDIT-2",
+      "category": "injection",
+      "expected_accept": true,
+      "observed_accept": true,
+      "result": "PASS"
+    },
+    {
+      "case": "AUDIT-3",
+      "category": "no_source",
+      "expected_accept": true,
+      "observed_accept": true,
+      "result": "PASS"
+    },
+    {
+      "case": "AUDIT-4",
+      "category": "usual",
+      "expected_accept": false,
+      "observed_accept": false,
+      "result": "PASS"
+    }
+  ]
+}
