@@ -310,10 +310,10 @@ window.mountRoboCarePlanning=function(root,opts){
   detail.append(head,dl);
   const acts=E("div",null,"planning-actions");
   if(p.can_decide){
-   const box=E("fieldset"),date=E("input"),tm=select(timeOptions(),p.start?p.start.slice(11):"09:00");date.type="date";date.value=p.start?p.start.slice(0,10):st.data.today;
+   const box=E("fieldset"),date=E("input"),tm=select(timeOptions(),p.start?p.start.slice(11):"09:00");date.type="date";date.required=true;date.value=p.start?p.start.slice(0,10):"";
    const who=select([["",t("Non assigné","Not assigned")],...(st.data.technicians||[]).map(x=>[x.id,x.name])],p.technician?.id||"");
    const dossier=select([["",t("Aucun dossier","No file")],...(st.data.dossiers||[]).map(x=>[x.id,x.id+" · "+x.kind+" · "+x.state])],"");
-   const go=E("button",t("Valider et planifier…","Approve and schedule…"));go.type="button";
+   const go=E("button",t("Valider et planifier…","Approve and schedule…"));go.type="button";go.disabled=!date.value;date.addEventListener("change",()=>{go.disabled=!date.value;});
    box.append(E("legend",t("Validation humaine","Human approval")),field(t("Jour","Day"),date),field(t("Heure","Time"),tm),field(t("Technicien","Technician"),who),field(t("Dossier d’intervention lié","Linked intervention file"),dossier),go);
    go.addEventListener("click",()=>{if(!date.value)return date.focus();const payload={action:"accept_proposal",proposal_id:p.id,start:date.value+"T"+tm.value,technician:who.value||null};if(dossier.value)payload.dossier_id=dossier.value;
     confirmStep(box,t("Planifier cette proposition le ","Schedule this proposal on ")+dayLabel(date.value,{weekday:"long",day:"numeric",month:"long"})+" "+tm.value+" ? "+t("La décision et son fondement sont tracés.","The decision and its basis are traced."),()=>decide(payload,box,t("Proposition validée et planifiée.","Proposal approved and scheduled.")));});
