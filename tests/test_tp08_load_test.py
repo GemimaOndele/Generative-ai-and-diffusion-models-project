@@ -56,7 +56,7 @@ class LoadProbeTests(unittest.TestCase):
     def test_non_finite_or_non_positive_timeout_exits_before_network(self):
         for value in ("nan", "inf", "-inf", "0"):
             with self.subTest(timeout=value):
-                with patch.object(sys, "argv", ["tp08_load_test.py", "--allow-live", "--timeout", value]):
+                with patch.object(sys, "argv", ["tp08_load_test.py", "--allow-live", f"--timeout={value}"]):
                     with patch.object(load, "request_json") as request, redirect_stderr(io.StringIO()):
                         self.assertEqual(load.main(), 2)
                         request.assert_not_called()
