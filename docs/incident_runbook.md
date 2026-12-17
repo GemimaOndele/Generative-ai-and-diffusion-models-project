@@ -1,3 +1,18 @@
+# RCS-94 — Deux preuves distinctes (mise à jour du 17/12/2026)
+
+Le relevé ci-dessous prévaut sur les mentions historiques « NON EXÉCUTÉE » uniquement pour le périmètre Azure. L'essai de panne Ollama n'a pas encore été exécuté.
+
+| Périmètre | Preuve / critère | Résultat et décision |
+|---|---|---|
+| Azure (application et PostgreSQL) | Arrêt/redémarrage de la révision applicative, retour de l'API authentifiée et relecture de la préférence persistée | **PASS sur le périmètre applicatif/BDD** : 18 522 ms (18,522 s ≤ 60 s), préférence de volume 37 retrouvée puis restaurée à 80. Résultat opérateur rapporté dans [RCS-91](https://gemimakerenondelepourou.atlassian.net/browse/RCS-91), confirmé comme preuve complémentaire par Ayoub (WhatsApp transmis par Gémima, 17/12). |
+| Ollama (#56, service RCS-92) | Pendant arrêt du backend dédié : /healthz=200, /readyz=503 et refus de génération. Après redémarrage : /readyz=200 et nouvelle inférence valide avec trace_id différent de celui d'avant panne | **ND** jusqu'à l'exécution réelle sur la machine autorisée. Début après 5/5 avis conditionnels au §9 de RCS-91, PR #56 sortie de brouillon, puis contrôle des préconditions et seuils. |
+
+La mesure Azure n'atteste pas l'arrêt d'Ollama, l'isolation du backend ni la génération après panne. Pour Ollama, consigner séparément la durée totale depuis l'arrêt et le RTO depuis le redémarrage jusqu'à la nouvelle génération valide. Le seuil proposé pour ce dernier est 60 s, à ratifier avant mesure. Ne pas déclencher de panne sur Render, Azure ou une infrastructure partagée.
+
+Le runbook prévoit un maintien de l'API métier et un refus/attente si l'inférence est indisponible. Ayoub est pilote de l'essai, Elias vérifie le comportement du modèle. La clôture de RCS-94 dépend des preuves Ollama et de la revue correspondante.
+
+---
+
 # RCS-94 — Procédure de panne contrôlée et reprise TP08
 
 **Préparation — 05/12/2026. Aucune panne ni reprise d'un modèle réel n'a encore été mesurée.** Pilote Ayoub ; coordination Gémima ; Elias pour comportement IA, Aminata pour revue des risques. Dépend RCS-91/92. Ne tester que le service local appartenant au groupe, jamais un système de soins, tiers ou de production.
