@@ -1,6 +1,6 @@
 # RCS-91 — Décision de topologie TP08
 
-**Version de travail — 17/12/2026 (mise à jour sur `dev/platform-monitoring`, 2/5 signatures collectées en §9 : Aminata, Ayoub). Statut : BROUILLON — NON RATIFIÉ.**  
+**Version de travail — 17/12/2026 (mise à jour sur `dev/platform-monitoring`, 3/5 accords en §9 : Aminata, Ayoub, Gémima). Statut : BROUILLON — NON RATIFIÉ.**  
 Pilote Jira : Ayoub Manie. Contributions attendues : Omar (données/stockage), Gémima (arbitrage architecture/coûts), Aminata (sécurité et revue métier), Elias (service d'inférence).
 
 Ce document prépare la décision demandée par le sujet TP08. Il ne constate pas une infrastructure cible déployée et ne vaut ni autorisation de dépense, ni autorisation de traitement de données, ni GO production. Conformément à la discipline scientifique du dépôt, chaque valeur chiffrée ou factuelle est qualifiée explicitement : **mesuré**, **calculé**, **estimé**, **hypothétique** ou **ND** (non disponible).
@@ -199,7 +199,7 @@ Le schéma réel et la cible restent explicitement distincts : **SQLite V1** (`s
 
 | Élément | Valeur constatée au 17/12/2026 | Qualification | Responsable / validation |
 |---|---|---|---|
-| Parcours retenu A/B/C | Préférence proposée : **A** sous conditions (repli **C**) ; **2/5 avis favorables sous conditions signés en §9 (Aminata, Ayoub)**, **en attente de Gémima, Omar et Elias** (`BROUILLON — NON RATIFIÉ`) | En attente (2/5) | Ayoub (signé) + Aminata (signé) + Gémima + Omar + Elias |
+| Parcours retenu A/B/C | Préférence proposée : **A** sous conditions (repli **C**) ; **3/5 accords favorables sous conditions en §9 (Aminata, Ayoub, Gémima)**, **en attente d’Omar et Elias** (`BROUILLON — NON RATIFIÉ`) | En attente (3/5) | Ayoub + Aminata + Gémima (accord confirmé) + Omar + Elias |
 | Préproduction et miroir académique | **Render Free (Frankfurt) / Neon PostgreSQL 16 (`eu-central-1`)** maintenu intact en solution de secours ; miroir académique **Azure Container Apps (`rg-robocare-sentinel`, `cae-robocare-sentinel`, `France Central`)** + branche Neon `rcs-azure-demo` vérifié en reprise (`18 522 ms` retour API authentifiée + persistance préférence `37` retrouvée après redémarrage puis restaurée à `80`, version antérieure) | `mesuré` (métadonnées & test opérateur 17/12) | Équipe exploitation |
 | Fournisseur cible | **Azure** (option prioritaire : réutilisation exclusive de `rg-robocare-sentinel` en `France Central`, sans seconde infrastructure ni dépense nouvelle ; déploiement CI/CD opt-in non activé) vs **AWS** vs **GCP** ; **aucun choix production ratifié** | Étude sans engagement | Ayoub + Gémima + Omar + Aminata |
 | Crédits Azure for Students | **ND** — éligibilité, solde exact et date d'expiration à vérifier avant chiffrage (quota GPU A100 constaté à `0`, aucun passage pay-as-you-go autorisé) | `ND` / `mesuré` (quota GPU = 0) | Gémima |
@@ -241,12 +241,12 @@ Une CI verte, un mock, un test HTTP ou une recette de l'application métier ne d
 | Rôle | Décision / réserves | Nom | Date | Référence de validation |
 |---|---|---|---|---|
 | Exploitation / topologie | **AVIS FAVORABLE SOUS CONDITIONS** — Accord sur le Parcours A local (`127.0.0.1`) à **0 €** avec repli immédiat en Parcours C dès qu'une porte §7 manque ; maintien intact de **Render + Neon** comme solution de secours ; réutilisation exclusive du groupe Azure `rg-robocare-sentinel` en `France Central` sans création d'une seconde infrastructure ni dépense nouvelle, avec workflow CI/CD Azure strictement opt-in (`RCS_AZURE_DEPLOY_ENABLED`) et OIDC sans secret statique. Aucun accord pour le Parcours B (GPU distant), une dépense cloud nouvelle ou un usage clinique. | Ayoub Manie | 17/12/2026 | Validation conditionnelle — RCS-91 §9 |
-| Architecture / coûts | **AVIS FAVORABLE SOUS CONDITIONS** — Retenir le parcours A local (loopback, CPU, données synthétiques, aucune dépense nouvelle). Maintenir Render + Neon comme solution de secours et réutiliser exclusivement le miroir Azure existant, sans nouvelle infrastructure. L'activation CI/CD Azure reste conditionnée à la vérification OIDC/RBAC et au contrôle budgétaire. Repli immédiat C si une porte de sécurité ou de preuve manque. Aucun usage clinique ni commande automatique. Seuil de reprise Ollama proposé : ≤ 60 s depuis redémarrage jusqu'à la génération valide, à confirmer collectivement avant essai. | Gémima Ondele Pourou (arbitrage délégué) | 17/12/2026 | Chat du 17/12 : Gémima sollicite expressément le choix de la meilleure architecture et la finalisation ; décision consignée par son assistant à sa demande. |
+| Architecture / coûts | **AVIS FAVORABLE SOUS CONDITIONS** — Azure principal pour la démonstration, Render + Neon en secours ; Parcours A local CPU, loopback et données synthétiques, repli C si une porte manque. Réutilisation exclusive de `rg-robocare-sentinel` (France Central), aucune infrastructure ni dépense nouvelle. Crédit Azure communiqué : 90 € sur 91 €, à confirmer par relevé ; coûts cloud managés ND. CI/CD Azure conditionné à OIDC/RBAC et contrôle budgétaire. Authentification API Azure 9/9, persistance PostgreSQL après redémarrage, reprise 18 522 ms ; Lia CPU FR/EN fonctionnelle, qualité non évaluée. Seuil Ollama proposé ≤ 60 s à confirmer collectivement. Parcours B/GPU et usage clinique non autorisés. | Gémima Ondele Pourou (accord confirmé dans le chat) | 17/12/2026 | Texte consolidé accepté par Gémima dans le chat du 17/12 ; transcription par assistant, sans prétendre à une signature manuscrite. |
 | Sécurité / métier | **AVIS FAVORABLE SOUS CONDITIONS** — Accord sur le Parcours A pour une recette pédagogique locale utilisant exclusivement des données synthétiques. Maintien obligatoire du HITL, absence de données patients réelles, absence de commande automatique sur les équipements médicaux et restriction du service à `127.0.0.1`. Avant tout test live : vérification des licences et empreintes SHA-256 des modèles A/B, contrôle de l'isolation réseau, validation des SLO et confirmation de la procédure de repli. À défaut, maintien du Parcours C (NO-GO). Aucun accord pour une dépense cloud, un traitement de données réelles ou un déploiement en production. | Aminata | 17/12/2026 | Validation conditionnelle — RCS-91 §9 |
 | Données / stockage | En attente | Omar | — | — |
 | Service / preuve d'inférence | En attente | Elias | — | — |
 
-**Statut courant : BROUILLON — NON RATIFIÉ (3/5 accords : Aminata, Ayoub, arbitrage délégué par Gémima ; en attente des avis d’Omar et Elias).** Les deux avis restants et l'accord explicite de l'équipe sont requis avant de faire évoluer le statut de `RCS-91` ou d'autoriser l'inférence live.
+**Statut courant : BROUILLON — NON RATIFIÉ (3/5 accords : Aminata, Ayoub, accord confirmé par Gémima ; en attente des avis d’Omar et Elias).** Les deux avis restants et l'accord explicite de l'équipe sont requis avant de faire évoluer le statut de `RCS-91` ou d'autoriser l'inférence live.
 
 ## 10. Précisions données / stockage et preuves RCS-93
 
@@ -315,7 +315,7 @@ Cette proposition de coordination ne remplace aucune signature du tableau §9. `
 
 ### 11.3. Faits mesurés et convergence constatée — 17/12/2026
 
-Ce relevé complète l'instantané historique du 12/12/2026 (§11) sans le réécrire et sans lever l'état **BROUILLON — NON RATIFIÉ** tant que §9 compte 2/5 signatures.
+Ce relevé complète l'instantané historique du 12/12/2026 (§11) sans le réécrire et sans lever l'état **BROUILLON — NON RATIFIÉ** tant que §9 ne compte pas 5/5 accords.
 
 | Volet | Fait mesuré / constaté au 17/12/2026 | Qualification et limite de la preuve |
 |---|---|---|
