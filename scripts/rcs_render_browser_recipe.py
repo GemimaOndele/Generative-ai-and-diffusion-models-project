@@ -200,17 +200,22 @@ with tempfile.TemporaryDirectory() as tmp:
                 browser=pw.chromium.launch(executable_path=os.environ.get('RCS_CHROMIUM_PATH') or None,args=["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"])
                 page=browser.new_page(ignore_https_errors=True)
                 page.goto(url+"/?utm_source=chatgpt.com")
-                expect(page.locator("h1")).to_have_text("Bienvenue sur RoboCare Sentinel")
                 assert page.url==url+"/"
-                expect(page.locator(".card")).to_have_css("background-color","rgb(255, 255, 255)")
-                page.locator("#key").fill("incorrect")
-                page.get_by_role("button",name="Ouvrir la plateforme").click()
-                expect(page.get_by_role("alert")).to_contain_text("Clé non reconnue")
-                page.locator("#key").fill(key)
-                page.get_by_role("button",name="Ouvrir la plateforme").click()
+                expect(page.locator("#key")).to_have_count(0)
                 expect(page.locator("#public-home")).to_be_visible(timeout=15000)
+                expect(page.locator("#open-login")).to_have_text("Se connecter")
                 page.locator("#open-login").click()
                 expect(page.locator("#password-form")).to_be_visible()
+                assert not observed
+                assert page.request.get(url+"/api/accounts").status==401
+                # Legacy access remains testable without exposing a key field on the home page.
+                def submit_key(value):
+                    return page.request.post(url+"/preview/access",form={"key":value},
+                                             headers={"Origin":url},max_redirects=0)
+                denied=submit_key("incorrect")
+                assert denied.status==403 and "Clé non reconnue" in denied.text()
+                assert page.request.get(url+"/api/accounts").status==401
+                assert submit_key(key).status==303
                 assert observed==["https://"+HOST,"https://"+HOST],observed
                 cookie=next(c for c in page.context.cookies() if c["name"]=="rcs_preview_gate")
                 assert cookie["secure"] and cookie["httpOnly"] and cookie["sameSite"]=="Strict"
@@ -228,7 +233,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 direct.locator("#auth-show-login").click()
                 expect(direct.locator("#password-form")).to_be_visible()
                 manifest = direct.request.get(url + "/connexion/manifest.webmanifest")
-                assert manifest.ok and manifest.json()["start_url"] == "/connexion"
+                assert manifest.ok and manifest.json()["start_url"] == "/"
                 for icon in manifest.json()["icons"]:
                     assert direct.request.get(url + icon["src"]).ok
                 output = Path("artifacts/professional-navigation")
@@ -290,5 +295,5 @@ with tempfile.TemporaryDirectory() as tmp:
                     direct.locator("#logout").click()
                     expect(direct.locator("#password-form")).to_be_visible()
                 browser.close()
-            print("PASS: native Chromium form, tracking redirect, invalid key, style CSP, private login, cookie and anonymous API denial")
+            print("PASS: public home, tracking redirect, legacy key checks, private login, cookie and anonymous API denial")
         finally:server.shutdown();t.join(timeout=3)
