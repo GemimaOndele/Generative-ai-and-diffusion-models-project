@@ -223,3 +223,16 @@ Sur la copie de travail ac98776, placer [recette_sessions.py](../evidence/rcs68/
 ## 17/12/2026 — recette distante finale de l'application Render
 
 Déploiement dep-dci0qkutlv9c73cp6lpg, commit ac98776d1ca1059e1c05b645a7b9dc45395b8d17, résultat enregistré à 2026-12-17T16:30:34.863011154Z UTC. [Rapport JSON](../evidence/rcs68/render_ac98776_remote_roles.json) extrait du journal Render. Les neuf rôles obtiennent PASS, soit 9/9. La recette vérifie les accès, préférences PostgreSQL (réécriture de la même valeur), droits et révocation après déconnexion. Les logs attestent également la configuration email, Google et l'initiation OAuth, sans prouver une inscription réelle. L'accueil sans clé avait déjà été contrôlé. Les modèles CPU ont généré deux réponses de démarrage ; cela ne valide pas leur pertinence métier ni la panne/reprise Ollama. Azure conserve l'ancienne page ; la CI/CD opt-in reste désactivée. Le §9 de RCS-91 compte 3/5 accords (arbitrage délégué par Gémima, Ayoub, Aminata), avis Omar et Elias attendus. La PR #56 est encore Draft, 39/39 workflows sur c69999a. Présentation Render possible avec données fictives ; NO-GO clinique et essai Ollama encore ND.
+
+
+## Archive de coordination issue de main — relevé antérieur du 17/12
+
+Ce relevé est historique ; les décisions et preuves plus récentes du présent document prévalent.
+
+### Relevé historique de coordination
+
+Ce relevé décrit un état antérieur. La refonte Omar #86 est fusionnée dans `dev/governance-integration` (b2ef92a), #85 fermée sans fusion sur décision de coordination, React différé. Le candidat applicatif `a06b96f18c8dd14d33ecc0a2430e0c2bd089e83d` est en préproduction Render (déploiement `dep-dchj3tqvcj2c73c5rg1g`, healthz alive). Le commit documentaire `8c24b47282eba407702076e2a888687960bb7a7e` avait 61/61 check-runs réussis. Les migrations v8.1/v9/v10 ont été exécutées sur Neon avec instantané et restauration isolée contrôlés (16 tables, 79 colonnes, 24 lignes historiques), voir [procédure et preuve](100_rcs_migrations_v9_v10_procedure.md). Ce n'est pas une adoption du POC V2 ni une preuve de recette humaine distante de neuf profils. Lia : CI synthétique, actifs locaux et moteur réel à vérifier sur Render.
+
+#82 est fusionnée dans dev/platform-monitoring (`3666773701df5e5d0dcf788f1f65fa2bdd4fe26b`) après revue documentaire de coordination; aucune ratification implicite. RCS-23/26/27 terminés par coordination sur leur périmètre documentaire/faisabilité, 49/95 Jira terminés à ce relevé. OneDrive consolidé le 17/12 et mis à jour en ligne par Gémima (confirmation de la coordinatrice). Aminata doit compléter les documents existants, sans inventer de preuves ni dupliquer le dossier.
+
+**Décision de pilotage :** Azure cible à réaliser pour les modèles et capacités, Render+Neon repli stable. Azure for Students annoncé par Ayoub ; aucun solde, quota, coût ni instance miroir réellement vérifiés ici. La cible ne vaut pas accord pour dépense, exposition publique d'Ollama, inférence live ni production clinique. Conserver les portes RCS-91 à 95 ; autorisation et preuves distinctes. #53 reste soumise à la protection de main et à l'approbation indépendante du HEAD intégré. Le dossier de clôture est préparatoire, pas un GO de production.
