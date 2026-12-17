@@ -5,6 +5,8 @@ on:
     paths:
       - 'tools/rcs92_inference_service.py'
       - 'scripts/tp08_smoke.py'
+      - 'scripts/tp08_load_test.py'
+      - 'tests/test_tp08_load_test.py'
       - 'tests/test_rcs92_inference_service.py'
       - 'experiments/tp04_cases.jsonl'
       - 'src/**'
