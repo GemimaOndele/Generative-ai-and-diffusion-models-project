@@ -107,6 +107,41 @@ class TestRCS92Service(unittest.TestCase):
         self.assertIn("Pompe à perfusion", self.orchestrator.last_case.input)
         self.assertEqual(body["model_digest"], "sha256:" + "a" * 64)
 
+    def test_http_orchestrator_tp09_integration_with_synthetic_clients(self):
+        # Exercise the actual HTTP handler + actual orchestration + actual sink.
+        # DemoClient only: no Ollama, no paid requests, no clinical quality claim.
+        from src.orchestrator import DemoClient, Orchestrator
+        from src.tp09_observability import JsonlTraceSink, load_events
+
+        with tempfile.TemporaryDirectory() as directory:
+            journal = Path(directory) / "tp09-events.jsonl"
+            orchestrator = Orchestrator(
+                DemoClient("model-A"), DemoClient("model-B"),
+                trace_sink=JsonlTraceSink(journal, run_id="rcs92-tp09-offline"),
+            )
+            self.runtime.orchestrator = orchestrator
+            responses = []
+            for strategy in ("mono_a", "mono_b"):
+                status, body = self.request(
+                    "/v1/generate", {"case_id": "T01", "strategy": strategy},
+                    {"Content-Type": "application/json"},
+                )
+                self.assertEqual(status, 200, body)
+                responses.append(body)
+            events = load_events(journal)
+            self.assertEqual(len(events), 2)
+            self.assertEqual([e["trace_id"] for e in events],
+                             [r["trace_id"] for r in responses])
+            self.assertEqual(len({e["request_id"] for e in events}), 2)
+            for event in events:
+                self.assertEqual(event["case_id"], "T01")
+                self.assertEqual(event["call_count"], 1)
+                self.assertNotEqual(event["trace_id"], event["request_id"])
+                self.assertTrue({"prompt", "answer", "context", "prompt_hash",
+                                 "output_hash"}.isdisjoint(event))
+            self.assertEqual(orchestrator.telemetry_health(),
+                             {"enabled": True, "attempted": 2, "failed": 0, "written": 2})
+
     def test_runtime_is_cached_and_can_force_a_fresh_readiness_check(self):
         calls = []
         runtime = Runtime(

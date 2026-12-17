@@ -1,0 +1,39 @@
+name: TP09 — observabilité Multi-LLM
+
+on:
+  pull_request:
+    paths:
+      - 'src/tp09_observability.py'
+      - 'src/tp09_dashboard.py'
+      - 'src/orchestrator.py'
+      - 'tests/test_tp09_observability.py'
+      - 'docs/tp09_llm_observability.md'
+      - '.github/workflows/tp09-observability.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/tp09_observability.py'
+      - 'src/tp09_dashboard.py'
+      - 'src/orchestrator.py'
+      - 'tests/test_tp09_observability.py'
+      - 'docs/tp09_llm_observability.md'
+      - '.github/workflows/tp09-observability.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  tp09-tests:
+    name: Tests TP09 (Python 3.11)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Vérifier la syntaxe Python
+        run: python -m compileall -q src tests
+      - name: Exécuter les tests d'observabilité TP09
+        run: python -m unittest discover -s tests -p 'test_tp09_observability.py' -v
