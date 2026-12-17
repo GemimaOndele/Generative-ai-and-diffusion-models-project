@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  id="Definitions_RCS30" targetNamespace="https://robocare-sentinel.example/bpmn">
+  <bpmn:process id="Process_RCS30_TO_BE" name="RoboCare Sentinel - traitement d'une intervention" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_RCS30">
+      <bpmn:lane id="Lane_Signal" name="Manipulateur / surveillance">
+        <bpmn:flowNodeRef>StartEvent_Signal</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Report</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_AI" name="Service d'aide / analyse">
+        <bpmn:flowNodeRef>Task_ValidateData</bpmn:flowNodeRef><bpmn:flowNodeRef>Gateway_DataOK</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Quarantine</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Analyze</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_CandidateAlert</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Manager" name="Responsable biomédical / personne habilitée">
+        <bpmn:flowNodeRef>Task_AskComplement</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Review</bpmn:flowNodeRef><bpmn:flowNodeRef>Gateway_Decision</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Reject</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Surveillance</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Assign</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_ConfirmSlot</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_ReviewReport</bpmn:flowNodeRef><bpmn:flowNodeRef>Gateway_ControlOK</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Reopen</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Close</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Feedback</bpmn:flowNodeRef><bpmn:flowNodeRef>EndEvent_Closed</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Tech" name="Technicien assigné / magasin">
+        <bpmn:flowNodeRef>Task_Prepare</bpmn:flowNodeRef><bpmn:flowNodeRef>Gateway_Parts</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_WaitParts</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Intervene</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_DiagnoseAgain</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="StartEvent_Signal" name="Signal ou échéance détecté"/>
+    <bpmn:task id="Task_Report" name="Créer le signalement horodaté"/>
+    <bpmn:task id="Task_ValidateData" name="Contrôler qualité, provenance et droits des données"/>
+    <bpmn:exclusiveGateway id="Gateway_DataOK" name="Données suffisantes et autorisées ?"/>
+    <bpmn:task id="Task_Quarantine" name="Mettre en quarantaine et tracer le motif"/>
+    <bpmn:task id="Task_AskComplement" name="Demander un complément ou basculer en procédure manuelle"/>
+    <bpmn:task id="Task_Analyze" name="Exécuter baseline ou modèle identifié"/>
+    <bpmn:task id="Task_CandidateAlert" name="Produire une alerte candidate avec signal, confiance, limites et sources"/>
+    <bpmn:task id="Task_Review" name="Revue humaine de l'alerte et du contexte"/>
+    <bpmn:exclusiveGateway id="Gateway_Decision" name="Décision humaine"/>
+    <bpmn:task id="Task_Reject" name="Rejeter avec motif et historiser"/>
+    <bpmn:task id="Task_Surveillance" name="Planifier une surveillance complémentaire"/>
+    <bpmn:task id="Task_Assign" name="Qualifier la priorité et assigner ou réassigner un technicien"/>
+    <bpmn:task id="Task_ConfirmSlot" name="Confirmer manuellement un créneau selon la disponibilité"/>
+    <bpmn:task id="Task_Prepare" name="Préparer l'intervention et vérifier les pièces nécessaires"/>
+    <bpmn:exclusiveGateway id="Gateway_Parts" name="Pièces disponibles ?"/>
+    <bpmn:task id="Task_WaitParts" name="Mettre en attente et demander un approvisionnement simulé approuvé"/>
+    <bpmn:task id="Task_Intervene" name="Réaliser l'intervention et consigner actions, temps et pièces"/>
+    <bpmn:task id="Task_ReviewReport" name="Contrôler le compte rendu et les résultats"/>
+    <bpmn:exclusiveGateway id="Gateway_ControlOK" name="Contrôle humain concluant ?"/>
+    <bpmn:task id="Task_DiagnoseAgain" name="Reprendre le diagnostic ou escalader"/>
+    <bpmn:task id="Task_Reopen" name="Réouvrir ou escalader le dossier"/>
+    <bpmn:task id="Task_Close" name="Clôturer après validation par une personne habilitée"/>
+    <bpmn:task id="Task_Feedback" name="Mettre à jour l'historique et les indicateurs"/>
+    <bpmn:endEvent id="EndEvent_Closed" name="Cycle clôturé"/>
+    <bpmn:sequenceFlow id="Flow_01" sourceRef="StartEvent_Signal" targetRef="Task_Report"/>
+    <bpmn:sequenceFlow id="Flow_02" sourceRef="Task_Report" targetRef="Task_ValidateData"/>
+    <bpmn:sequenceFlow id="Flow_03" sourceRef="Task_ValidateData" targetRef="Gateway_DataOK"/>
+    <bpmn:sequenceFlow id="Flow_04" name="Non" sourceRef="Gateway_DataOK" targetRef="Task_Quarantine"/>
+    <bpmn:sequenceFlow id="Flow_05" sourceRef="Task_Quarantine" targetRef="Task_AskComplement"/>
+    <bpmn:sequenceFlow id="Flow_06" sourceRef="Task_AskComplement" targetRef="Task_Review"/>
+    <bpmn:sequenceFlow id="Flow_07" name="Oui" sourceRef="Gateway_DataOK" targetRef="Task_Analyze"/>
+    <bpmn:sequenceFlow id="Flow_08" sourceRef="Task_Analyze" targetRef="Task_CandidateAlert"/>
+    <bpmn:sequenceFlow id="Flow_09" sourceRef="Task_CandidateAlert" targetRef="Task_Review"/>
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Task_Review" targetRef="Gateway_Decision"/>
+    <bpmn:sequenceFlow id="Flow_11" name="Rejet" sourceRef="Gateway_Decision" targetRef="Task_Reject"/>
+    <bpmn:sequenceFlow id="Flow_12" name="Surveillance" sourceRef="Gateway_Decision" targetRef="Task_Surveillance"/>
+    <bpmn:sequenceFlow id="Flow_13" name="Intervention" sourceRef="Gateway_Decision" targetRef="Task_Assign"/>
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="Task_Assign" targetRef="Task_ConfirmSlot"/>
+    <bpmn:sequenceFlow id="Flow_15" sourceRef="Task_ConfirmSlot" targetRef="Task_Prepare"/>
+    <bpmn:sequenceFlow id="Flow_16" sourceRef="Task_Prepare" targetRef="Gateway_Parts"/>
+    <bpmn:sequenceFlow id="Flow_17" name="Oui" sourceRef="Gateway_Parts" targetRef="Task_Intervene"/>
+    <bpmn:sequenceFlow id="Flow_18" name="Non" sourceRef="Gateway_Parts" targetRef="Task_WaitParts"/>
+    <bpmn:sequenceFlow id="Flow_19" sourceRef="Task_WaitParts" targetRef="Task_Intervene"/>
+    <bpmn:sequenceFlow id="Flow_20" sourceRef="Task_Intervene" targetRef="Task_ReviewReport"/>
+    <bpmn:sequenceFlow id="Flow_21" sourceRef="Task_ReviewReport" targetRef="Gateway_ControlOK"/>
+    <bpmn:sequenceFlow id="Flow_22" name="Non" sourceRef="Gateway_ControlOK" targetRef="Task_DiagnoseAgain"/>
+    <bpmn:sequenceFlow id="Flow_23" sourceRef="Task_DiagnoseAgain" targetRef="Task_Reopen"/>
+    <bpmn:sequenceFlow id="Flow_24" sourceRef="Task_Reopen" targetRef="Task_Assign"/>
+    <bpmn:sequenceFlow id="Flow_25" name="Oui" sourceRef="Gateway_ControlOK" targetRef="Task_Close"/>
+    <bpmn:sequenceFlow id="Flow_26" sourceRef="Task_Close" targetRef="Task_Feedback"/>
+    <bpmn:sequenceFlow id="Flow_27" sourceRef="Task_Feedback" targetRef="EndEvent_Closed"/>
+    <bpmn:sequenceFlow id="Flow_28" sourceRef="Task_Reject" targetRef="Task_Feedback"/>
+    <bpmn:sequenceFlow id="Flow_29" sourceRef="Task_Surveillance" targetRef="Task_Feedback"/>
+  </bpmn:process>
+</bpmn:definitions>
