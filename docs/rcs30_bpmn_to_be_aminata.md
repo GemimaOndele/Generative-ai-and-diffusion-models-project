@@ -64,3 +64,6 @@ Données absentes/incohérentes/non autorisées : quarantaine. Modèle indisponi
 
 ## Responsabilités et critères
 Le responsable biomédical qualifie/assigne/clôture ; le technicien intervient ; la personne habilitée valide la remise en service ; l'acheteur traite la demande simulée. À faire confirmer : couloirs, entrées/sorties, cas d'exception, parcours préventif/prédictif/correctif/remplacement. Cette vue Mermaid est un diagramme fonctionnel de revue ; si un fichier BPMN 2.0 natif est exigé, conversion dans un modeleur et validation nécessaires avant clôture.
+
+## Agenda et pièces de rechange
+Pour rendre le processus opérationnel complet, ajouter au flux de planification une étape explicite de consultation de l'agenda (disponibilité du technicien et créneau d'intervention), puis une vérification des pièces nécessaires : stock disponible, réservation, demande d'achat simulée si indisponible, réception et rattachement à l'intervention. En cas d'indisponibilité du technicien ou de la pièce, conserver l'intervention en attente, proposer un nouveau créneau et demander une validation humaine. Aucun achat réel ni commande automatique n'est prévu dans le périmètre de la démo.
