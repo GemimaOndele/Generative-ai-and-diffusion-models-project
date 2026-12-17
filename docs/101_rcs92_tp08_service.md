@@ -76,7 +76,7 @@ Les tests utilisent un orchestrateur factice et un serveur HTTP local de test. *
 
 ## Preuve réelle
 
-\`evidence/smoke.json\` ne doit être produit qu'après une inférence réelle sur l'environnement autorisé. Conserver uniquement les métadonnées minimisées : date, commit, OS, Python, matériel, fournisseur local, modèle, version, digest, stratégie, latence, trace ID et statut. Ne jamais copier prompt, réponse, clé, en-tête ou donnée sensible.
+\`evidence/smoke.json\` ne doit être produit qu'après une inférence réelle sur l'environnement autorisé. Pour un smoke RCS-92 individuel, conserver uniquement les métadonnées minimisées : date, commit, OS, Python, matériel, fournisseur local, modèle, version, digest, stratégie, latence, trace ID et statut. Cette conservation du `trace_id` concerne uniquement les smoke individuels autorisés (avant/après reprise RCS-94), jamais les exports de campagne RCS-93. Ne jamais copier prompt, réponse, clé, en-tête ou donnée sensible.
 
 Sans validation RCS-91, backend Ollama opérationnel et génération réelle, le statut reste **NO-GO technique / preuve ND**. Un \`200\` sur \`/healthz\`, \`/readyz\` ou des tests unitaires ne satisfait pas le critère de génération TP08.
 
@@ -118,7 +118,7 @@ python -m compileall -q src tools tests scripts
 python scripts/tp08_smoke.py --out evidence/smoke.json
 ```
 
-Le dernier smoke sans `--allow-live` ne prouve que la disponibilité/readiness ; il ne doit pas être interprété comme une inférence.
+Le dernier smoke sans `--allow-live` ne prouve que la disponibilité/readiness ; il ne doit pas être interprété comme une inférence. Il écrit par défaut dans `outputs/smoke_readiness.json`. Le chemin `evidence/smoke.json` est réservé au smoke live et tout smoke sans `--allow-live` qui tente de l’utiliser est refusé sans écriture.
 
 Après validation collective RCS-91, des droits/licences, de la topologie et des modèles A/B sur la machine autorisée uniquement :
 
