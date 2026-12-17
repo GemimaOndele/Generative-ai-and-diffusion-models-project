@@ -227,10 +227,12 @@ Les captures UX-02 sont des artefacts de recette navigateur automatisée sur env
 | Situation | Présentation UX proposée | Vérification nécessaire |
 |---|---|---|
 | Aucun dossier assigné | Filtre « Assignées à moi » : message « Aucun dossier ne vous est assigné. » | **Vérifié** par la recette Chromium `scripts/ux04_assignment_recipe.py` : le second technicien, non assigné, sélectionne le filtre et le message devient visible. Exécution TP09 run #492 (recette UX-04) ; données synthétiques. |
-| Service ou source indisponible | Afficher l'indisponibilité et l'horodatage de la dernière donnée | **Proposition non vérifiée** : aucune recette examinée ne démontre cet état sur le parcours technicien. |
-| Donnée inconnue | Afficher « ND », sans déduire une valeur | **Proposition non vérifiée côté interface** : une valeur `ND` existe dans une fixture de démonstration API, mais cela ne prouve pas son rendu sur l'écran technicien. |
+| Flux du parc indisponible avant toute réponse | Afficher « Gris — flux inaccessible » et « Aucun nouveau flux mesuré. » | **Comportement présent dans le code** (`equipment_ui.js`) ; une assertion Playwright a été ajoutée à `scripts/ux03_equipment_recipe.py` pour simuler un HTTP 503. Résultat CI à attendre. |
+| Flux indisponible après une première réponse | Conserver la dernière vue, afficher « Gris — actualisation interrompue ; dernière vue conservée » et signaler que les données ne sont plus actualisées | **Comportement présent dans le code** (`equipment_ui.js`) ; une assertion Playwright a été ajoutée pour simuler la coupure après une première réponse. Résultat CI à attendre. |
+| Signal synthétique absent | État gris « Sans données », valeur « — » dans le tableau et « Signal absent » dans la fiche / le graphe | **Comportement présent** pour le scénario du scanner `SIM-005` au point 8 (`equipment_monitor.py`, `equipment_ui.js`). Une assertion Playwright a été ajoutée à la recette UX-03 ; résultat CI à attendre. |
+| Capteur réel / donnée inconnue | Afficher explicitement « ND » pour l'état du capteur réel, sans le confondre avec le signal synthétique absent | **Non démontré dans l'interface** : l'API renvoie `real_sensor_status: "ND"` et `real_sensor_freshness: "ND"`, mais `equipment_ui.js` ne consomme pas ces champs. À traiter comme évolution UX séparée si l'équipe veut exposer cette information. |
 
-Seul le cas « aucun dossier assigné » est désormais attesté par une recette navigateur automatisée. Les deux autres restent des propositions UX. Les tests utilisent des comptes et des données synthétiques ; ils ne constituent pas une validation par des utilisateurs réels ni une vérification en production.
+Les cas « aucun dossier assigné » et les rendus existants du flux indisponible / signal synthétique absent sont distingués des nouvelles assertions en attente d'exécution CI. Les recettes utilisent des comptes et données synthétiques ; elles ne constituent pas une validation par des utilisateurs réels ni une vérification en production. Le champ `ND` du capteur réel n'est pas encore affiché.
 
 ## 7. Parcours de navigation
 
