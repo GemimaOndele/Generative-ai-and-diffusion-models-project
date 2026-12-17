@@ -125,13 +125,13 @@ flowchart LR
   G -- Intervention --> J["Assigner / réassigner"]
   J --> K["Confirmer manuellement un créneau"]
   Q["Revoir compte rendu"] --> S{"Contrôle concluant ?"}
-  S -- Non --> T["Réouvrir / escalader"]
+  S -- Non --> T2["Réouvrir / escalader"]
   S -- Oui --> V["Clôturer après validation habilitée"]
  end
  subgraph IA["Service d'aide documentaire / analyse"]
   L["Baseline ou modèle"] --> M["Alerte candidate : signal, confiance, sources"]
  end
- subgraph T["Technicien assigné"]
+ subgraph TECH["Technicien assigné"]
   N["Préparer intervention et vérifier pièces"] --> O{"Pièces disponibles ?"}
   O -- Oui --> P["Intervenir et consigner"]
   O -- Non --> W["Attendre approvisionnement approuvé"]
@@ -142,7 +142,7 @@ flowchart LR
  M --> F
  K --> N
  P --> Q
- T --> N
+
  E --> C
  H --> Z["Historique / indicateurs"]
  I --> Z
