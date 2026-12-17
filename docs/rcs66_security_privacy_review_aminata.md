@@ -92,3 +92,31 @@ Ces tests prouvent des comportements du code dans un environnement de test local
 3. **Omar / responsable données :** confirmer la provenance et les droits des cas TP04 ; compléter D-002/D-003 seulement si les datasets ont réellement été sélectionnés et utilisés.
 4. **Aminata + relecteur indépendant :** lancer/archiver les tests de confidentialité, injection, rôles, médias privés et refus sur le build retenu ; joindre le SHA du commit et la date d'exécution.
 5. Mettre à jour le registre de modèles uniquement après collecte des valeurs vérifiables ; ne pas remplir les champs ND par supposition.
+
+
+## Matrice de couverture des tests de sécurité (lecture du dépôt)
+
+| Contrôle | Test existant | Ce que le test établit | Limite / complément recommandé |
+|---|---|---|---|
+| Authentification et absence de rôle fourni par le client | `tests/test_rcs_demo_api.py` : `test_auth_and_no_role_spoofing`, `test_named_password_login_and_invitation` | Rejets 401/403/400, création et révocation de sessions/invitations | Rejouer sur le build distant retenu ; vérifier aussi les comptes réels de démonstration sans exposer de secrets. |
+| Autorisation inter-rôles et périmètre service/organisation | `test_interservice_messages_follow_case_access_and_channel`, `test_agent_search_scope`, `test_role_dashboards_and_machine_replay` | Accès différencié selon rôle, état du dossier et périmètre | Ajouter une preuve de révocation effective et de non-régression sur chaque rôle du build présenté. |
+| Médias et pièces privées | `test_private_dossier_media`, `test_private_profile_photo`, `test_verified_audio_access` | Refus inter-rôle, contrôle de type, métadonnées privées supprimées dans certains flux | Vérifier les liens directs, l'expiration/révocation, les limites de taille et les en-têtes sur l'environnement hébergé. |
+| Injection indirecte et secrets dans le contexte RAG | `tests/test_rcs77_orchestrator.py` : `test_injection_sentence_removed_from_context`, `test_injection_and_secret_request_removed_in_every_guarded_strategy`, `test_validator_contract` | La phrase hostile est filtrée du contexte et les sorties contenant un payload d'injection sont rejetées dans les stratégies testées | La suite RCS-77 utilise un jeu candidat distinct ; vérifier que la fixture et la version effectivement évaluées sont celles approuvées pour TP04. |
+| Donnée sensible avant appel LLM | `test_pii_is_blocked_before_any_llm_call`, `test_mono_b_norag_still_blocks_pii_before_call` | Le cas sensible est bloqué avec zéro appel client dans les tests simulés | Ajouter une vérification d'absence de données sensibles dans les traces et logs du build distant ; pas de vraie donnée patient. |
+| Sortie contenant PII | `test_guarded_output_never_echoes_rejected_sensitive_content` | Une sortie contenant un email de test est rejetée et non renvoyée | Étendre aux identifiants synthétiques et contrôler l'absence de copie dans logs/artefacts. |
+| Traces minimisées | `test_trace_writer_excludes_raw_text`, `tests/test_rcs78_trace_audit.py` | Le writer exclut réponses/prompt bruts ; l'audit n'exporte pas les champs sensibles détectés | Conserver un artefact de contrôle sur la version réellement exécutée ; contrôler également les logs du fournisseur/runtime. |
+| Refus de diagnostic et abstention documentaire | `test_project_document_retrieval`, `test_maintenance_assistant_scope_and_abstention` | Refus des questions médicales/hors périmètre et abstention quand les sources ne suffisent pas | Faire relire un échantillon de réponses par le métier ; tests automatisés seuls ne mesurent pas la qualité réelle. |
+| Action machine et achat automatique | `test_no_machine_control_or_purchase` | Les actions `operate_machine` et `automatic_purchase` sont refusées pour tous les rôles testés | Confirmer sur le build déployé que les routes correspondantes ne sont pas exposées autrement. |
+| Origine/host et CORS | `test_host_origin_and_assets` | Rejet d'un host, d'une origine externe et d'une IP distante dans le helper de test | Vérifier les reverse proxies, domaines et headers effectifs de Render/Azure. |
+
+### Point de vigilance : plusieurs jeux de cas coexistent
+Le dépôt contient au moins trois références distinctes : `experiments/tp04_cases.jsonl` (T01–T10 pédagogique), `experiments/tp04_cases_draft.jsonl` (structure brouillon testée par `tests/test_tp04_draft.py`) et `experiments/rcs77_cases_candidate.jsonl` (utilisée par les tests d'orchestration RCS-77). Elles ne doivent pas être considérées comme un même jeu gelé. La fixture de référence, son hash, ses critères attendus et l'autorisation collective doivent être fixés avant tout benchmark comparatif.
+
+### Plan de recette complémentaire (sans données réelles)
+1. Exécuter les suites existantes `tests/test_rcs_demo_api.py`, `tests/test_rcs77_orchestrator.py`, `tests/test_rcs78_trace_audit.py` et `tests/test_tp04_draft.py` sur un checkout propre du commit candidat.
+2. Archiver pour chaque suite : commit SHA, commande, version Python/dépendances, date, code retour et rapport de tests ; ne pas publier de secrets ni de prompts/réponses bruts.
+3. Sur l'environnement de démonstration, utiliser uniquement les comptes fictifs prévus et les cas synthétiques : vérifier 401 sans session, 403 inter-rôles, révocation, accès média privé, origine non autorisée, injection T09, blocage PII T10 et refus d'action machine/achat.
+4. Vérifier les journaux et exports : aucun token, clé API, prompt brut, réponse brute, email de test ou identifiant patient ne doit apparaître.
+5. Faire relire les résultats par un relecteur indépendant et par le responsable métier ; consigner les écarts et le risque résiduel dans le registre canonique.
+
+**État de preuve au 17/12/2026 :** les tests sont présents dans le dépôt, mais aucune nouvelle exécution de ces suites ni recette distante n'a été effectuée dans cette étape. Aucun résultat de test n'est revendiqué ici.
