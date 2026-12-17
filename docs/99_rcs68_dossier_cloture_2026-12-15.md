@@ -236,3 +236,46 @@ Ce relevé décrit un état antérieur. La refonte Omar #86 est fusionnée dans 
 #82 est fusionnée dans dev/platform-monitoring (`3666773701df5e5d0dcf788f1f65fa2bdd4fe26b`) après revue documentaire de coordination; aucune ratification implicite. RCS-23/26/27 terminés par coordination sur leur périmètre documentaire/faisabilité, 49/95 Jira terminés à ce relevé. OneDrive consolidé le 17/12 et mis à jour en ligne par Gémima (confirmation de la coordinatrice). Aminata doit compléter les documents existants, sans inventer de preuves ni dupliquer le dossier.
 
 **Décision de pilotage :** Azure cible à réaliser pour les modèles et capacités, Render+Neon repli stable. Azure for Students annoncé par Ayoub ; aucun solde, quota, coût ni instance miroir réellement vérifiés ici. La cible ne vaut pas accord pour dépense, exposition publique d'Ollama, inférence live ni production clinique. Conserver les portes RCS-91 à 95 ; autorisation et preuves distinctes. #53 reste soumise à la protection de main et à l'approbation indépendante du HEAD intégré. Le dossier de clôture est préparatoire, pas un GO de production.
+
+
+## 11. Actualisation de convergence et audit du paquet — 17/12/2026, 23 h
+
+Cette section complète les instantanés historiques (§1–10). Elle décrit l'état observé sur la branche `dev/platform-monitoring`, HEAD `4f120e6ffdc941b07e0aa72da54084ede10b9969`, candidat de la PR #91. Elle ne remplace pas une validation finale des cinq membres.
+
+### Convergence et CI
+
+- La PR [#91](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/pull/91) est ouverte et en Draft, base `main`, HEAD ci-dessus ; 23 commits, 20 fichiers modifiés. Elle n'est pas fusionnée.
+- Les workflows associés à ce HEAD ont été relus : **33/33 terminés avec conclusion success** au relevé. Il s'agit de contrôles automatisés du dépôt ; cela ne vaut pas revue humaine, recette métier complète, validation scientifique ou autorisation de production.
+- La convergence conserve les 20 fichiers candidats et les archives historiques ; aucun force push n'est signalé.
+
+### Audit du ZIP de soutenance
+
+Archive : `livrables/RoboCare_Soutenance.zip`, blob Git `50d4b3a9051fa3f53908289d014e77cd5765e27e`, 79 962 octets.
+
+Contrôles consignés dans Jira le 17/12 :
+- Test CRC et lecture de l'archive : 16 entrées non chiffrées, sans chemin suspect dans les noms.
+- Les 12 fichiers d'audit et de preuve comparés correspondent octet pour octet aux blobs de la branche.
+- Le PDF est extractible et le DOCX est lisible comme archive XML.
+- Une recherche ciblée de motifs de secrets usuels dans les textes extraits n'a rien trouvé. **Ce n'est pas un audit exhaustif** de toutes les données personnelles, métadonnées, médias ou secrets possibles.
+- Le ZIP ne contient ni PPTX ni vidéo de soutenance.
+- Les deux fichiers `replay_summary` et `rcs61_baseline_mono_summary` sont identiques : ils ne constituent pas deux preuves indépendantes.
+- La provenance des quatre rendus visuels reste à documenter.
+
+### État opérationnel à présenter sans extrapolation
+
+- **Render :** la recette HTTPS du 17/12 sur le déploiement `dep-dci0qkutlv9c73cp6lpg`, commit applicatif `ac98776d1ca1059e1c05b645a7b9dc45395b8d17`, rapporte 9/9 rôles PASS. Elle couvre accès, préférences PostgreSQL, droits et révocation après déconnexion. Elle ne démontre ni l'acceptation collective, ni la reprise Ollama, ni une validation clinique.
+- **Azure :** un déploiement du socle applicatif a été rapporté réussi le 17/12 (ACR image identifiée par digest, révision Container Apps Healthy et `/healthz=alive`). Cela prouve le démarrage et la disponibilité HTTP du socle observé, pas la recette authentifiée des neuf profils, l'activation d'un LLM Azure ou une inférence réelle sur Azure. La CI/CD opt-in reste désactivée selon le relevé.
+- **RCS-91 :** cinq avis sur cinq sont désormais favorables sous conditions pour le parcours A local CPU, avec parcours C comme repli si une porte manque. Ces avis ne sont pas un GO de déploiement, de dépense, d'inférence live Azure ou de production clinique. Le parcours B GPU distant reste non autorisé.
+- **Science et IA :** les essais CPU locaux, résultats J1/J2 et mesures de charge doivent rester attachés à leur commit, jeu, modèle et périmètre exacts. Les essais ponctuels d'un cas par modèle, les clients simulés, les fixtures et les mesures API sans génération ne permettent pas de conclure à une qualité générale, une performance clinique ou un gain FinOps complet. Les cas TP04 ne sont pas déclarés gelés.
+- **Décision de démonstration :** privilégier une démonstration contrôlée sur données fictives, avec captures et scénario de repli préparés après répétition. Si un modèle ou une fonction n'est pas disponible, le dire explicitement et montrer une preuve enregistrée ; ne pas maquiller une simulation en inférence live.
+
+### Actions de clôture restantes
+
+1. Obtenir et archiver la provenance des quatre rendus visuels, puis refaire un contrôle des médias et métadonnées du ZIP.
+2. Produire le support de soutenance (PPTX ou format demandé) et, si prévue, une vidéo réelle de démonstration ; ils ne sont pas présents dans le ZIP audité.
+3. Dédupliquer ou qualifier explicitement les deux résumés identiques afin qu'ils ne soient pas comptés comme preuves indépendantes.
+4. Répéter la démonstration de bout en bout sur la version réellement retenue, avec données fictives, et consigner version, date, étapes, résultat et limites.
+5. Obtenir la revue des cinq membres sur les versions finales du rapport, du support et du scénario de démonstration ; archiver les avis et les éventuelles corrections.
+6. Synchroniser les versions finales dans l'espace de remise partagé et consigner le lien/version réellement accessible à l'équipe.
+
+**Décision de statut : RCS-68 reste En cours.** Le dossier et le ZIP constituent un candidat de livraison documenté et audité structurellement, mais le support de soutenance, la vidéo éventuelle, la provenance des rendus, la répétition et la revue finale des cinq membres restent à confirmer. Aucune clôture ni fusion de PR n'est demandée par cette actualisation.
