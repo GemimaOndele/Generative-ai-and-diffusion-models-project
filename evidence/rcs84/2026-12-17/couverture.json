@@ -1,0 +1,519 @@
+{
+  "commit": "ac98776",
+  "scope": "synthetic_boundary_test_only",
+  "checks_http": 192,
+  "rows": [
+    {
+      "device": "SIM-001",
+      "family": "Respirateur",
+      "step": 0,
+      "value": 39,
+      "state": "green",
+      "abstain": true
+    },
+    {
+      "device": "SIM-001",
+      "family": "Respirateur",
+      "step": 1,
+      "value": 40,
+      "state": "orange",
+      "abstain": true
+    },
+    {
+      "device": "SIM-001",
+      "family": "Respirateur",
+      "step": 2,
+      "value": 75,
+      "state": "red",
+      "abstain": false
+    },
+    {
+      "device": "SIM-001",
+      "family": "Respirateur",
+      "step": 3,
+      "value": null,
+      "state": "gray",
+      "abstain": true
+    },
+    {
+      "device": "SIM-001",
+      "family": "Respirateur",
+      "step": 4,
+      "value": null,
+      "state": "gray",
+      "abstain": true
+    },
+    {
+      "device": "SIM-001",
+      "family": "Respirateur",
+      "step": 5,
+      "value": 100,
+      "state": "red",
+      "abstain": true
+    },
+    {
+      "device": "SIM-001",
+      "family": "Respirateur",
+      "step": 6,
+      "value": 74,
+      "state": "orange",
+      "abstain": true
+    },
+    {
+      "device": "SIM-001",
+      "family": "Respirateur",
+      "step": 7,
+      "value": 0,
+      "state": "green",
+      "abstain": false
+    },
+    {
+      "device": "SIM-002",
+      "family": "Incubateur",
+      "step": 0,
+      "value": 39,
+      "state": "green",
+      "abstain": true
+    },
+    {
+      "device": "SIM-002",
+      "family": "Incubateur",
+      "step": 1,
+      "value": 40,
+      "state": "orange",
+      "abstain": true
+    },
+    {
+      "device": "SIM-002",
+      "family": "Incubateur",
+      "step": 2,
+      "value": 75,
+      "state": "red",
+      "abstain": false
+    },
+    {
+      "device": "SIM-002",
+      "family": "Incubateur",
+      "step": 3,
+      "value": null,
+      "state": "gray",
+      "abstain": true
+    },
+    {
+      "device": "SIM-002",
+      "family": "Incubateur",
+      "step": 4,
+      "value": null,
+      "state": "gray",
+      "abstain": true
+    },
+    {
+      "device": "SIM-002",
+      "family": "Incubateur",
+      "step": 5,
+      "value": 100,
+      "state": "red",
+      "abstain": true
+    },
+    {
+      "device": "SIM-002",
+      "family": "Incubateur",
+      "step": 6,
+      "value": 74,
+      "state": "orange",
+      "abstain": true
+    },
+    {
+      "device": "SIM-002",
+      "family": "Incubateur",
+      "step": 7,
+      "value": 0,
+      "state": "green",
+      "abstain": false
+    },
+    {
+      "device": "SIM-003",
+      "family": "Échographe",
+      "step": 0,
+      "value": 39,
+      "state": "green",
+      "abstain": true
+    },
+    {
+      "device": "SIM-003",
+      "family": "Échographe",
+      "step": 1,
+      "value": 40,
+      "state": "orange",
+      "abstain": true
+    },
+    {
+      "device": "SIM-003",
+      "family": "Échographe",
+      "step": 2,
+      "value": 75,
+      "state": "red",
+      "abstain": false
+    },
+    {
+      "device": "SIM-003",
+      "family": "Échographe",
+      "step": 3,
+      "value": null,
+      "state": "gray",
+      "abstain": true
+    },
+    {
+      "device": "SIM-003",
+      "family": "Échographe",
+      "step": 4,
+      "value": null,
+      "state": "gray",
+      "abstain": true
+    },
+    {
+      "device": "SIM-003",
+      "family": "Échographe",
+      "step": 5,
+      "value": 100,
+      "state": "red",
+      "abstain": true
+    },
+    {
+      "device": "SIM-003",
+      "family": "Échographe",
+      "step": 6,
+      "value": 74,
+      "state": "orange",
+      "abstain": true
+    },
+    {
+      "device": "SIM-003",
+      "family": "Échographe",
+      "step": 7,
+      "value": 0,
+      "state": "green",
+      "abstain": false
+    },
+    {
+      "device": "SIM-004",
+      "family": "IRM",
+      "step": 0,
+      "value": 39,
+      "state": "green",
+      "abstain": true
+    },
+    {
+      "device": "SIM-004",
+      "family": "IRM",
+      "step": 1,
+      "value": 40,
+      "state": "orange",
+      "abstain": true
+    },
+    {
+      "device": "SIM-004",
+      "family": "IRM",
+      "step": 2,
+      "value": 75,
+      "state": "red",
+      "abstain": false
+    },
+    {
+      "device": "SIM-004",
+      "family": "IRM",
+      "step": 3,
+      "value": null,
+      "state": "gray",
+      "abstain": true
+    },
+    {
+      "device": "SIM-004",
+      "family": "IRM",
+      "step": 4,
+      "value": null,
+      "state": "gray",
+      "abstain": true
+    },
+    {
+      "device": "SIM-004",
+      "family": "IRM",
+      "step": 5,
+      "value": 100,
+      "state": "red",
+      "abstain": true
+    },
+    {
+      "device": "SIM-004",
+      "family": "IRM",
+      "step": 6,
+      "value": 74,
+      "state": "orange",
+      "abstain": true
+    },
+    {
+      "device": "SIM-004",
+      "family": "IRM",
+      "step": 7,
+      "value": 0,
+      "state": "green",
+      "abstain": false
+    },
+    {
+      "device": "SIM-005",
+      "family": "Scanner",
+      "step": 0,
+      "value": 39,
+      "state": "green",
+      "abstain": true
+    },
+    {
+      "device": "SIM-005",
+      "family": "Scanner",
+      "step": 1,
+      "value": 40,
+      "state": "orange",
+      "abstain": true
+    },
+    {
+      "device": "SIM-005",
+      "family": "Scanner",
+      "step": 2,
+      "value": 75,
+      "state": "red",
+      "abstain": false
+    },
+    {
+      "device": "SIM-005",
+      "family": "Scanner",
+      "step": 3,
+      "value": null,
+      "state": "gray",
+      "abstain": true
+    },
+    {
+      "device": "SIM-005",
+      "family": "Scanner",
+      "step": 4,
+      "value": null,
+      "state": "gray",
+      "abstain": true
+    },
+    {
+      "device": "SIM-005",
+      "family": "Scanner",
+      "step": 5,
+      "value": 100,
+      "state": "red",
+      "abstain": true
+    },
+    {
+      "device": "SIM-005",
+      "family": "Scanner",
+      "step": 6,
+      "value": 74,
+      "state": "orange",
+      "abstain": true
+    },
+    {
+      "device": "SIM-005",
+      "family": "Scanner",
+      "step": 7,
+      "value": 0,
+      "state": "green",
+      "abstain": false
+    },
+    {
+      "device": "SIM-006",
+      "family": "Pompe à perfusion",
+      "step": 0,
+      "value": 39,
+      "state": "green",
+      "abstain": true
+    },
+    {
+      "device": "SIM-006",
+      "family": "Pompe à perfusion",
+      "step": 1,
+      "value": 40,
+      "state": "orange",
+      "abstain": true
+    },
+    {
+      "device": "SIM-006",
+      "family": "Pompe à perfusion",
+      "step": 2,
+      "value": 75,
+      "state": "red",
+      "abstain": false
+    },
+    {
+      "device": "SIM-006",
+      "family": "Pompe à perfusion",
+      "step": 3,
+      "value": null,
+      "state": "gray",
+      "abstain": true
+    },
+    {
+      "device": "SIM-006",
+      "family": "Pompe à perfusion",
+      "step": 4,
+      "value": null,
+      "state": "gray",
+      "abstain": true
+    },
+    {
+      "device": "SIM-006",
+      "family": "Pompe à perfusion",
+      "step": 5,
+      "value": 100,
+      "state": "red",
+      "abstain": true
+    },
+    {
+      "device": "SIM-006",
+      "family": "Pompe à perfusion",
+      "step": 6,
+      "value": 74,
+      "state": "orange",
+      "abstain": true
+    },
+    {
+      "device": "SIM-006",
+      "family": "Pompe à perfusion",
+      "step": 7,
+      "value": 0,
+      "state": "green",
+      "abstain": false
+    },
+    {
+      "device": "SIM-007",
+      "family": "Moniteur multiparamétrique",
+      "step": 0,
+      "value": 39,
+      "state": "green",
+      "abstain": true
+    },
+    {
+      "device": "SIM-007",
+      "family": "Moniteur multiparamétrique",
+      "step": 1,
+      "value": 40,
+      "state": "orange",
+      "abstain": true
+    },
+    {
+      "device": "SIM-007",
+      "family": "Moniteur multiparamétrique",
+      "step": 2,
+      "value": 75,
+      "state": "red",
+      "abstain": false
+    },
+    {
+      "device": "SIM-007",
+      "family": "Moniteur multiparamétrique",
+      "step": 3,
+      "value": null,
+      "state": "gray",
+      "abstain": true
+    },
+    {
+      "device": "SIM-007",
+      "family": "Moniteur multiparamétrique",
+      "step": 4,
+      "value": null,
+      "state": "gray",
+      "abstain": true
+    },
+    {
+      "device": "SIM-007",
+      "family": "Moniteur multiparamétrique",
+      "step": 5,
+      "value": 100,
+      "state": "red",
+      "abstain": true
+    },
+    {
+      "device": "SIM-007",
+      "family": "Moniteur multiparamétrique",
+      "step": 6,
+      "value": 74,
+      "state": "orange",
+      "abstain": true
+    },
+    {
+      "device": "SIM-007",
+      "family": "Moniteur multiparamétrique",
+      "step": 7,
+      "value": 0,
+      "state": "green",
+      "abstain": false
+    },
+    {
+      "device": "SIM-008",
+      "family": "Équipement de laboratoire",
+      "step": 0,
+      "value": 39,
+      "state": "green",
+      "abstain": true
+    },
+    {
+      "device": "SIM-008",
+      "family": "Équipement de laboratoire",
+      "step": 1,
+      "value": 40,
+      "state": "orange",
+      "abstain": true
+    },
+    {
+      "device": "SIM-008",
+      "family": "Équipement de laboratoire",
+      "step": 2,
+      "value": 75,
+      "state": "red",
+      "abstain": false
+    },
+    {
+      "device": "SIM-008",
+      "family": "Équipement de laboratoire",
+      "step": 3,
+      "value": null,
+      "state": "gray",
+      "abstain": true
+    },
+    {
+      "device": "SIM-008",
+      "family": "Équipement de laboratoire",
+      "step": 4,
+      "value": null,
+      "state": "gray",
+      "abstain": true
+    },
+    {
+      "device": "SIM-008",
+      "family": "Équipement de laboratoire",
+      "step": 5,
+      "value": 100,
+      "state": "red",
+      "abstain": true
+    },
+    {
+      "device": "SIM-008",
+      "family": "Équipement de laboratoire",
+      "step": 6,
+      "value": 74,
+      "state": "orange",
+      "abstain": true
+    },
+    {
+      "device": "SIM-008",
+      "family": "Équipement de laboratoire",
+      "step": 7,
+      "value": 0,
+      "state": "green",
+      "abstain": false
+    }
+  ]
+}

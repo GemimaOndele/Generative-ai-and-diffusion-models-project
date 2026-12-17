@@ -24,3 +24,8 @@ Utiliser Python 3.12 depuis une copie de [ac98776](https://github.com/GemimaOnde
 Huit familles, une machine fictive par famille, huit étapes par machine. Sur 64 observations, 41 vertes, 16 orange, 3 rouges et 4 grises. Seuls le respirateur et la pompe à perfusion atteignent le rouge. Le scanner concentre les quatre mesures absentes. L’incubateur et le moniteur restent verts. La distribution ne permet donc pas d’isoler l’effet du type d’appareil de celui de l’état observé.
 
 Pour une campagne ultérieure, croiser chaque famille avec les quatre états, distinguer les défauts de données des pannes, puis faire relire les cas nouveaux avant de mesurer les refus. Ne pas déduire une absence de biais, une performance clinique ou une conformité réglementaire de ces tests. Revue indépendante attendue pour RCS-84. Voir également RCS-66 et RCS-74.
+
+
+## Complément du 17 décembre
+
+Le script couverture.py applique aux huit familles une série de huit indices fictifs choisie pour tester les seuils et les données manquantes. Depuis ac98776, lancer `PYTHONPATH=src:tests python packet/audit/couverture.py` en adaptant le chemin du script. Les 192 appels locaux ont réussi. Les 64 états se répartissent en 16 verts, 16 orange, 16 rouges et 16 gris. Ces cas imposés vérifient la logique du programme sans modifier les observations historiques ni mesurer la sensibilité clinique.
