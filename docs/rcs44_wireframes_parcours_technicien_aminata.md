@@ -170,9 +170,35 @@ Objectif : rendre visibles l'état du dossier, le technicien responsable et la c
 - Historique chronologique de sept événements, avec rôle de l'acteur et transition d'état.
 - Un second bloc « Dossier de remplacement » apparaît sous le dossier d'intervention ; il possède son propre état et son historique. Il ne faut pas le confondre avec l'intervention initiale.
 
-### C2. Règles d'action — spécification fonctionnelle UX-04
+### C2. État « intervention consignée » — scénario automatisé UX-04
 
-Les permissions sont établies par la documentation UX-04, mais les captures fournies ne montrent pas toutes les vues d'action :
+La recette navigateur UX-04 exécutée dans le workflow TP09 (run #486, étape « UX-04 named assignment, reassignment and manager closure recipe ») est passée avec succès. Le script vérifie explicitement qu'après l'enregistrement :
+- l'état serveur devient `recorded` (« Intervention consignée ») ;
+- le technicien qui vient de consigner ne voit pas le bouton « Clôturer l'intervention » ;
+- le responsable biomédical retrouve ensuite l'action de clôture, avec une confirmation qui rappelle la décision humaine.
+
+Schéma fonctionnel de cet état, reconstitué à partir des assertions du scénario — **ce n'est pas une capture d'écran** :
+
+```text
+┌──────────────────────────────────────────────────────────────┐
+│ Intervention                                                 │
+│ Réf. DEMO-INCIDENT                                           │
+│ [Intervention consignée]                                     │
+│ [Messages du dossier]                                        │
+│                                                              │
+│ Technicien assigné : tech-deux                               │
+│                                                              │
+│ [Historique du dossier]                                      │
+│                                                              │
+│ Vue technicien : pas de bouton « Clôturer l'intervention »   │
+│ La clôture reste réservée au responsable biomédical.        │
+└──────────────────────────────────────────────────────────────┘
+```
+
+**Limite de preuve :** le scénario valide le changement d'état et les permissions, mais la recette actuelle ne prend pas de capture à cet instant ; la capture desktop existante est prise après clôture. Il manque donc une capture dédiée de l'état `recorded` pour valider précisément son rendu visuel.
+
+### C3. Règles d'action — spécification fonctionnelle UX-04
+
 - Seul le responsable biomédical assigne ou réassigne.
 - Une fois le dossier assigné, seul le technicien assigné peut effectuer les actions techniques autorisées (`qualify`, `record`, `recommend_replacement`). Les autres techniciens consultent le dossier sans bouton d'action.
 - La clôture (`recorded → closed`) et la réouverture (`recorded → technically_validated`) sont réservées au responsable biomédical.
@@ -227,6 +253,7 @@ flowchart TD
 
 - [ ] Confronter les quatre wireframes aux écrans réels de la branche intégrée.
 - [ ] Joindre les captures desktop et mobile de la recette UX-04 (données synthétiques).
+- [ ] Ajouter à la recette UX-04 une capture de l'état `recorded`, avant la clôture par le responsable ; la capture actuelle montre seulement l'état clôturé.
 - [ ] Vérifier les vues avec au moins un compte technicien assigné, un autre technicien et un responsable biomédical.
 - [ ] Vérifier les états 403, 409, 503 et l'absence de dossier.
 - [ ] Confirmer que le technicien ne peut pas assigner, réassigner ou clôturer.
@@ -236,7 +263,8 @@ flowchart TD
 ## 9. Limites et statut
 
 - Ce livrable est une spécification/wireframe fonctionnel, pas une preuve de test utilisateur.
-- Les captures citées dans UX-04 sont des artefacts de recette navigateur locale ; elles doivent être récupérées et jointes à la revue si elles ne sont pas déjà disponibles.
+- La recette TP09 run #486 a validé l'étape UX-04 (assignation, réassignation, consignation, clôture réservée au responsable, historique, libellés anglais et contrôles d'accessibilité).
+- La capture desktop UX-04 disponible montre l'état clôturé ; aucune capture de l'état intermédiaire `recorded` n'est encore produite.
 - Les tests locaux décrits dans UX-04 ne prouvent ni validation par des utilisateurs réels, ni recette Render, ni migration distante.
 - Le document ne ratifie pas les décisions d'équipe et ne vaut pas validation ergonomique collective.
 
