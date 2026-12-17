@@ -40,3 +40,13 @@ Responsable : Aminata. État : revue documentaire ; validation juridique, DPO et
 - RCS-84 pour l'audit éthique TP05.
 
 Conclusion : plusieurs garde-fous sont documentés, mais cela ne démontre pas une conformité réglementaire complète. Avant clôture : manifeste de licences des actifs utilisés, preuve traçable confidentialité/injection, politique de conservation décidée, matrice route-identité-scope-refus et revue indépendante/métier.
+
+## Vérification des fiches de gouvernance (17/12/2026)
+La revue des artefacts versionnés montre que la preuve de licence n'est pas encore suffisante pour clôturer l'audit :
+- `governance/model_registry.csv` ne contient que son en-tête : aucune combinaison modèle/version/dataset/config effectivement testée n'y est enregistrée.
+- `governance/rcs88/dataset_card_D-001b.md` décrit les 10 cas TP04 comme « licence interne projet / à confirmer », avec `droits_verifies=false` et un gel collectif non réalisé.
+- Les fiches D-002 et D-003 indiquent la licence « à vérifier » et des sources encore ND.
+- Les fiches mono-LLM et multi-LLM indiquent que les modèles A/B, leurs licences et droits d'usage ne sont pas encore vérifiés.
+- `config/tp04_models.example.json` est un gabarit vide : fournisseurs, noms, versions, licences, régions et politiques de rétention doivent être renseignés dans une configuration contrôlée avant tout appel réel. Les appels payants sont désactivés par défaut.
+
+**Décision de prudence :** ne pas déclarer la revue de licences terminée et ne pas activer de modèle fournisseur réel tant que l'inventaire exact, les conditions d'utilisation, la région, la rétention et les droits de transfert ne sont pas vérifiés et approuvés. Cette vérification documentaire ne constitue ni un avis juridique ni une certification RGPD/AI Act.
