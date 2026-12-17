@@ -70,7 +70,12 @@ class RenderPreview(unittest.TestCase):
 
     def test_gate_blocks_every_private_route(self):
         self.assertEqual(self.call('/healthz')[0], 200)
-        self.assertIn('Clé de test'.encode(), self.call()[1])
+        home_status, home, _ = self.call()
+        self.assertEqual(home_status, 200)
+        self.assertIn(b'id="public-home"', home)
+        self.assertIn(b'/connexion/demo.js', home)
+        self.assertNotIn('Clé de test'.encode(), home)
+        self.assertNotIn(b'form action="/preview/access"', home)
         for path in ('/demo.js', '/api/me', '/api/accounts', '/media/CT-VID-01.webm', '/readyz'):
             self.assertEqual(self.call(path, token=self.tokens['it_admin'], HTTP_X_RCS_EDGE_TOKEN='forged')[0], 401)
         self.assertEqual(self.call('/preview/access', {'key': 'wrong'})[0], 403)
@@ -78,8 +83,8 @@ class RenderPreview(unittest.TestCase):
 
     def test_safe_tracking_and_browser_origin(self):
         code, raw, headers = self.call()
-        self.assertEqual(headers['Referrer-Policy'], 'same-origin')
-        self.assertIn("style-src 'sha256-", headers['Content-Security-Policy'])
+        self.assertEqual(headers['Referrer-Policy'], 'no-referrer')
+        self.assertIn("style-src 'self'", headers['Content-Security-Policy'])
         self.assertNotIn("unsafe-inline", headers['Content-Security-Policy'])
         code, _, headers = self.call(QUERY_STRING='utm_source=chatgpt.com')
         self.assertEqual((code, headers['Location']), (303, '/'))
@@ -105,6 +110,24 @@ class RenderPreview(unittest.TestCase):
             self.assertEqual(self.call('/api/accounts', cookie=cookie, token=token)[0], 200 if name == 'admin' else 403, name)
             self.assertEqual(self.call('/api/me', token=token)[0], 401)
         self.assertEqual(self.call('/media/MRI-PHANTOM-01.webm', cookie=cookie, HTTP_RANGE='bytes=0-31')[0], 206)
+
+    def test_home_direct_public_but_private_endpoints_still_protected(self):
+        status, body, _ = self.call('/')
+        self.assertEqual(status, 200)
+        self.assertIn(b'id="public-home"', body)
+        self.assertIn(b'id="open-login"', body)
+        self.assertIn(b'/connexion/demo.js', body)
+        self.assertNotIn('Clé de test'.encode(), body)
+        self.assertEqual(self.call('/connexion/demo.js')[0], 200)
+        self.assertEqual(self.call('/api/me')[0], 401)
+        self.assertEqual(self.call('/api/accounts')[0], 401)
+        self.assertEqual(self.call('/readyz')[0], 401)
+        self.assertEqual(self.call('/demo.js')[0], 401)
+        username = 'admin'
+        code, raw, headers = self.call('/connexion/api/login', {'username': username, 'password': self.passwords[username]})
+        self.assertEqual(code, 200)
+        self.assertIn('Set-Cookie', headers)
+        self.assertIn('session_token', json.loads(raw))
 
     def test_named_connection_requires_credentials_before_any_private_data(self):
         code, raw, _ = self.call('/connexion')
