@@ -169,6 +169,11 @@ class RefonteTests(unittest.TestCase):
         self.assertIn('<input id="username" name="username" type="text" autocomplete="username"', html)
         self.assertIn('<input id="password" name="password" type="password" autocomplete="current-password"', html)
 
+    def test_login_calls_follow_the_connection_route_on_any_host(self):
+        js = (UI / "demo_roles.js").read_text(encoding="utf-8")
+        self.assertIn("const servedViaConnexion=!!document.querySelector('script[src^=\"/connexion/\"]');", js)
+        self.assertIn('||servedViaConnexion) && data &&', js)
+
     def test_public_page_has_single_form_and_no_video_controls(self):
         html = (UI / "demo_roles.html").read_text(encoding="utf-8")
         for removed in ("login-scene", "Pause vidéo", "Scène suivante", "Activer le son", "auth-show-demo", "demo-account-select", "Comptes de test", DEMO_PASSWORD):

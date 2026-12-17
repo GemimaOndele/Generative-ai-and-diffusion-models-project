@@ -126,11 +126,13 @@ el("profile-theme").addEventListener("change",()=>{applyTheme(el("profile-theme"
 const roleNames=translatedMap({clinical_staff:"Médecin",operator:"Manipulateur",midwife:"Sage-femme",biomedical_technician:"Technicien biomédical",biomedical_manager:"Responsable biomédical",finance:"Finance",procurement:"Achats",supplier:"Fournisseur",it_admin:"Administrateur IT"});
 const roleDescriptions={clinical_staff:'Consulte les équipements et signale les incidents.',operator:'Signale les anomalies observées.',midwife:'Signale les incidents de son périmètre.',biomedical_technician:'Qualifie les incidents et consigne les interventions.',biomedical_manager:'Supervise le parc et valide techniquement les dossiers.',finance:'Valide les propositions financières.',procurement:'Gère les demandes de devis.',supplier:'Répond aux devis attribués.',it_admin:'Administre les comptes, sessions et paramètres, sans validation métier.'};
 const actions = {close_first_level:"Clôturer après contrôle de premier niveau",triage:"Transmettre au technicien",recommend_replacement:"Recommander le remplacement",order:"Commander (simulation)",ship:"Expédier (simulation)",receive:"Confirmer la réception",report:"Signaler",qualify:"Qualifier",validate:"Valider techniquement",record:"Enregistrer l'intervention",propose:"Approuver la proposition technique",financial_approve:"Valider le budget",request_quote:"Demander un devis",submit:"Soumettre le devis",close:"Clôturer l'intervention",reopen:"Renvoyer au technicien"};
+// Page servie par la route de connexion de la passerelle (Render, Azure, quelle que soit l’URL) : ses scripts sont sous /connexion/.
+const servedViaConnexion=!!document.querySelector('script[src^="/connexion/"]');
 async function request(path, data, session=token, method=null) {
   const options={headers:{Authorization:"Bearer "+session},cache:"no-store"};
   if(method)options.method=method;
   if(data){options.method="POST";options.headers["Content-Type"]="application/json";options.body=JSON.stringify(data);}
-  if ((location.pathname === "/connexion"||location.hostname==="robotcare-sentinel.onrender.com") && data &&
+  if ((location.pathname === "/connexion"||location.hostname==="robotcare-sentinel.onrender.com"||servedViaConnexion) && data &&
       (["/api/login", "/api/account-requests", "/api/register"].includes(path)||path.startsWith("/api/auth/email/"))) path = "/connexion" + path;
   const controller=new AbortController();options.signal=controller.signal;
   const timeout=setTimeout(()=>controller.abort(),path.includes("/api/lab/fleet/")?120000:60000);
