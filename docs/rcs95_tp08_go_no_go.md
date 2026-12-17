@@ -197,7 +197,7 @@ Déploiement dep-dci0qkutlv9c73cp6lpg, commit ac98776d1ca1059e1c05b645a7b9dc4539
 
 ## État courant — 17/12/2026, clôture
 
-- Architecture de démonstration : Azure existant en priorité, Render/Neon en secours ; accord Gémima confirmé, RCS-91 à 4/5 (Elias attendu). Aucun GO collectif élargi ni production clinique.
+- Architecture de démonstration : Azure existant en priorité, Render/Neon en secours ; accord Gémima confirmé, RCS-91 à 5/5 avis favorables sous conditions. Aucun GO collectif élargi ni production clinique.
 - Azure : authentification API 9/9 rapportée dans RCS-95 (11033), connexion navigateur administrateur confirmée par la coordination ; persistance PostgreSQL après redémarrage et reprise applicative 18,522 s rapportées. Ne pas assimiler à une recette graphique 9/9 ou à une reprise Ollama.
 - Lia : génération CPU FR/EN rapportée, pertinence métier non validée. RCS-92/93/94 live restent soumis aux portes de sécurité et de ratification ; aucune mesure nouvelle revendiquée.
 - Crédit Azure communiqué 90/91 EUR, à confirmer sur portail ; coûts managés ND, aucune dépense nouvelle autorisée. CI/CD Azure conditionnée à OIDC/RBAC et contrôle budgétaire.
