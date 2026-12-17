@@ -8,6 +8,7 @@ on:
       - "governance/rcs85/**"
       - "docs/49_rcs85_synthese_tp05.md"
       - "experiments/results/tp05_mesures.csv"
+      - "experiments/results/rcs82_tp05_mesures.csv"
       - "docs/06_tp05_finops_green_ethique.md"
       - ".github/workflows/rcs85-synthese.yml"
   pull_request:
@@ -17,6 +18,7 @@ on:
       - "governance/rcs85/**"
       - "docs/49_rcs85_synthese_tp05.md"
       - "experiments/results/tp05_mesures.csv"
+      - "experiments/results/rcs82_tp05_mesures.csv"
       - "docs/06_tp05_finops_green_ethique.md"
 
 jobs:
