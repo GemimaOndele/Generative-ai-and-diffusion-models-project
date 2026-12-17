@@ -40,7 +40,7 @@ Commande de smoke (après validation seulement) : `python scripts/tp08_smoke.py 
 
 ## Repli et observabilité
 
-Si le modèle est indisponible : refus/attente et escalade humaine ; aucun appel distant automatique, aucune commande machine. Un fallback vers autre modèle exige autorisation, version, même périmètre et budget. Métriques : readiness, nombre d'erreurs, temps de reprise, trace_id et état métier. Destinataires proposés : Ayoub (exploitation), Elias (modèle), Gémima (coordination), Aminata (risques). Objectif de reprise à fixer avant essai ; aucun SLO déclaré atteint.
+Si le modèle est indisponible : refus/attente et escalade humaine ; aucun appel distant automatique, aucune commande machine. Un fallback vers autre modèle exige autorisation, version, même périmètre et budget. Pour les deux smoke individuels RCS-94 (avant et après panne), conserver le `trace_id` nécessaire à la comparaison. Les exports de campagne RCS-93 restent agrégés et n’incluent aucun `trace_id` individuel, conformément à RCS-91 §10. Métriques de campagne : readiness, nombre d'erreurs, temps de reprise et état métier. Destinataires proposés : Ayoub (exploitation), Elias (modèle), Gémima (coordination), Aminata (risques). Objectif de reprise à fixer avant essai ; aucun SLO déclaré atteint.
 
 ## État de preuve
 
@@ -90,7 +90,7 @@ Le service API n'est pas volontairement arrêté : le scénario cible la panne d
 
 ## 4. Preuve minimale
 
-Consigner SHA Git, date UTC, environnement, responsable, versions/digests A/B avant/après, statuts health/readiness, statut de la génération, stratégie, latence, trace_id, résultat attendu/observé et relecteur. Ne jamais stocker prompt, réponse, secret, token d'accès ou données sensibles.
+Pour les smoke individuels RCS-94 avant/après : consigner SHA Git, date UTC, environnement, responsable, versions/digests A/B, statuts health/readiness, statut de génération, stratégie, latence, `trace_id`, résultat attendu/observé et relecteur. Ne pas recopier ces identifiants dans un export de campagne RCS-93 : celui-ci ne contient que les mesures agrégées et métadonnées autorisées par RCS-91 §10. Ne jamais stocker prompt, réponse, secret, token d'accès ou données sensibles.
 
 Table horodatée à remplir pendant une campagne autorisée :
 
