@@ -1,79 +1,239 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
-  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
-  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
-  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
-  id="Definitions_RCS30" targetNamespace="https://robocare-sentinel.example/bpmn">
-  <bpmn:process id="Process_RCS30_TO_BE" name="RoboCare Sentinel - traitement d'une intervention" isExecutable="false">
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_RCS30" targetNamespace="https://robocare-sentinel.example/bpmn">
+  <bpmn:process id="Process_RCS30_TO_BE" name="RoboCare Sentinel - traitement d’une intervention (démo)" isExecutable="false">
     <bpmn:laneSet id="LaneSet_RCS30">
       <bpmn:lane id="Lane_Signal" name="Manipulateur / surveillance">
-        <bpmn:flowNodeRef>StartEvent_Signal</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Report</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>StartEvent_Signal</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>StartEvent_Preventive</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Report</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Monitor</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_AI" name="Service d'aide / analyse">
-        <bpmn:flowNodeRef>Task_ValidateData</bpmn:flowNodeRef><bpmn:flowNodeRef>Gateway_DataOK</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Quarantine</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Analyze</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_CandidateAlert</bpmn:flowNodeRef>
+      <bpmn:lane id="Lane_AI" name="Service d’aide / analyse">
+        <bpmn:flowNodeRef>Task_ValidateData</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_DataOK</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Quarantine</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Analyze</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_CandidateAlert</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_Manager" name="Responsable biomédical / personne habilitée">
-        <bpmn:flowNodeRef>Task_AskComplement</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Review</bpmn:flowNodeRef><bpmn:flowNodeRef>Gateway_Decision</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Reject</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Surveillance</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Assign</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_ConfirmSlot</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_ReviewReport</bpmn:flowNodeRef><bpmn:flowNodeRef>Gateway_ControlOK</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Reopen</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Close</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Feedback</bpmn:flowNodeRef><bpmn:flowNodeRef>EndEvent_Closed</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_AskComplement</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Complement</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Decision</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Reject</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Surveillance</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Assign</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ConfirmSlot</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Slot</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ReplacementValidation</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ReviewReport</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_ControlOK</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Reopen</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Close</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Feedback</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Closed</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_Tech" name="Technicien assigné / magasin">
-        <bpmn:flowNodeRef>Task_Prepare</bpmn:flowNodeRef><bpmn:flowNodeRef>Gateway_Parts</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_WaitParts</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Intervene</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_DiagnoseAgain</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Diagnose</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Repair</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Prepare</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Parts</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_WaitParts</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Replacement</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Intervene</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_DiagnoseAgain</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Finance" name="Finance / Achats">
+        <bpmn:flowNodeRef>Task_Budget</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Budget</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Order</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Receive</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Supply</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_WaitDenied</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="StartEvent_Signal" name="Signal ou échéance détecté"/>
-    <bpmn:task id="Task_Report" name="Créer le signalement horodaté"/>
-    <bpmn:task id="Task_ValidateData" name="Contrôler qualité, provenance et droits des données"/>
-    <bpmn:exclusiveGateway id="Gateway_DataOK" name="Données suffisantes et autorisées ?"/>
-    <bpmn:task id="Task_Quarantine" name="Mettre en quarantaine et tracer le motif"/>
-    <bpmn:task id="Task_AskComplement" name="Demander un complément ou basculer en procédure manuelle"/>
-    <bpmn:task id="Task_Analyze" name="Exécuter baseline ou modèle identifié"/>
-    <bpmn:task id="Task_CandidateAlert" name="Produire une alerte candidate avec signal, confiance, limites et sources"/>
-    <bpmn:task id="Task_Review" name="Revue humaine de l'alerte et du contexte"/>
-    <bpmn:exclusiveGateway id="Gateway_Decision" name="Décision humaine"/>
-    <bpmn:task id="Task_Reject" name="Rejeter avec motif et historiser"/>
-    <bpmn:task id="Task_Surveillance" name="Planifier une surveillance complémentaire"/>
-    <bpmn:task id="Task_Assign" name="Qualifier la priorité et assigner ou réassigner un technicien"/>
-    <bpmn:task id="Task_ConfirmSlot" name="Confirmer manuellement un créneau selon la disponibilité"/>
-    <bpmn:task id="Task_Prepare" name="Préparer l'intervention et vérifier les pièces nécessaires"/>
-    <bpmn:exclusiveGateway id="Gateway_Parts" name="Pièces disponibles ?"/>
-    <bpmn:task id="Task_WaitParts" name="Mettre en attente et demander un approvisionnement simulé approuvé"/>
-    <bpmn:task id="Task_Intervene" name="Réaliser l'intervention et consigner actions, temps et pièces"/>
-    <bpmn:task id="Task_ReviewReport" name="Contrôler le compte rendu et les résultats"/>
-    <bpmn:exclusiveGateway id="Gateway_ControlOK" name="Contrôle humain concluant ?"/>
-    <bpmn:task id="Task_DiagnoseAgain" name="Reprendre le diagnostic ou escalader"/>
-    <bpmn:task id="Task_Reopen" name="Réouvrir ou escalader le dossier"/>
-    <bpmn:task id="Task_Close" name="Clôturer après validation par une personne habilitée"/>
-    <bpmn:task id="Task_Feedback" name="Mettre à jour l'historique et les indicateurs"/>
-    <bpmn:endEvent id="EndEvent_Closed" name="Cycle clôturé"/>
-    <bpmn:sequenceFlow id="Flow_01" sourceRef="StartEvent_Signal" targetRef="Task_Report"/>
-    <bpmn:sequenceFlow id="Flow_02" sourceRef="Task_Report" targetRef="Task_ValidateData"/>
-    <bpmn:sequenceFlow id="Flow_03" sourceRef="Task_ValidateData" targetRef="Gateway_DataOK"/>
-    <bpmn:sequenceFlow id="Flow_04" name="Non" sourceRef="Gateway_DataOK" targetRef="Task_Quarantine"/>
-    <bpmn:sequenceFlow id="Flow_05" sourceRef="Task_Quarantine" targetRef="Task_AskComplement"/>
-    <bpmn:sequenceFlow id="Flow_06" sourceRef="Task_AskComplement" targetRef="Task_Review"/>
-    <bpmn:sequenceFlow id="Flow_07" name="Oui" sourceRef="Gateway_DataOK" targetRef="Task_Analyze"/>
-    <bpmn:sequenceFlow id="Flow_08" sourceRef="Task_Analyze" targetRef="Task_CandidateAlert"/>
-    <bpmn:sequenceFlow id="Flow_09" sourceRef="Task_CandidateAlert" targetRef="Task_Review"/>
-    <bpmn:sequenceFlow id="Flow_10" sourceRef="Task_Review" targetRef="Gateway_Decision"/>
-    <bpmn:sequenceFlow id="Flow_11" name="Rejet" sourceRef="Gateway_Decision" targetRef="Task_Reject"/>
-    <bpmn:sequenceFlow id="Flow_12" name="Surveillance" sourceRef="Gateway_Decision" targetRef="Task_Surveillance"/>
-    <bpmn:sequenceFlow id="Flow_13" name="Intervention" sourceRef="Gateway_Decision" targetRef="Task_Assign"/>
-    <bpmn:sequenceFlow id="Flow_14" sourceRef="Task_Assign" targetRef="Task_ConfirmSlot"/>
-    <bpmn:sequenceFlow id="Flow_15" sourceRef="Task_ConfirmSlot" targetRef="Task_Prepare"/>
-    <bpmn:sequenceFlow id="Flow_16" sourceRef="Task_Prepare" targetRef="Gateway_Parts"/>
-    <bpmn:sequenceFlow id="Flow_17" name="Oui" sourceRef="Gateway_Parts" targetRef="Task_Intervene"/>
-    <bpmn:sequenceFlow id="Flow_18" name="Non" sourceRef="Gateway_Parts" targetRef="Task_WaitParts"/>
-    <bpmn:sequenceFlow id="Flow_19" sourceRef="Task_WaitParts" targetRef="Task_Intervene"/>
-    <bpmn:sequenceFlow id="Flow_20" sourceRef="Task_Intervene" targetRef="Task_ReviewReport"/>
-    <bpmn:sequenceFlow id="Flow_21" sourceRef="Task_ReviewReport" targetRef="Gateway_ControlOK"/>
-    <bpmn:sequenceFlow id="Flow_22" name="Non" sourceRef="Gateway_ControlOK" targetRef="Task_DiagnoseAgain"/>
-    <bpmn:sequenceFlow id="Flow_23" sourceRef="Task_DiagnoseAgain" targetRef="Task_Reopen"/>
-    <bpmn:sequenceFlow id="Flow_24" sourceRef="Task_Reopen" targetRef="Task_Assign"/>
-    <bpmn:sequenceFlow id="Flow_25" name="Oui" sourceRef="Gateway_ControlOK" targetRef="Task_Close"/>
-    <bpmn:sequenceFlow id="Flow_26" sourceRef="Task_Close" targetRef="Task_Feedback"/>
-    <bpmn:sequenceFlow id="Flow_27" sourceRef="Task_Feedback" targetRef="EndEvent_Closed"/>
-    <bpmn:sequenceFlow id="Flow_28" sourceRef="Task_Reject" targetRef="Task_Feedback"/>
-    <bpmn:sequenceFlow id="Flow_29" sourceRef="Task_Surveillance" targetRef="Task_Feedback"/>
+    <bpmn:startEvent id="StartEvent_Signal" name="Signal détecté"></bpmn:startEvent>
+    <bpmn:startEvent id="StartEvent_Preventive" name="Échéance préventive / contrôle quotidien"><bpmn:timerEventDefinition id="Timer_Preventive"><bpmn:timeCycle xsi:type="bpmn:tFormalExpression">R/P1D</bpmn:timeCycle></bpmn:timerEventDefinition></bpmn:startEvent>
+    <bpmn:task id="Task_Report" name="Créer le signalement horodaté"></bpmn:task>
+    <bpmn:task id="Task_Monitor" name="Contrôle / surveillance périodique"></bpmn:task>
+    <bpmn:task id="Task_ValidateData" name="Contrôler qualité, provenance et droits"></bpmn:task>
+    <bpmn:exclusiveGateway id="Gateway_DataOK" name="Données suffisantes et autorisées ?"></bpmn:exclusiveGateway>
+    <bpmn:task id="Task_Quarantine" name="Quarantaine et motif"></bpmn:task>
+    <bpmn:task id="Task_Analyze" name="Exécuter baseline ou modèle identifié"></bpmn:task>
+    <bpmn:task id="Task_CandidateAlert" name="Alerte candidate, confiance, limites et sources"></bpmn:task>
+    <bpmn:task id="Task_AskComplement" name="Demander complément ou procédure manuelle"></bpmn:task>
+    <bpmn:exclusiveGateway id="Gateway_Complement" name="Complément reçu ?"></bpmn:exclusiveGateway>
+    <bpmn:task id="Task_Review" name="Revue humaine de l’alerte et du contexte"></bpmn:task>
+    <bpmn:exclusiveGateway id="Gateway_Decision" name="Décision humaine"></bpmn:exclusiveGateway>
+    <bpmn:task id="Task_Reject" name="Rejet motivé et historisé"></bpmn:task>
+    <bpmn:task id="Task_Surveillance" name="Planifier surveillance"></bpmn:task>
+    <bpmn:task id="Task_Assign" name="Qualifier priorité et assigner/réassigner"></bpmn:task>
+    <bpmn:task id="Task_ConfirmSlot" name="Planifier le créneau via Planning"></bpmn:task>
+    <bpmn:exclusiveGateway id="Gateway_Slot" name="Créneau sans conflit ?"></bpmn:exclusiveGateway>
+    <bpmn:task id="Task_ReplacementValidation" name="Valider techniquement le remplacement"></bpmn:task>
+    <bpmn:task id="Task_ReviewReport" name="Contrôler compte rendu et résultats"></bpmn:task>
+    <bpmn:exclusiveGateway id="Gateway_ControlOK" name="Contrôle humain concluant ?"></bpmn:exclusiveGateway>
+    <bpmn:task id="Task_Reopen" name="Réouvrir ou escalader"></bpmn:task>
+    <bpmn:task id="Task_Close" name="Clôturer après validation habilitée"></bpmn:task>
+    <bpmn:task id="Task_Feedback" name="Actualiser historique et indicateurs"></bpmn:task>
+    <bpmn:endEvent id="EndEvent_Closed" name="Cycle clôturé"></bpmn:endEvent>
+    <bpmn:task id="Task_Diagnose" name="Diagnostic technique documenté"></bpmn:task>
+    <bpmn:exclusiveGateway id="Gateway_Repair" name="Réparable ?"></bpmn:exclusiveGateway>
+    <bpmn:task id="Task_Prepare" name="Préparer intervention et vérifier pièces"></bpmn:task>
+    <bpmn:exclusiveGateway id="Gateway_Parts" name="Pièces disponibles ?"></bpmn:exclusiveGateway>
+    <bpmn:task id="Task_WaitParts" name="Demander approvisionnement simulé"></bpmn:task>
+    <bpmn:task id="Task_Replacement" name="Dossier remplacement"></bpmn:task>
+    <bpmn:task id="Task_Intervene" name="Intervenir / installer et consigner"></bpmn:task>
+    <bpmn:task id="Task_DiagnoseAgain" name="Reprendre diagnostic ou escalader"></bpmn:task>
+    <bpmn:task id="Task_Budget" name="Arbitrage budgétaire, stock et devis"></bpmn:task>
+    <bpmn:exclusiveGateway id="Gateway_Budget" name="Approbation ?"></bpmn:exclusiveGateway>
+    <bpmn:task id="Task_Order" name="Commande fournisseur simulée"></bpmn:task>
+    <bpmn:task id="Task_Receive" name="Réception et contrôle"></bpmn:task>
+    <bpmn:exclusiveGateway id="Gateway_Supply" name="Approvisionnement approuvé et reçu ?"></bpmn:exclusiveGateway>
+    <bpmn:task id="Task_WaitDenied" name="Attente ou refus motivé"></bpmn:task>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_Signal" targetRef="Task_Report"/>
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="StartEvent_Preventive" targetRef="Task_Report"/>
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_Report" targetRef="Task_ValidateData"/>
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Task_ValidateData" targetRef="Gateway_DataOK"/>
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Gateway_DataOK" targetRef="Task_Quarantine" name="Non"/>
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Task_Quarantine" targetRef="Task_AskComplement"/>
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Task_AskComplement" targetRef="Gateway_Complement"/>
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Gateway_Complement" targetRef="Task_ValidateData" name="Oui"/>
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Gateway_Complement" targetRef="Task_Review" name="Non : procédure manuelle"/>
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Gateway_DataOK" targetRef="Task_Analyze" name="Oui"/>
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Task_Analyze" targetRef="Task_CandidateAlert"/>
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="Task_CandidateAlert" targetRef="Task_Review"/>
+    <bpmn:sequenceFlow id="Flow_13" sourceRef="Task_Review" targetRef="Gateway_Decision"/>
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="Gateway_Decision" targetRef="Task_Reject" name="Rejet"/>
+    <bpmn:sequenceFlow id="Flow_15" sourceRef="Gateway_Decision" targetRef="Task_Surveillance" name="Surveillance"/>
+    <bpmn:sequenceFlow id="Flow_16" sourceRef="Gateway_Decision" targetRef="Task_Assign" name="Intervention"/>
+    <bpmn:sequenceFlow id="Flow_17" sourceRef="Task_Reject" targetRef="Task_Feedback"/>
+    <bpmn:sequenceFlow id="Flow_18" sourceRef="Task_Surveillance" targetRef="Task_Monitor"/>
+    <bpmn:sequenceFlow id="Flow_19" sourceRef="Task_Monitor" targetRef="Task_Report"/>
+    <bpmn:sequenceFlow id="Flow_20" sourceRef="Task_Assign" targetRef="Task_ConfirmSlot"/>
+    <bpmn:sequenceFlow id="Flow_21" sourceRef="Task_ConfirmSlot" targetRef="Gateway_Slot"/>
+    <bpmn:sequenceFlow id="Flow_22" sourceRef="Gateway_Slot" targetRef="Task_Assign" name="Non : autre créneau / réassigner"/>
+    <bpmn:sequenceFlow id="Flow_23" sourceRef="Gateway_Slot" targetRef="Task_Diagnose" name="Oui"/>
+    <bpmn:sequenceFlow id="Flow_24" sourceRef="Task_Diagnose" targetRef="Gateway_Repair"/>
+    <bpmn:sequenceFlow id="Flow_25" sourceRef="Gateway_Repair" targetRef="Task_Prepare" name="Oui"/>
+    <bpmn:sequenceFlow id="Flow_26" sourceRef="Gateway_Repair" targetRef="Task_Replacement" name="Non"/>
+    <bpmn:sequenceFlow id="Flow_27" sourceRef="Task_Replacement" targetRef="Task_ReplacementValidation"/>
+    <bpmn:sequenceFlow id="Flow_28" sourceRef="Task_ReplacementValidation" targetRef="Task_Budget"/>
+    <bpmn:sequenceFlow id="Flow_29" sourceRef="Task_Prepare" targetRef="Gateway_Parts"/>
+    <bpmn:sequenceFlow id="Flow_30" sourceRef="Gateway_Parts" targetRef="Task_Intervene" name="Oui"/>
+    <bpmn:sequenceFlow id="Flow_31" sourceRef="Gateway_Parts" targetRef="Task_WaitParts" name="Non"/>
+    <bpmn:sequenceFlow id="Flow_32" sourceRef="Task_WaitParts" targetRef="Task_Budget"/>
+    <bpmn:sequenceFlow id="Flow_33" sourceRef="Task_Budget" targetRef="Gateway_Budget"/>
+    <bpmn:sequenceFlow id="Flow_34" sourceRef="Gateway_Budget" targetRef="Task_Order" name="Oui"/>
+    <bpmn:sequenceFlow id="Flow_35" sourceRef="Gateway_Budget" targetRef="Task_WaitDenied" name="Non"/>
+    <bpmn:sequenceFlow id="Flow_36" sourceRef="Task_Order" targetRef="Task_Receive"/>
+    <bpmn:sequenceFlow id="Flow_37" sourceRef="Task_Receive" targetRef="Gateway_Supply"/>
+    <bpmn:sequenceFlow id="Flow_38" sourceRef="Gateway_Supply" targetRef="Task_Intervene" name="Oui"/>
+    <bpmn:sequenceFlow id="Flow_39" sourceRef="Gateway_Supply" targetRef="Task_WaitDenied" name="Non"/>
+    <bpmn:sequenceFlow id="Flow_40" sourceRef="Task_WaitDenied" targetRef="Task_Review"/>
+    <bpmn:sequenceFlow id="Flow_41" sourceRef="Task_Intervene" targetRef="Task_ReviewReport"/>
+    <bpmn:sequenceFlow id="Flow_42" sourceRef="Task_ReviewReport" targetRef="Gateway_ControlOK"/>
+    <bpmn:sequenceFlow id="Flow_43" sourceRef="Gateway_ControlOK" targetRef="Task_DiagnoseAgain" name="Non"/>
+    <bpmn:sequenceFlow id="Flow_44" sourceRef="Task_DiagnoseAgain" targetRef="Task_Reopen"/>
+    <bpmn:sequenceFlow id="Flow_45" sourceRef="Task_Reopen" targetRef="Task_Assign"/>
+    <bpmn:sequenceFlow id="Flow_46" sourceRef="Gateway_ControlOK" targetRef="Task_Close" name="Oui"/>
+    <bpmn:sequenceFlow id="Flow_47" sourceRef="Task_Close" targetRef="Task_Feedback"/>
+    <bpmn:sequenceFlow id="Flow_48" sourceRef="Task_Feedback" targetRef="EndEvent_Closed"/>
   </bpmn:process>
-<bpmndi:BPMNDiagram id="Diagram_RCS30"><bpmndi:BPMNPlane id="Plane_RCS30" bpmnElement="Process_RCS30_TO_BE"><bpmndi:BPMNShape id="Shape_Lane_Signal" bpmnElement="Lane_Signal" isHorizontal="true"><dc:Bounds x="60" y="0" width="3700" height="220"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Lane_AI" bpmnElement="Lane_AI" isHorizontal="true"><dc:Bounds x="60" y="220" width="3700" height="220"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Lane_Manager" bpmnElement="Lane_Manager" isHorizontal="true"><dc:Bounds x="60" y="440" width="3700" height="220"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Lane_Tech" bpmnElement="Lane_Tech" isHorizontal="true"><dc:Bounds x="60" y="660" width="3700" height="220"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_StartEvent_Signal" bpmnElement="StartEvent_Signal"><dc:Bounds x="100" y="100" width="36" height="36"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Task_Report" bpmnElement="Task_Report"><dc:Bounds x="180" y="88" width="120" height="60"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Task_ValidateData" bpmnElement="Task_ValidateData"><dc:Bounds x="340" y="268" width="150" height="70"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Gateway_DataOK" bpmnElement="Gateway_DataOK"><dc:Bounds x="540" y="282" width="50" height="50"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Task_Quarantine" bpmnElement="Task_Quarantine"><dc:Bounds x="650" y="370" width="140" height="60"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Task_AskComplement" bpmnElement="Task_AskComplement"><dc:Bounds x="830" y="450" width="150" height="60"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Task_Analyze" bpmnElement="Task_Analyze"><dc:Bounds x="650" y="260" width="130" height="60"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Task_CandidateAlert" bpmnElement="Task_CandidateAlert"><dc:Bounds x="830" y="260" width="160" height="70"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Task_Review" bpmnElement="Task_Review"><dc:Bounds x="1050" y="450" width="150" height="60"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Gateway_Decision" bpmnElement="Gateway_Decision"><dc:Bounds x="1250" y="455" width="50" height="50"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Task_Reject" bpmnElement="Task_Reject"><dc:Bounds x="1370" y="450" width="130" height="60"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Task_Surveillance" bpmnElement="Task_Surveillance"><dc:Bounds x="1370" y="520" width="150" height="60"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Task_Assign" bpmnElement="Task_Assign"><dc:Bounds x="1460" y="570" width="160" height="70"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Task_ConfirmSlot" bpmnElement="Task_ConfirmSlot"><dc:Bounds x="1680" y="570" width="160" height="70"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Task_Prepare" bpmnElement="Task_Prepare"><dc:Bounds x="1900" y="760" width="150" height="60"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Gateway_Parts" bpmnElement="Gateway_Parts"><dc:Bounds x="2100" y="765" width="50" height="50"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Task_WaitParts" bpmnElement="Task_WaitParts"><dc:Bounds x="2200" y="800" width="170" height="60"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Task_Intervene" bpmnElement="Task_Intervene"><dc:Bounds x="2390" y="750" width="160" height="70"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Task_ReviewReport" bpmnElement="Task_ReviewReport"><dc:Bounds x="2610" y="570" width="160" height="70"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Gateway_ControlOK" bpmnElement="Gateway_ControlOK"><dc:Bounds x="2820" y="580" width="50" height="50"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Task_DiagnoseAgain" bpmnElement="Task_DiagnoseAgain"><dc:Bounds x="2930" y="760" width="160" height="60"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Task_Reopen" bpmnElement="Task_Reopen"><dc:Bounds x="3140" y="570" width="150" height="60"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Task_Close" bpmnElement="Task_Close"><dc:Bounds x="2940" y="470" width="150" height="60"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Task_Feedback" bpmnElement="Task_Feedback"><dc:Bounds x="3330" y="520" width="170" height="60"/></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_EndEvent_Closed" bpmnElement="EndEvent_Closed"><dc:Bounds x="3550" y="532" width="36" height="36"/></bpmndi:BPMNShape><bpmndi:BPMNEdge id="Edge_Flow_01" bpmnElement="Flow_01"><di:waypoint x="136" y="118"/><di:waypoint x="180" y="118"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_02" bpmnElement="Flow_02"><di:waypoint x="300" y="118"/><di:waypoint x="340" y="303"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_03" bpmnElement="Flow_03"><di:waypoint x="490" y="303"/><di:waypoint x="540" y="307"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_04" bpmnElement="Flow_04"><di:waypoint x="590" y="307"/><di:waypoint x="650" y="400"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_05" bpmnElement="Flow_05"><di:waypoint x="790" y="400"/><di:waypoint x="830" y="480"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_06" bpmnElement="Flow_06"><di:waypoint x="980" y="480"/><di:waypoint x="1050" y="480"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_07" bpmnElement="Flow_07"><di:waypoint x="590" y="307"/><di:waypoint x="650" y="290"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_08" bpmnElement="Flow_08"><di:waypoint x="780" y="290"/><di:waypoint x="830" y="295"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_09" bpmnElement="Flow_09"><di:waypoint x="990" y="295"/><di:waypoint x="1050" y="480"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_10" bpmnElement="Flow_10"><di:waypoint x="1200" y="480"/><di:waypoint x="1250" y="480"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_11" bpmnElement="Flow_11"><di:waypoint x="1300" y="480"/><di:waypoint x="1370" y="480"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_12" bpmnElement="Flow_12"><di:waypoint x="1300" y="480"/><di:waypoint x="1370" y="550"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_13" bpmnElement="Flow_13"><di:waypoint x="1300" y="480"/><di:waypoint x="1460" y="605"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_14" bpmnElement="Flow_14"><di:waypoint x="1620" y="605"/><di:waypoint x="1680" y="605"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_15" bpmnElement="Flow_15"><di:waypoint x="1840" y="605"/><di:waypoint x="1900" y="790"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_16" bpmnElement="Flow_16"><di:waypoint x="2050" y="790"/><di:waypoint x="2100" y="790"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_17" bpmnElement="Flow_17"><di:waypoint x="2150" y="790"/><di:waypoint x="2390" y="785"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_18" bpmnElement="Flow_18"><di:waypoint x="2150" y="790"/><di:waypoint x="2200" y="830"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_19" bpmnElement="Flow_19"><di:waypoint x="2370" y="830"/><di:waypoint x="2390" y="785"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_20" bpmnElement="Flow_20"><di:waypoint x="2550" y="785"/><di:waypoint x="2610" y="605"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_21" bpmnElement="Flow_21"><di:waypoint x="2770" y="605"/><di:waypoint x="2820" y="605"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_22" bpmnElement="Flow_22"><di:waypoint x="2870" y="605"/><di:waypoint x="2930" y="790"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_23" bpmnElement="Flow_23"><di:waypoint x="3090" y="790"/><di:waypoint x="3140" y="600"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_24" bpmnElement="Flow_24"><di:waypoint x="3290" y="600"/><di:waypoint x="3325" y="600"/><di:waypoint x="3325" y="605"/><di:waypoint x="1460" y="605"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_25" bpmnElement="Flow_25"><di:waypoint x="2870" y="605"/><di:waypoint x="2940" y="500"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_26" bpmnElement="Flow_26"><di:waypoint x="3090" y="500"/><di:waypoint x="3330" y="550"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_27" bpmnElement="Flow_27"><di:waypoint x="3500" y="550"/><di:waypoint x="3550" y="550"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_28" bpmnElement="Flow_28"><di:waypoint x="1500" y="480"/><di:waypoint x="3330" y="550"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_Flow_29" bpmnElement="Flow_29"><di:waypoint x="1520" y="550"/><di:waypoint x="3330" y="550"/></bpmndi:BPMNEdge></bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="Diagram_RCS30">
+    <bpmndi:BPMNPlane id="Plane_RCS30" bpmnElement="Process_RCS30_TO_BE">
+      <bpmndi:BPMNShape id="Shape_Lane_Signal" bpmnElement="Lane_Signal" isHorizontal="true"><dc:Bounds x="60" y="0" width="5520" height="310"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_AI" bpmnElement="Lane_AI" isHorizontal="true"><dc:Bounds x="60" y="310" width="5520" height="310"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Manager" bpmnElement="Lane_Manager" isHorizontal="true"><dc:Bounds x="60" y="620" width="5520" height="310"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Tech" bpmnElement="Lane_Tech" isHorizontal="true"><dc:Bounds x="60" y="930" width="5520" height="310"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Finance" bpmnElement="Lane_Finance" isHorizontal="true"><dc:Bounds x="60" y="1240" width="5520" height="310"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_StartEvent_Signal" bpmnElement="StartEvent_Signal"><dc:Bounds x="168" y="48" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_StartEvent_Preventive" bpmnElement="StartEvent_Preventive"><dc:Bounds x="168" y="138" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Report" bpmnElement="Task_Report"><dc:Bounds x="315" y="35" width="172" height="62"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Monitor" bpmnElement="Task_Monitor"><dc:Bounds x="1605" y="35" width="172" height="62"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_ValidateData" bpmnElement="Task_ValidateData"><dc:Bounds x="530" y="345" width="172" height="62"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_DataOK" bpmnElement="Gateway_DataOK"><dc:Bounds x="806" y="351" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Quarantine" bpmnElement="Task_Quarantine"><dc:Bounds x="960" y="435" width="172" height="62"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Analyze" bpmnElement="Task_Analyze"><dc:Bounds x="960" y="345" width="172" height="62"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_CandidateAlert" bpmnElement="Task_CandidateAlert"><dc:Bounds x="1175" y="345" width="172" height="62"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_AskComplement" bpmnElement="Task_AskComplement"><dc:Bounds x="960" y="745" width="172" height="62"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_Complement" bpmnElement="Gateway_Complement"><dc:Bounds x="1236" y="751" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Review" bpmnElement="Task_Review"><dc:Bounds x="1390" y="655" width="172" height="62"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_Decision" bpmnElement="Gateway_Decision"><dc:Bounds x="1666" y="661" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Reject" bpmnElement="Task_Reject"><dc:Bounds x="1820" y="745" width="172" height="62"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Surveillance" bpmnElement="Task_Surveillance"><dc:Bounds x="1820" y="835" width="172" height="62"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Assign" bpmnElement="Task_Assign"><dc:Bounds x="1820" y="655" width="172" height="62"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_ConfirmSlot" bpmnElement="Task_ConfirmSlot"><dc:Bounds x="2035" y="655" width="172" height="62"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_Slot" bpmnElement="Gateway_Slot"><dc:Bounds x="2311" y="661" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_ReplacementValidation" bpmnElement="Task_ReplacementValidation"><dc:Bounds x="3110" y="745" width="172" height="62"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_ReviewReport" bpmnElement="Task_ReviewReport"><dc:Bounds x="4400" y="655" width="172" height="62"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_ControlOK" bpmnElement="Gateway_ControlOK"><dc:Bounds x="4676" y="661" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Reopen" bpmnElement="Task_Reopen"><dc:Bounds x="4830" y="745" width="172" height="62"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Close" bpmnElement="Task_Close"><dc:Bounds x="4830" y="655" width="172" height="62"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Feedback" bpmnElement="Task_Feedback"><dc:Bounds x="5045" y="655" width="172" height="62"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_EndEvent_Closed" bpmnElement="EndEvent_Closed"><dc:Bounds x="5328" y="668" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Diagnose" bpmnElement="Task_Diagnose"><dc:Bounds x="2465" y="965" width="172" height="62"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_Repair" bpmnElement="Gateway_Repair"><dc:Bounds x="2741" y="971" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Prepare" bpmnElement="Task_Prepare"><dc:Bounds x="2895" y="965" width="172" height="62"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_Parts" bpmnElement="Gateway_Parts"><dc:Bounds x="3171" y="971" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_WaitParts" bpmnElement="Task_WaitParts"><dc:Bounds x="3325" y="1055" width="172" height="62"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Replacement" bpmnElement="Task_Replacement"><dc:Bounds x="2895" y="1055" width="172" height="62"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Intervene" bpmnElement="Task_Intervene"><dc:Bounds x="4185" y="965" width="172" height="62"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_DiagnoseAgain" bpmnElement="Task_DiagnoseAgain"><dc:Bounds x="4830" y="965" width="172" height="62"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Budget" bpmnElement="Task_Budget"><dc:Bounds x="3325" y="1275" width="172" height="62"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_Budget" bpmnElement="Gateway_Budget"><dc:Bounds x="3601" y="1281" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Order" bpmnElement="Task_Order"><dc:Bounds x="3755" y="1275" width="172" height="62"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Receive" bpmnElement="Task_Receive"><dc:Bounds x="3970" y="1275" width="172" height="62"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_Supply" bpmnElement="Gateway_Supply"><dc:Bounds x="4246" y="1281" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_WaitDenied" bpmnElement="Task_WaitDenied"><dc:Bounds x="4400" y="1365" width="172" height="62"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_Flow_1" bpmnElement="Flow_1"><di:waypoint x="204" y="66"/><di:waypoint x="315" y="66"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_2" bpmnElement="Flow_2"><di:waypoint x="204" y="156"/><di:waypoint x="259.5" y="156"/><di:waypoint x="259.5" y="66"/><di:waypoint x="315" y="66"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_3" bpmnElement="Flow_3"><di:waypoint x="487" y="66"/><di:waypoint x="508.5" y="66"/><di:waypoint x="508.5" y="376"/><di:waypoint x="530" y="376"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_4" bpmnElement="Flow_4"><di:waypoint x="702" y="376"/><di:waypoint x="806" y="376"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_5" bpmnElement="Flow_5"><di:waypoint x="856" y="376"/><di:waypoint x="908" y="376"/><di:waypoint x="908" y="466"/><di:waypoint x="960" y="466"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_6" bpmnElement="Flow_6"><di:waypoint x="960" y="466"/><di:waypoint x="1046" y="466"/><di:waypoint x="1046" y="776"/><di:waypoint x="1132" y="776"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_7" bpmnElement="Flow_7"><di:waypoint x="1132" y="776"/><di:waypoint x="1236" y="776"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_8" bpmnElement="Flow_8"><di:waypoint x="1236" y="776"/><di:waypoint x="1224" y="776"/><di:waypoint x="1224" y="815"/><di:waypoint x="714" y="815"/><di:waypoint x="714" y="376"/><di:waypoint x="702" y="376"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_9" bpmnElement="Flow_9"><di:waypoint x="1286" y="776"/><di:waypoint x="1338" y="776"/><di:waypoint x="1338" y="686"/><di:waypoint x="1390" y="686"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_10" bpmnElement="Flow_10"><di:waypoint x="856" y="376"/><di:waypoint x="960" y="376"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_11" bpmnElement="Flow_11"><di:waypoint x="1132" y="376"/><di:waypoint x="1175" y="376"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_12" bpmnElement="Flow_12"><di:waypoint x="1347" y="376"/><di:waypoint x="1368.5" y="376"/><di:waypoint x="1368.5" y="686"/><di:waypoint x="1390" y="686"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_13" bpmnElement="Flow_13"><di:waypoint x="1562" y="686"/><di:waypoint x="1666" y="686"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_14" bpmnElement="Flow_14"><di:waypoint x="1716" y="686"/><di:waypoint x="1768" y="686"/><di:waypoint x="1768" y="776"/><di:waypoint x="1820" y="776"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_15" bpmnElement="Flow_15"><di:waypoint x="1716" y="686"/><di:waypoint x="1768" y="686"/><di:waypoint x="1768" y="866"/><di:waypoint x="1820" y="866"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_16" bpmnElement="Flow_16"><di:waypoint x="1716" y="686"/><di:waypoint x="1820" y="686"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_17" bpmnElement="Flow_17"><di:waypoint x="1992" y="776"/><di:waypoint x="3518.5" y="776"/><di:waypoint x="3518.5" y="686"/><di:waypoint x="5045" y="686"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_18" bpmnElement="Flow_18"><di:waypoint x="1820" y="866"/><di:waypoint x="1798.5" y="866"/><di:waypoint x="1798.5" y="66"/><di:waypoint x="1777" y="66"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_19" bpmnElement="Flow_19"><di:waypoint x="1605" y="66"/><di:waypoint x="1593" y="66"/><di:waypoint x="1593" y="111"/><di:waypoint x="499" y="111"/><di:waypoint x="499" y="66"/><di:waypoint x="487" y="66"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_20" bpmnElement="Flow_20"><di:waypoint x="1992" y="686"/><di:waypoint x="2035" y="686"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_21" bpmnElement="Flow_21"><di:waypoint x="2207" y="686"/><di:waypoint x="2311" y="686"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_22" bpmnElement="Flow_22"><di:waypoint x="2311" y="686"/><di:waypoint x="2299" y="686"/><di:waypoint x="2299" y="731"/><di:waypoint x="2004" y="731"/><di:waypoint x="2004" y="686"/><di:waypoint x="1992" y="686"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_23" bpmnElement="Flow_23"><di:waypoint x="2361" y="686"/><di:waypoint x="2413" y="686"/><di:waypoint x="2413" y="996"/><di:waypoint x="2465" y="996"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_24" bpmnElement="Flow_24"><di:waypoint x="2637" y="996"/><di:waypoint x="2741" y="996"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_25" bpmnElement="Flow_25"><di:waypoint x="2791" y="996"/><di:waypoint x="2895" y="996"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_26" bpmnElement="Flow_26"><di:waypoint x="2791" y="996"/><di:waypoint x="2843" y="996"/><di:waypoint x="2843" y="1086"/><di:waypoint x="2895" y="1086"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_27" bpmnElement="Flow_27"><di:waypoint x="3067" y="1086"/><di:waypoint x="3088.5" y="1086"/><di:waypoint x="3088.5" y="776"/><di:waypoint x="3110" y="776"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_28" bpmnElement="Flow_28"><di:waypoint x="3282" y="776"/><di:waypoint x="3303.5" y="776"/><di:waypoint x="3303.5" y="1306"/><di:waypoint x="3325" y="1306"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_29" bpmnElement="Flow_29"><di:waypoint x="3067" y="996"/><di:waypoint x="3171" y="996"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_30" bpmnElement="Flow_30"><di:waypoint x="3221" y="996"/><di:waypoint x="4185" y="996"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_31" bpmnElement="Flow_31"><di:waypoint x="3221" y="996"/><di:waypoint x="3273" y="996"/><di:waypoint x="3273" y="1086"/><di:waypoint x="3325" y="1086"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_32" bpmnElement="Flow_32"><di:waypoint x="3325" y="1086"/><di:waypoint x="3411" y="1086"/><di:waypoint x="3411" y="1306"/><di:waypoint x="3497" y="1306"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_33" bpmnElement="Flow_33"><di:waypoint x="3497" y="1306"/><di:waypoint x="3601" y="1306"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_34" bpmnElement="Flow_34"><di:waypoint x="3651" y="1306"/><di:waypoint x="3755" y="1306"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_35" bpmnElement="Flow_35"><di:waypoint x="3651" y="1306"/><di:waypoint x="4025.5" y="1306"/><di:waypoint x="4025.5" y="1396"/><di:waypoint x="4400" y="1396"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_36" bpmnElement="Flow_36"><di:waypoint x="3927" y="1306"/><di:waypoint x="3970" y="1306"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_37" bpmnElement="Flow_37"><di:waypoint x="4142" y="1306"/><di:waypoint x="4246" y="1306"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_38" bpmnElement="Flow_38"><di:waypoint x="4246" y="1306"/><di:waypoint x="4301.5" y="1306"/><di:waypoint x="4301.5" y="996"/><di:waypoint x="4357" y="996"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_39" bpmnElement="Flow_39"><di:waypoint x="4296" y="1306"/><di:waypoint x="4348" y="1306"/><di:waypoint x="4348" y="1396"/><di:waypoint x="4400" y="1396"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_40" bpmnElement="Flow_40"><di:waypoint x="4400" y="1396"/><di:waypoint x="4388" y="1396"/><di:waypoint x="4388" y="1441"/><di:waypoint x="1574" y="1441"/><di:waypoint x="1574" y="686"/><di:waypoint x="1562" y="686"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_41" bpmnElement="Flow_41"><di:waypoint x="4357" y="996"/><di:waypoint x="4378.5" y="996"/><di:waypoint x="4378.5" y="686"/><di:waypoint x="4400" y="686"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_42" bpmnElement="Flow_42"><di:waypoint x="4572" y="686"/><di:waypoint x="4676" y="686"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_43" bpmnElement="Flow_43"><di:waypoint x="4726" y="686"/><di:waypoint x="4778" y="686"/><di:waypoint x="4778" y="996"/><di:waypoint x="4830" y="996"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_44" bpmnElement="Flow_44"><di:waypoint x="4830" y="996"/><di:waypoint x="4916" y="996"/><di:waypoint x="4916" y="776"/><di:waypoint x="5002" y="776"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_45" bpmnElement="Flow_45"><di:waypoint x="4830" y="776"/><di:waypoint x="4818" y="776"/><di:waypoint x="4818" y="821"/><di:waypoint x="2004" y="821"/><di:waypoint x="2004" y="686"/><di:waypoint x="1992" y="686"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_46" bpmnElement="Flow_46"><di:waypoint x="4726" y="686"/><di:waypoint x="4830" y="686"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_47" bpmnElement="Flow_47"><di:waypoint x="5002" y="686"/><di:waypoint x="5045" y="686"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_48" bpmnElement="Flow_48"><di:waypoint x="5217" y="686"/><di:waypoint x="5328" y="686"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
 </bpmn:definitions>
