@@ -136,39 +136,49 @@ Limites à afficher dans le wireframe :
 
 ## 5. Wireframe C — Détail et suivi d'intervention
 
-Objectif : permettre au technicien assigné de traiter le dossier et de consigner son intervention.
+Objectif : rendre visibles l'état du dossier, le technicien responsable et la chronologie des actions. La capture desktop UX-04 disponible montre un dossier **déjà clôturé** ; elle ne montre pas le formulaire de saisie d'une intervention en cours.
+
+### C1. Écran observé — dossier clôturé
 
 ```text
 ┌──────────────────────────────────────────────────────────────┐
-│ Dossiers > RCS-…                         [État : Assigné]     │
-├──────────────────────────────────────────────────────────────┤
-│ Équipement : EQ-…             Technicien assigné : [Nom] (vous)│
-│ Résumé du signal : [résumé + provenance]                      │
+│ Intervention                                                 │
+│ Réf. DEMO-INCIDENT                                           │
+│ [Intervention clôturée]  progression 6/6 · Dossier clôturé  │
+│ [Messages du dossier]                                       │
 │                                                              │
-│ ÉTAPES                                                       │
-│ 1 Signal → 2 Qualification → 3 Validation → 4 Intervention  │
-│                                      → 5 Compte rendu → 6 Clôture│
+│ Technicien assigné : tech-deux                               │
 │                                                              │
-│ DÉTAIL TECHNIQUE                                              │
-│ [Description / observations autorisées]                      │
-│ [Actions réalisées]                                          │
-│ [Temps passé] [Pièces utilisées]                              │
-│                                                              │
-│ [Qualifier] [Consigner l'intervention]                         │
-│                                                              │
-│ HISTORIQUE                                                   │
-│ • Assignation → [Nom] · date/heure                            │
-│ • Action technique → [état] · date/heure                      │
-│                                                              │
-│ Note : la clôture finale est réservée au responsable habilité.│
+│ ▼ Historique du dossier (7)                                  │
+│ • Clôturer l'intervention — Responsable biomédical           │
+│   Intervention consignée → Intervention clôturée            │
+│ • Enregistrer l'intervention — Technicien biomédical        │
+│   Validé techniquement → Intervention consignée              │
+│ • Réassignation → tech-deux — Responsable biomédical        │
+│ • Valider techniquement — Responsable biomédical            │
+│ • Qualifier — Technicien biomédical                          │
+│ • Assignation → technicien — Responsable biomédical         │
+│ • Signaler — Médecin                                         │
 └──────────────────────────────────────────────────────────────┘
 ```
 
-Comportement :
-- Les actions techniques sont proposées uniquement au technicien assigné.
-- Le technicien consigne le travail ; il ne clôture pas lui-même le dossier.
-- L'historique affiche les événements autorisés au rôle courant.
-- L'étape suivante et les actions disponibles dépendent de l'état serveur.
+Éléments visibles dans la capture `01_dossier_cloture_historique.png` :
+- Référence `DEMO-INCIDENT` et badge « Intervention clôturée ».
+- Progression de maintenance « Étape 6 / 6 · Dossier clôturé ».
+- Accès aux messages du dossier.
+- Nom du technicien assigné (`tech-deux`).
+- Historique chronologique de sept événements, avec rôle de l'acteur et transition d'état.
+- Un second bloc « Dossier de remplacement » apparaît sous le dossier d'intervention ; il possède son propre état et son historique. Il ne faut pas le confondre avec l'intervention initiale.
+
+### C2. Règles d'action — spécification fonctionnelle UX-04
+
+Les permissions sont établies par la documentation UX-04, mais les captures fournies ne montrent pas toutes les vues d'action :
+- Seul le responsable biomédical assigne ou réassigne.
+- Une fois le dossier assigné, seul le technicien assigné peut effectuer les actions techniques autorisées (`qualify`, `record`, `recommend_replacement`). Les autres techniciens consultent le dossier sans bouton d'action.
+- La clôture (`recorded → closed`) et la réouverture (`recorded → technically_validated`) sont réservées au responsable biomédical.
+- Le technicien consigne l'intervention ; il ne réalise pas la clôture finale.
+
+**À ne pas présenter comme vérifié visuellement :** le formulaire de qualification, les champs d'observations, le temps passé, les pièces utilisées et le bouton de compte rendu en cours d'intervention. Ils restent à capturer et à vérifier avec un compte technicien assigné sur un dossier non clôturé.
 
 ## 6. Wireframe D — États d'erreur et cas particuliers
 
