@@ -102,7 +102,31 @@ def run():
 
                     # --- Manager: week view, legend filters --------------------------------
                     m = login(browser, "responsable"); pages.append(m)
+
+                    # --- No-capacity proposal cannot be approved with a fake default date ---
+                    def no_capacity_response(route):
+                        response = route.fetch()
+                        payload = response.json()
+                        proposals = payload.get("proposals", [])
+                        assert proposals, "the demo must expose at least one proposal"
+                        proposals[0]["start"] = None
+                        proposals[0]["no_capacity"] = True
+                        route.fulfill(response=response, json=payload)
+                    m.route(re.compile(r".*/api/planning/.*"), no_capacity_response)
                     open_planning(m)
+                    m.locator(".planning-proposals li.planning-proposal button").first.click()
+                    no_capacity_detail = m.locator(".planning-detail")
+                    approval = no_capacity_detail.locator("fieldset", has=m.locator("legend", has_text="Validation humaine"))
+                    approval_date = approval.locator("input[type=date]")
+                    approval_button = approval.get_by_role("button", name="Valider et planifier…")
+                    expect(approval_date).to_have_value("")
+                    expect(approval_button).to_be_disabled()
+                    approval_date.fill(m.evaluate("new Date(Date.now()+86400000).toISOString().slice(0,10)"))
+                    expect(approval_button).to_be_enabled()
+                    report["no_capacity_requires_explicit_date"] = True
+                    m.unroute(re.compile(r".*/api/planning/.*"))
+                    m.locator(".planning-detail button", has_text="Fermer").click()
+                    m.get_by_role("button", name="Aujourd’hui").click()
                     expect(m.locator(".planning-views button[aria-pressed=true]")).to_have_text("Semaine")
                     expect(m.locator(REAL)).to_have_count(14)
                     for kind in ("controle", "preventif", "predictif", "correctif", "stock"):
