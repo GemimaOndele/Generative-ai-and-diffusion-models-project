@@ -223,8 +223,25 @@ def run():
                     expect(detail).to_contain_text("Proposition RoboCare AI")
                     expect(detail).to_contain_text("pas une probabilité clinique de panne")
                     m.screenshot(path=str(SHOTS / "11-proposition-detail.png"), full_page=True)
+                    # A proposal without an available suggested slot defaults to today at 09:00.
+                    # On a late-day CI run that is already in the past; choose the next
+                    # working day rather than submitting an invalid historical slot.
+                    from datetime import datetime, timedelta
+                    from zoneinfo import ZoneInfo
+                    paris_now = datetime.now(ZoneInfo("Europe/Paris"))
+                    if date.value == paris_now.date().isoformat() and tm.input_value() <= paris_now.strftime("%H:%M"):
+                        next_day = paris_now.date() + timedelta(days=1)
+                        while next_day.weekday() >= 5:
+                            next_day += timedelta(days=1)
+                        date.fill(next_day.isoformat())
+                        tm.select_option("09:00")
                     confirm(m, "Validation humaine", "Valider et planifier…")
-                    expect(m.locator(".planning-status")).to_have_text("Proposition validée et planifiée.")
+                    try:
+                        expect(m.locator(".planning-status")).to_have_text("Proposition validée et planifiée.")
+                    except AssertionError as exc:
+                        detail_error = m.locator(".planning-error")
+                        reason = detail_error.inner_text() if detail_error.count() else "aucun message .planning-error"
+                        raise AssertionError(f"{exc}; erreur de planification: {reason}") from exc
                     expect(detail).to_contain_text("Proposition IA validée par le responsable biomédical")
                     expect(m.locator(".planning-body .planning-slot.origin-ai_accepted")).to_have_count(1)
                     expect(m.locator(".planning-proposals li.planning-proposal")).to_have_count(count - 1)
