@@ -102,7 +102,31 @@ def run():
 
                     # --- Manager: week view, legend filters --------------------------------
                     m = login(browser, "responsable"); pages.append(m)
+
+                    # --- No-capacity proposal cannot be approved with a fake default date ---
+                    def no_capacity_response(route):
+                        response = route.fetch()
+                        payload = response.json()
+                        proposals = payload.get("proposals", [])
+                        assert proposals, "the demo must expose at least one proposal"
+                        proposals[0]["start"] = None
+                        proposals[0]["no_capacity"] = True
+                        route.fulfill(response=response, json=payload)
+                    m.route(re.compile(r".*/api/planning/.*"), no_capacity_response)
                     open_planning(m)
+                    m.locator(".planning-proposals li.planning-proposal button").first.click()
+                    no_capacity_detail = m.locator(".planning-detail")
+                    approval = no_capacity_detail.locator("fieldset", has=m.locator("legend", has_text="Validation humaine"))
+                    approval_date = approval.locator("input[type=date]")
+                    approval_button = approval.get_by_role("button", name="Valider et planifier…")
+                    expect(approval_date).to_have_value("")
+                    expect(approval_button).to_be_disabled()
+                    approval_date.fill(m.evaluate("new Date(Date.now()+86400000).toISOString().slice(0,10)"))
+                    expect(approval_button).to_be_enabled()
+                    report["no_capacity_requires_explicit_date"] = True
+                    m.unroute(re.compile(r".*/api/planning/.*"))
+                    m.locator(".planning-detail button", has_text="Fermer").click()
+                    m.get_by_role("button", name="Aujourd’hui").click()
                     expect(m.locator(".planning-views button[aria-pressed=true]")).to_have_text("Semaine")
                     expect(m.locator(REAL)).to_have_count(14)
                     for kind in ("controle", "preventif", "predictif", "correctif", "stock"):
@@ -223,19 +247,20 @@ def run():
                     expect(detail).to_contain_text("Proposition RoboCare AI")
                     expect(detail).to_contain_text("pas une probabilité clinique de panne")
                     m.screenshot(path=str(SHOTS / "11-proposition-detail.png"), full_page=True)
-                    # A proposal without an available suggested slot defaults to today at 09:00.
-                    # On a late-day CI run that is already in the past; choose the next
-                    # working day rather than submitting an invalid historical slot.
+                    # No-capacity proposals now have no default date (#89). On late-day runs
+                    # a suggested slot may also be in the past. Supply an explicit future
+                    # working date instead of submitting an empty or historical slot.
                     from datetime import datetime, timedelta
                     from zoneinfo import ZoneInfo
                     approval = m.locator(".planning-detail fieldset", has=m.locator("legend", has_text="Validation humaine"))
                     approval_date = approval.locator("label", has_text="Jour").locator('input[type="date"]')
                     approval_time = approval.locator("label", has_text="Heure").locator("select")
                     paris_now = datetime.now(ZoneInfo("Europe/Paris"))
-                    selected_day = datetime.strptime(approval_date.input_value(), "%Y-%m-%d").date()
+                    date_value = approval_date.input_value()
+                    selected_day = datetime.strptime(date_value, "%Y-%m-%d").date() if date_value else None
                     selected_time = approval_time.input_value()
-                    if selected_day < paris_now.date() or (selected_day == paris_now.date() and selected_time <= paris_now.strftime("%H:%M")):
-                        next_day = max(selected_day, paris_now.date()) + timedelta(days=1)
+                    if selected_day is None or selected_day < paris_now.date() or (selected_day == paris_now.date() and selected_time <= paris_now.strftime("%H:%M")):
+                        next_day = max(selected_day or paris_now.date(), paris_now.date()) + timedelta(days=1)
                         while next_day.weekday() >= 5:
                             next_day += timedelta(days=1)
                         approval_date.fill(next_day.isoformat())
@@ -370,3 +395,4 @@ def run():
 
 if __name__ == "__main__":
     run()
+
