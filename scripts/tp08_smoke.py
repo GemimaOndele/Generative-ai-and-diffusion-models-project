@@ -71,7 +71,7 @@ def main() -> int:
         "evidence/smoke.json" if args.allow_live else "outputs/smoke_readiness.json"
     )
     canonical_live_evidence = (ROOT / "evidence" / "smoke.json").resolve()
-    if not args.allow_live and target.resolve() == canonical_live_evidence:
+    if not args.allow_live and (target == Path("evidence/smoke.json") or target.resolve() == canonical_live_evidence):
         print(
             "Refus : un smoke sans --allow-live ne peut pas écrire dans "
             "evidence/smoke.json, réservé à la preuve d'inférence réelle.",
