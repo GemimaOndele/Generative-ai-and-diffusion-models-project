@@ -1,4 +1,4 @@
-"""TP09 dashboard metrics for minimized JSONL LLM traces (no prompt/answer data)."""
+""""TP09 dashboard metrics for minimized JSONL LLM traces (no prompt/answer data)."""
 from __future__ import annotations
 
 import argparse
@@ -27,6 +27,17 @@ def _number(event: dict[str, Any], key: str) -> float | None:
     return value if math.isfinite(value) and value >= 0 else None
 
 
+def _validate_threshold(name: str, value: float | None, *, maximum: float | None = None) -> None:
+    if value is None:
+        return
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not math.isfinite(value) or value < 0
+            or (maximum is not None and value > maximum)):
+        if maximum is None:
+            raise ValueError(f"{name} doit être un nombre fini positif ou nul")
+        raise ValueError(f"{name} doit être compris entre 0 et {maximum}")
+
+
 def build_dashboard(
     events: Iterable[dict[str, Any]],
     *,
@@ -34,6 +45,8 @@ def build_dashboard(
     max_p95_latency_ms: float | None = None,
 ) -> dict[str, Any]:
     """Aggregate observed events; never estimate missing tokens, costs or latency."""
+    _validate_threshold("max_error_rate", max_error_rate, maximum=1)
+    _validate_threshold("max_p95_latency_ms", max_p95_latency_ms)
     rows = list(events)
     if any(row.get("schema_version") != "tp09.llm_trace.v1" for row in rows):
         raise ValueError("schema_version inconnu dans les événements")
@@ -71,7 +84,7 @@ def build_dashboard(
         "abstain_count": abstentions,
         "refused_count": refusals,
         "blocked_before_call_count": blocked,
-        "call_count": sum(1 for row in rows if row.get("call_count", 1) == 1),
+        "call_count": sum(1 for row in rows if row.get("call_count") == 1),
         "error_rate": round(error_rate, 6) if error_rate is not None else None,
         "fallback_count": fallback_count,
         "latency_success_ms": {
@@ -101,7 +114,7 @@ def build_dashboard(
             "max_error_rate": max_error_rate,
             "max_p95_latency_ms": max_p95_latency_ms,
         },
-        "measurement_note": "Agrégats calculés sur les événements fournis ; coûts/tokens absents non estimés. Les événements décrivent les appels LLM et les blocages avant appel, pas les succès métier. Les statuts refused et abstain sont comptés séparément des erreurs. Le taux d’erreur reste un taux par événement. Les percentiles de latence portent sur les appels réussis uniquement et utilisent la méthode nearest-rank (rang ceil(p*n)).",
+        "measurement_note": "Agrégats calculés sur les événements fournis ; coûts/tokens absents non estimés. Les événements décrivent les appels LLM et les blocages avant appel, pas les succès métier. Les statuts refused et abstain sont comptés séparément des erreurs. Le taux d’erreur reste un taux par événement. Les percentiles de latence portent sur les appels réussis uniquement et utilisent la méthode nearest-rank (rang ceil(p*n)). Le nombre d’appels ne compte que les événements portant explicitement call_count=1.",
     }
 
 
