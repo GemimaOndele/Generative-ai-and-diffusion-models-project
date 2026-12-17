@@ -216,6 +216,9 @@ def _managed_gateway(app, host, access_key, assistant_state):
             return reply(start, '303 See Other', b'', extra=(('Location', '/'), ('Set-Cookie', session_cookie())))
         if not authenticated(env):
             return reply(start, '401 Unauthorized', b'Private preview')
+        # Refresh the edge cookie only after a successful authenticated renewal.
+        if path == '/api/session/renew' and method == 'POST':
+            return through(env, after_named_login(start), path)
         return through(env, start, path)
     gateway.instance = instance
     return gateway

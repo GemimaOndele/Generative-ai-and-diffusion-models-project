@@ -186,3 +186,38 @@ class RenderPreview(unittest.TestCase):
     def test_configuration_rejects_bad_host_and_key(self):
         with self.assertRaises(ValueError): make_render_gateway(None, 'other.invalid', self.key)
         with self.assertRaises(ValueError): make_render_gateway(None, 'rcs-test.onrender.com', 'short')
+
+    def test_gateway_tracks_successful_session_renewal(self):
+        from unittest.mock import patch
+        with patch("rcs.render_gateway.time.time", return_value=100000) as wall, \
+             patch("rcs.demo_api.time.monotonic", return_value=10000) as mono:
+            code, raw, headers = self.call('/connexion/api/login', {
+                'username':'admin', 'password':self.passwords['admin']})
+            self.assertEqual(code, 200)
+            token = json.loads(raw)['session_token']
+            original = cookie = headers['Set-Cookie'].split(';')[0]
+            for seconds in (1500, 3000, 3601):
+                wall.return_value = 100000 + seconds
+                mono.return_value = 10000 + seconds
+                status, _, denied = self.call('/api/session/renew', {}, cookie, 'invalid')
+                self.assertNotEqual(status, 200)
+                self.assertNotIn('Set-Cookie', denied)
+                status, _, renewed = self.call('/api/session/renew', {}, cookie, token)
+                self.assertEqual(status, 200)
+                self.assertIn('Secure; HttpOnly; SameSite=Strict', renewed['Set-Cookie'])
+                cookie = renewed['Set-Cookie'].split(';')[0]
+            self.assertEqual(self.call('/api/accounts', cookie=original, token=token)[0], 401)
+            self.assertEqual(self.call('/api/accounts', cookie=cookie, token=token)[0], 200)
+            # A fresh gateway cookie cannot extend the application's eight-hour limit.
+            for seconds in range(5100, 28800, 1500):
+                wall.return_value = 100000 + seconds
+                mono.return_value = 10000 + seconds
+                status, _, renewed = self.call('/api/session/renew', {}, cookie, token)
+                self.assertEqual(status, 200)
+                cookie = renewed['Set-Cookie'].split(';')[0]
+            wall.return_value = 100000 + 28801
+            mono.return_value = 10000 + 28801
+            status, _, expired = self.call('/api/session/renew', {}, cookie, token)
+            self.assertIn(status, (401, 403))
+            self.assertNotIn('Set-Cookie', expired)
+            self.assertEqual(self.call('/api/accounts', cookie=cookie, token=token)[0], 401)
