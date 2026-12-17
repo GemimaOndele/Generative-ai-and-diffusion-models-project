@@ -5,7 +5,9 @@ Pilote Jira : Ayoub Manie. Contributions attendues : Omar (données/stockage), G
 
 Ce document prépare la décision demandée par le sujet TP08. Il ne constate pas une infrastructure cible déployée et ne vaut ni autorisation de dépense, ni autorisation de traitement de données, ni GO production. Conformément à la discipline scientifique du dépôt, chaque valeur chiffrée ou factuelle est qualifiée explicitement : **mesuré**, **calculé**, **estimé**, **hypothétique** ou **ND** (non disponible).
 
-## 1. Décision à ce stade
+## 1. Décision initiale (historique, 12–15/12)
+
+**État applicable au 17/12 :** Azure Container Apps France Central est le cloud principal de distribution SaaS académique ; Render/Neon reste le secours. Le parcours A local CPU est ratifié sous conditions à 5/5 (§9), avec repli C si une porte technique manque. Aucun GO live Azure, GPU ou clinique. Les comparatifs et états initiaux des sections suivantes sont conservés comme historique ; les décisions §9 prévalent.
 
 **NO-GO pour l'inférence live et tout déploiement exposé tant que la topologie, les droits et les frontières de sécurité ne sont pas collectivement validés.**
 
@@ -27,7 +29,7 @@ Le parcours B (GPU distant + vLLM + tunnel SSH) reste optionnel et **non autoris
 | Localisation des prompts et logs | Prompts reconstruits côté serveur depuis les fixtures Git uniquement ; logs minimisés (route/méthode sur listes fermées, date uniquement) ; ni prompt, ni réponse, ni secret dans les logs ou `evidence/smoke.json` | Exige de prouver la désactivation de toute journalisation de prompts côté vLLM/cloud et la localisation régionale des disques/logs | Aucun prompt envoyé en inférence ; seuls les journaux CI/unitaires minimisés existent |
 | Facturation / coût | **0 €** de facturation cloud (`calculé`, hors amortissement du poste personnel et électricité locale `ND` ; CodeCarbon mesure uniquement `local_compute`) | Facturation horaire VM GPU + stockage + trafic sortant + IP/réseau (**ND** sans devis horodaté ; risque de dépassement si VM non arrêtée) | **0 €** (`calculé`, ressources CI/poste existantes) |
 | Plan de repli | Si Ollama indisponible, digest modifié ou porte §7 non levée -> bascule immédiate en Parcours C (`NO-GO` explicite) | Si quota GPU refusé, budget dépassé ou fuite potentielle -> arrêt/suppression immédiate de la VM et bascule Parcours A ou C | Maintien du `NO-GO` technique transparent ; documentation des blocages dans `RCS-95` |
-| État | **Préférence pédagogique à instruire, non ratifiée** | **Option non autorisée (NO-GO)** | **Repli actif par défaut tant que RCS-91 n'est pas ratifié** |
+| État | **Ratifié sous conditions au 17/12 (§9)** | **Option non autorisée (NO-GO)** | **Repli si une porte technique ou une autorisation manque** |
 
 ### 2.1. Contrat technique aligné sur la PR #56 (`RCS-92`) et la PR #53 (`deploy/render`)
 
