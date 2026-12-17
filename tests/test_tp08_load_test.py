@@ -28,6 +28,7 @@ class LoadProbeTests(unittest.TestCase):
         self.assertTrue(row["success"])
         self.assertNotIn("answer", row)
         self.assertNotIn("trace_id", row)
+        self.assertEqual(set(row), {"request_index", "http_status", "elapsed_ms", "success", "error_code"})
         self.assertEqual(row["elapsed_ms"], 12.5)
 
     def test_failed_response_is_not_success(self):
