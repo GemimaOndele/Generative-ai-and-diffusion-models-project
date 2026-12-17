@@ -434,8 +434,9 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             return reply("200 OK",payload,media_type,headers)
         if method == "GET" and path == "/manifest.webmanifest":
             manifest = json.loads(UI.with_name("manifest.webmanifest").read_text(encoding="utf-8"))
+            # Installed cloud app opens the public home too, never forced sign-in.
+            manifest["id"] = manifest["start_url"] = "/"
             if not private_preview:
-                manifest["id"] = manifest["start_url"] = "/"
                 for icon in manifest["icons"]:
                     icon["src"] = icon["src"].removeprefix("/connexion")
             return reply("200 OK", json.dumps(manifest).encode(), "application/manifest+json")
