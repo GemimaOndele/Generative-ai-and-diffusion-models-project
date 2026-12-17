@@ -66,7 +66,7 @@ def main():
     args = parser.parse_args()
     if not args.allow_live:
         print("NO-GO: --allow-live required after RCS-91 and model-rights approval.", file=sys.stderr); return 2
-    if not 1 <= args.requests <= 100 or not 1 <= args.concurrency <= 10 or args.timeout <= 0:
+    if not 1 <= args.requests <= 100 or not 1 <= args.concurrency <= 10 or not math.isfinite(args.timeout) or args.timeout <= 0:
         print("Invalid bounds: requests 1..100, concurrency 1..10, timeout positive.", file=sys.stderr); return 2
     try: base = loopback_url(args.base_url)
     except ValueError as exc: print(f"Refus: {exc}", file=sys.stderr); return 2
