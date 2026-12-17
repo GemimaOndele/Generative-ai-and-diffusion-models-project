@@ -64,6 +64,15 @@ export RCS92_MODEL_B_RIGHTS_VERIFIED=1
 
 Le service exige deux modèles distincts, un digest exact pour chacun et un backend Ollama local. Il n'utilise ni \`TP04_ALLOW_PAID_CALLS\`, ni variable de clé fournisseur. Ne pas activer les variables avant validation collective de RCS-91 et des droits. Ne pas exposer le port sur une interface réseau publique.
 
+### Observabilité TP09 (opt-in)
+
+Par défaut, le runtime RCS-92 ne persiste aucune trace TP09 (`trace_sink` désactivé). Pour activer explicitement les événements JSONL minimisés, configurer `RCS92_TP09_TRACE_PATH` vers un fichier situé dans un répertoire privé hors du dépôt Git, par exemple un répertoire dédié sous le répertoire personnel de l'utilisateur de service. Le sink vérifie les permissions du répertoire/fichier et refuse les chemins dans le dépôt. Ne pas utiliser un dossier partagé ou synchronisé. Sans cette variable, aucune trace n'est écrite. Les événements ne contiennent ni prompt, ni réponse, ni hash de contenu.
+
+```bash
+export RCS92_TP09_TRACE_PATH="$HOME/.local/state/rcs92/tp09-events.jsonl"
+```
+
+
 ## Tests logiciels
 
 \`\`\`bash
