@@ -5,9 +5,9 @@
 
 ## 1. Réponse factuelle : qu'est-ce qui tourne actuellement sur Azure ?
 
-**Aucun modèle de langage n'est actuellement attesté comme hébergé et exécuté sur Azure.**
+**État courant de l'inférence Azure : ND.** L'instantané initial ci-dessous documente un assistant désactivé ; des générations CPU FR/EN et une persistance PostgreSQL après redémarrage ont ensuite été rapportées dans RCS-95. Ces résultats historiques ne prouvent pas l'activation du moteur sur la révision actuelle.
 
-L'environnement Azure documenté contient l'application RoboCare Sentinel dans Azure Container Apps (France Central), avec une image immuable :
+L'instantané initial de l'environnement Azure documenté contient l'application RoboCare Sentinel dans Azure Container Apps (France Central), avec une image immuable :
 
 - Application : `robocare-sentinel`
 - Image source : commit `bb38a2722b117933f4f01ed601b9ed7f901f8b8f`
@@ -84,7 +84,7 @@ Pour le futur chemin d'inférence Azure, Qwen2.5-0.5B-Instruct est le candidat p
 | Élément | Emplacement / état | Preuve disponible | Limite |
 |---|---|---|---|
 | Application web | Azure Container Apps, France Central | Image/digest, révision Healthy, HTTPS `/healthz` HTTP 200 consignés dans `deploy/azure/README.md` | Prouve le runtime web, pas l'IA |
-| LFM2-350M | Dans le code `src/rcs/hosted_assistant.py`; exécution Azure désactivée | URL de poids épinglée, taille et SHA-256 dans le code | Aucun chargement ni génération sur Azure attesté |
+| LFM2-350M | Dans le code `src/rcs/hosted_assistant.py`; exécution Azure initialement désactivée ; état courant ND | URL de poids épinglée, taille et SHA-256 dans le code | Générations historiques rapportées ; état courant non vérifié |
 | SmolLM2-135M | Code secondaire facultatif ; non activé | URL, révision, taille et SHA-256 dans le code | Pas de preuve d'activation Azure |
 | GPU | Aucun | Quota A100 documenté à 0 | Pas de calcul GPU |
 | Azure OpenAI / Foundry | Aucun déploiement attesté | Aucun endpoint/modèle/configuration référencé dans l'inventaire | Ne pas déclarer de modèle managé Azure |
