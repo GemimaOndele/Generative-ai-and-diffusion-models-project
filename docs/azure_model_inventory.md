@@ -64,6 +64,21 @@ Motifs :
 
 Si la qualité en français ou le respect des consignes est insuffisant, comparer ultérieurement **Qwen2.5-0.5B-Instruct GGUF Q4** comme candidat alternatif : 0,49B paramètres, Apache-2.0, prise en charge multilingue incluant le français et capacités d'instruction/JSON annoncées par l'éditeur. Ce modèle n'est pas intégré ni testé dans RoboCare Sentinel ; il ne doit donc pas remplacer LFM2 dans la démonstration actuelle sans une PR, un gel de révision/digest et un benchmark comparatif sur le corpus TP04 approuvé.
 
+### 3.1 Choix du modèle pour les essais RCS-92 locaux (à ne pas confondre avec Azure)
+
+La preuve CI isolée référencée dans la branche `dev/platform-monitoring` (`evidence/rcs92/50036240117/smoke.json`, run `50036240117`) a exercé une génération CPU HTTP par modèle, en loopback CI uniquement :
+
+| Rôle recommandé | Modèle | Révision | SHA-256 poids | Licence | Résultat observé |
+|---|---|---|---|---|---|
+| A — candidat principal | `Qwen/Qwen2.5-0.5B-Instruct` | `eaa56b503cc0a8a4d15de1dd8bd2a7e95a716be2` | `fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe` | Apache-2.0 | 1 génération, 6 278,6 ms, exact match fixture = true |
+| B — comparateur léger | `HuggingFaceTB/SmolLM2-135M-Instruct` | `12fd25f77366fa6b3b4b768ec3050bf629380bac` | `5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c` | Apache-2.0 | 1 génération, 3 992,117 ms, exact match fixture = false |
+
+**Choix Elias pour le prochain essai contrôlé : Qwen en A, SmolLM2 en B.** Qwen est préférable pour le parcours francophone et l'instruction/JSON ; la fiche éditeur documente le support de plus de 29 langues dont le français et la licence Apache-2.0. Le résultat exact-match CI est un signal initial, pas une preuve de supériorité statistique : une seule génération par modèle, workload non gelé, aucun test clinique ni de charge. SmolLM2 reste utile comme baseline légère, mais son résultat de fixture n'a pas correspondu.
+
+Ces deux essais sont **CPU loopback CI** et ne démontrent ni un modèle actif sur Azure, ni un smoke Ollama sur le Mac candidat, ni une génération dans le conteneur Azure. Les empreintes Ollama réellement téléchargées sur l'hôte local restent à relever avant le smoke live.
+
+Pour le futur chemin d'inférence Azure, Qwen2.5-0.5B-Instruct est le candidat privilégié à évaluer en raison de son support français et de son Apache-2.0, mais son intégration dans l'image Azure actuelle (runtime Python/llama.cpp) n'est pas faite. Ne pas remplacer le chemin LFM2 existant ni activer Qwen en production sans une PR d'intégration, un digest GGUF distinct, une vérification de mémoire/latence sur 1 vCPU / 2 GiB et une preuve de génération Azure. Le modèle LFM2 reste uniquement le candidat de moindre changement du code d'assistant existant ; sa licence LFM1.0 doit être conservée et vérifiée.
+
 ## 4. Localisation d'exécution et preuves
 
 | Élément | Emplacement / état | Preuve disponible | Limite |
