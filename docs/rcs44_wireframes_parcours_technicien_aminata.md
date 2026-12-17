@@ -226,11 +226,11 @@ Les captures UX-02 sont des artefacts de recette navigateur automatisée sur env
 
 | Situation | Présentation UX proposée | Vérification nécessaire |
 |---|---|---|
-| Aucun dossier assigné | État vide explicite, sans graphique à zéro | Tester avec un compte technicien sans assignation et confirmer le texte réel |
-| Service ou source indisponible | Afficher l'indisponibilité et l'horodatage de la dernière donnée | Vérifier les réponses API et la fraîcheur des données sur cet écran |
-| Donnée inconnue | Afficher « ND », sans déduire une valeur | Vérifier les champs absents ou inconnus dans l'interface |
+| Aucun dossier assigné | Filtre « Assignées à moi » : message « Aucun dossier ne vous est assigné. » | **Vérifié** par la recette Chromium `scripts/ux04_assignment_recipe.py` : le second technicien, non assigné, sélectionne le filtre et le message devient visible. Exécution TP09 run #492 (recette UX-04) ; données synthétiques. |
+| Service ou source indisponible | Afficher l'indisponibilité et l'horodatage de la dernière donnée | **Proposition non vérifiée** : aucune recette examinée ne démontre cet état sur le parcours technicien. |
+| Donnée inconnue | Afficher « ND », sans déduire une valeur | **Proposition non vérifiée côté interface** : une valeur `ND` existe dans une fixture de démonstration API, mais cela ne prouve pas son rendu sur l'écran technicien. |
 
-Ces trois lignes restent des propositions UX, pas des comportements attestés par les captures ou les documents examinés.
+Seul le cas « aucun dossier assigné » est désormais attesté par une recette navigateur automatisée. Les deux autres restent des propositions UX. Les tests utilisent des comptes et des données synthétiques ; ils ne constituent pas une validation par des utilisateurs réels ni une vérification en production.
 
 ## 7. Parcours de navigation
 
