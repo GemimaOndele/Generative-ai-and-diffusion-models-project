@@ -1,6 +1,6 @@
 # RCS-91 — Décision de topologie TP08
 
-**Version de travail — 16/12/2026 (mise à jour sur `dev/platform-monitoring`, prête pour séance de ratification collective). Statut : NON RATIFIÉE.**  
+**Version de travail — 17/12/2026 (mise à jour sur `dev/platform-monitoring`, 2/5 signatures collectées en §9 : Aminata, Ayoub). Statut : BROUILLON — NON RATIFIÉ.**  
 Pilote Jira : Ayoub Manie. Contributions attendues : Omar (données/stockage), Gémima (arbitrage architecture/coûts), Aminata (sécurité et revue métier), Elias (service d'inférence).
 
 Ce document prépare la décision demandée par le sujet TP08. Il ne constate pas une infrastructure cible déployée et ne vaut ni autorisation de dépense, ni autorisation de traitement de données, ni GO production. Conformément à la discipline scientifique du dépôt, chaque valeur chiffrée ou factuelle est qualifiée explicitement : **mesuré**, **calculé**, **estimé**, **hypothétique** ou **ND** (non disponible).
@@ -197,21 +197,21 @@ Le schéma réel et la cible restent explicitement distincts : **SQLite V1** (`s
 
 ## 6. Éléments à renseigner par l'équipe
 
-| Élément | Valeur constatée au 16/12/2026 | Qualification | Responsable / validation |
+| Élément | Valeur constatée au 17/12/2026 | Qualification | Responsable / validation |
 |---|---|---|---|
-| Parcours retenu A/B/C | Préférence proposée : **A** sous conditions (repli **C**) ; **à ratifier collectivement** | En attente | Ayoub + Gémima + Omar + Aminata |
-| Préproduction | **Render Free (Frankfurt) / Neon PostgreSQL 16 (`eu-central-1`)**, maintien proposé sans coût nouveau | `mesuré` (métadonnées) | Équipe exploitation |
-| Fournisseur cible | **Azure** (option prioritaire à chiffrer) vs **AWS** vs **GCP** ; **aucun fournisseur choisi** | Étude sans engagement | Ayoub + Gémima + Omar + Aminata |
-| Crédits Azure for Students | **ND** — éligibilité, solde exact et date d'expiration à vérifier avant chiffrage | `ND` | Gémima |
+| Parcours retenu A/B/C | Préférence proposée : **A** sous conditions (repli **C**) ; **2/5 avis favorables sous conditions signés en §9 (Aminata, Ayoub)**, **en attente de Gémima, Omar et Elias** (`BROUILLON — NON RATIFIÉ`) | En attente (2/5) | Ayoub (signé) + Aminata (signé) + Gémima + Omar + Elias |
+| Préproduction et miroir académique | **Render Free (Frankfurt) / Neon PostgreSQL 16 (`eu-central-1`)** maintenu intact en solution de secours ; miroir académique **Azure Container Apps (`rg-robocare-sentinel`, `cae-robocare-sentinel`, `France Central`)** + branche Neon `rcs-azure-demo` vérifié en reprise (`18 522 ms` retour API authentifiée + persistance préférence `37` retrouvée après redémarrage puis restaurée à `80`, version antérieure) | `mesuré` (métadonnées & test opérateur 17/12) | Équipe exploitation |
+| Fournisseur cible | **Azure** (option prioritaire : réutilisation exclusive de `rg-robocare-sentinel` en `France Central`, sans seconde infrastructure ni dépense nouvelle ; déploiement CI/CD opt-in non activé) vs **AWS** vs **GCP** ; **aucun choix production ratifié** | Étude sans engagement | Ayoub + Gémima + Omar + Aminata |
+| Crédits Azure for Students | **ND** — éligibilité, solde exact et date d'expiration à vérifier avant chiffrage (quota GPU A100 constaté à `0`, aucun passage pay-as-you-go autorisé) | `ND` / `mesuré` (quota GPU = 0) | Gémima |
 | Machine / OS / CPU / RAM (hôte candidat A) | **MacBook Pro (`Mac14,10`), Apple M2 Pro (12 cœurs CPU / 19 cœurs GPU), 16 Go RAM unifiée, 112 GiB libres, macOS 27.2.1 (`arm64`)** | `mesuré` (16/12/2026) | Ayoub |
-| Runtime et version (hôte candidat A) | **Python 3.12.16** + `.venv` (`requests 2.34.2`, 22/22 tests PR #56 & dry-run `NO_GO_TECHNIQUE` OK) ; **Ollama `0.40.22`** (`/api/tags` 200 OK loopback vérifié puis arrêté, 0 modèle local) ; **Docker 29.8.2 / Compose v5.6.0** (démon arrêté, allocation VM `ND`) ; service PR #56 HEAD `bbcb7c2` (HTTP stdlib) | `mesuré` / `ND` | Ayoub / Elias |
-| Modèle(s), version(s), empreintes | **ND** — deux modèles A/B distincts + digests `sha256` à choisir et épingler après ratification | `ND` | Elias |
-| Licence et droits d'utilisation | **ND** — preuve documentaire requise pour A, B et jeux de données (`RCS92_MODEL_*_RIGHTS_VERIFIED=1`) | `ND` | Gémima / Aminata |
-| Région, rétention, transferts | Parcours A : local France (zéro transfert live) ; Préprod : DE (`Frankfurt`/`eu-central-1`) ; Cloud cible : **UE à ratifier** | `mesuré` / En attente | Aminata / Gémima |
-| Réseau, ports, comptes, secrets | Loopback `127.0.0.1:8080` (`RCS-92`), `127.0.0.1:11434` (Ollama), 13 variables `RCS92_*` hors Git ; Render : HTTPS public + `RCS_RENDER_ACCESS_KEY` + 9 comptes privés (§2.1 et §4) | `mesuré` (code/config) | Ayoub |
+| Runtime et version (hôte candidat A & CI) | Hôte A : **Python 3.12.16** + `.venv` (`requests 2.34.2`, 22/22 tests PR #56 & dry-run `NO_GO_TECHNIQUE` OK), **Ollama `0.40.22`** (`/api/tags` 200 OK loopback vérifié puis arrêté, 0 modèle local), **Docker 29.8.2 / Compose v5.6.0** (démon arrêté, allocation VM `ND`). CI isolée **`50036240117`** (17/12) : runner CPU Ubuntu 24.04, Python 3.11, PyTorch 2.8.0, service `c2a93e5` en loopback (`#74` fusionnée dans `#56` sur `dev/genai-diffusion-llm`) | `mesuré` / `ND` | Ayoub / Elias |
+| Modèle(s), version(s), empreintes | Essai CI CPU loopback isolé **`50036240117`** (`evidence/rcs92/50036240117/smoke.json`) : `HuggingFaceTB/SmolLM2-135M-Instruct` (rév. `12fd25f7`, `weights_sha256` `5af571cb…ab8c`, `3 992,117 ms`, `exact_match_fixture=false`) et `Qwen/Qwen2.5-0.5B-Instruct` (rév. `eaa56b50`, `weights_sha256` `fdf756fa…b7fe`, `6 278,600 ms`, `exact_match_fixture=true`). Empreintes Ollama locales sur hôte candidat A : **`ND`** (à épingler après ratification 5/5) | `mesuré` (CI isolée) / `ND` (hôte local A) | Elias |
+| Licence et droits d'utilisation | **`Apache-2.0`** constatée pour `SmolLM2-135M-Instruct` et `Qwen2.5-0.5B-Instruct` dans `evidence/rcs92/50036240117/smoke.json` ; validation formelle des droits pour la recette locale (`RCS92_MODEL_*_RIGHTS_VERIFIED=1`) et des jeux de données encore requise | `mesuré` (licences CI) / En attente | Gémima / Aminata / Elias |
+| Région, rétention, transferts | Parcours A : local France (zéro transfert live) ; Secours Render/Neon : DE (`Frankfurt`/`eu-central-1`) ; Miroir académique Azure : **`France Central`** ; Cloud cible : **UE à ratifier** | `mesuré` / En attente | Aminata / Gémima |
+| Réseau, ports, comptes, secrets | Loopback `127.0.0.1:8080` (`RCS-92`), `127.0.0.1:11434` (Ollama), 13 variables `RCS92_*` hors Git ; Render & Azure : HTTPS exact-origin + `RCS_RENDER_ACCESS_KEY` + 9 comptes privés (§2.1 et §4) ; CI/CD Azure OIDC sans secret statique, opt-in `RCS_AZURE_DEPLOY_ENABLED` désactivé | `mesuré` (code/config) | Ayoub |
 | Trois scénarios de dimensionnement et coût | Profils S1/S2/S3 documentés (§3.2) ; coûts cloud managés = **ND** (devis horodatés à produire) | `estimé` / `hypothétique` / `ND` | Ayoub + Gémima + Omar |
-| Coût et plafond autorisé | **0 €** (aucun budget autorisé par ce document) | `mesuré` | Gémima / Omar |
-| Plan de repli et arrêt | Bascule Parcours C (`NO-GO`) + arrêt processus Ollama/`RCS-92` (§2, §5.1) ; préprod Render : suspension service + révocation secrets (`deploy/render/README.md`) | Documenté, à ratifier | Ayoub |
+| Coût et plafond autorisé | **0 €** (aucun budget ni dépense nouvelle autorisés par ce document) | `mesuré` | Gémima / Omar |
+| Plan de repli et arrêt | Bascule Parcours C (`NO-GO`) + arrêt processus Ollama/`RCS-92` (§2, §5.1) ; secours Render/Neon intact ; Azure : rollback par digest immuable + suspension/révocation secrets (`deploy/azure/README.md`, `deploy/render/README.md`) | Documenté, à ratifier | Ayoub |
 
 ## 7. Portes de validation avant RCS-92 live
 
@@ -240,13 +240,13 @@ Une CI verte, un mock, un test HTTP ou une recette de l'application métier ne d
 
 | Rôle | Décision / réserves | Nom | Date | Référence de validation |
 |---|---|---|---|---|
-| Exploitation / topologie | En attente | Ayoub | — | — |
+| Exploitation / topologie | **AVIS FAVORABLE SOUS CONDITIONS** — Accord sur le Parcours A local (`127.0.0.1`) à **0 €** avec repli immédiat en Parcours C dès qu'une porte §7 manque ; maintien intact de **Render + Neon** comme solution de secours ; réutilisation exclusive du groupe Azure `rg-robocare-sentinel` en `France Central` sans création d'une seconde infrastructure ni dépense nouvelle, avec workflow CI/CD Azure strictement opt-in (`RCS_AZURE_DEPLOY_ENABLED`) et OIDC sans secret statique. Aucun accord pour le Parcours B (GPU distant), une dépense cloud nouvelle ou un usage clinique. | Ayoub Manie | 17/12/2026 | Validation conditionnelle — RCS-91 §9 |
 | Architecture / coûts | En attente | Gémima | — | — |
 | Sécurité / métier | **AVIS FAVORABLE SOUS CONDITIONS** — Accord sur le Parcours A pour une recette pédagogique locale utilisant exclusivement des données synthétiques. Maintien obligatoire du HITL, absence de données patients réelles, absence de commande automatique sur les équipements médicaux et restriction du service à `127.0.0.1`. Avant tout test live : vérification des licences et empreintes SHA-256 des modèles A/B, contrôle de l'isolation réseau, validation des SLO et confirmation de la procédure de repli. À défaut, maintien du Parcours C (NO-GO). Aucun accord pour une dépense cloud, un traitement de données réelles ou un déploiement en production. | Aminata | 17/12/2026 | Validation conditionnelle — RCS-91 §9 |
 | Données / stockage | En attente | Omar | — | — |
 | Service / preuve d'inférence | En attente | Elias | — | — |
 
-**Statut final de ce document : BROUILLON — NON RATIFIÉ.** La mise à jour des champs ci-dessus et l'accord explicite de l'équipe sont requis avant de faire évoluer le statut de `RCS-91` ou d'autoriser l'inférence live.
+**Statut final de ce document : BROUILLON — NON RATIFIÉ (2/5 signatures collectées : Aminata, Ayoub ; en attente de Gémima, Omar et Elias).** La signature des trois lignes restantes ci-dessus et l'accord explicite de l'équipe sont requis avant de faire évoluer le statut de `RCS-91` ou d'autoriser l'inférence live.
 
 ## 10. Précisions données / stockage et preuves RCS-93
 
@@ -311,9 +311,19 @@ Ce deuxième schéma décrit une **cible logique** sans fournisseur choisi, SKU,
 - B reste non autorisé (GPU distant et dépenses) ; C reste le repli en l'absence d'une seule porte applicable. Aucun compte de crédit Azure, coût de GPU, seuil SLO ratifié ou droit de transfert n'est présumé acquis.
 - Après accord : télécharger les modèles A/B validés sous Ollama `0.40.22`, épingler SHA de l'API, versions/digests des modèles, preuves de droits et matériel, exécuter d'abord le contrat et les tests négatifs autorisés, puis seulement le smoke `RCS-92`, les deux paliers `RCS-93` et la reprise `RCS-94`. `RCS-95` consolide les mesures réelles et leurs limites.
 
-Cette proposition de coordination ne remplace aucune signature du tableau §9. `RCS-91` demeure **NON RATIFIÉE** ; aucune exécution live ni nouvelle dépense autorisée par cet ajout.
+Cette proposition de coordination ne remplace aucune signature du tableau §9. `RCS-91` demeure **BROUILLON — NON RATIFIÉ** ; aucune exécution live ni nouvelle dépense autorisée par cet ajout.
 
-## 12. Arbitrage préparé pour la clôture du 15/12/2026 et compléments du 16/12/2026
+### 11.3. Faits mesurés et convergence constatée — 17/12/2026
+
+Ce relevé complète l'instantané historique du 12/12/2026 (§11) sans le réécrire et sans lever l'état **BROUILLON — NON RATIFIÉ** tant que §9 compte 2/5 signatures.
+
+| Volet | Fait mesuré / constaté au 17/12/2026 | Qualification et limite de la preuve |
+|---|---|---|
+| Miroir académique Azure (`rg-robocare-sentinel`, `France Central`) | Test opérateur de reprise et persistance PostgreSQL rapporté dans `RCS-91` (`docs/99_rcs68_dossier_cloture_2026-12-15.md` §9) : préférence `37` retrouvée après redémarrage puis restaurée à `80` ; retour de l'API authentifiée mesuré à **`18 522 ms`** (`18,522 s`). Conteneurisation et workflow CI/CD opt-in (`.github/workflows/rcs-azure-deploy.yml`, OIDC sans secret statique, `RCS_AZURE_DEPLOY_ENABLED` désactivé) vérifiés dans PR #53 (`ac98776`) | `mesuré` sur version hébergée antérieure ; ne prouve ni une charge soutenue, ni un SLA clinique, ni l'activation du déploiement OIDC ; **Render + Neon** restent intacts en secours (`a06b96f` au contrôle du 17/12) |
+| Inférence CPU isolée CI (`RCS-92`, run `50036240117`) | Exécution loopback CI (`evidence/rcs92/50036240117/smoke.json`, runner Ubuntu 24.04 CPU, service `c2a93e5`, `paid_api_calls=0`, `prompt_stored=false`, `answer_stored=false`, 4 sondes négatives `403`, `/healthz=200`, `/readyz=200`, `/v1/generate=200`) : `HuggingFaceTB/SmolLM2-135M-Instruct` (**`Apache-2.0`**, rév. `12fd25f7`, `3 992,117 ms`, `exact_match_fixture=false`) et `Qwen/Qwen2.5-0.5B-Instruct` (**`Apache-2.0`**, rév. `eaa56b50`, `6 278,600 ms`, `exact_match_fixture=true`) | `mesuré` (`loopback_ci_only`, 1 génération par modèle) ; `frozen_workload_evaluated=false`, `clinical_validation=false` ; ne remplace ni le benchmark gelé ni une campagne locale autorisée sur hôte Parcours A |
+| Convergence branches / PR | **PR #74** (`RCS-93/94`) fusionnée dans **`#56`** (`dev/genai-diffusion-llm`) après approbation d'Ayoub sur `ed5785e` ; **PR #82** (dossier préparatoire `RCS-68/95` + preuves) fusionnée dans **`dev/platform-monitoring`** (`3666773`) ; **PR #18** (`420510f`, MCD/MLD JMerise V1) intégrée dans `main` puis resynchronisée par merge non forcé dans `dev/platform-monitoring` ; **PR #53** (`ac98776`) à **63/63 checks verts** (incluant `RCS-91 Azure container build and configuration` et `RCS-91 — Render private preview boundary`) | `mesuré` (Git / GitHub Actions) ; une CI verte ou une fusion préparatoire ne remplace pas la ratification collective 5/5 de `RCS-91` ni les recettes métier |
+
+## 12. Arbitrage préparé pour la clôture du 15/12/2026 et compléments des 16–17/12/2026
 
 - **15/12/2026** : Réponse à la réserve de stockage d'Omar : trois périmètres explicitement séparés (§4 et §10). La préférence proposée est A local CPU si toutes les portes applicables sont levées, sinon C ; conserver Render/Neon pour la démonstration métier historique, sans coût nouveau. B/GPU distant et production clinique restent NO-GO. La recette Windows communiquée par Gémima a montré une génération applicative locale SmolLM2, route A, `3172 ms`, avec réponse incohérente : ce n'est pas le smoke canonique `RCS-92`, ni une validation qualité ou charge. Le contrôle CI du 15/12 sur PR #73 avant modification était 24/24.
 - **16/12/2026 (préparation ratification collective sur `dev/platform-monitoring`)** :
@@ -321,3 +331,7 @@ Cette proposition de coordination ne remplace aucune signature du tableau §9. `
   - Intégration du relevé matériel et runtime réel de l'hôte candidat Ayoub Manie (MacBook Pro Apple M2 Pro, 12 cœurs CPU / 19 cœurs GPU, 16 Go RAM unifiée, macOS 27.2.1, Python 3.12.16 + `.venv` `requests 2.34.2`, Ollama `0.40.22` installé et vérifié `200 OK` sur `127.0.0.1:11434/api/tags` puis arrêté, 0 modèle téléchargé, Docker 29.8.2 démon arrêté ; 22/22 tests unitaires PR #56 et test à blanc `NO_GO_TECHNIQUE` réussis sans inférence live).
   - Formalisation de l'architecture hybride cible (voie critique locale/edge sans blocage LLM + préprod Render/Neon + cible cloud découplée), du comparatif multi-axes Azure (prioritaire) vs AWS vs GCP, des 3 scénarios S1/S2/S3 qualifiés rigoureusement, de la checklist de sécurité vérifiable et des SLO candidats (dont RTO `RCS-94`).
   - Aucun accord individuel n'est déduit des commentaires techniques. Les cinq décisions du §9 restent à signer par leurs auteurs ; aucun changement de statut, autorisation live ou choix fournisseur par ce document.
+- **17/12/2026 (signatures partielles §9 et convergence J-1 sur `dev/platform-monitoring`)** :
+  - **Signatures §9 : 2/5 collectées** — **Aminata** (`Sécurité / métier`, `ab1f7bf`) et **Ayoub Manie** (`Exploitation / topologie`, `17/12/2026`), toutes deux en **`AVIS FAVORABLE SOUS CONDITIONS`** (Parcours A local `127.0.0.1` à 0 € avec repli C, maintien intact de Render + Neon en secours, réutilisation exclusive du groupe Azure `rg-robocare-sentinel` en `France Central` sans seconde infrastructure ni dépense nouvelle).
+  - Intégration des faits mesurés du 17/12 (§6 et §11.3) : reprise Azure Container Apps mesurée à **`18 522 ms`** avec persistance PostgreSQL vérifiée (préférence `37` retrouvée après redémarrage puis restaurée à `80`), CI CPU isolée **`50036240117`** sur `SmolLM2-135M-Instruct` (`3 992,117 ms`) et `Qwen2.5-0.5B-Instruct` (`6 278,600 ms`) sous licence **`Apache-2.0`**, fusion de **`#74` dans `#56`** et de **`#82` dans `dev/platform-monitoring`**, et resynchronisation non forcée de `main` (`#18` / `420510f`).
+  - **Maintien explicite du statut `BROUILLON — NON RATIFIÉ`** tant que **Gémima** (`Architecture / coûts`), **Omar** (`Données / stockage`) et **Elias** (`Service / preuve d'inférence`) n'ont pas complété et signé leurs trois lignes en §9. Aucune exécution live locale non ratifiée, aucun déploiement CI/CD Azure activé, aucune dépense nouvelle et aucun changement de statut Jira n'est autorisé par cette mise à jour.
