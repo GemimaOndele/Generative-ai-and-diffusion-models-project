@@ -120,7 +120,7 @@ Les résultats historiques J1 de #25 sont exploratoires et documentés dans la f
 
 ## 🚦 État réel du dépôt — 17 décembre 2026
 
-Le socle applicatif est fusionné dans main (#53), ainsi que le correctif planning #89 (efc2e9a). Azure est l'environnement principal de production technique académique : [application SaaS](https://robocare-sentinel.redcoast-3909ee01.francecentral.azurecontainerapps.io). [Render](https://robotcare-sentinel.onrender.com) reste le MVP de préproduction et secours. La recette visuelle Azure 9/9 est rapportée dans RCS-38, commentaire 11054 ; elle ne prouve pas le déploiement du dernier main. Les PR #56, #90 et #91 restent en revue/brouillon. RCS-91 : 4/5 accords, aucun GO clinique ni Ollama live non ratifié.
+Le socle applicatif est fusionné dans main (#53), ainsi que le correctif planning #89 (efc2e9a). Azure est l'environnement principal de production technique académique : [application SaaS](https://robocare-sentinel.redcoast-3909ee01.francecentral.azurecontainerapps.io). [Render](https://robotcare-sentinel.onrender.com) reste le MVP de préproduction et secours. La recette visuelle Azure 9/9 est rapportée dans RCS-38, commentaire 11054 ; elle ne prouve pas le déploiement du dernier main. Les PR ouvertes au 17/12 sont #56, #90, #91, #92, #93 et #94 ; leurs états et limites sont suivis dans [l'audit GitHub historique](docs/GITHUB_AUDIT_2026-11-21.md) et leurs revues respectives. RCS-91 comporte 5/5 avis favorables sous conditions ; aucun GO d'inférence live Azure ni GO clinique n'est donné. L'assistant IA Azure reste désactivé et aucun modèle actif n'y est attesté.
 
 ### Preuves C3 — RCS-73
 
