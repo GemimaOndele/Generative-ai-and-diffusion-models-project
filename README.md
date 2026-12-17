@@ -118,25 +118,17 @@ Les résultats historiques J1 de #25 sont exploratoires et documentés dans la f
 
 **52 missions historiques validées**, complétées par les tâches pédagogiques et de gouvernance. Les nouvelles attributions RCS-81 à RCS-90 sont **à ratifier** ; chaque ticket précise responsable, binôme, relais et relecteur.
 
-## 🚦 État réel du dépôt — audit du 21 novembre 2026
+## 🚦 État réel du dépôt — 17 décembre 2026
 
-| Sujet | État constaté |
-|:---|:---|
-| Branche `main` | **Protégée**, mais ne contient actuellement que ce README dans sa version ancienne ; la mise à jour est proposée dans [PR #1](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/pull/1) |
-| Structure web / backend / IA | Préparée sur [PR #1](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/pull/1), **pas encore dans `main`** |
-| Protocoles C3, TP04, TP05 | **Mini-DDPM entraîné et testé sur signaux entièrement synthétiques (PR #7)** ; C3 médical et évaluations LLM réelles toujours non validés |
-| Prototype web 4 vues | [PR #8](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/pull/8), **API locale SQLite, validation d'alerte fictive, traces**, CI réussie ; non validé métier |
-| Code coût, évaluation et monitoring | [PR #5](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/pull/5), [PR #9](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/pull/9), autres PR |
-| Sprint 0 | **Futur** ; calendrier proposé à confirmer, non démarré |
-| Revue PR #1 | Demandée aux quatre autres membres, **aucune approbation** au dernier contrôle |
+Le socle applicatif est fusionné dans main (#53), ainsi que le correctif planning #89 (efc2e9a). Azure est l'environnement principal de production technique académique : [application SaaS](https://robocare-sentinel.redcoast-3909ee01.francecentral.azurecontainerapps.io). [Render](https://robotcare-sentinel.onrender.com) reste le MVP de préproduction et secours. La recette visuelle Azure 9/9 est rapportée dans RCS-38, commentaire 11054 ; elle ne prouve pas le déploiement du dernier main. Les PR #56, #90 et #91 restent en revue/brouillon. RCS-91 : 4/5 accords, aucun GO clinique ni Ollama live non ratifié.
 
-📂 [Voir toutes les PR](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/pulls) · 📑 [Audit technique détaillé](docs/GITHUB_AUDIT_2026-11-21.md) · 🔐 [Règle de protection de main](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/rules/27460937)
+### Preuves C3 — RCS-73
 
-**Ne pas confondre « code en branche + tests verts » avec « fonctionnalité intégrée et validée dans `main` ».**
+Les chemins historiques tests/cases.csv et experiments/results.csv sont des gabarits, non des résultats. Les preuves effectives sont dans [docs/03_preuve_technique.md](docs/03_preuve_technique.md), [experiments/j1_diffusion/](experiments/j1_diffusion/) et [governance/rcs70/](governance/rcs70/). Le gel prospectif RCS-69 reste attendu. Contributions : Elias diffusion, Omar baselines, Aminata cas et éthique, Ayoub publication/CI, Gémima coordination. Les références aux premières PR ci-dessous ou ci-dessus sont historiques.
 
 ## 🌐 Vitrine GitHub Pages — prête à publier après validation
 
-Une page de présentation animée, responsive et accessible est préparée dans [`docs/index.html`](docs/index.html), avec [styles](docs/landing.css), [navigation](docs/landing.js) et visuels originaux. **Une copie autonome est désormais versionnée dans la branche [`gh-pages`](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/tree/gh-pages), sans dépendre de la fusion de PR #1.** La [vitrine GitHub Pages](https://gemimaondele.github.io/Generative-ai-and-diffusion-models-project/) est désormais publiée depuis `gh-pages / (root)` d'après la confirmation des paramètres GitHub. Elle reste une **présentation statique**, sans le backend local. Le README de `main` demeure ancien tant que PR #1 n'est pas fusionnée.
+Une page de présentation animée, responsive et accessible est préparée dans [`docs/index.html`](docs/index.html), avec [styles](docs/landing.css), [navigation](docs/landing.js) et visuels originaux. **Une copie autonome est désormais versionnée dans la branche [`gh-pages`](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/tree/gh-pages), sans dépendre de la fusion de PR #1.** La [vitrine GitHub Pages](https://gemimaondele.github.io/Generative-ai-and-diffusion-models-project/) est désormais publiée depuis `gh-pages / (root)` d'après la confirmation des paramètres GitHub. Elle reste une **présentation statique**, sans le backend local. La vitrine statique est distincte de l'application SaaS Azure.
 
 - [Guide de publication GitHub Pages](docs/README_PAGES.md)
 - [Paramètres About / Topics / Homepage proposés](.github/REPOSITORY_PROFILE.md)
