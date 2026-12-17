@@ -22,7 +22,7 @@ Le runbook prévoit un maintien de l'API métier et un refus/attente si l'infér
 - Topologie A validée, modèle/version/empreinte, matériel et droit du scénario synthétique documentés ; preuve initiale réelle RCS-92 disponible.
 - Identifier le processus/conteneur **du groupe** et la commande de redémarrage exacte avant le test. Ne pas arrêter un service partagé, un processus hospitalier ou une VM non autorisée. En cas de doute, annuler.
 - Vérifier les journaux minimisés, conserver la config et le SHA ; prévenir les membres qui utilisent ce service. Aucun prompt, réponse, secret ou donnée privée dans la preuve. Horloge UTC et chronomètre monotone.
-- Sur la PR #55 actuelle, seul le scénario synthétique fixe est autorisé ; pas de saisie libre. La topologie Compose/FastAPI n'est pas encore déployée. Adapter les commandes au lancement local réellement validé.
+- Sur la PR #56 (implémentation canonique), seul le scénario synthétique versionné est autorisé ; pas de saisie libre. La topologie de déploiement reste soumise à la validation RCS-91. Adapter les commandes au lancement local réellement validé.
 
 ## Séquence avant / pendant / après
 
@@ -36,7 +36,7 @@ Le runbook prévoit un maintien de l'API métier et un refus/attente si l'infér
 | Après | Nouveau smoke autorisé, même modèle/fixture | inférence non vide, trace différente, même configuration | nouvelle preuve, t2 |
 | Bilan | Calculer t2−t0 (reprise métier) et t1−t0 (readiness) | durées mesurées, risque résiduel, décision | JSON agrégé, revue |
 
-Commande de smoke (après validation seulement) : `python scripts/tp08_smoke.py --allow-live --out evidence/smoke_before.json` puis `python scripts/tp08_smoke.py --out evidence/smoke_during.json`, puis `python scripts/tp08_smoke.py --allow-live --out evidence/smoke_after.json`. Exécuter depuis le dépôt contenant la PR #55 intégrée ou son checkout de test autorisé. Ne pas écraser la preuve initiale. Un code de sortie non nul pendant l'interruption est attendu ; le consigner.
+Commande de smoke (après validation seulement) : `python scripts/tp08_smoke.py --allow-live --out evidence/smoke_before.json` puis `python scripts/tp08_smoke.py --out evidence/smoke_during.json`, puis `python scripts/tp08_smoke.py --allow-live --out evidence/smoke_after.json`. Exécuter depuis le checkout autorisé de la branche `dev/genai-diffusion-llm` contenant l'implémentation canonique de la PR #56. Ne pas écraser la preuve initiale. Un code de sortie non nul pendant l'interruption est attendu ; le consigner.
 
 ## Repli et observabilité
 
