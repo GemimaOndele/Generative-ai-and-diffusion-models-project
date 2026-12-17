@@ -1,0 +1,2 @@
+--only-binary=:all:
+psycopg2-binary==2.9.13 --hash=sha256:e3861eba31f8ea8663fd876166b032fd89179e42aa63764d6feb281f13f9eb60

@@ -1,8 +1,9 @@
 """RCS-85 — synthèse TP05 à partir des mesures réellement versées au dépôt.
 
 Le fichier ``experiments/results/tp05_mesures.csv`` ne contient aujourd'hui que
-son en-tête : toutes les valeurs de synthèse restent donc ``ND`` et la décision
-reste **À TESTER**. Aucun coût, émission, risque ni statut n'est fabriqué.
+son en-tête : les mesures par cas restent donc ND. Les agrégats historiques
+RCS-82 sont présentés séparément, sans assimiler un proxy à un succès humain.
+La décision reste À TESTER (ou NO_GO si un test échoue).
 """
 from __future__ import annotations
 
@@ -24,6 +25,7 @@ if str(_REPO_ROOT) not in sys.path:
 ND = "ND"
 ISSUE = "RCS-85"
 MEASURES_REL = Path("experiments") / "results" / "tp05_mesures.csv"
+HISTORICAL_REL = Path("experiments") / "results" / "rcs82_tp05_mesures.csv"
 SOURCE_DOC_REL = Path("docs") / "06_tp05_finops_green_ethique.md"
 ACCEPTANCE_REL = Path("governance") / "rcs85" / "synthese.json"
 DOC_REL = Path("docs") / "49_rcs85_synthese_tp05.md"
@@ -193,6 +195,38 @@ def residual_risks(root: Path) -> List[Dict[str, str]]:
     return risks
 
 
+def historical_summary(root: Path) -> Dict[str, Any]:
+    """Preserve historical aggregates, never convert them into case-level evidence."""
+    path = root / HISTORICAL_REL
+    provenance = {"path": HISTORICAL_REL.as_posix(), "sha256": ND, "rows": 0, "aggregates": []}
+    if not path.is_file():
+        return provenance
+    numeric = {"cas", "reponses_proxy_positives", "qualite", "p95_ms", "energie_kwh",
+               "co2e_g", "cout_elec_eur", "cout_elec_par_reponse_proxy_eur"}
+    required = numeric | {"source", "variant", "strategy", "pass_humain", "p95_methode",
+                          "statut_energie", "cout_complet_eur", "statut_cout"}
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        if not required.issubset(reader.fieldnames or []):
+            raise ValueError("Colonnes historiques manquantes")
+        rows = [{k: _text(v) for k, v in row.items()} for row in reader]
+    seen = set()
+    for row in rows:
+        key = tuple(row[k] for k in ("source", "variant", "strategy"))
+        if not all(key) or key in seen or any(_number(row[k]) is None for k in numeric):
+            raise ValueError("Agrégat historique invalide ou dupliqué")
+        seen.add(key)
+        cases, positives = Decimal(row["cas"]), Decimal(row["reponses_proxy_positives"])
+        if (cases <= 0 or positives > cases or cases != int(cases) or positives != int(positives)
+                or Decimal(row["qualite"]) > 1):
+            raise ValueError("Dénominateur ou qualité historique invalide")
+        if row["pass_humain"] != ND or row["cout_complet_eur"] != ND:
+            raise ValueError("Preuve humaine/coût complet à traiter dans les mesures par cas")
+    provenance.update(sha256=hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest(),
+                      rows=len(rows), aggregates=rows)
+    return provenance
+
+
 def build_report(root: Path, reviewer: Optional[str] = None) -> Dict[str, Any]:
     rows, provenance = read_measures(root)
     costs = cost_summary(rows)
@@ -212,6 +246,7 @@ def build_report(root: Path, reviewer: Optional[str] = None) -> Dict[str, Any]:
         "schema": "rcs85_synthese_tp05/v1",
         "issue": ISSUE,
         "inputs": provenance,
+        "historique_exploratoire": historical_summary(root),
         "comparatif": {
             name: {
                 "cout_par_succes_eur": costs[name]["cout_par_succes_eur"],
@@ -234,11 +269,12 @@ def build_report(root: Path, reviewer: Optional[str] = None) -> Dict[str, Any]:
         "fichiers_versionnes": [
             SOURCE_DOC_REL.as_posix(),
             MEASURES_REL.as_posix(),
+            HISTORICAL_REL.as_posix(),
             DOC_REL.as_posix(),
             ACCEPTANCE_REL.as_posix(),
         ],
         "limites": [
-            "Aucune valeur n'est inventée : le CSV de mesures sert de seule source chiffrée.",
+            "Deux sources distinctes : mesures par cas prospectives et agrégats historiques RCS-82 ; aucune fusion des dénominateurs.",
             "Coût par succès ND si succès = 0, coût incomplet ou source absente (jamais 0 €).",
             "Statut énergie = le plus faible des statuts déclarés ; zéro n'est jamais substitué à ND.",
             "Les tests éthiques ND ne valident aucune conformité RGPD/AI Act.",
@@ -255,7 +291,7 @@ def render_doc(report: Dict[str, Any]) -> str:
     lines = [
         f"# {ISSUE} — Synthèse TP05 (coût, émissions, risques, décision)",
         "",
-        f"> Décision : **{report['decision']}**. Source chiffrée unique : "
+        f"> Décision : **{report['decision']}**. Source prospective par cas : "
         f"`{MEASURES_REL.as_posix()}` ({report['inputs']['rows']} ligne(s), "
         f"SHA-256 `{report['inputs']['sha256'][:12]}…`). Aucune valeur n'est inventée.",
         "",
@@ -287,6 +323,33 @@ def render_doc(report: Dict[str, Any]) -> str:
     lines += [
         "",
         report["detail_emissions"]["V2"]["note"],
+        "",
+    ]
+    historical = report["historique_exploratoire"]
+    lines += [
+        "## Résultats exploratoires historiques RCS-82 (agrégats distincts)",
+        "",
+        f"Source : `{historical['path']}` ({historical['rows']} agrégats, SHA-256 `{historical['sha256']}`).",
+        "Les réponses positives sont des proxies automatiques, pas des succès métier humains. "
+        "Les variantes réutilisent des cas : leurs dénominateurs ne sont pas additionnés.",
+        "",
+        "| Source / variante | Stratégie | Cas | Proxy + | PASS humain | p95 (ms) | Énergie (kWh) | CO₂e (g) | Électricité (€) | €/proxy + | Coût complet (€) |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for row in historical["aggregates"]:
+        fields = [f"{row['source']} / {row['variant']}"] + [
+            row[k] for k in ("strategy", "cas", "reponses_proxy_positives", "pass_humain",
+                             "p95_ms", "energie_kwh", "co2e_g", "cout_elec_eur",
+                             "cout_elec_par_reponse_proxy_eur", "cout_complet_eur")]
+        lines.append("| " + " | ".join(fields) + " |")
+    lines += [
+        "",
+        "p95 historique par interpolation linéaire (non comparable directement au nearest rank RCS-81). "
+        "Énergie/CO₂e estimés par CodeCarbon local ; tarif électrique hypothétique, ni facture ni coût complet. "
+        "Les zéros sont les valeurs arrondies de la source, pas une preuve d'absence de consommation.",
+        "",
+        "Ces agrégats permettent une comparaison exploratoire, mais ne justifient aucun GO : "
+        "ni seuil ratifié, ni succès humain mesuré, ni coût complet.",
         "",
         "## Risque résiduel",
         "",

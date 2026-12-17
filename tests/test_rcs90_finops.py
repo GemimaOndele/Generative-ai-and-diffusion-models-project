@@ -47,6 +47,31 @@ class TestFinops(unittest.TestCase):
         self.assertIsNone(z["work_hours_actual_reported"])
         self.assertIsNone(z["cost_per_success_observed_cash_eur"])
 
+    def test_prefilled_unknown_rows_are_preparatory(self):
+        z = self.run_summary([cost("a", "", status="estimated")],
+                             [labor("h", "", status="estimated")])
+        self.assertEqual(z["status"], "preparatory")
+        self.assertIsNone(z["cash_estimated_entries_eur"])
+        self.assertIsNone(z["work_hours_estimated"])
+        self.assertEqual(z["coverage"]["unknown_amount_entries"], 1)
+        self.assertEqual(z["coverage"]["unknown_hours_entries"], 1)
+
+    def test_forecast_does_not_count_as_observation(self):
+        z = self.run_summary([cost("a", "5", status="estimated")],
+                             [labor("h", "3", status="estimated")])
+        self.assertEqual(z["status"], "forecast_only")
+        self.assertIsNone(z["cash_actual_observed_eur"])
+        self.assertIsNone(z["work_hours_actual_reported"])
+        self.assertEqual(z["coverage"]["estimated_worklog_entries_counted"], 1)
+
+    def test_documented_zero_is_an_observation(self):
+        z = self.run_summary([cost("a", "0")], [labor("h", "0")])
+        self.assertEqual(z["status"], "partial_observations")
+        self.assertEqual(z["cash_actual_observed_eur"], "0.00")
+        self.assertEqual(z["work_hours_actual_reported"], "0.00")
+        self.assertEqual(z["coverage"]["actual_worklog_entries_counted"], 1)
+        self.assertEqual(z["coverage"]["unknown_hours_entries"], 0)
+
     def test_real_and_forecast_separated(self):
         z = self.run_summary([cost("a", "12.75"), cost("b", "31", "estimated")])
         self.assertEqual(z["cash_actual_observed_eur"], "12.75")
@@ -56,6 +81,28 @@ class TestFinops(unittest.TestCase):
         z = self.run_summary([cost("a", "12.00"), cost("b", "12.00", included="yes")])
         self.assertEqual(z["cash_actual_observed_eur"], "12.00")
         self.assertEqual(z["coverage"]["included_in_api_excluded"], 1)
+
+    def test_only_included_actual_is_observed_but_not_counted(self):
+        z = self.run_summary([cost("a", "12", included="yes")],
+                             successes=2, success_source="preuve-fictive")
+        self.assertEqual(z["status"], "partial_observations")
+        self.assertIsNone(z["cash_actual_observed_eur"])
+        self.assertIsNone(z["cost_per_success_observed_cash_eur"])
+        self.assertEqual(z["coverage"]["actual_cost_entries_excluded"], 1)
+        self.assertEqual(z["coverage"]["actual_cost_entries_counted"], 0)
+
+    def test_only_included_forecast_is_not_actual(self):
+        z = self.run_summary([cost("a", "12", status="estimated", included="yes")])
+        self.assertEqual(z["status"], "forecast_only")
+        self.assertIsNone(z["cash_estimated_entries_eur"])
+        self.assertIsNone(z["cash_actual_observed_eur"])
+        self.assertEqual(z["coverage"]["estimated_cost_entries_excluded"], 1)
+
+    def test_included_unknown_is_not_an_observation(self):
+        z = self.run_summary([cost("a", "", included="yes")])
+        self.assertEqual(z["status"], "preparatory")
+        self.assertEqual(z["coverage"]["unknown_amount_entries"], 1)
+        self.assertEqual(z["coverage"]["included_in_api_excluded"], 0)
 
     def test_duplicate_id_rejected(self):
         with self.assertRaisesRegex(ValueError, "dupliqué"):

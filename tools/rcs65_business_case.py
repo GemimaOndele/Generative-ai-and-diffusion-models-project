@@ -1,8 +1,8 @@
 """RCS-65 — business case ROI à trois scénarios, calculs vérifiables.
 
-Aucune valeur financière n'est embarquée dans ce dépôt : les hypothèses
-livrées sont toutes `ND`. Le module fournit les formules, la propagation de
-`ND` et un calculateur déterministe. Une projection reste une hypothèse
+Sans fichier d'hypothèses, toutes les valeurs restent `ND`. Les scénarios
+pédagogiques RCS-90 peuvent être chargés explicitement. Le module fournit
+les formules, la propagation de `ND` et un calculateur déterministe. Une projection reste une hypothèse
 sourcée, jamais une mesure, et aucune décision GO n'est produite
 automatiquement.
 """
@@ -230,7 +230,8 @@ def build_report(assumptions_path: Optional[str] = None, reviewer: Optional[str]
         "decision": "À VALIDER" if claim_ready else ND,
         "reviewer": reviewer or ND,
         "blocking_reasons": [
-            "Hypothèses toutes ND : volume, taux de réussite, tarifs et effort restent à sourcer.",
+            ("Hypothèses pédagogiques chiffrées, non ratifiées : les volumes, gains de qualité, tarifs et effort réels restent à mesurer ou sourcer." if claim_ready else
+             "Hypothèses toutes ND : volume, taux de réussite, tarifs et effort restent à sourcer."),
             "Tant que les scénarios ne sont pas sourcés et relus, aucune projection n'est une mesure.",
             "Le temps étudiant est une valorisation hypothétique, pas une dépense facturée.",
             "Le double comptage infrastructure/tarif API doit être explicitement écarté.",
@@ -247,10 +248,10 @@ def render_doc(report: Dict[str, Any]) -> str:
     lines = [
         f"# {ISSUE} — Business case ROI à trois scénarios",
         "",
-        "> Les valeurs livrées sont `ND` : aucune hypothèse financière n'est "
-        "inventée et aucune projection n'est présentée comme une mesure. "
-        "Décision automatique : "
-        f"**{report['decision']}**, revue humaine obligatoire.",
+        ("> Les trois scénarios sont des hypothèses pédagogiques de sensibilité RCS-90, non ratifiées : "
+         "ni tarifs fournisseurs, ni dépenses, ni gains mesurés. " if report["claim_ready"] else
+         "> Les valeurs livrées sont `ND` : aucune hypothèse financière n'est inventée et aucune projection n'est présentée comme une mesure. ")
+        + f"Décision automatique : **{report['decision']}**, revue humaine obligatoire.",
         "",
         "## Formules vérifiables",
         "",
@@ -297,15 +298,15 @@ def render_doc(report: Dict[str, Any]) -> str:
         "## Reproduction",
         "",
         "```bash",
-        "python -m tools.rcs65_business_case --write",
-        "python -m tools.rcs65_business_case --check",
-        "python -m tools.rcs65_business_case --assumptions <fichier.json> --write",
+        "python -m tools.rcs65_business_case --assumptions planning/rcs90_hypothetical_scenarios.json --write",
+        "python -m tools.rcs65_business_case --assumptions planning/rcs90_hypothetical_scenarios.json --check",
         "python -m unittest tests.test_rcs65_business_case -v",
         "```",
         "",
-        "Lien avec RCS-90 (`tools/rcs90_finops.py`, coûts complets), RCS-82 "
-        "(`experiments/results/tp05_mesures.csv`, coût par tâche réussie) et ADR-002 "
-        "(ne pas publier d'estimation comme mesure).",
+        "Source des scénarios : `planning/rcs90_hypothetical_scenarios.json` (hypothèses existantes, 05/12). "
+        "RCS-90 (`tools/rcs90_finops.py`, coûts complets) reste distinct des projections. "
+        "RCS-82 (`experiments/results/rcs82_tp05_mesures.csv`) porte sur des réponses proxy positives, "
+        "pas un coût par succès métier. ADR-002 : ne pas publier d'estimation comme mesure.",
         "",
     ]
     return "\n".join(lines)

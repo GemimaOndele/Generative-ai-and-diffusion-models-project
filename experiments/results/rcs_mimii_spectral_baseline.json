@@ -1,0 +1,131 @@
+{
+  "scope": "industrial_fan_id_06_non_medical",
+  "source": {
+    "repository": "WSU-AI-in-ME/ai-in-me-1",
+    "revision": "8ad4f4bf0a4a7e506b9660e94d31f4b2310e2b47",
+    "path": "data/mimii/features/lab07/lab07_features.csv",
+    "sha256_published": "55d899f437884f8964193117c30760717cc0f62bc45ce5b021cf5bf350f63891",
+    "doi": "10.5281/zenodo.3384388",
+    "license": "CC BY-SA 4.0",
+    "authors": "Harsh Purohit, Ryo Tanabe, Kenji Ichige, Takashi Endo, Yuki Nikaido, Kaori Suefusa, Yohei Kawaguchi (Hitachi, 2019)",
+    "changes": "WSU teaching features; RoboCare fits normal-only diagonal standardization and validation percentile threshold. Derived results distributed CC BY-SA 4.0."
+  },
+  "execution": "Actual JavaScript calculation on the pinned source CSV retrieved by GitHub connector; published SHA-256 not recomputed in this runtime. Python recipe independently checks bytes.",
+  "split": {
+    "training": 30,
+    "validation": 20,
+    "test": 20
+  },
+  "feature_names": [
+    "log_power_0000_0500",
+    "log_power_0500_1000",
+    "log_power_1000_1500",
+    "log_power_1500_2000",
+    "log_power_2000_2500",
+    "log_power_2500_3000",
+    "log_power_3000_3500",
+    "log_power_3500_4000",
+    "log_power_4000_4500",
+    "log_power_4500_5000",
+    "log_power_5000_5500",
+    "log_power_5500_6000",
+    "log_power_6000_6500",
+    "log_power_6500_7000",
+    "log_power_7000_7500",
+    "log_power_7500_8000"
+  ],
+  "means": [
+    -46.70807247360444,
+    -47.728013214993425,
+    -53.84007158764525,
+    -59.1747330607582,
+    -60.676554985225785,
+    -62.43638626466556,
+    -65.31071880648365,
+    -66.54142469500546,
+    -67.44272742175193,
+    -68.64435449450131,
+    -68.77283692014511,
+    -70.76276483515855,
+    -68.61326339927034,
+    -72.53781695312806,
+    -73.31294155232142,
+    -75.57359194576685
+  ],
+  "scales": [
+    1.247962642859474,
+    0.9586835676289902,
+    2.6118804628956567,
+    0.7831290784934459,
+    1.0891518555887298,
+    2.482353512362974,
+    3.4547561897763677,
+    2.8824789709415883,
+    2.43304246872422,
+    2.753052695514914,
+    3.6032556837307856,
+    3.724128330150731,
+    4.909845969602828,
+    4.705919925752734,
+    5.2097485029488135,
+    5.044983652528973
+  ],
+  "mean_log_band_power_mean": -64.25476703815157,
+  "mean_log_band_power_scale": 2.2987494476373693,
+  "model": {
+    "q": 0.9,
+    "t": 1.7256764858083022,
+    "validation": {
+      "tp": 8,
+      "tn": 9,
+      "fp": 1,
+      "fn": 2,
+      "accuracy": 0.85,
+      "balanced_accuracy": 0.8500000000000001,
+      "recall": 0.8,
+      "precision": 0.8888888888888888
+    },
+    "test": {
+      "tp": 10,
+      "tn": 7,
+      "fp": 3,
+      "fn": 0,
+      "accuracy": 0.85,
+      "balanced_accuracy": 0.85,
+      "recall": 1,
+      "precision": 0.7692307692307693
+    },
+    "test_auc": 0.91
+  },
+  "baseline": {
+    "q": 0.95,
+    "t": 5.007293267002141,
+    "validation": {
+      "tp": 2,
+      "tn": 10,
+      "fp": 0,
+      "fn": 8,
+      "accuracy": 0.6,
+      "balanced_accuracy": 0.6,
+      "recall": 0.2,
+      "precision": 1
+    },
+    "test": {
+      "tp": 0,
+      "tn": 10,
+      "fp": 0,
+      "fn": 10,
+      "accuracy": 0.5,
+      "balanced_accuracy": 0.5,
+      "recall": 0,
+      "precision": 0
+    },
+    "test_auc": 0.55
+  },
+  "limitations": [
+    "single industrial unit",
+    "only 20 test recordings",
+    "no medical fault, clinical inference, electrical-energy measurement or fusion",
+    "not used by live medical equipment replay"
+  ]
+}

@@ -1,0 +1,115 @@
+name: TP09 — visual platform recipe
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Acquire public AI4I CSV with pinned SHA-256
+        run: python scripts/download_ai4i.py
+      - run: python scripts/run_rcs_mvp.py --prepare-only
+      - name: Acquire and decode optional audiovisual research candidate
+        id: av-candidate
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y ffmpeg
+          command -v ffprobe
+          command -v ffmpeg
+          python scripts/acquire_rcs_av.py --allow-source-unavailable --out "$RUNNER_TEMP/rcs-av" --report artifacts/rcs-av-provenance.json
+          if [ -f "$RUNNER_TEMP/rcs-av/AV-CNC-01.webm" ]; then
+            echo "file=$RUNNER_TEMP/rcs-av/AV-CNC-01.webm" >> "$GITHUB_OUTPUT"
+          fi
+      - run: python scripts/demo_platform_browser.py
+        env:
+          RCS_AV_FILE: ${{ steps.av-candidate.outputs.file }}
+      - name: Verify mobile photo handoff across roles
+        run: PYTHONPATH=src python scripts/professional_navigation_recipe.py
+      - name: Install pinned axe-core for the accessibility audit
+        run: npm install --no-save --prefix "$RUNNER_TEMP/axe" axe-core@4.14.1
+      - name: UX-01 dashboard provenance, dossier confirmation, i18n and accessibility recipe
+        env:
+          RCS_AXE_JS: ${{ runner.temp }}/axe/node_modules/axe-core/axe.min.js
+          RCS_REQUIRE_AXE: '1'
+        run: python scripts/ux01_dashboard_dossier_recipe.py
+      - name: UX-04 named assignment, reassignment and manager closure recipe
+        env:
+          RCS_AXE_JS: ${{ runner.temp }}/axe/node_modules/axe-core/axe.min.js
+          RCS_REQUIRE_AXE: '1'
+        run: python scripts/ux04_assignment_recipe.py
+      - name: UX-02 sign-in feedback and session expiry recipe
+        env:
+          RCS_AXE_JS: ${{ runner.temp }}/axe/node_modules/axe-core/axe.min.js
+          RCS_REQUIRE_AXE: '1'
+        run: python scripts/ux02_session_recipe.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rcs-ux02-recipe
+          path: artifacts/ux02/
+          if-no-files-found: error
+      - name: UX-03 fleet table, equipment sheet and anomaly history recipe
+        env:
+          RCS_AXE_JS: ${{ runner.temp }}/axe/node_modules/axe-core/axe.min.js
+          RCS_REQUIRE_AXE: '1'
+        run: python scripts/ux03_equipment_recipe.py
+      - name: Planning week/day/month/list, decisions, scopes, i18n and accessibility recipe
+        env:
+          RCS_AXE_JS: ${{ runner.temp }}/axe/node_modules/axe-core/axe.min.js
+          RCS_REQUIRE_AXE: '1'
+        run: python scripts/planning_recipe.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rcs-planning-recipe
+          path: artifacts/planning/
+          if-no-files-found: error
+      - name: Lia local OCR recipe (pinned Tesseract WASM, no foreign request)
+        run: python scripts/lia_ocr_recipe.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rcs-lia-ocr-recipe
+          path: artifacts/lia-ocr/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rcs-ux03-recipe
+          path: artifacts/ux03/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rcs-ux04-recipe
+          path: artifacts/ux04/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rcs-ux01-recipe
+          path: artifacts/ux01/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rcs-mobile-photo-recipe
+          path: artifacts/professional-navigation/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rcs-platform-visual
+          path: |
+            artifacts/rcs-platform-visual/
+            artifacts/rcs-av-provenance.json
+          retention-days: 30
+      - run: python scripts/demo_platform_rollback.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rcs-platform-rollback
+          path: artifacts/rcs-platform-rollback/
+          retention-days: 30

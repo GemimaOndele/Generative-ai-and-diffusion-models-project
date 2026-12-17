@@ -1,0 +1,26 @@
+name: RCS-26 — acquisition média de recherche
+on:
+  pull_request:
+    paths:
+      - 'planning/rcs26_equipment_media_candidates.json'
+      - 'scripts/acquire_rcs26_equipment_media.py'
+      - '.github/workflows/rcs26-media-acquisition.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Acquire pinned Commons files for private review
+        run: python scripts/acquire_rcs26_equipment_media.py --out "$RUNNER_TEMP/rcs26-review" --report artifacts/rcs26-media-provenance.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rcs26-media-provenance
+          path: artifacts/rcs26-media-provenance.json
+          retention-days: 30

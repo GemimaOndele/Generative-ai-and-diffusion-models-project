@@ -1,0 +1,60 @@
+{
+  "provenance": {
+    "commit": "564c6f1645eb62f3fb60209f237afe015d050f4d",
+    "run_id": 47550905648,
+    "job_id": 145770151481,
+    "visual_artifact_id": 15944949554,
+    "rollback_artifact_id": 15945044622,
+    "source": "JSON output of actual CI job, reformatted"
+  },
+  "visual": {
+    "scope": "synthetic_local_browser_recipe",
+    "result": "PASS",
+    "screenshots": [
+      "01_operateur.png",
+      "02_technicien_qualite.png",
+      "03_intervention.png",
+      "04_finance.png",
+      "05_monitoring.png",
+      "06_alerte.png",
+      "07_reprise.png"
+    ],
+    "workflow_events": 8,
+    "browser": "Chromium",
+    "limitations": "Automated browser recipe, not independent human UX validation; no LLM, no medical system."
+  },
+  "rollback": {
+    "scope": "local_synthetic_business_api_version_rollback",
+    "decision": "PASS",
+    "versions": [
+      {
+        "sha": "d04129f00049f5e895d6875b6643e5f368f46728",
+        "health": 200,
+        "ready": 200,
+        "trace_panel": false,
+        "incident_state": "reported",
+        "startup_ready_ms": 102.467,
+        "previous_session_revoked": false
+      },
+      {
+        "sha": "51649e0cf6669a89f8a013384f7bfc9d70b9280f",
+        "health": 200,
+        "ready": 200,
+        "trace_panel": true,
+        "incident_state": "qualified",
+        "startup_ready_ms": 101.859,
+        "previous_session_revoked": true
+      },
+      {
+        "sha": "d04129f00049f5e895d6875b6643e5f368f46728",
+        "health": 200,
+        "ready": 200,
+        "trace_panel": false,
+        "incident_state": "qualified",
+        "startup_ready_ms": 102.632,
+        "previous_session_revoked": true
+      }
+    ],
+    "limitations": "Previously tested PR versions, same SQLite schema, no migration or LLM, no production SLA; startup time includes polling."
+  }
+}

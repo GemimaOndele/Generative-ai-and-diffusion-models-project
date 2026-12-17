@@ -1,0 +1,77 @@
+{
+  "scope": "respiraworks_blower_bench_sensor_agreement_not_fault_prediction",
+  "source": {
+    "repo": "RespiraWorks/Ventilator",
+    "revision": "6165c82de293d66b71f43040a2f145ab70bb49c0",
+    "license": "Apache-2.0 repository license",
+    "path": "manufacturing/internals/blower/characterization-tests/20200505/assets/",
+    "test_date": "2020-05-25"
+  },
+  "quality_rule": "strict eight numeric columns; finite values, increasing t; no interpolation; no pickles; source git blob integrity checked by reproducibility script",
+  "runs": [
+    {
+      "rpm": 21818,
+      "blob": "12fe192589767f3a7c61a8aae76dc0ddfc914903",
+      "rows": 288,
+      "rejected": 0,
+      "duration_s": 14.35,
+      "mean_p2_kpa": 1.394309,
+      "mean_p3_kpa": 1.411903,
+      "mean_q1_source_units": 55.646684,
+      "mean_abs_disagreement_kpa": 0.122625
+    },
+    {
+      "rpm": 24000,
+      "blob": "175dcb261c90dc4ca6844196c6869a9da80e23e0",
+      "rows": 1515,
+      "rejected": 0,
+      "duration_s": 28.84,
+      "mean_p2_kpa": 1.750044,
+      "mean_p3_kpa": 1.773594,
+      "mean_q1_source_units": 61.368381,
+      "mean_abs_disagreement_kpa": 0.080219
+    },
+    {
+      "rpm": 26666,
+      "blob": "a7b0ca79d02fa42fb65fc748f90e996a187c5f98",
+      "rows": 232,
+      "rejected": 0,
+      "duration_s": 11.95,
+      "mean_p2_kpa": 2.216807,
+      "mean_p3_kpa": 2.237827,
+      "mean_q1_source_units": 68.611097,
+      "mean_abs_disagreement_kpa": 0.095896
+    }
+  ],
+  "total_rows": 2035,
+  "folds": [
+    {
+      "held_rpm": 21818,
+      "train_rows": 1747,
+      "test_rows": 288,
+      "offset_kpa": 0.023214,
+      "baseline_mae_kpa": 0.122625,
+      "adjusted_mae_kpa": 0.121876
+    },
+    {
+      "held_rpm": 24000,
+      "train_rows": 520,
+      "test_rows": 1515,
+      "offset_kpa": 0.019122,
+      "baseline_mae_kpa": 0.080219,
+      "adjusted_mae_kpa": 0.078797
+    },
+    {
+      "held_rpm": 26666,
+      "train_rows": 1803,
+      "test_rows": 232,
+      "offset_kpa": 0.022599,
+      "baseline_mae_kpa": 0.095896,
+      "adjusted_mae_kpa": 0.094172
+    }
+  ],
+  "macro_baseline_mae_kpa": 0.09958,
+  "macro_adjusted_mae_kpa": 0.098282,
+  "clinical_validation": false,
+  "fault_labels": false
+}
