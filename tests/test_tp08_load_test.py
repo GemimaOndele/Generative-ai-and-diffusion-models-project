@@ -1,8 +1,10 @@
 """Offline contract tests for the RCS-93 load probe."""
+import io
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
 from unittest.mock import patch
 
@@ -50,6 +52,14 @@ class LoadProbeTests(unittest.TestCase):
         self.assertEqual(successful["p95"], 20.0)
         self.assertEqual(failed["count"], 1)
         self.assertEqual(failed["max"], 90000.0)
+
+    def test_non_finite_or_non_positive_timeout_exits_before_network(self):
+        for value in ("nan", "inf", "-inf", "0"):
+            with self.subTest(timeout=value):
+                with patch.object(sys, "argv", ["tp08_load_test.py", "--allow-live", "--timeout", value]):
+                    with patch.object(load, "request_json") as request, redirect_stderr(io.StringIO()):
+                        self.assertEqual(load.main(), 2)
+                        request.assert_not_called()
 
     def test_direct_script_without_live_flag_exits_before_network(self):
         script = Path(load.__file__).resolve()
