@@ -1,0 +1,81 @@
+# 100 — Migrations PostgreSQL v9/v10 : procédure, sauvegarde, restauration et recette
+
+Jira : RCS-30 (v9, assignation nominative), RCS-44 (v10, planification). À préparer avec Ayoub
+(intégration, persistance, retour arrière). **Rien n'a été appliqué sur la base hébergée (Neon/Render).**
+L'exécution demande l'accord explicite d'Omar et de l'équipe, après validation du candidat #86.
+
+## 1. Ce que font les deux migrations
+
+| Fichier | Crée | Droits du rôle `rcs_runtime` | Sans la migration |
+|---|---|---|---|
+| `sql/rcs_demo_postgres_v9_assignment.sql` | table `rcs_demo.demo_assignment` + index | `SELECT, INSERT` seulement (journal non modifiable) | API d'assignation en `503 assignment_unavailable`, le reste fonctionne |
+| `sql/rcs_demo_postgres_v10_planning.sql` | table `rcs_demo.demo_planning_event` + index + séquence | `SELECT, INSERT`, `USAGE` sur la séquence | API de planning en `503 planning_unavailable`, le reste fonctionne |
+
+Les deux fichiers sont transactionnels (`BEGIN … COMMIT`) et idempotents (`IF NOT EXISTS`). Ils ne modifient
+ni ne suppriment aucune donnée existante : ils ajoutent seulement des tables.
+
+## 2. Outil de contrôle en lecture seule
+
+`scripts/rcs_pg_migration_preflight.py` ouvre une session **en lecture seule**. Pour chaque fichier `sql/rcs_demo_postgres_v*.sql`, il vérifie :
+- la présence des tables, colonnes et index créés ;
+- les droits accordés à `rcs_runtime`, y compris `USAGE` sur la séquence du journal de planning (v10), sans lequel un `INSERT` sur la colonne `BIGSERIAL` échouerait ;
+- le nombre de lignes de chaque table `rcs_demo`.
+
+La chaîne de connexion est lue uniquement dans `RCS_PREFLIGHT_DSN`, jamais en argument : elle n'apparaît donc ni dans l'historique du shell ni dans les journaux de CI.
+
+```bash
+export RCS_PREFLIGHT_DSN='…'                       # propriétaire du schéma, jamais committé
+python scripts/rcs_pg_migration_preflight.py --json avant.json          # état + comptes
+python scripts/rcs_pg_migration_preflight.py --expect-applied 8         # code 1 si v1…v8 manque (état hébergé attendu)
+python scripts/rcs_pg_migration_preflight.py --compare avant.json apres.json  # code 1 si une table perd des lignes
+```
+
+## 3. Procédure proposée (à valider avec Ayoub)
+
+1. **Gel** : annoncer la fenêtre de maintenance et arrêter les écritures de démonstration. Relever le SHA déployé.
+2. **État initial** : lancer le contrôle avec `--expect-applied 8`. L'hébergé ne contient pas v8.1 : ce script est ajouté par #86 et n'existe pas sur `dev/governance-integration`. Si v1 à v8 ne sont pas toutes présentes, s'arrêter et analyser l'écart. Noter l'horodatage UTC exact (T0) : il sert au retour arrière par PITR.
+3. **Sauvegarde** : `pg_dump -Fc -f robocare_AAAAMMJJ.dump <base>`, puis `--json avant.json` **immédiatement après** le dump. La sauvegarde est conservée hors dépôt.
+4. **Test de restauration avant migration**, sur une base jetable et jamais sur la base hébergée : soit PostgreSQL 16 local, soit une branche Neon neuve créée pour l'occasion. Sur un PostgreSQL local neuf, créer d'abord le rôle `rcs_runtime` (`CREATE ROLE rcs_runtime NOLOGIN`), sinon les `GRANT` du dump échouent ; une branche Neon copie déjà les rôles. Commandes : `createdb robocare_restore && pg_restore --no-owner --exit-on-error -d robocare_restore robocare_AAAAMMJJ.dump` (les droits de `rcs_runtime` sont restaurés avec le dump), puis lancer le contrôle sur cette base avec `--expect-applied 8 --json restaure.json` et `--compare avant.json restaure.json`. Le résultat doit être PASS. Supprimer ensuite la base ou la branche jetable.
+5. **Migration**, dans l'ordre et avec le rôle propriétaire du schéma `rcs_demo` (à confirmer avec Ayoub, voir §6) : `psql -v ON_ERROR_STOP=1 -f sql/rcs_demo_postgres_v8_1_event_index.sql`, puis v9, puis v10. v8.1 crée un index sur `demo_event` : `CREATE INDEX` pose un verrou `SHARE` bref qui bloque les écritures sur cette table pendant sa construction (quelques secondes pour le volume de démonstration), d'où le gel de l'étape 1.
+6. **Contrôle après** : `--expect-applied 10 --json apres.json`, puis `--compare avant.json apres.json`. Le résultat doit être PASS, y compris le droit `USAGE` sur `rcs_demo.demo_planning_event_ordinal_seq`.
+7. **Recette applicative** : connexion des 9 comptes et parcours de chaque espace. Pour UX-04 : assignation, réassignation, puis clôture par le responsable. Pour le planning : proposition, validation et conflit. Contrôler les refus d'accès directs.
+8. **Retour arrière** si la recette échoue :
+   - option (a), **redéployer le SHA relevé à l'étape 1**. L'ancien code ignore les tables v9/v10 et l'index v8.1, il ne renvoie pas de 503 et reste fonctionnel. Cette option ne vaut que si la recette de l'étape 7 n'a écrit aucun état `closed` ni événement `assign` dans `demo_resource` / `demo_event`, car l'ancien code ne sait pas les interpréter. Sinon, passer à l'option (b) ;
+   - option (b), **restaurer l'état T0 côté Neon**, sans `pg_restore` sur la base existante (il échouerait sur des objets déjà présents et ne retirerait pas les tables v9/v10). Deux voies : la restauration à l'instant T0 (PITR) de la branche, dans la fenêtre d'historique de 6 h vérifiée pour RCS-91 ; ou une branche Neon neuve créée à T0, vers laquelle on bascule `DATABASE_URL` dans Render avant de redéployer le SHA de l'étape 1. Le dump de l'étape 3 reste la sauvegarde de dernier recours, à restaurer dans une base neuve comme à l'étape 4.
+
+   Pas de `DROP` manuel sans décision d'équipe.
+
+### Point de vigilance Render
+
+Le dépôt contient désormais `.python-version` (`3.12.10`, venu de RCS-71). Render l'utilise pour choisir la version de Python. Avant le déploiement, vérifier que ce correctif exact est proposé par Render, ou fixer la variable d'environnement `PYTHON_VERSION` dans le service Render. Les roues installées sont `cp312` et restent compatibles avec n'importe quel 3.12.x.
+
+## 4. Répétition locale du 16/12/2026 (PostgreSQL 16.15, base jetable, données synthétiques)
+
+| Étape | Résultat |
+|---|---|
+| Schéma v1 → v8.1 + rôle `rcs_runtime`, recettes `rcs_postgres_recipe` et `rcs_postgres_ux01_recipe` | OK |
+| Contrôle avant : v9 et v10 signalées absentes, `--expect-applied 10` → code 1, `--expect-applied 8.1` → code 0 | OK |
+| UX-04 avant v9 : refus contrôlé `503 assignment_unavailable` | OK |
+| `pg_dump -Fc` (116 entrées) | OK |
+| v9 puis v10 appliquées **deux fois** (idempotence : simples NOTICE « already exists ») | OK |
+| Contrôle après : v1 → v10 présentes, `--compare` → PASS (aucune ligne perdue) | OK |
+| Recettes `rcs_postgres_ux04_recipe` et `rcs_postgres_planning_recipe` après migration | OK |
+| Restauration du dump dans une base jetable, `--compare` → PASS, v9/v10 absentes (point de retour) | OK |
+
+Ce sont les mêmes étapes que la CI `rcs-postgres-integration`, qui applique v9 puis v10 sur une base vierge. Les comptes ont été relevés à chaque étape.
+
+## 5. Limites
+
+- La base hébergée n'a pas été inspectée : il faut exécuter le contrôle de l'étape 2 avec ses identifiants, qui ne figurent pas dans le dépôt.
+- La durée de verrouillage sur Neon n'est pas mesurée. Les migrations ne créent que des tables vides, donc l'impact attendu est faible, mais cela n'a pas été vérifié.
+- Le POC PostgreSQL V2 (#66, RCS-42) est un sujet distinct : il n'est pas concerné par cette procédure.
+
+## 6. Questions ouvertes (revue d'Ayoub du 16/12)
+
+- **Rôle propriétaire Neon** qui applique v8.1, v9 et v10 et lance le contrôle : celui qui possède le schéma `rcs_demo` (propriétaire de la base Neon de préproduction), jamais `rcs_runtime`. Nom exact à confirmer par Ayoub depuis la console Neon, sans l'écrire dans le dépôt.
+- **Retour arrière officiel** : la proposition est de retenir la restauration PITR à T0 ou la branche Neon neuve créée à T0 (option b de l'étape 8). À valider par l'équipe.
+
+### Vérification locale du 16/12 (PostgreSQL 16, base jetable)
+
+- `pg_dump -Fc` puis `pg_restore --no-owner --exit-on-error` dans une base neuve : restauration OK, `--compare` → PASS, droits de `rcs_runtime` présents.
+- Retrait du droit `USAGE` sur `rcs_demo.demo_planning_event_ordinal_seq` : le contrôle signale v10 MISSING (code 1) ; droit rétabli : v10 OK (code 0). Le même scénario est ajouté à la CI `rcs-postgres-integration`.

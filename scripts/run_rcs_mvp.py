@@ -15,6 +15,7 @@ from rcs.multimodal_demo import run as build_lake
 from rcs.ai4i_snapshot import read_ai4i_snapshot
 from rcs import demo_api
 from rcs.demo_persistence import SQLiteDemoWorkflow
+from rcs.inventory_demo import seed_demo_inventory
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
@@ -22,7 +23,10 @@ def main():
     parser.add_argument("--download-ai4i",action="store_true",help="Explicitly download the pinned public UCI dataset")
     parser.add_argument("--prepare-only",action="store_true",help="Check startup data without serving HTTP")
     parser.add_argument("--state-dir", type=Path, help="Local directory for tickets and workflow audit across restarts")
+    parser.add_argument("--seed-inventory-demo", action="store_true", help="Explicitly create five fictional purchase scenarios in a new local inventory database")
     args=parser.parse_args()
+    if args.seed_inventory_demo and not args.state_dir:
+        parser.error("--seed-inventory-demo requires a dedicated --state-dir")
     if args.download_ai4i:
         subprocess.run([sys.executable,str(ROOT/"scripts/download_ai4i.py")],cwd=ROOT,check=True)
     csv_path=args.ai4i_csv.expanduser().resolve()
@@ -41,6 +45,15 @@ def main():
         result=build_lake(lake)
         print(f"Local synthetic lake ready: {result['objects']} objects",flush=True)
         state_dir = args.state_dir.expanduser() if args.state_dir else Path(root) / "state"
+        if args.seed_inventory_demo:
+            workflow = SQLiteDemoWorkflow(state_dir)
+            try:
+                seeded = seed_demo_inventory(workflow.path.with_name("rcs_inventory_demo.sqlite"))
+            except FileExistsError:
+                parser.error("Existing inventory preserved. Use a new demo state directory or omit --seed-inventory-demo.")
+            except (OSError, ValueError):
+                parser.error("Could not initialize a new local demo inventory; no existing inventory was overwritten.")
+            print("Fictional purchase scenarios:", seeded["requests"], ", ".join(seeded["states"]), flush=True)
         if args.prepare_only:
             SQLiteDemoWorkflow(state_dir)
             return

@@ -36,7 +36,7 @@ def run():
                     conn.request("GET","/api/tasks",headers={"Host":"127.0.0.1:8765","Authorization":"Bearer "+tokens[Role.OPERATOR.value]})
                     r=conn.getresponse()
                     body=json.loads(r.read())
-                    success=r.status==200 and body.get("tasks")==[{"resource_id":"DEMO-INCIDENT","kind":"incident","state":"new","actions":["report"]}]
+                    success=r.status==200 and body.get("tasks")==[{"resource_id":"DEMO-INCIDENT","kind":"incident","state":"new","actions":["report"],"history":[]}]
                     return {"ms":(time.perf_counter()-start)*1000,"status":r.status,"success":success}
                 except (OSError,ValueError,http.client.HTTPException):
                     return {"ms":(time.perf_counter()-start)*1000,"status":0,"success":False}

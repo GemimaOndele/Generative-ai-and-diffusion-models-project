@@ -7,7 +7,8 @@ def briefing(principal,workflow,inventory,telemetry,language="fr"):
     label={"case":("Consulter le dossier","Review the case","open_cases"),
            "stock":("Vérifier le stock","Review stock","open_inventory"),
            "replay":("Examiner le rejeu","Review simulated replay","open_fleet"),
-           "service":("Consulter les traces techniques","Review technical traces","open_monitor")}
+           "service":("Consulter les traces techniques","Review technical traces","open_monitor"),
+           "planning":("Consulter le planning de maintenance","Review the maintenance schedule","open_planning")}
     steps=[]
     for row in data["items"][:8]:
         fr,english,destination=label[row["kind"]]

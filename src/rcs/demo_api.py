@@ -6,7 +6,7 @@ this HTTP demo server to a public network.
 """
 from dataclasses import asdict
 from collections import Counter, deque
-from threading import Lock
+from threading import Lock, RLock
 import argparse
 import os
 import sqlite3
@@ -22,7 +22,7 @@ import unicodedata
 from wsgiref.simple_server import make_server, WSGIRequestHandler
 
 from .access_policy import Principal, Resource, Role, allowed
-from .demo_workflow import DemoWorkflow
+from .demo_workflow import DemoWorkflow, StaleState, AssignmentUnavailable
 from .discussion_media import validate_media, BODY_LIMIT as MEDIA_BODY_LIMIT
 from .ticket_photo import PHOTO_BODY_LIMIT, normalize_ticket_photo
 from .demo_persistence import SQLiteDemoWorkflow
@@ -35,7 +35,11 @@ from .demo_telemetry import DemoTelemetry
 from .dashboard_metrics import dashboard_metrics, decision_charts
 from .notification_center import notifications
 from .agent_briefing import briefing
-from .inventory_demo import Inventory
+from . import lia_runtime
+from . import maintenance_planning as planning
+from zoneinfo import ZoneInfo
+PLANNING_TZ = ZoneInfo("Europe/Paris")
+from .inventory_demo import Inventory, READ_ROLES as INVENTORY_READ_ROLES
 from .stripe_sandbox import Sandbox, PremiumSandbox
 from .data_preflight import inspect_batch
 from .ingestion import SOURCE_AI4I
@@ -47,10 +51,20 @@ from .research_evidence import research_evidence
 from .equipment_monitor import replay, ROLE_FOCUS, PHOTOS, visible
 from .assistant_llm import configured_models, converse, prepare_conversation
 from .pilot_receipts import receipt_metrics
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+# Hospital scenes for the public home hero (media/ATTRIBUTION.md): size, SHA-256, type.
+HERO_MEDIA={
+    "/media/HOSP-HERO.webm":(789641,"ca4db20a750feb3eaaa07078f4702ad1534456b346a44f222d31004cbc4411eb","video/webm"),
+    "/media/HOSP-HERO.mp4":(907118,"db3f6dfc7b921af1adeab06f66af8fa5a78fb2a5dc192bbfc0f8fa5259d96d80","video/mp4"),
+    "/media/HOSP-HERO.jpg":(63108,"2b887eb80366d2ea4c9f10b19e40d0e4c1e9c557643f5774d43a6d511124a192","image/jpeg"),
+}
 
 DEMO_PASSWORD = "RoboCareDemo2026!"
 DEMO_USERNAMES = {"it_admin":"admin","biomedical_manager":"responsable","biomedical_technician":"technicien","clinical_staff":"medecin","operator":"manipulateur","midwife":"sage-femme","finance":"finance","procurement":"achats","supplier":"fournisseur"}
+
+# Reserved, non-deliverable domain (RFC 2606 ".test"): lets the nine demo accounts sign in
+# by e-mail address as well as by username, without inventing a real mailbox.
+DEMO_EMAIL_DOMAIN = "demo.robocare.test"
 
 def password_record(password):
     salt=secrets.token_bytes(16)
@@ -101,6 +115,42 @@ def read_multimodal_snapshot(root):
     return expected
 
 
+OCR_VENDOR_DIR = "tesseract-7.0.0"
+OCR_VENDOR = {"/vendor/" + OCR_VENDOR_DIR + "/" + name: sha for name, sha in {
+    "tesseract.min.js": "000c27d9cd0def655f77b36c72a389c0ab13793aa31cb4d7aab56d09c0afbc7e",
+    "worker.min.js": "576b7df7e3393e137e51849357c9adb53fe7ac1bb69bfa06cf3d61520f182c6d",
+    "tesseract-core-simd-lstm.js": "e48e2f02ddae3716c8dd24bf41cd290d4efa96892d689cdc4013c2545d63f469",
+    "tesseract-core-simd-lstm.wasm": "34e8d50cac216427d86bf397d610fdd9f49492539bbcdfbfccc4eda20c810bea",
+    "fra.traineddata.gz": "d611139672b3752c7097e671e4a1d9209dfd37f2aeb081ef6487fba3351e9255",
+    "eng.traineddata.gz": "45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91",
+}.items()}
+# Lia on-device voice and vision: static controller/workers plus the pinned runtime
+# (installed at build time by scripts/fetch_lia_runtime.py, never committed).
+LIA_STATIC = {"/lia_local.js": ("lia_local.js", "application/javascript"),
+              "/lia_worker.js": ("lia_worker.js", "application/javascript"),
+              "/lia_vad_worker.js": ("lia_vad_worker.js", "application/javascript"),
+              "/lia_capture_worklet.js": ("lia_capture_worklet.js", "application/javascript"),
+              "/lia_models.json": ("lia_models.json", "application/json")}
+# RoboCare Sentinel visual identity: original SVG marks, the design-system layer and the
+# self-hosted Inter variable font (SIL OFL 1.1, @fontsource-variable/inter 5.3.2).
+BRAND_STATIC = {"/rcs_brand.css": ("rcs_brand.css", "text/css; charset=utf-8"),
+                "/brand/mark.svg": ("brand/mark.svg", "image/svg+xml"),
+                "/brand/mark-inverse.svg": ("brand/mark-inverse.svg", "image/svg+xml"),
+                "/brand/mark-mono.svg": ("brand/mark-mono.svg", "image/svg+xml"),
+                "/brand/logo.svg": ("brand/logo.svg", "image/svg+xml"),
+                "/brand/logo-signature.svg": ("brand/logo-signature.svg", "image/svg+xml"),
+                "/brand/inter.woff2": ("brand/inter-latin-wght-normal.woff2", "font/woff2")}
+BRAND_FONT_SHA256 = "7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90"
+# Model weights come from Hugging Face at pinned revisions (src/rcs/ui/lia_models.json):
+# only model files are requested there, never user audio, images or text.
+LIA_MODEL_HOSTS = "https://huggingface.co https://*.hf.co"
+CSP = ("default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; font-src 'self'; "
+       "img-src 'self' blob:; connect-src 'self' " + LIA_MODEL_HOSTS + "; manifest-src 'self'; "
+       "media-src 'self' blob: https://upload.wikimedia.org; frame-src https://www.youtube-nocookie.com; "
+       "form-action 'none'; frame-ancestors 'none'")
+SESSION_MAX_SECONDS = 8 * 3600  # UX-02: absolute cap, one work shift
+
+
 def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=None, demo_password_login=False,
              private_preview_passwords=None, hosted_assistant=None, pilot_receipts_path=None, inventory=None):
     workflow = workflow if workflow is not None else DemoWorkflow()
@@ -144,7 +194,29 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
     social_providers=tuple(p for p in ("google","microsoft") if p in os.environ.get("RCS_NEON_AUTH_SOCIAL","google").split(",")) if private_preview else ()
     request_times = []
     suspended = set()
-    sessions = {}
+    session_started = {}
+
+    class SessionTable(dict):
+        """Live sessions. Every removal also drops the renewal start time, so
+        session_started never outlives its session (logout, revocation, expiry,
+        suspension, state restore)."""
+        def pop(self, key, *default):
+            session_started.pop(key, None)
+            return super().pop(key, *default)
+
+        def __delitem__(self, key):
+            session_started.pop(key, None)
+            super().__delitem__(key)
+
+        def clear(self):
+            session_started.clear()
+            super().clear()
+
+        def popitem(self):
+            key, value = super().popitem()
+            session_started.pop(key, None)
+            return key, value
+    sessions = SessionTable()
     session_ttl = 1800
     session_events = []
     identity_state = IdentityState(workflow.store) if private_preview and getattr(workflow,"persistence",None)=="cloud_postgresql" else None
@@ -153,7 +225,47 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
         return time.time() if identity_state else time.monotonic()
     base_identities=dict(identities)
     base_passwords=dict(passwords)
-    identity_lock=Lock()
+    # Account identity shown in the profile (first/last name, login e-mail). The name is
+    # display only: sign-in always uses a unique username or e-mail, never the name.
+    account_profiles={name:{"first_name":"","last_name":"","email":name+"@"+DEMO_EMAIL_DOMAIN} for name in passwords}
+    def login_username(identifier):
+        if "@" not in identifier:
+            if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{2,39}",identifier):
+                raise ValueError()
+            return identifier
+        email=email_value(identifier)
+        return next((name for name,profile in account_profiles.items() if profile.get("email")==email),"")
+    # The durable WSGI wrapper already holds this lock when a profile is saved.
+    identity_lock=RLock()
+    # Pending display names belong to the request, never to an unapproved username.
+    pending_profile_names={}
+
+    # UX-04: technicians are named by their login (pseudonym), never by the
+    # internal identity; the client only sees an opaque handle.
+    def technician_names(include_inactive=False):
+        names={}
+        for username,(key,*_rest) in list(passwords.items()):
+            p=identities.get(key)
+            if p is not None and p.role==Role.TECHNICIAN and (include_inactive or (p.active is True and key not in suspended)):
+                names[p.identity]=username
+        base="DEMO-"+Role.TECHNICIAN.value
+        if base not in names and (include_inactive or any(p.identity==base and p.active is True and k not in suspended for k,p in identities.items())):
+            names[base]=DEMO_USERNAMES[Role.TECHNICIAN.value]
+        return names
+    def technician_handle(identity):
+        return hashlib.sha256(("rcs-technician:"+identity).encode("utf-8")).hexdigest()[:16]
+    def present_tasks(principal,tasks):
+        names=technician_names(include_inactive=True)
+        def label(identity):
+            return names.get(identity,"compte retiré")
+        for task in tasks:
+            who=task.pop("assignee_identity",None)
+            if who is not None:
+                task["assignee"]={"name":label(who),"is_me":who==principal.identity}
+            for row in task.get("history",[]):
+                if "assignee_identity" in row:
+                    row["assignee"]=label(row.pop("assignee_identity"))
+        return tasks
 
     def encode_identity_state():
         return {
@@ -237,7 +349,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
     def app(env, start_response):
         started = time.perf_counter()
         request_id = str(uuid4())
-        def reply(code, body, content_type="application/json; charset=utf-8", extra_headers=()):
+        def reply(code, body, content_type="application/json; charset=utf-8", extra_headers=(), cache="no-store"):
             if (env.get("HTTP_HOST") in {"127.0.0.1:8765","localhost:8765"}
                     and env.get("REMOTE_ADDR") in {"127.0.0.1","::1"}
                     and env.get("HTTP_ORIGIN") in (None,"http://127.0.0.1:8765","http://localhost:8765")):
@@ -246,9 +358,9 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                                  (time.perf_counter()-started)*1000, event_trace)
             payload = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
             start_response(code, [("Content-Type", content_type), ("Content-Length", str(len(payload))),
-                ("X-Request-ID",request_id), ("Cache-Control","no-store"), ("X-Content-Type-Options","nosniff"),
+                ("X-Request-ID",request_id), ("Cache-Control",cache), ("X-Content-Type-Options","nosniff"),
                 ("Referrer-Policy","no-referrer"), ("X-Frame-Options","DENY"),
-                ("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; manifest-src 'self'; media-src 'self' blob: https://upload.wikimedia.org; frame-src https://www.youtube-nocookie.com; form-action 'none'; frame-ancestors 'none'")] + list(extra_headers))
+                ("Content-Security-Policy",CSP)] + list(extra_headers))
             return [payload]
         host = env.get("HTTP_HOST","")
         if host not in {"127.0.0.1:8765","localhost:8765"}:
@@ -260,6 +372,27 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
         path, method = env.get("PATH_INFO",""), env.get("REQUEST_METHOD","")
         if env.get("QUERY_STRING"):
             return reply("400 Bad Request", {"error":"query_not_allowed"})
+        if method == "GET" and path in OCR_VENDOR:
+            # Lia OCR runs in the browser only; pinned, hash-checked, cacheable by version.
+            name = path.rsplit("/", 1)[1]
+            try:
+                payload = (UI.parent / "vendor" / OCR_VENDOR_DIR / name).read_bytes()
+                if hashlib.sha256(payload).hexdigest() != OCR_VENDOR[path]:
+                    raise ValueError("integrity")
+            except (OSError, ValueError):
+                return reply("503 Service Unavailable", {"error":"approved_asset_unavailable"})
+            ctype = {"js":"application/javascript", "wasm":"application/wasm", "gz":"application/octet-stream"}[name.rsplit(".", 1)[1]]
+            return reply("200 OK", payload, ctype, cache="public, max-age=604800, immutable")
+        if method == "GET" and path in LIA_STATIC:
+            filename, ctype = LIA_STATIC[path]
+            return reply("200 OK", UI.with_name(filename).read_bytes(), ctype + "; charset=utf-8", cache="no-cache")
+        if method == "GET" and path.startswith("/vendor/" + lia_runtime.DIRECTORY + "/"):
+            name = path.rsplit("/", 1)[1]
+            payload = lia_runtime.read_asset(name) if path == lia_runtime.served_path(name) else None
+            if payload is None:
+                return reply("503 Service Unavailable", {"error":"approved_asset_unavailable"})
+            return reply("200 OK", payload, lia_runtime.CONTENT_TYPES[name.rsplit(".", 1)[1]],
+                         cache="public, max-age=604800, immutable")
         if method=="GET" and path in {"/media/"+ident+".jpg" for ident in PHOTOS}:
             ident=path.rsplit("/",1)[1][:-4]
             try:
@@ -269,13 +402,14 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             except (OSError,ValueError):
                 return reply("503 Service Unavailable",{"error":"approved_media_unavailable"})
             return reply("200 OK",payload,"image/jpeg")
-        if method == "GET" and path in {"/media/CT-VID-01.webm","/media/MRI-PHANTOM-01.webm","/media/US-PHANTOM-01.webm","/media/PORTAL-BIOMED-01.webm"}:
-            expected={
+        if method == "GET" and path in {"/media/CT-VID-01.webm","/media/MRI-PHANTOM-01.webm","/media/US-PHANTOM-01.webm","/media/PORTAL-BIOMED-01.webm"}|set(HERO_MEDIA):
+            expected={**{k:v[:2] for k,v in HERO_MEDIA.items()},
                 "/media/US-PHANTOM-01.webm":(90306,"00a0b23a7b71cfc8bdcd87b6ce5c956ca8e713be80c35c62fe39c6646ad98d34"),
                 "/media/CT-VID-01.webm":(3119471,"dde6840b860a861c33eae62430dc6eb7790db1cc0b8454f8542d281d95046a14"),
                 "/media/MRI-PHANTOM-01.webm":(263624,"9c20ec38e90c339477ab6b885b8eb1a6ffa1a09c1280d00b777919049d8fadba"),
                 "/media/PORTAL-BIOMED-01.webm":(123842,"8e937a44502bb133c320f2657197d2ec7a91fce49c293e8805394146384e6c1b")}
             size,sha=expected[path]
+            media_type=HERO_MEDIA.get(path,(0,"","video/webm"))[2]
             try:
                 payload=(UI.parent/"media"/path.rsplit("/",1)[1]).read_bytes()
                 if len(payload)!=size or hashlib.sha256(payload).hexdigest()!=sha:
@@ -293,11 +427,11 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                     else:
                         lo = max(0, size-int(match[2])); hi = size-1
                     if 0 <= lo <= hi < size:
-                        return reply("206 Partial Content", payload[lo:hi+1], "video/webm",
+                        return reply("206 Partial Content", payload[lo:hi+1], media_type,
                                      headers+[("Content-Range", f"bytes {lo}-{hi}/{size}")])
-                return reply("416 Range Not Satisfiable", b"", "video/webm",
+                return reply("416 Range Not Satisfiable", b"", media_type,
                              headers+[("Content-Range", f"bytes */{size}")])
-            return reply("200 OK",payload,"video/webm",headers)
+            return reply("200 OK",payload,media_type,headers)
         if method == "GET" and path == "/manifest.webmanifest":
             manifest = json.loads(UI.with_name("manifest.webmanifest").read_text(encoding="utf-8"))
             if not private_preview:
@@ -305,10 +439,16 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 for icon in manifest["icons"]:
                     icon["src"] = icon["src"].removeprefix("/connexion")
             return reply("200 OK", json.dumps(manifest).encode(), "application/manifest+json")
+        if method == "GET" and path in BRAND_STATIC:
+            filename, ctype = BRAND_STATIC[path]
+            payload = UI.parent.joinpath(filename).read_bytes()
+            if path == "/brand/inter.woff2" and hashlib.sha256(payload).hexdigest() != BRAND_FONT_SHA256:
+                return reply("503 Service Unavailable", {"error":"approved_asset_unavailable"})
+            return reply("200 OK", payload, ctype, cache="no-cache")
         if method == "GET" and path in {"/icon-192.png", "/icon-512.png"}:
             return reply("200 OK", UI.with_name(path[1:]).read_bytes(), "image/png")
-        if method == "GET" and path in {"/","/demo.js","/demo.css","/media_helpers.js","/equipment_ui.js"}:
-            filename, ctype = {"/":(UI,"text/html"),"/demo.js":(UI.with_name("demo_roles.js"),"application/javascript"),"/demo.css":(UI.with_name("demo_roles.css"),"text/css"),"/media_helpers.js":(UI.with_name("media_helpers.js"),"application/javascript"),"/equipment_ui.js":(UI.with_name("equipment_ui.js"),"application/javascript")}[path]
+        if method == "GET" and path in {"/","/demo.js","/demo.css","/media_helpers.js","/equipment_ui.js","/planning_ui.js"}:
+            filename, ctype = {"/":(UI,"text/html"),"/demo.js":(UI.with_name("demo_roles.js"),"application/javascript"),"/demo.css":(UI.with_name("demo_roles.css"),"text/css"),"/media_helpers.js":(UI.with_name("media_helpers.js"),"application/javascript"),"/equipment_ui.js":(UI.with_name("equipment_ui.js"),"application/javascript"),"/planning_ui.js":(UI.with_name("planning_ui.js"),"application/javascript")}[path]
             content=filename.read_bytes()
             if private_preview and path=="/":
                 content=content.replace(b"MVP LOCAL",b"MVP PREPRODUCTION").replace(b"SERVEUR LOCAL",b"TEST PRIVE")
@@ -317,9 +457,13 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 if b"RoboCareDemo2026!" in content:
                     return reply("503 Service Unavailable", {"error":"preview_ui_misconfigured"})
             if private_preview and path == "/" and env.get("rcs.direct_login") is True:
-                for asset in (b'/demo.css', b'/demo.js', b'/media_helpers.js', b'/equipment_ui.js',
+                for asset in (b'/demo.css', b'/demo.js', b'/media_helpers.js', b'/equipment_ui.js', b'/lia_local.js', b'/planning_ui.js',
                               b'/media/SIM-001.jpg', b'/media/SIM-002.jpg', b'/media/SIM-005.jpg',
-                              b'/media/PORTAL-BIOMED-01.webm', b'/manifest.webmanifest', b'/icon-192.png'):
+                              b'/media/PORTAL-BIOMED-01.webm', b'/manifest.webmanifest', b'/icon-192.png',
+                              b'/rcs_brand.css', b'/brand/mark.svg', b'/brand/mark-inverse.svg', b'/brand/logo.svg',
+                              b'/media/SIM-003.jpg', b'/media/SIM-004.jpg', b'/media/SIM-007.jpg',
+                              b'/brand/logo-signature.svg', b'/brand/mark-mono.svg',
+                              b'/media/HOSP-HERO.webm', b'/media/HOSP-HERO.mp4', b'/media/HOSP-HERO.jpg'):
                     content = content.replace(b'"' + asset + b'"', b'"/connexion' + asset + b'"')
                 content=content.replace(b'data-next="/media/MRI-PHANTOM-01.webm"',b'data-next="/connexion/media/PORTAL-MRI.webm"')
                 content=content.replace(b'data-third="/media/CT-VID-01.webm"',b'data-third="/connexion/media/PORTAL-CT.webm"')
@@ -453,11 +597,11 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return reply("403 Forbidden", {"error":"password_login_disabled"})
             try:
                 data=json_body()
-                if set(data)!={"username","password"} or not all(isinstance(v,str) and 1<=len(v)<=128 for v in data.values()):
+                if set(data)!={"username","password"} or not all(isinstance(v,str) and 1<=len(v)<=254 for v in data.values()) or len(data["password"])>128:
                     raise ValueError()
-                username=data["username"].strip().lower()
-                if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{2,39}",username):
+                if len(data["username"])>254:
                     raise ValueError()
+                username=login_username(data["username"].strip().lower())
             except (ValueError,TypeError,UnicodeError):
                 return reply("400 Bad Request", {"error":"invalid_request"})
             now=time.monotonic()
@@ -490,8 +634,9 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             request_times.append(now_request)
             try:
                 data=json_body()
-                if not named_login or set(data)!={"username","password","requested_role"}:
+                if not named_login or set(data) not in ({"username","password","requested_role"},{"username","password","requested_role","first_name","last_name"}):
                     raise ValueError()
+                names=(name_value(data["first_name"]),name_value(data["last_name"])) if "first_name" in data else ("","")
                 username=data["username"]
                 password=data["password"]
                 role=Role(data["requested_role"])
@@ -507,7 +652,10 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if username not in passwords and not any(r["username"]==username for r in account_requests.values()):
                 if len(account_requests)>=50:
                     return reply("503 Service Unavailable", {"error":"request_limit"})
-                account_requests[uuid4().hex]={"username":username,"role":role,"password_record":password_record(password)}
+                request_id=uuid4().hex
+                account_requests[request_id]={"username":username,"role":role,"password_record":password_record(password)}
+                if names[0]:
+                    pending_profile_names[request_id]=names
             return reply("202 Accepted", {"status":"pending_admin_approval","persistence":persistence_label})
         if path == "/api/register":
             if method != "POST":
@@ -545,6 +693,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             record_session("registration",principal)
             if username is not None:
                 passwords[username]=(identity_key,*password_record(data["password"]))
+                account_profiles[username]={"first_name":"","last_name":"","email":None}
                 return reply("201 Created", {"account":account,"role":role.value,"username":username})
             return reply("201 Created", {"account":account,"role":role.value,"bootstrap_token":credential})
         auth = env.get("HTTP_AUTHORIZATION","")
@@ -609,6 +758,24 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return reply("400 Bad Request",{"error":"invalid_preference"})
             except (sqlite3.Error,OSError):
                 return reply("503 Service Unavailable",{"error":"study_unavailable"})
+        if path=="/api/profile/identity":
+            # First and last name are display data of the signed-in account only.
+            if method!="POST":
+                return reply("405 Method Not Allowed",{"error":"method_not_allowed"})
+            username=next((name for name,(key,_,_) in passwords.items() if key==identity_key),None)
+            if username is None or principal.organisation!="DEMO":
+                return reply("403 Forbidden",{"error":"operation_denied"})
+            try:
+                data=json_body(512)
+                if set(data)!={"first_name","last_name"}:
+                    raise ValueError()
+                first="" if data["first_name"]=="" else name_value(data["first_name"])
+                last="" if data["last_name"]=="" else name_value(data["last_name"])
+            except (ValueError,TypeError,UnicodeError):
+                return reply("400 Bad Request",{"error":"invalid_request"})
+            with identity_lock:
+                account_profiles.setdefault(username,{"email":None}).update(first_name=first,last_name=last)
+            return reply("200 OK",{"first_name":first,"last_name":last,"persistence":"memory_until_restart"})
         if path in {"/api/profile/account","/api/profile/sessions","/api/profile/password"}:
             if principal.organisation!="DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden",{"error":"operation_denied"})
@@ -616,7 +783,8 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             can_change=entry is not None and username is not None and username not in base_passwords and principal.identity in invited
             managed=next((subject for subject,r in managed_accounts.items() if r["account"]==principal.identity),None)
             if path=="/api/profile/account" and method=="GET":
-                return reply("200 OK",{"username":username if managed is None else "email-"+managed[:16],"role":principal.role.value,"active_sessions":sum(key==identity_key for key,_ in sessions.values()),"session_expires_in":max(0,int(entry[1]-now)) if entry else None,"password_change_available":can_change,"plan":"synthetic_demo_only"})
+                profile=account_profiles.get(username,{}) if managed is None else {}
+                return reply("200 OK",{"username":username if managed is None else "email-"+managed[:16],"first_name":profile.get("first_name",""),"last_name":profile.get("last_name",""),"email":profile.get("email"),"role":principal.role.value,"active_sessions":sum(key==identity_key for key,_ in sessions.values()),"session_expires_in":max(0,int(entry[1]-now)) if entry else None,"password_change_available":can_change,"plan":"synthetic_demo_only"})
             if path=="/api/profile/sessions" and method=="DELETE":
                 if entry is None:
                     return reply("403 Forbidden",{"error":"session_required"})
@@ -765,7 +933,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return reply("405 Method Not Allowed",{"error":"read_only"})
             if principal.organisation!="DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden",{"error":"operation_denied"})
-            tasks=workflow.task_view(principal)
+            tasks=present_tasks(principal,workflow.task_view(principal))
             result={"role":principal.role.value,"focus":ROLE_FOCUS[principal.role],"tasks_visible":len(tasks),"actions_available":sum(len(t["actions"]) for t in tasks),"scope":"synthetic_demo_only"}
             result["ticket_states"] = dict(Counter(task["state"] for task in tasks))
             result["assistant_chat_configured"] = hosted_assistant is not None or configured_models() is not None
@@ -800,6 +968,8 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 for entry in result["transversal"]["roles"]:
                     for task in entry["tasks"]:
                         task.pop("quote_cents", None)
+                        task.pop("history", None)
+                        task.pop("assignee_identity", None)
             # Aggregate the same authorized task projection as this dashboard.
             profile = {}
             rows = (task for entry in result["transversal"]["roles"] for task in entry["tasks"]) if principal.role == Role.ADMIN else iter(tasks)
@@ -813,7 +983,16 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 "actionable": sum(row["actionable"] for row in profile.values()),
             }
             result["operational_metrics"] = dashboard_metrics(principal,tasks,inventory,telemetry)
+            open_work=[t for t in tasks if t["kind"] in {"incident","intervention"} and t["state"]!="closed"]
+            if principal.role==Role.TECHNICIAN:
+                result["operational_metrics"].append(dict(key="assigned_to_me",label="Interventions qui me sont assignées",value=sum(1 for t in open_work if t.get("assignee",{}).get("is_me")),unit="count",source="workflow_demo",note="Dossiers ouverts assignés nominativement à votre compte."))
+            if principal.role==Role.MANAGER:
+                result["operational_metrics"].append(dict(key="unassigned_open",label="Dossiers sans technicien assigné",value=sum(1 for t in open_work if "assign" in t["actions"] and "assignee" not in t),unit="count",source="workflow_demo",note="Incidents et interventions ouverts à assigner."))
+                result["operational_metrics"].append(dict(key="awaiting_closure",label="Interventions à valider pour clôture",value=sum(1 for t in tasks if "close" in t["actions"]),unit="count",source="workflow_demo",note="Travaux consignés par un technicien, en attente de votre validation."))
             result["decision_charts"] = decision_charts(principal,tasks,result["operational_metrics"],inventory,telemetry)
+            # Server-side freshness: the UI shows when these figures were computed,
+            # not when the browser happened to render them.
+            result["generated_at_utc"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
             return reply("200 OK",result)
         if path.startswith("/api/equipment/replay/"):
             if method!="GET":
@@ -932,6 +1111,23 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 if isinstance(question, str):
                     intent = "".join(c for c in unicodedata.normalize("NFKD", question.casefold()) if not unicodedata.combining(c))
                     intent = " ".join(intent.rstrip(" ?.!").split())
+                    # The assistant's identity is a server-owned fact, not a model guess.
+                    # Restrict the shortcut to whole identity questions, never mixed requests.
+                    identity_intent = intent.replace("’", "'")
+                    identity_intent = re.sub(r"^(?:bonjour|bonsoir|salut|hello|hi)[, !.]+", "", identity_intent)
+                    identity_intent = identity_intent.rstrip(" ?.!").strip()
+                    if identity_intent in {"comment t'appelles-tu", "comment tu t'appelles",
+                                           "comment vous appelez-vous", "quel est ton nom",
+                                           "quel est votre nom", "qui es-tu", "qui etes-vous",
+                                           "what is your name", "what's your name", "who are you"}:
+                        _, safe = prepare_conversation(*args)
+                        english = data.get("language", "fr") == "en"
+                        text = ("Hello, I am RoboCare AI, the RoboCare Sentinel workspace assistant. How can I help?"
+                                if english else "Bonjour, je suis RoboCare AI, l’assistant de RoboCare Sentinel. Comment puis-je vous aider ?")
+                        result = dict(safe, llm_status="tool_result", llm_model="RoboCare tools",
+                                      text=text, answer_complete=True, scope="assistant_identity",
+                                      mutation_executed=False)
+                        return reply("200 OK", attach_feedback(result, auth_key, principal))
                     # Natural-language status requests use the authorized replay, not CPU generation.
                     status_query = (re.search(r"\b(?:etat|statut|status|condition)\b", intent)
                                     and re.search(r"\b(?:machine|machines|equipement|equipements|equipment|device|devices|sim-\d{3})\b", intent)
@@ -1099,6 +1295,9 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                     managed_accounts[pending["managed_subject"]]={"account":account,"email_digest":pending["email_digest"]}
                 else:
                     passwords[pending["username"]]=(identity_key,*pending["password_record"])
+                    first,last=pending_profile_names.get(data["request_id"],("",""))
+                    account_profiles[pending["username"]]={"first_name":first,"last_name":last,"email":None}
+            pending_profile_names.pop(data["request_id"],None)
             account_requests.pop(data["request_id"])
             record_session("approve_account" if data["approve"] else "reject_account",principal)
             return reply("200 OK", {"status":"approved" if data["approve"] else "rejected"})
@@ -1150,6 +1349,20 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                         sessions.pop(session_key,None)
             record_session("reactivate" if data["active"] else "suspend",identities[key])
             return reply("200 OK", {"account":data["account"],"active":data["active"]})
+        if path == "/api/session/renew":
+            # UX-02: sliding renewal of a live named session, capped by an
+            # absolute lifetime so a session cannot be kept open indefinitely.
+            if method != "POST":
+                return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+            if entry is None:
+                return reply("403 Forbidden", {"error":"session_required"})
+            started=session_started.setdefault(auth_key, entry[1]-session_ttl)
+            expiry=min(now+session_ttl, started+SESSION_MAX_SECONDS)
+            if expiry-now<60:
+                return reply("409 Conflict", {"error":"session_max_lifetime"})
+            sessions[auth_key]=(identity_key, expiry)
+            record_session("renew", principal)
+            return reply("200 OK", {"expires_in":int(expiry-now),"max_lifetime_s":SESSION_MAX_SECONDS})
         if path == "/api/session":
             if method == "POST":
                 if entry is not None:
@@ -1286,7 +1499,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             return reply("200 OK", photo, "image/png")
         if method == "GET" and path == "/api/tasks":
             try:
-                return reply("200 OK", {"tasks":workflow.task_view(principal)})
+                return reply("200 OK", {"tasks":present_tasks(principal,workflow.task_view(principal))})
             except (sqlite3.Error, OSError):
                 return reply("503 Service Unavailable", {"error":"workflow_unavailable"})
         if method == "GET" and path == "/api/monitoring":
@@ -1392,6 +1605,164 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             if principal.role not in {Role.TECHNICIAN, Role.MANAGER, Role.ADMIN} or principal.organisation != "DEMO" or "RAD" not in principal.services:
                 return reply("403 Forbidden", {"error":"operation_denied"})
             return reply("200 OK", inspect_batch([FIXTURE,dict(FIXTURE),{**FIXTURE,"Torque [Nm]":"invalid"}],SOURCE_AI4I))
+        if path.startswith("/api/planning"):
+            # Planification de maintenance: synthetic weekly plan + append-only human decisions.
+            if not planning.can_view(principal):
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            names = technician_names()
+            technical = principal.role in {Role.ADMIN, Role.MANAGER, Role.TECHNICIAN}
+            def present_slot(slot):
+                who = slot.get("technician")
+                out = {k: slot[k] for k in ("id","kind","equipment_id","title","start","minutes","state","origin","version")}
+                out["equipment"] = planning.DEVICE.get(slot.get("equipment_id"))
+                out["technician"] = None if who is None else (
+                    {"id": technician_handle(who), "name": names.get(who, "compte retiré"), "is_me": who == principal.identity}
+                    if technical else {"name": "Technicien biomédical", "is_me": False})
+                out["actions"] = planning.allowed_actions(principal, slot)
+                if technical:
+                    if slot.get("basis"):
+                        out["basis"] = slot["basis"]
+                        out["proposal_id"] = slot.get("proposal_id")
+                    if slot.get("parts"):
+                        out["parts"] = [stock_by_sku.get(sku, {"sku": sku}) for sku in slot["parts"]]
+                    out["history"] = [{"action": h["action"], "role": h["role"], "timestamp_utc": h["timestamp_utc"],
+                                       "data": h["data"], "technician": None if h["technician"] is None else names.get(h["technician"], "compte retiré")}
+                                      for h in slot.get("history", [])]
+                    for key in ("note", "reason"):
+                        if slot.get(key):
+                            out[key] = slot[key]
+                if slot.get("dossier_id") in dossiers:
+                    out["dossier"] = dossiers[slot["dossier_id"]]
+                return out
+            now = datetime.now(PLANNING_TZ).replace(tzinfo=None, second=0, microsecond=0)
+            today = now.date()
+            stock = inventory.snapshot(principal)["items"] if principal.role in INVENTORY_READ_ROLES else None
+            stock_by_sku = {i["sku"]: {k: i[k] for k in ("sku", "label", "quantity", "minimum")} for i in stock or ()}
+            dossiers = {t["resource_id"]: {"id": t["resource_id"], "kind": t["kind"], "state": t["state"]}
+                        for t in workflow.task_view(principal)}
+            ai_devices = replay(principal, 7)["devices"] if planning.can_see_proposals(principal) else []
+            context = {"now": now, "devices": ai_devices, "stock": stock, "dossiers": set(dossiers)}
+            def present_proposal(p):
+                who = p["technician"]
+                return dict(p, equipment=planning.DEVICE.get(p["equipment_id"]),
+                            technician=None if who is None else {"id": technician_handle(who), "name": names.get(who, "compte retiré"),
+                                                                 "is_me": who == principal.identity},
+                            can_decide=planning.can_create(principal))
+            if method == "GET":
+                match = re.fullmatch(r"/api/planning/(\d{4}-\d{2}-\d{2})/(\d{1,2})", path)
+                try:
+                    if not match:
+                        raise ValueError()
+                    first = datetime.strptime(match.group(1), "%Y-%m-%d").date()
+                    days = int(match.group(2))
+                    if not 1 <= days <= planning.MAX_DAYS:
+                        raise ValueError()
+                except ValueError:
+                    return reply("400 Bad Request", {"error":"invalid_request"})
+                try:
+                    events = workflow.planning_events()
+                except planning.PlanningUnavailable:
+                    return reply("503 Service Unavailable", {"error":"planning_unavailable"})
+                folded = [x for x in planning.fold(events, first, days) if planning.visible_slot(principal, x)]
+                slots = [present_slot(x) for x in folded]
+                devices = [planning.DEVICE[d[0]] for d in visible(principal)]
+                suggested, covered = planning.proposals(ai_devices, events, set(names), now, stock) if ai_devices else ([], [])
+                recent = [x for x in planning.fold(events, today - timedelta(days=7), 9) if planning.visible_slot(principal, x)]
+                if principal.role == Role.TECHNICIAN:
+                    recent = [x for x in recent if x.get("technician") == principal.identity]
+                watch = [dict(a, technician=names.get(a["technician"], "compte retiré") if technical and a["technician"] else None)
+                         for a in planning.alerts(recent, now)]
+                availability = []
+                if principal.role in {Role.ADMIN, Role.MANAGER}:
+                    for ident, name in sorted(names.items(), key=lambda x: x[1]):
+                        mine = [x for x in folded if x.get("technician") == ident and x["state"] != "cancelled"]
+                        availability.append({"id": technician_handle(ident), "name": name,
+                            "booked_minutes": sum(x["minutes"] for x in mine if x["kind"] != planning.ABSENCE),
+                            "absent_minutes": sum(x["minutes"] for x in mine if x["kind"] == planning.ABSENCE),
+                            "capacity_minutes": sum(1 for d in range(days) if (first + timedelta(days=d)).weekday() < 5)
+                                                * (planning.DAY_END - planning.DAY_START)})
+                return reply("200 OK", {"start": first.isoformat(), "days": days, "today": today.isoformat(),
+                    "now": planning.fmt(now), "timezone": "Europe/Paris", "slots": slots, "kinds": list(planning.KINDS),
+                    "equipment": devices, "can_create": planning.can_create(principal),
+                    "can_declare_absence": principal.role in {Role.MANAGER, Role.TECHNICIAN},
+                    "proposals": [present_proposal(p) for p in suggested], "covered": covered,
+                    "alerts": watch, "availability": availability,
+                    "dossiers": list(dossiers.values()) if planning.can_create(principal) else [],
+                    "technicians": [{"id": technician_handle(i), "name": n} for i, n in sorted(names.items(), key=lambda x: x[1])]
+                                   if principal.role == Role.MANAGER else [],
+                    "scope": "synthetic_plan_and_human_decisions", "automatic_equipment_action": False})
+            if method != "POST" or path != "/api/planning":
+                return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+            try:
+                data = json_body()
+                allowed_keys = {"action","slot_id","expected_version","kind","equipment_id","title","start","minutes","technician","note","reason",
+                                "proposal_id","dossier_id"}
+                if not set(data) <= allowed_keys:
+                    raise ValueError()
+                request_data = dict(data)
+                if "technician" in data and data["technician"] is not None:
+                    target = next((i for i in names if technician_handle(i) == data["technician"]), None)
+                    if target is None:
+                        raise ValueError()
+                    request_data["technician"] = target
+            except (ValueError, TypeError, UnicodeError, KeyError):
+                return reply("400 Bad Request", {"error":"invalid_request"})
+            try:
+                event = workflow.planning_decide(lambda events: planning.decide(principal, events, request_data, set(names), today, context))
+                if event["action"] == "dismiss_proposal":
+                    return reply("200 OK", {"dismissed": event["slot_id"], "event_id": event["event_id"]})
+                slot = next(x for x in planning.fold(workflow.planning_events()) if x["id"] == event["slot_id"])
+            except PermissionError:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            except LookupError:
+                return reply("404 Not Found", {"error":"unknown_slot"})
+            except planning.PlanningConflict as conflict:
+                return reply("409 Conflict", {"error": conflict.code, **conflict.detail})
+            except planning.PlanningUnavailable:
+                return reply("503 Service Unavailable", {"error":"planning_unavailable"})
+            except OverflowError:
+                return reply("409 Conflict", {"error":"planning_limit"})
+            except (ValueError, TypeError) as error:
+                reason = str(error) if re.fullmatch(r"[a-z ]{3,40}", str(error)) else "invalid input"
+                return reply("400 Bad Request", {"error":"invalid_request", "reason": reason})
+            return reply("200 OK", {"slot": present_slot(slot), "event_id": event["event_id"]})
+        if path == "/api/technicians":
+            if method != "GET":
+                return reply("405 Method Not Allowed", {"error":"method_not_allowed"})
+            if principal.role != Role.MANAGER or principal.organisation != "DEMO" or "RAD" not in principal.services:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            return reply("200 OK", {"technicians":[{"id":technician_handle(identity),"name":name}
+                                                   for identity,name in sorted(technician_names().items(), key=lambda x:x[1])]})
+        if method == "POST" and path == "/api/assign":
+            if env.get("CONTENT_TYPE","").split(";")[0] != "application/json":
+                return reply("415 Unsupported Media Type", {"error":"json_required"})
+            try:
+                n=int(env.get("CONTENT_LENGTH",""))
+                if not 0 < n <= MAX_BODY:
+                    raise ValueError()
+                data=json.loads(env["wsgi.input"].read(n))
+                if not isinstance(data,dict) or not {"resource_id","technician"} <= set(data) <= {"resource_id","technician","expected_state"} or any(not isinstance(data.get(k),str) or not 1<=len(data[k])<=80 for k in data):
+                    raise ValueError()
+            except (ValueError,TypeError,UnicodeError):
+                return reply("400 Bad Request", {"error":"invalid_request"})
+            if principal.role != Role.MANAGER:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            target=next((identity for identity in technician_names() if technician_handle(identity)==data["technician"]),None)
+            if target is None:
+                return reply("400 Bad Request", {"error":"invalid_assignee"})
+            try:
+                event=workflow.assign(principal,data["resource_id"],target,**({"expected_state":data["expected_state"]} if "expected_state" in data else {}))
+            except StaleState:
+                return reply("409 Conflict", {"error":"stale_state"})
+            except PermissionError:
+                return reply("403 Forbidden", {"error":"operation_denied"})
+            except AssignmentUnavailable:
+                return reply("503 Service Unavailable", {"error":"assignment_unavailable"})
+            except ValueError as exc:
+                return reply("400 Bad Request", {"error":"already_assigned" if "already" in str(exc) else "invalid_assignee"})
+            except (sqlite3.Error, OSError):
+                return reply("503 Service Unavailable", {"error":"workflow_unavailable"})
+            return reply("200 OK", {"event":asdict(event),"assignee":technician_names().get(target)})
         if method == "POST" and path == "/api/advance":
             if env.get("CONTENT_TYPE","").split(";")[0] != "application/json":
                 return reply("415 Unsupported Media Type", {"error":"json_required"})
@@ -1400,22 +1771,35 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 if not 0 < n <= MAX_BODY:
                     raise ValueError()
                 data=json.loads(env["wsgi.input"].read(n))
-                if not isinstance(data,dict) or not {"resource_id","action"} <= set(data) <= {"resource_id","action","quote_cents"} or any(not isinstance(data[k],str) or not 1<=len(data[k])<=80 for k in ("resource_id","action")):
+                if not isinstance(data,dict) or not {"resource_id","action"} <= set(data) <= {"resource_id","action","quote_cents","expected_state"} or any(not isinstance(data[k],str) or not 1<=len(data[k])<=80 for k in ("resource_id","action")):
+                    raise ValueError()
+                if "expected_state" in data and (not isinstance(data["expected_state"],str) or not 1<=len(data["expected_state"])<=80):
                     raise ValueError()
                 if "quote_cents" in data and type(data["quote_cents"]) is not int:
                     raise ValueError()
             except (ValueError,TypeError,UnicodeError):
                 return reply("400 Bad Request", {"error":"invalid_request"})
+            if data["action"]=="submit" and "quote_cents" not in data:
+                # A supplier quote without an amount cannot be reviewed by finance.
+                return reply("400 Bad Request", {"error":"quote_amount_required"})
             try:
-                event=workflow.advance(principal,data["resource_id"],data["action"],quote_cents=data.get("quote_cents"))
+                # expected_state is optional for backward compatibility; when sent, a
+                # dossier changed by someone else is refused instead of advanced.
+                kwargs={"expected_state":data["expected_state"]} if "expected_state" in data else {}
+                event=workflow.advance(principal,data["resource_id"],data["action"],quote_cents=data.get("quote_cents"),**kwargs)
             except ValueError:
                 return reply("400 Bad Request", {"error":"invalid_quote"})
+            except StaleState:
+                return reply("409 Conflict", {"error":"stale_state"})
             except PermissionError:
                 return reply("403 Forbidden", {"error":"operation_denied"})
             except (sqlite3.Error, OSError):
                 return reply("503 Service Unavailable", {"error":"workflow_unavailable"})
             return reply("200 OK", {"event":asdict(event)})
         return reply("404 Not Found", {"error":"not_found"})
+    # Read-only diagnostic for tests: sizes of the live session table and of the
+    # renewal start times (the latter must never exceed the former).
+    app.session_table_sizes = lambda: (len(sessions), len(session_started))
     if identity_state is None:
         return app
 
@@ -1423,7 +1807,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
     # redeploy. Persist identity mutations before exposing their response.
     mutation_paths={"/api/login","/api/register","/api/account-requests",
                     "/api/account-decisions","/api/invitations",
-                    "/api/registered-accounts","/api/session","/api/accounts","/api/profile/sessions","/api/profile/password"}
+                    "/api/registered-accounts","/api/session","/api/session/renew","/api/accounts","/api/profile/sessions","/api/profile/password"}
     def durable_app(env,start_response):
         path=env.get("PATH_INFO","")
         if not path.startswith("/api/") or path=="/api/auth/email/status":
@@ -1445,6 +1829,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
                 return [body]
             start_response(*response[0])
             return payload
+    durable_app.session_table_sizes = app.session_table_sizes
     return durable_app
 
 class QuietHandler(WSGIRequestHandler):

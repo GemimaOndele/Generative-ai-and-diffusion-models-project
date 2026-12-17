@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from math import ceil, isfinite
 from threading import RLock
 
-PATHS = frozenset({"/api/me", "/api/tasks", "/api/advance", "/api/quality",
+PATHS = frozenset({"/api/me", "/api/tasks", "/api/advance", "/api/assign", "/api/quality",
                    "/healthz", "/readyz", "/api/dashboard", "/api/assistant/chat", "/api/assistant/search", "/api/assistant/feedback", "/api/profile/preferences", "/api/profile/photo", "/api/monitoring", "/api/auth/email/status"})
 WINDOW = 100
 

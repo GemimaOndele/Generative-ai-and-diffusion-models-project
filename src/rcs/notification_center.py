@@ -2,6 +2,9 @@
 from .access_policy import Role
 from .equipment_monitor import replay
 from .inventory_demo import READ_ROLES
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+from . import maintenance_planning as planning
 
 def notifications(principal,workflow,inventory,telemetry):
     items=[]
@@ -20,6 +23,21 @@ def notifications(principal,workflow,inventory,telemetry):
             if state in {"red","orange","gray"}:
                 label={"red":"Alerte critique simulée","orange":"Vigilance simulée","gray":"Contrôle de réception du signal"}[state]
                 add("replay-"+d["id"],"replay","critical" if state=="red" else "warning",label,d["id"],"equipment-monitor")
+    if planning.can_view(principal):
+        try:
+            events=workflow.planning_events()
+        except planning.PlanningUnavailable:
+            events=None
+        if events is not None:
+            now=datetime.now(ZoneInfo("Europe/Paris")).replace(tzinfo=None)
+            slots=[x for x in planning.fold(events,now.date()-timedelta(days=7),9) if planning.visible_slot(principal,x)]
+            if principal.role==Role.TECHNICIAN:
+                slots=[x for x in slots if x.get("technician")==principal.identity]
+            labels={"overdue":("critical","Intervention planifiée en retard"),"late_start":("warning","Intervention planifiée non démarrée"),
+                    "reminder":("info","Rappel : intervention planifiée")}
+            for a in planning.alerts(slots,now)[:10]:
+                severity,label=labels[a["type"]]
+                add("planning-"+a["type"]+"-"+a["slot_id"],"planning",severity,label,a["start"].replace("T"," ")+" · "+a["title"],"planning-panel")
     if principal.role in {Role.ADMIN,Role.MANAGER} and telemetry.snapshot()["readiness_alert_active"]:
         add("service-readiness","service","critical","Alerte de disponibilité API","Readiness","monitor-panel")
     priority={"critical":0,"warning":1,"info":2}

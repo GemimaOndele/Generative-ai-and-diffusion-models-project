@@ -208,7 +208,9 @@ with tempfile.TemporaryDirectory() as tmp:
                 expect(page.get_by_role("alert")).to_contain_text("Clé non reconnue")
                 page.locator("#key").fill(key)
                 page.get_by_role("button",name="Ouvrir la plateforme").click()
-                expect(page.locator("#password-form")).to_be_visible(timeout=15000)
+                expect(page.locator("#public-home")).to_be_visible(timeout=15000)
+                page.locator("#open-login").click()
+                expect(page.locator("#password-form")).to_be_visible()
                 assert observed==["https://"+HOST,"https://"+HOST],observed
                 cookie=next(c for c in page.context.cookies() if c["name"]=="rcs_preview_gate")
                 assert cookie["secure"] and cookie["httpOnly"] and cookie["sameSite"]=="Strict"
@@ -218,12 +220,13 @@ with tempfile.TemporaryDirectory() as tmp:
                 direct.goto(url + "/connexion")
                 expect(direct.locator("#password-form")).to_be_visible(timeout=15000)
                 expect(direct.locator("#key")).to_have_count(0)
-                expect(direct.locator("#demo-account-select option")).to_have_count(10)
+                # Single sign-in form: no public profile list, no video background.
+                expect(direct.locator("#demo-account-select")).to_have_count(0)
+                expect(direct.locator("#login-scene-video")).to_have_count(0)
+                direct.locator("#email-show-signup").click()
+                expect(direct.locator("#password-form")).to_be_hidden()
                 direct.locator("#auth-show-login").click()
-                expect(direct.locator("#email-login-form")).to_be_visible()
-                direct.locator("#auth-show-demo").click()
                 expect(direct.locator("#password-form")).to_be_visible()
-                expect(direct.locator("#login-scene-video")).to_have_js_property("videoWidth", 470)
                 manifest = direct.request.get(url + "/connexion/manifest.webmanifest")
                 assert manifest.ok and manifest.json()["start_url"] == "/connexion"
                 for icon in manifest.json()["icons"]:
@@ -236,6 +239,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 direct.locator("#password").fill(passwords["admin"])
                 direct.locator("#password-login").click()
                 expect(direct.locator("#identity")).to_contain_text("Administrateur IT")
+                direct.locator("#dashboard-views").get_by_role("button",name="Tous les indicateurs").click()
                 expect(direct.locator("#dash-distribution figcaption").first).to_have_text("Répartition des dossiers")
                 expect(direct.locator("#dash-distribution figure:not([data-decision-chart])")).to_have_count(8)
                 expect(direct.locator("#dash-distribution figure[data-decision-chart=http_history]")).to_be_visible()
@@ -260,8 +264,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 # Exercise all nine private accounts through the actual login UI.
                 for role, username in DEMO_USERNAMES.items():
                     direct.set_viewport_size({"width":1440,"height":900})
-                    direct.locator("#demo-account-select").select_option(username)
-                    expect(direct.locator("#username")).to_have_value(username)
+                    # Alternate username and reserved demo e-mail; the server decides the role.
+                    direct.locator("#username").fill(username if list(DEMO_USERNAMES.values()).index(username) % 2 else username + "@demo.robocare.test")
                     expect(direct.locator("#password")).to_have_value("")
                     direct.locator("#password").fill(passwords[username])
                     direct.locator("#password-login").click()

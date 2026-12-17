@@ -12,7 +12,7 @@ class SandboxTests(unittest.TestCase):
         ident=order["id"]
         inv.advance(p(Role.FINANCE),ident,"approve")
         calls=[]
-        result={"livemode":False,"client_reference_id":ident,"amount_total":7000,"currency":"eur","metadata":{"rcs_scope":"synthetic_sandbox"},"id":"cs_test_abcdefghijklmnop","payment_status":"unpaid","url":"https://checkout.stripe.com/c/pay/cs_test_abcdefghijklmnop"}
+        result={"livemode":False,"mode":"payment","status":"open","client_reference_id":ident,"amount_total":7000,"currency":"eur","metadata":{"rcs_scope":"synthetic_sandbox"},"id":"cs_test_abcdefghijklmnop","payment_status":"unpaid","url":"https://checkout.stripe.com/c/pay/cs_test_abcdefghijklmnop"}
         def fake(*args):
             calls.append(args)
             return dict(result)
@@ -24,7 +24,24 @@ class SandboxTests(unittest.TestCase):
         self.assertEqual(s.checkout(buyer,inv,ident)["payment_status"],"unpaid")
         self.assertEqual(calls[-1][2]["line_items[0][price_data][unit_amount]"],"7000")
         result["payment_status"]="paid"
-        self.assertFalse(s.checkout(buyer,inv,ident,result["id"])["fulfillment"])
+        self.assertFalse(s.checkout(buyer,inv,ident,result["id"])["test_checkout_complete"])
+        result["status"]="complete"
+        checked=s.checkout(buyer,inv,ident,result["id"])
+        self.assertTrue(checked["test_checkout_complete"])
+        self.assertFalse(checked["fulfillment"])
+        self.assertFalse(s.checkout(buyer,inv,ident)["test_checkout_complete"])
+        result["payment_status"]="no_payment_required"
+        self.assertFalse(s.checkout(buyer,inv,ident,result["id"])["test_checkout_complete"])
+        result["payment_status"]="paid"
+        result["mode"]="subscription"
+        with self.assertRaises(ValueError): s.checkout(buyer,inv,ident,result["id"])
+        result["mode"]="payment"
+        result["status"]="unknown"
+        with self.assertRaises(ValueError): s.checkout(buyer,inv,ident,result["id"])
+        result["status"]="complete"
+        result["amount_total"]=7000.0
+        with self.assertRaises(ValueError): s.checkout(buyer,inv,ident,result["id"])
+        result["amount_total"]=7000
         self.assertEqual(inv.snapshot(buyer)["requests"][0]["state"],"approved")
         result["amount_total"]=1
         with self.assertRaises(ValueError): s.checkout(buyer,inv,ident)

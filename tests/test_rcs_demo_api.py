@@ -214,6 +214,38 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.call("/api/profile/premium")[0],401)
         self.assertEqual(self.call("/api/profile/premium",Role.CLINICAL,{"confirm_test":False})[0],400)
 
+    def test_seeded_inventory_dashboard_matches_persisted_transactions(self):
+        import tempfile
+        from rcs.demo_persistence import SQLiteDemoWorkflow
+        from rcs.inventory_demo import seed_demo_inventory
+
+        with tempfile.TemporaryDirectory() as root:
+            workflow = SQLiteDemoWorkflow(root)
+            seed_demo_inventory(workflow.path.with_name("rcs_inventory_demo.sqlite"))
+            self.tokens, identities = make_credentials()
+            self.app = validator(make_app(identities, workflow))
+            for role in (Role.ADMIN, Role.MANAGER, Role.FINANCE, Role.PROCUREMENT):
+                with self.subTest(role=role):
+                    code, dashboard = self.call("/api/dashboard", role)
+                    self.assertEqual(code, 200)
+                    charts = {x["key"]: x for x in dashboard["decision_charts"]}
+                    self.assertEqual(dict(charts["stock_orders"]["values"]),
+                                     dict.fromkeys(("submitted","approved","ordered","received","rejected"), 1))
+                    self.assertEqual(dict(charts["stock_amounts"]["values"]),
+                                     {"Approuvées": 16500, "Commandées": 24000, "Réceptionnées": 58000})
+                    self.assertEqual(charts["stock_amounts"]["source"], "inventory_demo")
+                    self.assertEqual(charts["stock_amounts"]["unit"], "cents")
+            for role in (Role.TECHNICIAN, Role.CLINICAL, Role.OPERATOR, Role.MIDWIFE, Role.SUPPLIER):
+                code, dashboard = self.call("/api/dashboard", role)
+                self.assertEqual(code, 200)
+                keys = {x["key"] for x in dashboard["decision_charts"]}
+                self.assertNotIn("stock_amounts", keys)
+                self.assertNotIn("stock_orders", keys)
+            code, inventory = self.call("/api/inventory", Role.PROCUREMENT)
+            self.assertEqual(code, 200)
+            self.assertEqual(len(inventory["requests"]), 5)
+            self.assertEqual(next(i["quantity"] for i in inventory["items"] if i["sku"] == "P-001"), 20)
+
     def test_inventory_permissions_and_transaction(self):
         path = "/api/inventory"
         self.assertEqual(self.call(path)[0],401)
@@ -277,6 +309,30 @@ class APITests(unittest.TestCase):
             self.assertEqual(code,200)
             self.assertTrue(missing["abstention"])
             self.assertIsNone(missing["next_index"])
+
+    def test_assistant_identity_is_server_fact_not_generated(self):
+        from unittest.mock import patch
+        path = "/api/assistant/chat"
+        body = {"equipment_id": None, "step": None, "previous": [], "language": "fr"}
+        with patch("rcs.demo_api.configured_models", return_value=None), \
+             patch("rcs.demo_api.converse", side_effect=AssertionError("LLM must not run")):
+            for question in ("Bonjour, comment t'appelles-tu ?", "bonjour comment t’appelles-tu",
+                             "Quel est ton nom ?", "Qui es-tu ?"):
+                code, result = self.call(path, Role.ADMIN, dict(body, question=question))
+                self.assertEqual((code, result["llm_status"]), (200, "tool_result"))
+                self.assertEqual(result["scope"], "assistant_identity")
+                self.assertIn("je suis RoboCare AI", result["text"])
+                self.assertTrue(result["answer_complete"])
+                self.assertFalse(result["mutation_executed"])
+            code, result = self.call(path, Role.TECHNICIAN,
+                                     dict(body, question="Hello, what is your name?", language="en"))
+            self.assertEqual((code, result["llm_status"]), (200, "tool_result"))
+            self.assertIn("I am RoboCare AI", result["text"])
+            self.assertEqual(self.call(path, body=dict(body, question="Qui es-tu ?"))[0], 401)
+            self.assertEqual(self.call(path, Role.ADMIN, dict(body, question="Qui es-tu ?", previous=[{}]))[0], 400)
+        with patch("rcs.demo_api.converse", return_value={"llm_status": "unavailable"}) as converse:
+            self.call(path, Role.ADMIN, dict(body, question="Qui es-tu et quelles sont mes priorités ?"))
+            converse.assert_called_once()
 
     def test_natural_machine_status_bypasses_llm(self):
         from unittest.mock import patch
@@ -687,8 +743,11 @@ class APITests(unittest.TestCase):
     def test_financial_separation(self):
         r="DEMO-REPLACEMENT"
         self.assertEqual(self.advance(Role.FINANCE,"financial_approve",r)[0],403)
-        for role,action in [(Role.MANAGER,"propose"),(Role.FINANCE,"financial_approve"),(Role.PROCUREMENT,"request_quote"),(Role.SUPPLIER,"submit")]:
+        for role,action in [(Role.MANAGER,"propose"),(Role.FINANCE,"financial_approve"),(Role.PROCUREMENT,"request_quote")]:
             self.assertEqual(self.advance(role,action,r)[0],200)
+        # UX-01: a quote must carry its amount; the refusal writes nothing.
+        self.assertEqual(self.advance(Role.SUPPLIER,"submit",r),(400,{"error":"quote_amount_required"}))
+        self.assertEqual(self.call("/api/advance",Role.SUPPLIER,{"resource_id":r,"action":"submit","quote_cents":49950})[0],200)
     def test_eight_documentary_photos_and_provenance(self):
         import hashlib
         from rcs.equipment_monitor import PHOTOS

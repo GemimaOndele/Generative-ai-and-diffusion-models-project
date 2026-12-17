@@ -110,17 +110,23 @@ class RenderPreview(unittest.TestCase):
         code, raw, _ = self.call('/connexion')
         self.assertEqual(code, 200)
         self.assertIn(b'/connexion/demo.js', raw)
-        self.assertIn(b'id="demo-account-select"', raw)
+        # Single sign-in form: no public list of test profiles, no credential in the page.
+        self.assertIn(b'id="password-form"', raw)
+        self.assertNotIn(b'id="demo-account-select"', raw)
+        self.assertNotIn(b'id="auth-show-demo"', raw)
         for name in DEMO_USERNAMES.values():
-            self.assertIn(('value="'+name+'"').encode(), raw)
+            self.assertNotIn(('value="'+name+'"').encode(), raw)
             self.assertNotIn(self.passwords[name].encode(), raw)
         self.assertNotIn(DEMO_PASSWORD.encode(), raw)
         self.assertEqual(self.call('/connexion/demo.js')[0], 200)
         self.assertEqual(self.call('/connexion/api/accounts')[0], 401)
         self.assertEqual(self.call('/connexion/media/MRI-PHANTOM-01.webm')[0], 401)
         self.assertEqual(self.call('/connexion/media/CT-VID-01.webm')[0], 401)
-        self.assertIn(b'/connexion/media/PORTAL-MRI.webm',raw)
-        self.assertIn(b'/connexion/media/PORTAL-CT.webm',raw)
+        # The rotating video background and its controls are gone from the public pages.
+        self.assertNotIn(b'login-scene', raw)
+        self.assertIn(b'/connexion/rcs_brand.css', raw)
+        self.assertEqual(self.call('/connexion/rcs_brand.css')[0], 200)
+        self.assertEqual(self.call('/connexion/brand/mark.svg')[0], 200)
         self.assertEqual(self.call('/connexion/media/PORTAL-MRI.webm')[0],200)
         self.assertEqual(self.call('/connexion/media/PORTAL-CT.webm')[0],200)
         status, video, headers = self.call('/connexion/media/PORTAL-BIOMED-01.webm')
@@ -132,6 +138,15 @@ class RenderPreview(unittest.TestCase):
         self.assertEqual(status, 206)
         self.assertEqual(part, video[:32])
         self.assertEqual(headers['Content-Range'], 'bytes 0-31/123842')
+        # Home hero: silent looping hospital scenes, self-hosted and integrity-checked.
+        self.assertIn(b'/connexion/media/HOSP-HERO.webm', raw)
+        self.assertIn(b'poster="/connexion/media/HOSP-HERO.jpg"', raw)
+        for asset, ctype in (('HOSP-HERO.webm','video/webm'),('HOSP-HERO.mp4','video/mp4'),('HOSP-HERO.jpg','image/jpeg')):
+            status, payload, headers = self.call('/connexion/media/'+asset)
+            self.assertEqual((status, headers['Content-Type']), (200, ctype))
+            self.assertLess(len(payload), 1_000_000)
+        status, part, headers = self.call('/connexion/media/HOSP-HERO.mp4', HTTP_RANGE='bytes=0-15')
+        self.assertEqual((status, headers['Content-Type'], len(part)), (206, 'video/mp4', 16))
         body = {'username':'admin', 'password':self.passwords['admin']}
         for origin in ('https://other.invalid', 'null', ''):
             self.assertEqual(self.call('/connexion/api/login', body, HTTP_ORIGIN=origin)[0], 403)
