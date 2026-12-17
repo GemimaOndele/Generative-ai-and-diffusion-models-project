@@ -176,6 +176,11 @@ def _managed_gateway(app, host, access_key, assistant_state):
                 except ValueError:
                     pass
             return reply(start, '403 Forbidden', b'Access denied')
+        # The public landing page is the real RoboCare home, not a test-key gate.
+        # Serve it through the same asset-rewriting path as /connexion; JS keeps
+        # the home visible at / and opens sign-in only after a user action.
+        if method == 'GET' and path == '/':
+            return through(env, start, '/', direct_page=True)
         if method == 'GET' and path in connection_pages:
             return through(env, start, connection_pages[path], direct_page=(path == '/connexion'))
         if method == 'POST' and path in connection_actions:
@@ -210,8 +215,6 @@ def _managed_gateway(app, host, access_key, assistant_state):
                 return reply(start, '403 Forbidden', INVALID_KEY, 'text/html; charset=utf-8')
             return reply(start, '303 See Other', b'', extra=(('Location', '/'), ('Set-Cookie', session_cookie())))
         if not authenticated(env):
-            if path == '/' and method == 'GET':
-                return reply(start, '200 OK', PAGE, 'text/html; charset=utf-8')
             return reply(start, '401 Unauthorized', b'Private preview')
         return through(env, start, path)
     gateway.instance = instance
