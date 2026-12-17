@@ -44,6 +44,29 @@ def repositories(root, state_dir, dsn):
     return workflow, inventory
 
 
+def azure_platform_env(env):
+    """Fill missing Azure DNS metadata from the operator's exact ARM FQDN.
+
+    Never override a platform-provided value. The gateway still validates the
+    Azure DNS format, approval flag and exact request host.
+    """
+    result = dict(env)
+    expected = env.get('RCS_AZURE_EXPECTED_HOST')
+    if expected:
+        name, sep, suffix = expected.partition('.')
+        if not sep or not name or not suffix:
+            raise ValueError('Expected Azure hostname must be a DNS name')
+        for field, value in (
+            ('CONTAINER_APP_NAME', name),
+            ('CONTAINER_APP_ENV_DNS_SUFFIX', suffix),
+        ):
+            observed = env.get(field)
+            if observed and observed != value:
+                raise ValueError('Azure hostname conflicts with platform metadata')
+            result[field] = value
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--prepare-only', action='store_true')
@@ -56,7 +79,8 @@ def main():
             raise ValueError('Exactly one preview platform must be approved')
         stage = 'platform-dns-metadata'
         if azure:
-            host = os.environ['CONTAINER_APP_NAME'] + '.' + os.environ['CONTAINER_APP_ENV_DNS_SUFFIX']
+            azure_env = azure_platform_env(os.environ)
+            host = azure_env['CONTAINER_APP_NAME'] + '.' + azure_env['CONTAINER_APP_ENV_DNS_SUFFIX']
         else:
             host = os.environ['RENDER_EXTERNAL_HOSTNAME']
         stage = 'private-access-key'
@@ -99,7 +123,7 @@ def main():
                            private_preview_passwords=passwords, hosted_assistant=engine, pilot_receipts_path=receipts)
             readiness = engine.readiness if engine else None
             stage = 'https-gateway-validation'
-            gateway = (make_azure_gateway(app, os.environ, key, readiness) if azure
+            gateway = (make_azure_gateway(app, azure_env, key, readiness) if azure
                        else make_render_gateway(app, host, key, readiness))
             print('Private synthetic preview configuration checked.', flush=True)
             if args.prepare_only:
