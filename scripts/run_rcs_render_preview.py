@@ -48,31 +48,42 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--prepare-only', action='store_true')
     args = parser.parse_args()
+    # Only fixed stage labels and exception classes are logged: no secret values.
+    stage = 'platform-approval'
     try:
         azure = os.environ.get('RCS_AZURE_APPROVED') == 'yes'
         if azure == (os.environ.get('RCS_RENDER_APPROVED') == 'yes'):
             raise ValueError('Exactly one preview platform must be approved')
+        stage = 'platform-dns-metadata'
         if azure:
             host = os.environ['CONTAINER_APP_NAME'] + '.' + os.environ['CONTAINER_APP_ENV_DNS_SUFFIX']
         else:
             host = os.environ['RENDER_EXTERNAL_HOSTNAME']
+        stage = 'private-access-key'
         key = os.environ['RCS_RENDER_ACCESS_KEY']
+        stage = 'private-role-passwords'
         passwords = json.loads(os.environ['RCS_PREVIEW_PASSWORDS_JSON'])
         if not isinstance(passwords, dict) or key in passwords.values():
             raise ValueError()
+        stage = 'listener-port'
         port = int(os.environ.get('PORT', '10000'))
         if not 1 <= port <= 65535:
             raise ValueError()
+        stage = 'temporary-storage'
         with tempfile.TemporaryDirectory(prefix='rcs-render-') as tmp:
             root = Path(tmp)
             lake = root / 'lake'
+            stage = 'synthetic-lake'
             build_lake(lake)
             _, identities = make_credentials()
+            stage = 'state-paths'
             state_dir = os.environ.get('RCS_STATE_PATH') or root / 'state'
             receipts = os.environ.get('RCS_PILOT_RECEIPTS_PATH')
             if not Path(state_dir).is_absolute() or (receipts and not Path(receipts).is_absolute()):
                 raise ValueError('state and receipt paths must be absolute')
+            stage = 'hosted-assistant'
             engine = None if args.prepare_only or os.environ.get('RCS_HOSTED_CHAT') == 'off' else HostedAssistant(root / 'assistant')
+            stage = 'workflow-storage'
             workflow, inventory = repositories(root, state_dir, os.environ.get('RCS_POSTGRES_URL'))
             ai4i=root/"ai4i2020.csv"
             # Start from an exact, public approved dataset. A failed retrieval
@@ -83,9 +94,11 @@ def main():
                     print(f"RCS AI4I: {snapshot['rows']} pinned observations verified.",flush=True)
                 except (OSError,ValueError,TypeError,KeyError):
                     print("RCS AI4I: retrieval unavailable; no unverified data accepted.",flush=True)
+            stage = 'application-and-role-credentials'
             app = make_app(identities, workflow, lake_dir=lake, ai4i_csv=ai4i, inventory=inventory,
                            private_preview_passwords=passwords, hosted_assistant=engine, pilot_receipts_path=receipts)
             readiness = engine.readiness if engine else None
+            stage = 'https-gateway-validation'
             gateway = (make_azure_gateway(app, os.environ, key, readiness) if azure
                        else make_render_gateway(app, host, key, readiness))
             print('Private synthetic preview configuration checked.', flush=True)
@@ -93,9 +106,11 @@ def main():
                 return
             # Warm the bounded synthetic training cache before the first role request.
             # This avoids training inside an authenticated request on the free CPU.
+            stage = 'synthetic-training-cache'
             from rcs.multimodal_training_lab import evaluate
             lab=evaluate()
             print(f"RCS multimodal lab: {lab['train_total']} train, {lab['test_total']} test examples.",flush=True)
+            stage = 'http-listener'
             with make_server('0.0.0.0', port, gateway, handler_class=QuietHandler) as server:
                 if engine:
                     engine.start()
@@ -122,7 +137,8 @@ def main():
                 finally:
                     if engine:
                         engine.close()
-    except (KeyError, ValueError, TypeError, OSError, sqlite3.Error, subprocess.SubprocessError):
+    except (KeyError, ValueError, TypeError, OSError, sqlite3.Error, subprocess.SubprocessError) as exc:
+        print(f'RCS startup failure: stage={stage}; category={type(exc).__name__}', file=sys.stderr, flush=True)
         parser.error('Render preview refused: check private preview configuration and persistent storage readiness.')
 
 if __name__ == '__main__':
