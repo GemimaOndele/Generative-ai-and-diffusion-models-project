@@ -2,7 +2,7 @@
 
 ## Evidence — 17 December 2026
 
-Academic mirror in France Central, **not a clinical production service**.
+Primary technical production cloud environment in France Central, delivered as a SaaS application (users access the hosted service without local installation); **not a clinically qualified or clinical production system**. Render remains the MVP/preproduction environment and fallback.
 
 - Dedicated group `rg-robocare-sentinel`, environment `cae-robocare-sentinel`, private Basic ACR `rcsreg5d564eeb` (admin disabled), user-assigned runtime identity `rcs-runtime-mi` scoped to ACR pull.
 - App: https://robocare-sentinel.redcoast-3909ee01.francecentral.azurecontainerapps.io. Image commit `bb38a2722b117933f4f01ed601b9ed7f901f8b8f`, ACR build dd4 in 36 s, digest `sha256:9dbf15b8b9a2bd058da04f3753c22967e631d8d8d239394bd6c6f16266e27042`. Revision Healthy / Provisioned, HTTPS /healthz HTTP 200 alive, traffic 100%. Source commit CI 52/52 success.
