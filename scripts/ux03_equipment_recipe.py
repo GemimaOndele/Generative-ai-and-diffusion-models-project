@@ -90,6 +90,8 @@ def run():
                     assert ids(page) == ["SIM-006"], ids(page)
                     report["filters"] = True
 
+                    # Clear the free-text filter before asserting another equipment row.
+                    page.locator("#fleet-filter-text").fill("")
                     # Missing replay signal is shown as gray / absent, never as a normal value.
                     missing = page.locator(".fleet-table tbody tr").filter(has_text="SIM-005")
                     expect(missing).to_contain_text("Sans données")
