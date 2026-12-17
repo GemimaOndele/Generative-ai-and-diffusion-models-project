@@ -434,6 +434,34 @@ class TestRCS92Service(unittest.TestCase):
         self.assertEqual(runtime.orchestrator.policy.max_output_tokens_per_call, 64)
         self.assertEqual(runtime.model_a["provider"], "ollama-local")
         self.assertEqual(runtime.model_b["provider"], "ollama-local")
+        self.assertIsNone(runtime.orchestrator.trace_sink)
+
+    def test_runtime_wires_opt_in_tp09_sink_from_private_external_path(self):
+        from src.tp09_observability import JsonlTraceSink
+
+        env = {
+            "RCS92_LIVE_INFERENCE_ENABLED": "1",
+            "RCS92_DATA_AUTHORIZED": "1",
+            "RCS92_OLLAMA_URL": "http://127.0.0.1:11434",
+            "RCS92_MODEL_A": "model-a:latest",
+            "RCS92_MODEL_A_VERSION": "version-a",
+            "RCS92_MODEL_A_DIGEST": "a" * 64,
+            "RCS92_MODEL_A_LICENSE": "license-a",
+            "RCS92_MODEL_A_RIGHTS_VERIFIED": "1",
+            "RCS92_MODEL_B": "model-b:latest",
+            "RCS92_MODEL_B_VERSION": "version-b",
+            "RCS92_MODEL_B_DIGEST": "b" * 64,
+            "RCS92_MODEL_B_LICENSE": "license-b",
+            "RCS92_MODEL_B_RIGHTS_VERIFIED": "1",
+            "RCS92_TP09_TRACE_PATH": "",
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            journal = Path(directory) / "tp09-events.jsonl"
+            env["RCS92_TP09_TRACE_PATH"] = str(journal)
+            with patch.dict(os.environ, env, clear=True):
+                runtime = load_runtime()
+            self.assertIsInstance(runtime.orchestrator.trace_sink, JsonlTraceSink)
+            self.assertEqual(runtime.orchestrator.trace_sink.path, journal.absolute())
 
     def test_runtime_rejects_distinct_tags_with_identical_model_digests(self):
         env = {
