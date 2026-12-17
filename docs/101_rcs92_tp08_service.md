@@ -115,7 +115,7 @@ Contrat et tests sans modèle réel :
 python -m pip install -r requirements-rcs92.txt
 python -m unittest discover -s tests -p "test_rcs92_inference_service.py" -v
 python -m compileall -q src tools tests scripts
-python scripts/tp08_smoke.py --out evidence/smoke.json
+python scripts/tp08_smoke.py --out outputs/smoke_readiness.json
 ```
 
 Le dernier smoke sans `--allow-live` ne prouve que la disponibilité/readiness ; il ne doit pas être interprété comme une inférence. Il écrit par défaut dans `outputs/smoke_readiness.json`. Le chemin `evidence/smoke.json` est réservé au smoke live et tout smoke sans `--allow-live` qui tente de l’utiliser est refusé sans écriture.
