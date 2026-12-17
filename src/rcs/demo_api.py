@@ -451,7 +451,7 @@ def make_app(identities, workflow=None, telemetry=None, lake_dir=None, ai4i_csv=
             filename, ctype = {"/":(UI,"text/html"),"/demo.js":(UI.with_name("demo_roles.js"),"application/javascript"),"/demo.css":(UI.with_name("demo_roles.css"),"text/css"),"/media_helpers.js":(UI.with_name("media_helpers.js"),"application/javascript"),"/equipment_ui.js":(UI.with_name("equipment_ui.js"),"application/javascript"),"/planning_ui.js":(UI.with_name("planning_ui.js"),"application/javascript")}[path]
             content=filename.read_bytes()
             if private_preview and path=="/":
-                content=content.replace(b"MVP LOCAL",b"MVP PREPRODUCTION").replace(b"SERVEUR LOCAL",b"TEST PRIVE")
+                content=content.replace(b"MVP LOCAL",b"PLATEFORME EN LIGNE").replace(b"SERVEUR LOCAL",b"ROBOCARE SENTINEL")
                 content=content.replace(b'<p class="demo-hint">Compte local de d\xc3\xa9monstration : <strong>admin</strong> \xc2\xb7 <code>RoboCareDemo2026!</code></p>',b'<p class="demo-hint">Identifiants de test prives fournis par le responsable. Pour une inscription par e-mail, utilisez une adresse a laquelle vous avez acces. Aucune donnee patient.</p>')
                 content=content.replace(b'<details id="legacy-login">',b'<details id="legacy-login" hidden>')
                 if b"RoboCareDemo2026!" in content:
