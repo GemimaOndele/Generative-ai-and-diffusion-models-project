@@ -208,6 +208,49 @@ class TestRCS92Service(unittest.TestCase):
             self.assertNotIn("Pompe à perfusion", evidence_text)
             self.assertIn("cpu_logical_count", evidence["hardware"])
 
+    def test_readiness_only_smoke_uses_separate_default_artifact(self):
+        from scripts import tp08_smoke
+
+        with tempfile.TemporaryDirectory() as directory:
+            previous = os.getcwd()
+            os.chdir(directory)
+            try:
+                with patch.object(sys, "argv", ["tp08_smoke", "--base-url", self.base]):
+                    self.assertEqual(tp08_smoke.main(), 0)
+                readiness = Path("outputs/smoke_readiness.json")
+                live_evidence = Path("evidence/smoke.json")
+                self.assertTrue(readiness.is_file())
+                self.assertFalse(live_evidence.exists())
+                self.assertEqual(
+                    json.loads(readiness.read_text(encoding="utf-8"))["decision"],
+                    "READY_ONLY_INFERENCE_NOT_ATTEMPTED",
+                )
+            finally:
+                os.chdir(previous)
+
+    def test_readiness_only_smoke_cannot_overwrite_live_evidence(self):
+        from scripts import tp08_smoke
+
+        with tempfile.TemporaryDirectory() as directory:
+            previous = os.getcwd()
+            os.chdir(directory)
+            try:
+                target = Path("evidence/smoke.json")
+                target.parent.mkdir(parents=True)
+                target.write_text('{"decision":"A_TESTER","inference":{"status":"PASS"}}\n',
+                                  encoding="utf-8")
+                with patch.object(sys, "argv", [
+                    "tp08_smoke", "--base-url", self.base, "--out", str(target),
+                ]), patch.object(tp08_smoke, "call") as mocked_call:
+                    self.assertEqual(tp08_smoke.main(), 2)
+                mocked_call.assert_not_called()
+                self.assertEqual(
+                    json.loads(target.read_text(encoding="utf-8"))["decision"],
+                    "A_TESTER",
+                )
+            finally:
+                os.chdir(previous)
+
     def test_ambiguous_http_framing_is_rejected_before_body_processing(self):
         port = self.server.server_address[1]
         cases = (
