@@ -242,7 +242,7 @@ Une CI verte, un mock, un test HTTP ou une recette de l'application métier ne d
 |---|---|---|---|---|
 | Exploitation / topologie | En attente | Ayoub | — | — |
 | Architecture / coûts | En attente | Gémima | — | — |
-| Sécurité / métier | En attente | Aminata | — | — |
+| Sécurité / métier | **AVIS FAVORABLE SOUS CONDITIONS** — Accord sur le Parcours A pour une recette pédagogique locale utilisant exclusivement des données synthétiques. Maintien obligatoire du HITL, absence de données patients réelles, absence de commande automatique sur les équipements médicaux et restriction du service à `127.0.0.1`. Avant tout test live : vérification des licences et empreintes SHA-256 des modèles A/B, contrôle de l'isolation réseau, validation des SLO et confirmation de la procédure de repli. À défaut, maintien du Parcours C (NO-GO). Aucun accord pour une dépense cloud, un traitement de données réelles ou un déploiement en production. | Aminata | 17/12/2026 | Validation conditionnelle — RCS-91 §9 |
 | Données / stockage | En attente | Omar | — | — |
 | Service / preuve d'inférence | En attente | Elias | — | — |
 
