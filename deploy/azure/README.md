@@ -9,6 +9,7 @@ Academic mirror in France Central, **not a clinical production service**.
 - Startup: 10,000 pinned AI4I observations, synthetic multimodal lab 378 train / 126 test. Remote authenticated recipe 9/9 (login, role identity, dashboard, preference read, notifications); elapsed per complete recipe 374–698 ms. Not an inference latency, load, clinical, or accessibility benchmark.
 - Preferences currently report memory_until_restart. Neon branch `rcs-azure-demo` created from main, database robocare, runtime role rcs_runtime. Read permissions, sequence USAGE, allowed preference column UPDATE, and denial of schema CREATE and neon_auth USAGE verified; Azure connection and durable roundtrip not yet demonstrated.
 - Hosted CPU assistant initially disabled. No GPU allocated; A100 quota 0. No live RCS-92/93/94 test results claimed. Render + Neon main remain the fallback.
+- **Model inventory and Elias technical recommendation:** see [docs/azure_model_inventory.md](../../docs/azure_model_inventory.md). No model is currently attested as active on Azure; LFM2-350M is the existing CPU candidate in source, not a deployed inference proof.
 
 ## Build and configuration
 
