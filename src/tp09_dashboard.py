@@ -1,4 +1,4 @@
-""""TP09 dashboard metrics for minimized JSONL LLM traces (no prompt/answer data)."""
+"""TP09 dashboard metrics for minimized JSONL LLM traces (no prompt/answer data)."""
 from __future__ import annotations
 
 import argparse
