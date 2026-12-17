@@ -17,7 +17,7 @@ from rcs.demo_persistence import SQLiteDemoWorkflow
 from rcs.hosted_assistant import HostedAssistant
 from rcs.multimodal_demo import run as build_lake
 from rcs.ai4i_snapshot import acquire_ai4i_snapshot
-from rcs.render_gateway import make_render_gateway
+from rcs.render_gateway import make_render_gateway, make_azure_gateway
 
 
 def repositories(root, state_dir, dsn):
@@ -49,9 +49,13 @@ def main():
     parser.add_argument('--prepare-only', action='store_true')
     args = parser.parse_args()
     try:
-        if os.environ.get('RCS_RENDER_APPROVED') != 'yes':
-            raise ValueError()
-        host = os.environ['RENDER_EXTERNAL_HOSTNAME']
+        azure = os.environ.get('RCS_AZURE_APPROVED') == 'yes'
+        if azure == (os.environ.get('RCS_RENDER_APPROVED') == 'yes'):
+            raise ValueError('Exactly one preview platform must be approved')
+        if azure:
+            host = os.environ['CONTAINER_APP_NAME'] + '.' + os.environ['CONTAINER_APP_ENV_DNS_SUFFIX']
+        else:
+            host = os.environ['RENDER_EXTERNAL_HOSTNAME']
         key = os.environ['RCS_RENDER_ACCESS_KEY']
         passwords = json.loads(os.environ['RCS_PREVIEW_PASSWORDS_JSON'])
         if not isinstance(passwords, dict) or key in passwords.values():
@@ -81,7 +85,9 @@ def main():
                     print("RCS AI4I: retrieval unavailable; no unverified data accepted.",flush=True)
             app = make_app(identities, workflow, lake_dir=lake, ai4i_csv=ai4i, inventory=inventory,
                            private_preview_passwords=passwords, hosted_assistant=engine, pilot_receipts_path=receipts)
-            gateway = make_render_gateway(app, host, key, engine.readiness if engine else None)
+            readiness = engine.readiness if engine else None
+            gateway = (make_azure_gateway(app, os.environ, key, readiness) if azure
+                       else make_render_gateway(app, host, key, readiness))
             print('Private synthetic preview configuration checked.', flush=True)
             if args.prepare_only:
                 return
@@ -108,7 +114,7 @@ def main():
                                 pass
                         print("RCS AI4I: retries exhausted; source not admitted.",flush=True)
                     Thread(target=retry_ai4i,daemon=True,name="rcs-ai4i-source").start()
-                if os.environ.get('RCS_REMOTE_RECIPE') == os.environ.get('RENDER_GIT_COMMIT') and os.environ.get('RCS_REMOTE_RECIPE'):
+                if not azure and os.environ.get('RCS_REMOTE_RECIPE') == os.environ.get('RENDER_GIT_COMMIT') and os.environ.get('RCS_REMOTE_RECIPE'):
                     from rcs.remote_role_recipe import run
                     Thread(target=run,args=(host,passwords,gateway.instance),daemon=True,name='rcs-https-recipe').start()
                 try:

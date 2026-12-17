@@ -41,9 +41,25 @@ RATE_LIMIT = gate_page('<p class="notice" role="alert">Trop de tentatives. Rées
 
 
 
+def make_azure_gateway(app, env, access_key, assistant_state=None):
+    """Public Azure Container Apps DNS, exact origin, private academic preview."""
+    name = env.get('CONTAINER_APP_NAME', '')
+    suffix = env.get('CONTAINER_APP_ENV_DNS_SUFFIX', '')
+    label = r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
+    if (env.get('RCS_AZURE_APPROVED') != 'yes'
+            or not re.fullmatch(label, name)
+            or not re.fullmatch(rf'{label}\.{label}\.azurecontainerapps\.io', suffix)):
+        raise ValueError('Azure preview requires approval and platform DNS metadata')
+    return _managed_gateway(app, name + '.' + suffix, access_key, assistant_state)
+
+
 def make_render_gateway(app, host, access_key, assistant_state=None):
     if not isinstance(host, str) or not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,62}\.onrender\.com', host):
         raise ValueError('Exact Render hostname required')
+    return _managed_gateway(app, host, access_key, assistant_state)
+
+
+def _managed_gateway(app, host, access_key, assistant_state):
     if not isinstance(access_key, str) or not re.fullmatch(r'[A-Za-z0-9_-]{43,100}', access_key):
         raise ValueError('Generated access key required')
     edge = secrets.token_urlsafe(32)
