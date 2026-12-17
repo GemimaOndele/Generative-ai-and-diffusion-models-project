@@ -254,13 +254,22 @@ def _signal(device):
     return None, None
 
 
-def _working_days(today, count):
+def _working_days(today, count, now=None, minutes=0):
+    """`count` working days from today. Today counts only if the slot still fits
+    before the end of the bookable window (late in the evening it starts tomorrow)."""
     day, out = today, []
+    if now is not None and now.date() == today and _earliest_today(now) + minutes > DAY_END:
+        day = today + timedelta(days=1)
     while len(out) < count and (day - today).days < PROPOSAL_DAYS:
         if day.weekday() < 5:
             out.append(day)
         day += timedelta(days=1)
     return out
+
+
+def _earliest_today(now):
+    """First proposable quarter hour today: at least 15 to 30 minutes from now."""
+    return ((now.hour * 60 + now.minute) // 15 + 2) * 15
 
 
 def _first_fit(events, equipment_id, kind, minutes, days, technicians, now, reserved=()):
@@ -270,7 +279,7 @@ def _first_fit(events, equipment_id, kind, minutes, days, technicians, now, rese
         load = {t: sum(s["minutes"] for s in active if s.get("technician") == t) for t in technicians}
         begin = DAY_START + 60          # proposals start at 08:00 at the earliest
         if day == now.date():
-            begin = max(begin, ((now.hour * 60 + now.minute) // 15 + 2) * 15)
+            begin = max(begin, _earliest_today(now))
         for minute in range(begin, DAY_END - minutes + 1, 15):
             start = fmt(datetime.combine(day, datetime.min.time()) + timedelta(minutes=minute))
             for technician in sorted(technicians, key=lambda t: (load[t], t)):
@@ -302,7 +311,7 @@ def proposals(devices, events, technicians, now, stock=None):
             continue
         pid = proposal_id(device["id"], today)
         _, kind, minutes, horizon, title = rule
-        days = _working_days(today, horizon)
+        days = _working_days(today, horizon, now, minutes)
         window = fold(events, today, (days[-1] - today).days + 1) if days else []
         planned = next((s for s in window if s.get("equipment_id") == device["id"] and s["state"] in {"planned", "in_progress"}
                         and s["kind"] in COVERS[kind] and parse_when(s["start"]) + timedelta(minutes=s["minutes"]) > now), None)

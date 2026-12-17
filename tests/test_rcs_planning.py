@@ -149,6 +149,24 @@ class AiProposals(unittest.TestCase):
             placed.append(dict(p, state="planned"))
         self.assertEqual([x["sku"] for x in by_device["SIM-001"]["parts"]], ["P-001"])  # respirator filter in stock
 
+    def test_late_evening_proposals_move_to_the_next_working_day(self):
+        # 18:30 on Monday: a 90-minute corrective no longer fits before 20:00 today.
+        late = datetime(2026, 12, 14, 18, 30)
+        found, _ = planning.proposals(self.devices, [], {TECH, OTHER}, late, STOCK)
+        self.assertTrue(found)
+        for p in found:
+            self.assertFalse(p["no_capacity"], p)
+            start = datetime.fromisoformat(p["start"])
+            self.assertGreaterEqual(start, late)
+            self.assertLessEqual(start.hour * 60 + start.minute + p["minutes"], planning.DAY_END)
+        red = next(p for p in found if p["equipment_id"] == "SIM-001")
+        self.assertEqual(red["start"][:10], "2026-12-15")
+        # Friday evening: the next working day is Monday.
+        friday = datetime(2026, 12, 18, 19, 0)
+        self.assertEqual(planning._working_days(friday.date(), 1, friday, 90), [date(2026, 12, 21)])
+        # Early enough, today still counts.
+        self.assertEqual(planning._working_days(NOW.date(), 1, NOW, 90), [NOW.date()])
+
     def test_only_the_manager_validates_and_the_trail_keeps_the_basis(self):
         pid = self.proposals()[0][0]["id"]
         for role in Role:
