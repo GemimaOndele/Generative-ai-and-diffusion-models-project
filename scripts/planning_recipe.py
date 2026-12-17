@@ -126,7 +126,7 @@ def run():
                     report["no_capacity_requires_explicit_date"] = True
                     m.unroute(re.compile(r".*/api/planning/.*"))
                     m.locator(".planning-detail button", has_text="Fermer").click()
-                    m.locator(".planning-nav button[aria-label='Aujourd’hui']").click()
+                    m.get_by_role("button", name="Aujourd’hui").click()
                     expect(m.locator(".planning-views button[aria-pressed=true]")).to_have_text("Semaine")
                     expect(m.locator(REAL)).to_have_count(14)
                     for kind in ("controle", "preventif", "predictif", "correctif", "stock"):
