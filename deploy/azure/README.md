@@ -28,3 +28,19 @@ Microsoft references: https://learn.microsoft.com/en-us/azure/developer/github/c
 ## Monitoring and rollback
 
 Log destination currently none; bounded monitoring must be configured and cost reviewed. Keep Render and its Neon main untouched; Azure uses its own database branch. If promotion cannot be confirmed, verify rollback and use Render fallback. Do not remove dedicated resources or evidence without checking dependencies and authorization.
+
+
+## Custom HTTPS domain — zero-new-spend assessment (17 December 2026)
+
+**Decision: technically feasible without buying a certificate, but not configured.** Azure Container Apps supports a free managed TLS certificate for a custom hostname. This does not make domain registration free: use only a domain/subdomain already owned by the project or institution, and confirm the DNS provider has no incremental charge. If no suitable domain is already owned, retain the generated Azure hostname; do not purchase one for the soutenance.
+
+Preferred low-change option: bind a dedicated subdomain such as `app.<existing-domain>` directly to this Container App. For a subdomain, Azure requires:
+- a CNAME from the chosen hostname directly to the app's generated Container Apps FQDN (no intermediate CNAME/proxy);
+- a TXT record named `asuid.<subdomain>` containing the Azure domain-verification value;
+- successful domain validation and binding to an Azure-managed certificate.
+
+If the DNS zone has CAA restrictions, allow DigiCert (`0 issue digicert.com`) for managed-certificate issuance/renewal. Azure requires public HTTP ingress reachable by DigiCert during issuance and renewal. The managed certificate itself is free and auto-renewed while its prerequisites remain satisfied. An apex/root domain uses A + TXT records instead; prefer a subdomain to avoid changing root-domain routing.
+
+**No changes have been made to DNS, ingress, certificates, app configuration, or deployment.** Before proceeding, the domain owner must provide the existing hostname and authorize DNS changes; the Azure owner must confirm the target app/environment and any runtime/availability implications. Check current Azure budget/credit and DNS-provider pricing first. Keep the existing Azure-generated HTTPS URL and Render fallback until the custom hostname has a verified TLS status, HTTP-to-HTTPS behavior, authentication, and end-to-end application smoke test.
+
+Microsoft procedure: https://learn.microsoft.com/azure/container-apps/custom-domains-managed-certificates
