@@ -12,7 +12,7 @@ on:
       - 'src/**'
       - 'tests/**'
       - 'requirements-rcs92.txt'
-      - 'docs/50_rcs92_tp08_service.md'
+      - 'docs/101_rcs92_tp08_service.md'
       - '.github/workflows/rcs92-inference-service.yml'
   push:
     branches:
@@ -25,7 +25,7 @@ on:
       - 'src/**'
       - 'tests/**'
       - 'requirements-rcs92.txt'
-      - 'docs/50_rcs92_tp08_service.md'
+      - 'docs/101_rcs92_tp08_service.md'
       - '.github/workflows/rcs92-inference-service.yml'
 
 permissions:

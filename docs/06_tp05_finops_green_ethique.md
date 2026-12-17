@@ -117,3 +117,8 @@ Le service RCS-92 est préparé sur la branche `dev/genai-diffusion-llm` (PR #56
 **Portée FinOps et Green AI :** ces résultats de tests logiciels ne sont ni des appels LLM réels, ni une campagne TP04 gelée, ni une mesure de coût, d'énergie ou de CO₂e. Les lignes de mesure de `experiments/results/tp05_mesures.csv` restent donc volontairement vides (seulement l'en-tête). Les coûts, coût par succès, émissions, latence métier et taux de réussite restent **ND** tant que les exécutions autorisées et leurs sources ne sont pas disponibles.
 
 **Décision conservée : À TESTER.** Aucun GO n'est déduit de la CI ; les dépendances RCS-91 et la preuve d'inférence live restent ouvertes. La PR #56 demeure en brouillon. Cette mise à jour améliore la traçabilité sans inventer de chiffres ni transformer une préparation en résultat.
+
+
+## Limite de validation lexicale des nombres (RCS-84, 17/12/2026)
+
+Le validateur rejette tout littéral numérique de la réponse absent des entrées ou du contexte documentaire autorisé. Ce contrôle conservateur limite les nombres inventés, mais peut rejeter une réponse pourtant fondée si elle contient une liste numérotée (`1.`, `étape 2`) ou un identifiant non présent dans les sources. Il ne garantit pas la relation sémantique entre un nombre et un équipement, une unité ou un événement. Les résultats historiques TP04 ont été produits avec l'ancienne règle : aucune comparaison quantitative directe avec le nouveau validateur sans rejeu des mêmes cas gelés, mêmes modèles/digests et mêmes conditions. Consigner séparément les refus induits par cette règle lors de la campagne Ollama réelle. Aucun résultat expérimental nouveau n'est revendiqué ici.
