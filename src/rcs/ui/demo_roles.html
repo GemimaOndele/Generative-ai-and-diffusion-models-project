@@ -69,11 +69,11 @@
 <p id="login-intro" class="muted">Accédez à votre espace professionnel.</p>
 <div id="login-fields">
 <div id="auth-demo-section">
-<form id="password-form" novalidate>
+<form id="password-form" method="post" novalidate>
 <label for="username">Adresse e-mail ou nom d’utilisateur</label>
-<div class="field-icon"><svg class="field-symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg><input id="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Votre identifiant" required maxlength="254"></div>
+<div class="field-icon"><svg class="field-symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg><input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Votre identifiant" required maxlength="254"></div>
 <label for="password">Mot de passe</label>
-<div class="field-icon"><svg class="field-symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"/></svg><input id="password" type="password" autocomplete="current-password" placeholder="Votre mot de passe" required maxlength="128"></div>
+<div class="field-icon"><svg class="field-symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"/></svg><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Votre mot de passe" required maxlength="128"></div>
 <p class="forgot-line"><button id="email-show-recover" class="auth-text-button" type="button">Mot de passe oublié ?</button></p>
 <button id="password-login" type="submit">Se connecter</button>
 </form>
