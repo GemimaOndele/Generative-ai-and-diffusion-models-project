@@ -44,25 +44,25 @@ Les références suivantes proviennent de `src/rcs/hosted_assistant.py`. Elles s
 
 ## 3. Choix technique recommandé pour Azure
 
-**Choix de première étape : LFM2-350M Q4_0, seul modèle, en CPU local au conteneur Azure Container Apps existant — mais désactivé tant que les portes de validation ne sont pas levées.**
+**Choix Elias pour le prochain candidat Azure : Qwen2.5-0.5B-Instruct, sous forme GGUF quantifiée Q4, à intégrer et évaluer sur CPU dans le conteneur existant.** Ce n'est pas un modèle actuellement déployé : aucun modèle n'est actif sur Azure à ce relevé.
 
-Motifs :
-1. c'est le modèle principal déjà intégré et épinglé dans le dépôt ; le choisir évite une migration de dernière minute ;
-2. le poids quantifié de 219 MB est plus adapté au profil documenté 1 vCPU / 2 GiB qu'un modèle multi-milliards ;
-3. l'inférence reste dans le conteneur, sans endpoint fournisseur externe ni clé API payante ;
-4. le processus peut rester privé sur loopback ; seul le gateway applicatif authentifié doit être accessible en HTTPS ;
-5. le scale-to-zero/minimum replicas 0 limite le temps d'exécution facturé, sans rendre le compute Azure gratuit.
+Motifs du choix :
+1. le test CPU HTTP isolé du projet a donné le seul exact-match réussi parmi les deux modèles comparés (Qwen = true ; SmolLM2 = false), sur une génération chacun ;
+2. Qwen2.5-0.5B-Instruct est publié sous Apache-2.0 et prend en charge le français ainsi que des tâches d'instruction/JSON ; ces caractéristiques sont pertinentes pour notre assistant documentaire francophone ;
+3. 0,5 milliard de paramètres reste un candidat raisonnable à tester sur le profil documenté 1 vCPU / 2 GiB, sans présumer que la mémoire et la latence seront acceptables ;
+4. une exécution locale au conteneur, sans endpoint fournisseur externe, permet de conserver la maîtrise des flux et d'éviter une API payante.
 
-**Réserve importante :** ce choix est un candidat d'intégration et non une validation de qualité. Avant activation, vérifier le démarrage et une génération réelle sur l'image Azure, la mémoire maximale, le temps de réponse, les erreurs, le comportement à froid et les conditions de licence. Ne pas annoncer une capacité de production ou un SLA sur la base de la seule taille du fichier.
+**Travail d'intégration obligatoire avant toute activation Azure :** sélectionner une quantification GGUF précise, figer le dépôt/révision et le SHA-256 du fichier réellement téléchargé, confirmer les conditions de licence, adapter le runtime llama.cpp du conteneur si nécessaire, vérifier le chargement à froid, le pic mémoire, la latence, les timeouts et le comportement scale-to-zero, puis exécuter une génération réelle sur fixture synthétique approuvée. Le test CI existant a utilisé Transformers/safetensors et ne prouve pas que le GGUF tourne dans l'image Azure actuelle.
+
+**LFM2-350M Q4_0 reste le modèle déjà intégré au chemin assistant hébergé** (`src/rcs/hosted_assistant.py`) et peut servir de solution de moindre changement pour le chatbot existant. Toutefois, sa licence LFM 1.0 nécessite une vérification d'adéquation à l'usage SaaS institutionnel, et il n'est pas attesté actif sur Azure. Je ne le retiens donc pas comme nouveau choix par défaut tant que la licence et la qualité française ne sont pas formellement évaluées.
 
 **Ne pas activer maintenant :**
-- SmolLM2 secondaire : inutile pour la première recette, anglais ciblé et capacité limitée ;
-- GPU/A100 : quota A100 documenté à 0 et les profils GPU ACA documentés ne sont pas disponibles en France Central ; aucune migration de région ou dépense n'est recommandée pour la soutenance ;
-- Azure OpenAI / Azure AI Foundry : aucun déploiement, modèle, endpoint, quota, coût ou secret de fournisseur n'est attesté ; ne pas créer d'appel payant.
+- Qwen sur Azure : attendre la PR d'intégration, les digests, la preuve de génération et l'autorisation ;
+- SmolLM2 : le garder comme comparateur local léger, pas comme modèle Azure par défaut ;
+- GPU/A100 : quota A100 documenté à 0 ; aucune migration de région ni dépense n'est recommandée pour la soutenance ;
+- Azure OpenAI / Azure AI Foundry : aucun déploiement, endpoint, quota, coût ou secret fournisseur n'est attesté ; ne pas créer d'appel payant.
 
-### Option de réévaluation après la soutenance
-
-Si la qualité en français ou le respect des consignes est insuffisant, comparer ultérieurement **Qwen2.5-0.5B-Instruct GGUF Q4** comme candidat alternatif : 0,49B paramètres, Apache-2.0, prise en charge multilingue incluant le français et capacités d'instruction/JSON annoncées par l'éditeur. Ce modèle n'est pas intégré ni testé dans RoboCare Sentinel ; il ne doit donc pas remplacer LFM2 dans la démonstration actuelle sans une PR, un gel de révision/digest et un benchmark comparatif sur le corpus TP04 approuvé.
+Après la soutenance, confirmer le choix sur le corpus TP04 gelé avec des métriques de qualité, refus, latence, mémoire et énergie, et comparer Qwen au chemin LFM2 existant avant de déclarer un modèle cible.
 
 ### 3.1 Choix du modèle pour les essais RCS-92 locaux (à ne pas confondre avec Azure)
 
