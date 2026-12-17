@@ -119,4 +119,26 @@ Le dépôt contient au moins trois références distinctes : `experiments/tp04_c
 4. Vérifier les journaux et exports : aucun token, clé API, prompt brut, réponse brute, email de test ou identifiant patient ne doit apparaître.
 5. Faire relire les résultats par un relecteur indépendant et par le responsable métier ; consigner les écarts et le risque résiduel dans le registre canonique.
 
-**État de preuve au 17/12/2026 :** les tests sont présents dans le dépôt, mais aucune nouvelle exécution de ces suites ni recette distante n'a été effectuée dans cette étape. Aucun résultat de test n'est revendiqué ici.
+
+## Revue indépendante et correction de preuve (17/12/2026)
+
+Le relecteur des critères d'acceptation (Omar) a confirmé que le registre conformité et atténuations suivies n'est pas encore suffisant pour clôturer RCS-66. Sa revue documentée dans Jira (commentaire du 17/12/2026) apporte les éléments suivants :
+
+- Sur un checkout propre du commit `f9fb2f4`, dont le code est identique à la base `aa04851` (la PR examinée ne modifiait que la documentation), les suites `test_rcs_demo_api`, `test_rcs77_orchestrator`, `test_rcs78_trace_audit`, `test_tp04_draft`, `test_rcs81_tp05`, `test_rcs79_benchmark_decision` et `test_rcs_planning` ont donné **123 réussis, 0 échec, 0 ignoré**, après installation des dépendances nécessaires.
+- Point de vigilance reproductibilité : sans `numpy` et `scikit-learn`, `test_rcs77_orchestrator` est ignorée par conception. Une exécution qui ne les installe pas peut donc sembler verte tout en omettant les tests d'injection et de PII. L'archive de preuve doit installer `requirements-rcs77.txt` et afficher explicitement **0 ignoré**.
+- Cette exécution est une preuve locale sur le commit cité. Elle ne constitue ni une recette sur Azure/Render, ni une revue de sécurité externe, ni une validation métier ou clinique.
+- Provenance TP04 : `experiments/tp04_cases.jsonl` et `experiments/tp04_cases_draft.jsonl` sont des créations internes fictives selon leur documentation ; les auteurs doivent confirmer qu'aucun texte n'a été repris d'une notice réelle avant validation des droits. Le statut des droits reste donc à confirmer.
+- AI4I 2020 : le manifeste indique CC BY 4.0 et un hash d'import ; conserver l'attribution.
+- D-002 et D-003 : champs encore ND ; ne pas les compléter sans preuve d'un jeu réellement sélectionné et utilisé.
+- Correction d'identifiant : `3f37089c46ccfe3e5ebf944788c47b022d0d4da3` est le blob SHA Git de `experiments/tp04_cases.jsonl`, et non son SHA-256. Le SHA-256 du contenu communiqué par le relecteur est `c84801d44796f43f0404889a6c8814e0b54bb1c046bc27df8d8678d97445074d`.
+
+### Actions restant bloquantes
+
+1. Obtenir les noms, tags/digests et licences exacts des modèles Ollama A/B effectivement activés ; confirmer si TP04 a utilisé des modèles live ou seulement le mode démo.
+2. Obtenir les régions et paramètres de rétention réels des services utilisés ; la durée de 30 jours reste une hypothèse non approuvée.
+3. Faire confirmer par les auteurs les droits des cas TP04 ; ne renseigner D-002/D-003 que si les datasets ont effectivement été utilisés.
+4. Archiver une exécution reproductible avec les dépendances RCS-77 installées et **0 test ignoré**, en précisant commit, commande, versions, date et rapport.
+5. Exécuter la recette sur le build de démonstration retenu avec comptes et données fictifs, puis faire valider les résultats par un relecteur indépendant et le responsable métier.
+6. Compléter la matrice route → identité serveur → périmètre → refus et relier chaque risque à une preuve, un responsable, une mitigation et un risque résiduel dans le registre canonique.
+
+**Décision :** RCS-66 reste En cours. Les preuves locales renforcent la couverture technique, mais ne satisfont pas encore le critère de registre conformité et atténuations suivies. Aucune certification RGPD/AI Act, conformité globale, validation clinique ou sécurité de production n'est revendiquée.
