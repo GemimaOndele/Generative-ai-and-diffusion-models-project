@@ -1,0 +1,122 @@
+{
+  "scope": "local_wsgi_synthetic_clock",
+  "roles": {
+    "it_admin": {
+      "login": 200,
+      "renewals_s": [
+        1500,
+        3000,
+        3601
+      ],
+      "expired_cookie": 401,
+      "identity": 200,
+      "accounts": 200,
+      "logout": 200,
+      "after_logout": 401
+    },
+    "biomedical_manager": {
+      "login": 200,
+      "renewals_s": [
+        1500,
+        3000,
+        3601
+      ],
+      "expired_cookie": 401,
+      "identity": 200,
+      "accounts": 403,
+      "logout": 200,
+      "after_logout": 401
+    },
+    "biomedical_technician": {
+      "login": 200,
+      "renewals_s": [
+        1500,
+        3000,
+        3601
+      ],
+      "expired_cookie": 401,
+      "identity": 200,
+      "accounts": 403,
+      "logout": 200,
+      "after_logout": 401
+    },
+    "clinical_staff": {
+      "login": 200,
+      "renewals_s": [
+        1500,
+        3000,
+        3601
+      ],
+      "expired_cookie": 401,
+      "identity": 200,
+      "accounts": 403,
+      "logout": 200,
+      "after_logout": 401
+    },
+    "operator": {
+      "login": 200,
+      "renewals_s": [
+        1500,
+        3000,
+        3601
+      ],
+      "expired_cookie": 401,
+      "identity": 200,
+      "accounts": 403,
+      "logout": 200,
+      "after_logout": 401
+    },
+    "midwife": {
+      "login": 200,
+      "renewals_s": [
+        1500,
+        3000,
+        3601
+      ],
+      "expired_cookie": 401,
+      "identity": 200,
+      "accounts": 403,
+      "logout": 200,
+      "after_logout": 401
+    },
+    "finance": {
+      "login": 200,
+      "renewals_s": [
+        1500,
+        3000,
+        3601
+      ],
+      "expired_cookie": 401,
+      "identity": 200,
+      "accounts": 403,
+      "logout": 200,
+      "after_logout": 401
+    },
+    "procurement": {
+      "login": 200,
+      "renewals_s": [
+        1500,
+        3000,
+        3601
+      ],
+      "expired_cookie": 401,
+      "identity": 200,
+      "accounts": 403,
+      "logout": 200,
+      "after_logout": 401
+    },
+    "supplier": {
+      "login": 200,
+      "renewals_s": [
+        1500,
+        3000,
+        3601
+      ],
+      "expired_cookie": 401,
+      "identity": 200,
+      "accounts": 403,
+      "logout": 200,
+      "after_logout": 401
+    }
+  }
+}

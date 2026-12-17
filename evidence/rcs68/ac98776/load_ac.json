@@ -1,0 +1,33 @@
+{
+  "scope": "synthetic_local_business_api_not_llm",
+  "path": "/api/tasks",
+  "python": "3.12.16",
+  "sqlite": "3.55.0",
+  "server": "wsgiref single-thread",
+  "warmup_excluded": 2,
+  "tiers": [
+    {
+      "concurrency": 1,
+      "n": 20,
+      "business_contract_success": 20,
+      "http_errors": 0,
+      "p50_ms": 0.615,
+      "p95_ms": 0.952,
+      "throughput_requests_s": 1456.938,
+      "wall_seconds": 0.013727
+    },
+    {
+      "concurrency": 5,
+      "n": 20,
+      "business_contract_success": 20,
+      "http_errors": 0,
+      "p50_ms": 3.184,
+      "p95_ms": 4.941,
+      "throughput_requests_s": 1247.787,
+      "wall_seconds": 0.016028
+    }
+  ],
+  "energy_kwh": null,
+  "cost_eur": null,
+  "limitations": "20 requests per tier; indicative p95. No inference or external telemetry; no production capacity claim."
+}

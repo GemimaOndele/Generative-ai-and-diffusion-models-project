@@ -1,6 +1,6 @@
 # RCS-68 / RCS-95 — Dossier de clôture pour la soutenance du 18 décembre 2026
 
-Instantané historique du 15/12 (§1–6), complété par les relevés opérationnels du 16/12 (§7–8) et du 17/12 (§9). Préparatoire, non ratifié. En cas de divergence, suivre le §9, dernier relevé, pour les références courantes. Ce dossier complète les livrables existants sans les remplacer. Démonstration sur données fictives, aucune qualification clinique.
+Instantané historique du 15/12 (§1–6), complété par les relevés opérationnels du 16/12 (§7–8) et du 17/12 (§9). Préparatoire, non ratifié. En cas de divergence, suivre le §10 puis le §9, dernier relevé, pour les références courantes. Ce dossier complète les livrables existants sans les remplacer. Démonstration sur données fictives, aucune qualification clinique.
 
 ## 1. Références à figer pour le jour J
 
@@ -201,3 +201,20 @@ Le [retour arrière](https://github.com/GemimaOndele/Generative-ai-and-diffusion
 ### Démonstration et limites
 
 Présenter un dossier fictif, ouvrir les indicateurs du technicien et demander à Lia de résumer les faits. Comparer les sources et la réponse, puis montrer la décision humaine. Pour le volet scientifique, utiliser la [comparaison AI4I](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/blob/92aad81e0bd85f6b6efad17b28b69ebf80e88419/docs/32_rcs71_baseline_vs_diffusion.md). La diffusion est en tête sur les mesures brutes et le z-score sur les variables physiques. Les essais industriels restent exploratoires.
+
+## 10. Candidat du 17 décembre après correction du renouvellement
+
+Le [commit ac98776](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/commit/ac98776d1ca1059e1c05b645a7b9dc45395b8d17) complète le §9 et remplace 92aad81 comme candidat de la PR #53. Le déploiement reste à vérifier séparément. Le statut des contrôles de cette révision est visible dans [GitHub Actions](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/commit/ac98776d1ca1059e1c05b645a7b9dc45395b8d17/checks).
+
+### Session et droits
+
+Le cookie de passerelle est renouvelé sur une réponse 200 du serveur à une demande de renouvellement authentifiée. Un refus ne crée aucun cookie. Le [test de régression](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/blob/ac98776d1ca1059e1c05b645a7b9dc45395b8d17/tests/test_rcs_render_preview.py) vérifie que la limite applicative de huit heures reste effective. La [recette Chromium](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/50039441442) et l’[intégration PostgreSQL](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/50039441983) ont réussi.
+
+Sur la copie de travail ac98776, placer [recette_sessions.py](../evidence/rcs68/ac98776/recette_sessions.py) à la racine et lancer `python recette_sessions.py` avec Python 3.12 sans optimisation. Le script utilise uniquement des identités synthétiques locales et une horloge simulée. [Neuf profils sur neuf](../evidence/rcs68/ac98776/roles.json) retrouvent leur rôle après 3 601 secondes. L’ancien cookie est refusé. Seul l’administrateur accède à la liste des comptes. Chaque déconnexion invalide le jeton.
+
+### Résultats distincts des tests de modèle et de service
+
+- [Exécution CPU](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/50039441567) et [métadonnées](../evidence/rcs68/ac98776/cpu.json). SmolLM2 répond en 4 230,715 ms et Qwen2.5 en 6 860,203 ms. Seul Qwen reproduit exactement la sortie attendue. Un cas par modèle, service c2a93e5 sur boucle locale.
+- RCS-61. Lancer deux fois `python -m src.run_baseline_mono`, avec `--out experiments/results/replay` la seconde fois. Les empreintes des [premiers résultats](../evidence/rcs68/ac98776/rcs61_baseline_mono_summary.json) et du [rejeu](../evidence/rcs68/ac98776/replay_summary.json) concordent sur cinq cas déterministes. Les trois réponses et deux abstentions attestent la reproductibilité logicielle uniquement.
+- RCS-93. [Nouvelle mesure](../evidence/rcs68/ac98776/load_ac.json) par `python scripts/demo_platform_load.py` sur SQLite. Quarante réponses conformes. P95 de 0,952 ms à un client et de 4,941 ms à cinq clients. Essai court sans inférence.
+- RCS-73. La [preuve C3](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/blob/ac98776d1ca1059e1c05b645a7b9dc45395b8d17/docs/03_preuve_technique.md) documente la baisse des faux négatifs de 57 à 0 sur 64 anomalies synthétiques entre 20 et 250 mises à jour. Cette comparaison historique ne remplace ni le gel préalable ni des essais sur équipements réels.
