@@ -1,6 +1,6 @@
 # RCS-95 — Consolidation TP08 : coûts, sécurité et décision GO/NO-GO
 
-**Mise à jour : 14/12/2026**  
+**Mise à jour : 17/12/2026 — état courant en dernière section ; relevés antérieurs historiques.**  
 **Statut : dossier de consolidation — décision collective non ratifiée.**
 
 Ce document rassemble les éléments de preuve disponibles et distingue les résultats CI, les recettes HTTPS, les tests simulés et les essais physiques. Il ne vaut ni autorisation de dépense, ni autorisation de déploiement, ni validation clinique.
@@ -193,3 +193,12 @@ Le dossier compagnon `docs/99_rcs68_dossier_cloture_2026-12-15.md` §8 remplace 
 ## 17/12/2026 — recette distante finale de l'application Render
 
 Déploiement dep-dci0qkutlv9c73cp6lpg, commit ac98776d1ca1059e1c05b645a7b9dc45395b8d17, résultat enregistré à 2026-12-17T16:30:34.863011154Z UTC. [Rapport JSON](../evidence/rcs68/render_ac98776_remote_roles.json) extrait du journal Render. Les neuf rôles obtiennent PASS, soit 9/9. La recette vérifie les accès, préférences PostgreSQL (réécriture de la même valeur), droits et révocation après déconnexion. Les logs attestent également la configuration email, Google et l'initiation OAuth, sans prouver une inscription réelle. L'accueil sans clé avait déjà été contrôlé. Les modèles CPU ont généré deux réponses de démarrage ; cela ne valide pas leur pertinence métier ni la panne/reprise Ollama. Azure conserve l'ancienne page ; la CI/CD opt-in reste désactivée. Le §9 de RCS-91 compte 3/5 accords (arbitrage délégué par Gémima, Ayoub, Aminata), avis Omar et Elias attendus. La PR #56 est encore Draft, 39/39 workflows sur c69999a. Présentation Render possible avec données fictives ; NO-GO clinique et essai Ollama encore ND.
+
+
+## État courant — 17/12/2026, clôture
+
+- Architecture de démonstration : Azure existant en priorité, Render/Neon en secours ; accord Gémima confirmé, RCS-91 à 4/5 (Elias attendu). Aucun GO collectif élargi ni production clinique.
+- Azure : authentification API 9/9 rapportée dans RCS-95 (11033), connexion navigateur administrateur confirmée par la coordination ; persistance PostgreSQL après redémarrage et reprise applicative 18,522 s rapportées. Ne pas assimiler à une recette graphique 9/9 ou à une reprise Ollama.
+- Lia : génération CPU FR/EN rapportée, pertinence métier non validée. RCS-92/93/94 live restent soumis aux portes de sécurité et de ratification ; aucune mesure nouvelle revendiquée.
+- Crédit Azure communiqué 90/91 EUR, à confirmer sur portail ; coûts managés ND, aucune dépense nouvelle autorisée. CI/CD Azure conditionnée à OIDC/RBAC et contrôle budgétaire.
+- GitHub : #88 fusionnée dans dev/governance-integration ; #89 CI 38/38, revue indépendante attendue ; #56 Draft ; #90 et #91 candidats documentaires Draft. Les anciennes listes de PR ci-dessus sont historiques.
