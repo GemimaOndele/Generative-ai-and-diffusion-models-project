@@ -121,3 +121,50 @@ Ce relevé est un état GitHub horodaté, pas une ratification RCS-91/RCS-95 ni 
 ### Addendum CI après mise à jour documentaire — HEAD `415c753a2a8cba902370fc39b707accdbe26e8a5`
 
 La mise à jour du présent dossier a déclenché de nouveaux contrôles sur #82. Au relevé, **22 exécutions** sont associées à ce HEAD : 1 succès, 2 en cours et 19 en attente. Le résultat historique 24/24 mentionné ci-dessus concerne le HEAD précédent `5ab41e5`, et ne doit pas être reporté sur ce nouveau commit. Attendre la fin des workflows avant de considérer la validation CI de cette mise à jour documentaire comme acquise.
+
+## Relevé opérationnel du 17/12/2026 — convergence et précontrôle distant
+
+Ce relevé remplace les états GitHub et précontrôles anciens, mais ne constitue pas un GO collectif.
+
+| Lot | HEAD vérifié | Workflows pull_request réussis |
+|---|---|---:|
+| #86 | `0536741bc37dedfd122d8a6b7b37724d3fc84366` | 40/40 |
+| #85 | `5b425cb663f719f88b39e1347b86beb983e7ea33` | 35/35 |
+| #53 | `e9c0666abf244685436c1efcc53a8dd1fc3eada8` | 44/44 |
+| #56 après fusion #74 | `47b387e1c017d790065c5aca2e54386986b814ba` | 30/30 (+ 1/1 push) |
+| #81 | `abbb73d60b63219f196898b8f4431157c3de36f0` | 27/27 |
+| #82 avant ce relevé | `8e7383d06c04e106a3231bbf795da2157b0e4178` | 24/24 |
+
+#74 est fusionnée dans `dev/genai-diffusion-llm` après approbation formelle d'Ayoub sur `ed5785e`. La branche temporaire a disparu ; l'historique est conservé dans le commit de fusion. Six PR ouvertes et treize branches restantes (sept permanentes, six temporaires). Les nombres de workflows ci-dessus sont distincts des nombres de checks individuels GitHub.
+
+### Arbitrage de livraison proposé
+
+#85 modifie 16 fichiers, #86 en modifie 166, dont quatre chemins communs : `.gitignore`, `src/rcs/demo_api.py`, `src/rcs/ui/demo_roles.html`, `src/rcs/ui/demo_roles.js`. Les deux candidats introduisent des shells concurrents. **Recommandation pour le rendu :** #86 comme référence fonctionnelle, #85 comme chantier React progressif séparé, sans superposition ni suppression de ses contributions. #85 reste conditionné à un lockfile npm, `npm ci`, recette clavier/lecteur d'écran et test des rôles. La décision collective n'est pas présumée. Après les revues requises : intégrer #86 dans `dev/governance-integration`, contrôler à nouveau l'ensemble de #53 sur le nouveau HEAD, puis fusionner #53 dans `main` uniquement après approbation indépendante et CI verte. Le candidat complet est disponible sous forme d'archive épinglée : https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/archive/0536741bc37dedfd122d8a6b7b37724d3fc84366.zip .
+
+### Précontrôle Neon (effectivement réalisé, lecture seule)
+
+Base PostgreSQL 16.16 en région UE, schéma `rcs_demo` présent (16 tables), rôle runtime présent et rôle connecté propriétaire du schéma. Requête de catalogue comparant les objets, colonnes, index et GRANT attendus du candidat #86 (45 contrôles extraits des 11 fichiers SQL, sans lecture des données des utilisateurs ni exposition de secrets).
+
+| Version | Contrôles présents / attendus | Conclusion |
+|---|---:|---|
+| v1 | 13/13 | Présent |
+| v2 | 4/4 | Présent |
+| v3 | 3/3 | Présent |
+| v4 | 3/3 | Présent |
+| v5 | 3/3 | Présent |
+| v6 | 2/2 | Présent |
+| v7 | 4/4 | Présent |
+| v8 | 3/3 | Présent |
+| v8.1 | 0/1 | Index absent |
+| v9 | 0/4 | Table, index et droits absents |
+| v10 | 0/5 | Table, index, droits et USAGE de séquence absents |
+
+**35/35 contrôles historiques v1–v8 présents.** Aucun DDL/DML n'a été exécuté. Ce contrôle ne remplace pas le script complet `rcs_pg_migration_preflight.py`, les comptes de lignes avant/après, le gel des écritures ou la sauvegarde et restauration testée. Les quatre remarques d'Ayoub sur la procédure sont traitées dans les sources du HEAD #86 (ordre v8.1 → v9 → v10, contrôle de séquence, rollback, environnement de restauration), à confirmer par revue actuelle ; aucune migration distante autorisée sur la seule base de ce relevé. Le POC V2 reste distinct et non adopté.
+
+### Nettoyage et clôture
+
+- `fix/rcs81-test-duplication-20261208` : un commit divergent mais le fichier `tests/test_rcs81_tp05.py` est identique au socle (blob `7134c137296501e70dd5280a4397fcbc63197c1d`). Correction conservée ; décision de suppression par coordination après conservation de la provenance.
+- `fix/pages-public-smoke-v9-20261214` : un commit divergent par rapport à `gh-pages`, mais le workflow actuel contient les contrôles de publication actualisés et cinq cartes vidéo au lieu de quatre. Ne pas réintroduire l'ancienne version ; confirmer suppression avec la coordination.
+- `feature/RCS-92-tp08-inference` : 19 commits uniques, PR #55 remplacée par #56 sans fusion, six chemins historiques distincts ; préserver tant que l'archivage de provenance n'est pas validé.
+- RCS-91 : architecture et seuils documentés, ratification collective manquante. Parcours A local proposé, repli C si une condition manque. RCS-93/94 : protocole intégré mais charge/reprise non exécutées. Aucun nouveau résultat scientifique, coût réel, passage en production clinique ni nouveau déploiement Render revendiqué.
+- RCS-95 : décision préparatoire et conditions d'acceptation restent ouvertes. Les tests de la CI ne constituent pas une recette humaine des neuf profils ni une validation WER sur voix humaines.
