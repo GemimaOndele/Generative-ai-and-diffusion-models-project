@@ -72,38 +72,67 @@ Limites de la preuve :
 - La capture desktop disponible dans UX-01 est le tableau de bord du responsable biomédical, pas celui du technicien. Elle ne doit pas être utilisée comme preuve d'un tableau de bord technicien.
 - Le comportement responsive du tableau de bord technicien complet reste à vérifier avec un compte technicien et des dossiers dans plusieurs états.
 
-## 4. Wireframe B — Alerte et fiche équipement
+## 4. Wireframe B — Parc et fiche équipement (écran UX-03 existant)
 
-Objectif : comprendre le signal et son contexte avant toute action.
+Objectif : consulter le parc, filtrer les équipements, sélectionner une fiche et comprendre les anomalies du rejeu avant de transmettre une information au responsable.
+
+La capture desktop `01_parc_fiche_equipement.png` et la capture mobile `02_sage_femme_mobile.png` montrent l'interface UX-03 existante. Le schéma ci-dessous reprend les blocs réellement visibles.
 
 ```text
-┌──────────────────────────────────────────────────────────────┐
-│ Parc > Équipement EQ-…                         [Retour]       │
-├──────────────────────────────────────────────────────────────┤
-│ [Nom équipement]   [État / disponibilité]   [Source : REJEU] │
-│                                                              │
-│ INFORMATIONS                                                  │
-│ Famille | Site | Identifiant | Dernière mise à jour           │
-│                                                              │
-│ SIGNAL / ALERTE                                               │
-│ Type de signal : [libellé]                                    │
-│ Gravité : [niveau]       Confiance : [valeur ou ND]            │
-│ Origine : [mesure / rejeu / modèle]                            │
-│ Fenêtre temporelle : [période]                                │
-│                                                              │
-│ EXPLICATION                                                   │
-│ [Résumé factuel]                                              │
-│ [Sources / éléments utilisés]                                 │
-│ [Limites et incertitudes]                                     │
-│                                                              │
-│ [Consulter le dossier]     [Historique des anomalies]         │
-└──────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────┐
+│ RoboCare Sentinel                    [Profil] [Notifications]│
+│ Parc / supervision des équipements        [FR/EN]            │
+├─────────────────────────────────────────────────────────────┤
+│ [Sélecteur équipement] [Reprendre] [Point suivant]           │
+│ [État simulé + source : rejeu synthétique]                    │
+│                                                             │
+│ ÉTAT DU PARC — REJEU                                         │
+│ Normal [n] | Vigilance [n] | Critique [n] | Sans données [n] │
+│                                                             │
+│ PARC DU PÉRIMÈTRE — TABLEAU FILTRABLE                        │
+│ [État v] [Service v] [Rechercher un équipement]              │
+│ Équipement | Service | Criticité | État | Indice | Point     │
+│ ...                                                         │
+│                                                             │
+│ FICHE ÉQUIPEMENT — [nom / identifiant]                       │
+│ Identifiant | Famille | Service | Criticité                  │
+│ État au dernier point | Dernier point | Source               │
+│                                                             │
+│ HISTORIQUE DES ANOMALIES — REJEU                             │
+│ Point / heure / état précédent → état suivant               │
+│                                                             │
+│ FENÊTRE DES GRAPHIQUES [Tous les points v]                   │
+│ SIGNAL SÉQUENTIEL       DÉLAI DE RÉCEPTION                   │
+│ [graphe]                [graphe]                             │
+│                                                             │
+│ MAINTENANCE — AIDE À LA DÉCISION SIMULÉE                     │
+│ Préventif | Prédiction | Prévision | Correctif               │
+│ Recommandation / risque futur — projection du rejeu          │
+│                                                             │
+│ MÉDIAS DOCUMENTAIRES | ALERTES AUTOMATIQUES                 │
+│ JOURNAL TECHNIQUE DU REJEU | VEILLE BIOMÉDICALE              │
+└─────────────────────────────────────────────────────────────┘
 ```
 
-Comportement :
-- Les états et anomalies du parc provenant du rejeu de huit points sont étiquetés comme synthétiques.
-- Une confiance inconnue est affichée « ND », jamais remplacée par une valeur inventée.
-- L'alerte n'est pas une décision ni un ordre de maintenance.
+Éléments réellement visibles dans les captures :
+- Tableau du parc visible par défaut, priorité critique puis vigilance, sans données, normal.
+- Filtres par état et service, recherche libre et compteur d'équipements affichés.
+- Fiche : identifiant, famille, service, criticité, état, dernier point horodaté et source.
+- Historique des anomalies limité aux points rejoués.
+- Fenêtre des graphiques : tous les points, quatre ou deux derniers (options décrites dans UX-03).
+- Graphiques de signal séquentiel et de délai de réception simulé.
+- Aide à la décision simulée : préventif, prédiction, prévision, correctif, recommandation et projections.
+- Médias documentaires, alertes automatiques, journal technique et lien de veille biomédicale FDA.
+- Sur mobile, la table est adaptée en cartes et la navigation reste accessible.
+
+Limites à afficher dans le wireframe :
+- Les états, indices, délais et anomalies sont issus d'un rejeu synthétique de huit points ; aucun capteur réel n'est raccordé.
+- Les heures sont celles du rejeu, pas une mesure de disponibilité réelle.
+- L'historique des anomalies n'est pas persisté côté serveur.
+- Les médias sont documentaires et ne constituent pas une télémétrie.
+- Les indicateurs « prédiction », « prévision » et « risque futur » sont des aides simulées, pas des prédictions cliniques validées.
+- La veille FDA est une consultation externe ; elle ne prouve pas une intégration automatique ou une validation réglementaire du système.
+- La capture mobile montre le périmètre d'un profil sage-femme (maternité / néonatologie) ; elle ne prouve pas à elle seule les droits du technicien.
 
 ## 5. Wireframe C — Détail et suivi d'intervention
 
