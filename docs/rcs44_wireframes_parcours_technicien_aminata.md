@@ -256,7 +256,7 @@ flowchart TD
 
 - [ ] Confronter les quatre wireframes aux écrans réels de la branche intégrée.
 - [ ] Joindre les captures desktop et mobile de la recette UX-04 (données synthétiques).
-- [ ] Exécuter la recette UX-04 mise à jour et vérifier l'artefact `00_dossier_recorded_avant_cloture.png` : la capture doit montrer `Intervention consignée` avant la clôture par le responsable.
+- [x] Exécuter la recette UX-04 mise à jour et vérifier l'artefact `00_dossier_recorded_avant_cloture.png` : la capture montre `Intervention consignée` avant la clôture par le responsable (run TP09 #492, PASS).
 - [ ] Vérifier les vues avec au moins un compte technicien assigné, un autre technicien et un responsable biomédical.
 - [ ] Vérifier les états 403, 409, 503 et l'absence de dossier.
 - [ ] Confronter les messages de connexion incorrecte et d'avertissement d'expiration aux captures UX-02 ; tester la reconnexion effective, pas seulement le rendu de l'avertissement.
@@ -269,7 +269,7 @@ flowchart TD
 - Ce livrable est une spécification/wireframe fonctionnel, pas une preuve de test utilisateur.
 - La recette TP09 run #486 a validé l'étape UX-04 (assignation, réassignation, consignation, clôture réservée au responsable, historique, libellés anglais et contrôles d'accessibilité).
 - Les captures UX-02 de la même exécution montrent l'erreur d'identifiants invalides et l'avertissement de session bientôt expirée avec ses deux actions.
-- La recette UX-04 a été complétée dans cette PR pour capturer aussi `00_dossier_recorded_avant_cloture.png` juste après la consignation et avant la clôture. La capture n'est considérée comme preuve disponible qu'après exécution réussie de cette nouvelle version.
+- La recette UX-04 capture `00_dossier_recorded_avant_cloture.png` juste après la consignation et avant la clôture. La capture a été vérifiée dans l'artefact CI `rcs-ux04-recipe` du run TP09 #492 (PASS) : badge « Intervention consignée », progression 5/6, technicien assigné et historique visibles ; aucun bouton de clôture n'est affiché côté technicien.
 - Les tests locaux décrits dans UX-04 ne prouvent ni validation par des utilisateurs réels, ni recette Render, ni migration distante.
 - Le document ne ratifie pas les décisions d'équipe et ne vaut pas validation ergonomique collective.
 
