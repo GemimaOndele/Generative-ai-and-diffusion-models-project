@@ -65,8 +65,20 @@ def main() -> int:
     parser.add_argument("--base-url", default=os.getenv("RCS92_SERVICE_URL", "http://127.0.0.1:8080"))
     parser.add_argument("--allow-live", action="store_true", help="send only the versioned synthetic T01 fixture to local Ollama")
     parser.add_argument("--strategy", choices=("mono_a", "mono_b", "v2"), default="mono_a")
-    parser.add_argument("--out", default="evidence/smoke.json")
+    parser.add_argument("--out", default=None, help="output path; readiness-only defaults to outputs/smoke_readiness.json, live evidence to evidence/smoke.json")
     args = parser.parse_args()
+    target = Path(args.out) if args.out else Path(
+        "evidence/smoke.json" if args.allow_live else "outputs/smoke_readiness.json"
+    )
+    canonical_live_evidence = (ROOT / "evidence" / "smoke.json").resolve()
+    if not args.allow_live and target.resolve() == canonical_live_evidence:
+        print(
+            "Refus : un smoke sans --allow-live ne peut pas écrire dans "
+            "evidence/smoke.json, réservé à la preuve d'inférence réelle.",
+            file=sys.stderr,
+        )
+        return 2
+
     try:
         args.base_url = local_base_url(args.base_url)
     except ValueError:
@@ -141,7 +153,6 @@ def main() -> int:
     else:
         evidence["decision"] = "READY_ONLY_INFERENCE_NOT_ATTEMPTED"
 
-    target = Path(args.out)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({
