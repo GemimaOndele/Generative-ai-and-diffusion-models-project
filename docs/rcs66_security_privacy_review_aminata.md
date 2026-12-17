@@ -50,3 +50,45 @@ La revue des artefacts versionnés montre que la preuve de licence n'est pas enc
 - `config/tp04_models.example.json` est un gabarit vide : fournisseurs, noms, versions, licences, régions et politiques de rétention doivent être renseignés dans une configuration contrôlée avant tout appel réel. Les appels payants sont désactivés par défaut.
 
 **Décision de prudence :** ne pas déclarer la revue de licences terminée et ne pas activer de modèle fournisseur réel tant que l'inventaire exact, les conditions d'utilisation, la région, la rétention et les droits de transfert ne sont pas vérifiés et approuvés. Cette vérification documentaire ne constitue ni un avis juridique ni une certification RGPD/AI Act.
+
+
+## Inventaire concret des actifs retrouvés dans le dépôt (17/12/2026)
+
+### Données
+| Actif | Preuve versionnée | Licence / statut documenté | Conclusion |
+|---|---|---|---|
+| AI4I 2020 Predictive Maintenance | `data/manifests/ai4i_import.json` : UCI, 10 000 lignes importées, SHA-256 `dc6630cd…bc8a8e` | CC BY 4.0, vérifiée dans le manifeste au 20/11/2026 | Source industrielle synthétique, explicitement non médicale ; conserver attribution et lien source. |
+| TP04 T01–T10 | `experiments/tp04_cases.jsonl`, dataset card D-001b | Interne projet / à confirmer ; `droits_verifies=false` | Ne pas déclarer la licence validée ni le corpus gelé. |
+| D-002 baseline ML et D-003 diffusion J1 | Dataset cards D-002/D-003 | Source et licence à vérifier | Aucun actif réel précis n'est encore identifié dans les fiches. |
+| MIMII DUE / openFDA / AccessGUDID | Cités comme sources candidates dans `data/manifest.md` | Candidats seulement, pas preuve d'import/usage effectif | Ne pas les présenter comme datasets utilisés sans manifeste d'import correspondant. |
+
+### Modèles identifiables dans le code
+| Usage | Modèle / version épinglée | Licence déclarée dans le dépôt | Limite de la preuve |
+|---|---|---|---|
+| STT Lia standard | `onnx-community/whisper-base`, commit `27a07b4b…` | Apache-2.0 (poids Whisper MIT, selon le fichier) | Vérifier les licences des artefacts ONNX et dépendances au niveau des fichiers téléchargés. |
+| STT Lia léger | `onnx-community/whisper-tiny`, commit `ff417702…` | Apache-2.0 (poids Whisper MIT, selon le fichier) | Même réserve. |
+| TTS Kokoro | `onnx-community/Kokoro-82M-v1.0-ONNX`, commit `1939ad2a…` | Apache-2.0 | Vérifier les licences propres aux voix effectivement activées. |
+| TTS Piper | `rhasspy/piper-voices`, commit `b955d4c0…` | Code MIT ; licence des voix distincte | Les voix françaises Siwis sont CC-BY-4.0 ; Jessica/Pierre CC-BY-SA-4.0. Voix anglaise Kristin/Norman indiquées domaine public ; Joe CC0. Les voix Tom (AGPL-3.0 dataset), Ryan (non commercial) et Lessac (licence recherche Blizzard) sont explicitement exclues. |
+| Vision Lia | `HuggingFaceTB/SmolVLM-256M-Instruct`, commit `d039ab0d…` | Apache-2.0 | Vérifier l'ensemble des poids/dépendances récupérés et la licence de toute donnée utilisateur traitée localement. |
+| VAD Lia | `silero_vad_v5.onnx` | MIT (Silero VAD), wrapper vad-web ISC | Vérifier le fichier et la dépendance de distribution au moment du build. |
+| Explications de l'assistant | Ollama local sur `127.0.0.1:11434`, modèles A/B issus de variables `RCS_OLLAMA_MODEL_A/B` | ND : les noms exacts et versions ne sont pas dans le dépôt | Modèles activés seulement si `RCS_OLLAMA_ENABLED=yes`; noms exacts, tags/digests, licences et preuve d'installation locale à collecter auprès de l'environnement de démo. |
+| TP04 Multi-LLM J2 | client local Hugging Face / API compatible / client demo | ND pour A/B live ; demo est explicitement une simulation | `.env.example` et `config/tp04_models.example.json` sont des gabarits vides. Les appels payants sont désactivés par défaut. Ne pas confondre DemoClient avec un vrai LLM. |
+
+Références : `src/rcs/ui/lia_models.json`, `src/rcs/assistant_llm.py`, `src/rcs/j2/llm.py`, `src/model_config.py`, `.env.example`, `config/tp04_models.example.json`, `data/manifests/ai4i_import.json`.
+
+### Preuves de contrôles présentes dans les tests
+Le fichier `tests/test_rcs_demo_api.py` contient des tests automatisés couvrant notamment :
+- refus d'accès inter-rôles aux messages de dossier (403), et accès conditionnel après triage ;
+- accès aux médias privés lié au rôle et au dossier, avec refus inter-rôle (403) ;
+- révocation de compte/session, invalidation de sessions et contrôles d'authentification ;
+- validation du type de média et absence de contenu base64 dans la réponse de listing ;
+- en-têtes `Cache-Control: no-store` et absence de CORS permissif dans le helper de test.
+
+Ces tests prouvent des comportements du code dans un environnement de test local ; ils ne prouvent pas à eux seuls une recette indépendante sur l'environnement Azure/Render, une revue de sécurité externe, ni la conformité réglementaire. Les tests de confidentialité/injection métier doivent aussi être exécutés sur le build effectivement présenté et leurs résultats conservés comme artefacts.
+
+## Actions ciblées restantes pour RCS-66
+1. **Elias / responsable du runtime Lia :** fournir la sortie non secrète des noms et versions exacts Ollama A/B effectivement activés (modèle + tag/digest), et confirmer si les modèles TP04 live ont été utilisés ou si seul le mode demo a tourné.
+2. **Responsable du déploiement :** confirmer les régions et paramètres de rétention des services réellement utilisés. Le dépôt décrit plusieurs architectures candidates, mais ne suffit pas à prouver la configuration active de chaque environnement.
+3. **Omar / responsable données :** confirmer la provenance et les droits des cas TP04 ; compléter D-002/D-003 seulement si les datasets ont réellement été sélectionnés et utilisés.
+4. **Aminata + relecteur indépendant :** lancer/archiver les tests de confidentialité, injection, rôles, médias privés et refus sur le build retenu ; joindre le SHA du commit et la date d'exécution.
+5. Mettre à jour le registre de modèles uniquement après collecte des valeurs vérifiables ; ne pas remplir les champs ND par supposition.
