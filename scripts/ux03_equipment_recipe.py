@@ -90,6 +90,17 @@ def run():
                     assert ids(page) == ["SIM-006"], ids(page)
                     report["filters"] = True
 
+                    # Missing replay signal is shown as gray / absent, never as a normal value.
+                    missing = page.locator(".fleet-table tbody tr").filter(has_text="SIM-005")
+                    expect(missing).to_contain_text("Sans données")
+                    expect(missing).to_contain_text("—")
+                    missing.get_by_role("button", name="Ouvrir la fiche Scanner SIM-005").click()
+                    missing_sheet = page.locator("#equipment-sheet")
+                    expect(missing_sheet).to_contain_text("Sans données")
+                    expect(missing_sheet).to_contain_text("signal absent")
+                    expect(page.locator("#equipment-flow")).to_contain_text("Signal absent")
+                    report["missing_replay_signal"] = True
+
                     page.get_by_role("button", name="Ouvrir la fiche Pompe à perfusion SIM-006").click()
                     sheet = page.locator("#equipment-sheet")
                     expect(sheet.get_by_role("heading", level=3)).to_have_text("Fiche équipement · Pompe à perfusion · SIM-006")
@@ -156,6 +167,31 @@ def run():
                             expect(qr.locator("#nav-equipment")).not_to_have_attribute("aria-current", "location")
                         qr.close()
                     report["qr_asset_link_scope"] = True
+
+                    # First-load failure: no stale snapshot exists, so show the inaccessible stream.
+                    unavailable = browser.new_page(viewport={"width": 1280, "height": 900})
+                    unavailable.route("**/api/equipment/replay/*", lambda route: route.fulfill(
+                        status=503, content_type="application/json", body='{"error":"unavailable"}'))
+                    open_equipment(unavailable, "responsable")
+                    expect(unavailable.locator("#equipment-monitor-status")).to_have_text("Gris — flux inaccessible")
+                    expect(unavailable.locator("#equipment-monitor-time")).to_have_text("Aucun nouveau flux mesuré.")
+                    report["source_unavailable_first_load"] = True
+                    unavailable.close()
+
+                    # Refresh failure after a successful snapshot: preserve the last view and mark it stale.
+                    stale = browser.new_page(viewport={"width": 1280, "height": 900})
+                    open_equipment(stale, "responsable")
+                    expect(stale.locator("#equipment-monitor-status")).to_contain_text("Normal")
+                    stale.route("**/api/equipment/replay/*", lambda route: route.fulfill(
+                        status=503, content_type="application/json", body='{"error":"unavailable"}'))
+                    stale.locator("#equipment-monitor").get_by_role("button", name="Point suivant", exact=True).click()
+                    expect(stale.locator("#equipment-monitor-status")).to_have_text(
+                        "Gris — actualisation interrompue ; dernière vue conservée.")
+                    expect(stale.locator("#equipment-monitor-time")).to_contain_text("données non actualisées")
+                    expect(stale.locator(".fleet-table tbody tr")).to_have_count(8)
+                    report["source_unavailable_after_snapshot"] = True
+                    stale.close()
+
                     assert not errors, errors
                     browser.close()
             finally:
