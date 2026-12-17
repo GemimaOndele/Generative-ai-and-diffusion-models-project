@@ -1,0 +1,3 @@
+# Correction des routes et localisation synthétique
+Les seuls nouveaux accès sans compte métier sont /connexion/media/PORTAL-MRI.webm et PORTAL-CT.webm, alias exacts de deux extraits documentaires publics déjà vérifiés. Les routes initiales des médias restent protégées et les tests 401 sont maintenus. Les ressources privées et les données de l'application ne sont pas exposées.
+Le laboratoire localise la zone rouge réellement présente dans les pixels du schéma synthétique et affiche son rectangle sur le canvas. Ce détecteur ne reconnaît ni poussière ni corrosion sur une photographie biomédicale réelle. Les tests incluent une image sans zone colorée.

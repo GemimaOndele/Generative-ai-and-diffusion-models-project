@@ -30,6 +30,8 @@ jobs:
           python-version: "3.12"
       - name: Verify adapter using self-contained synthetic fixture
         run: python -m unittest discover -s tests -p 'test_rcs38_ai4i_bridge.py' -v
+      - name: Verify pinned acquisition rejects corrupt archives
+        run: python -m unittest discover -s tests -p 'test_rcs_ai4i_acquisition.py' -v
       - name: Validate JavaScript for offline read-only preview
         run: node --check frontend/monitoring/ai4i_preview.js
       - name: Validate local AI4I UI behavior and rejection paths

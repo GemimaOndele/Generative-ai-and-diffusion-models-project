@@ -1,0 +1,11 @@
+# Proposed TLS edge. DO NOT apply before RCS-91 review and approved hosting.
+# RCS_PREVIEW_ALLOWED_CIDR must be a reviewed narrow tester/VPN network.
+{$RCS_PREVIEW_HOST} {
+    @denied not remote_ip {$RCS_PREVIEW_ALLOWED_CIDR}
+    respond @denied "Private academic preview" 403
+    reverse_proxy 127.0.0.1:8765 {
+        header_up Host {$RCS_PREVIEW_HOST}
+        header_up X-Forwarded-Proto https
+        header_up X-RCS-Edge-Token {$RCS_PREVIEW_EDGE_TOKEN}
+    }
+}

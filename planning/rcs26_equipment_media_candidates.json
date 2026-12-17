@@ -1,0 +1,35 @@
+{
+  "scope": "public_equipment_media_for_review_not_model_validation",
+  "license": "CC BY-SA 3.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+  "reviewed_date": "2026-12-05",
+  "items": [
+    {
+      "id": "CT-IMG-01",
+      "modality": "image",
+      "filename": "Ct-internals.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/7/76/Ct-internals.jpg",
+      "source": "https://commons.wikimedia.org/wiki/File:Ct-internals.jpg",
+      "author": "ChumpusRex (English Wikipedia); Commons upload by Bjecas",
+      "sha1": "47a8cbe1c30bdedad57a1802ba73f94eef6cd1e0",
+      "bytes": 105351,
+      "width": 681,
+      "height": 674,
+      "content_review": "Image preview inspected: annotated scanner internals, no person visible. No defect label or machine-specific telemetry."
+    },
+    {
+      "id": "CT-VID-01",
+      "modality": "video",
+      "filename": "CT-Rotation.ogv",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/c/c0/CT-Rotation.ogv",
+      "source": "https://commons.wikimedia.org/wiki/File:CT-Rotation.ogv",
+      "author": "Hellerhoff with R. Markwitz",
+      "sha1": "c5e1603b8206dac67d48af63f2d01fbdb35f6131",
+      "bytes": 2756043,
+      "width": 480,
+      "height": 360,
+      "duration_seconds": 90.44,
+      "content_review": "Source describes gantry rotation with cover open; full image/audio review required before republication. No defect label."
+    }
+  ]
+}

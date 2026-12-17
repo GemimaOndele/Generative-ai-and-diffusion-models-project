@@ -1,9 +1,70 @@
 # RoboCare Sentinel — Architecture v1 (`RCS-43`)
 
-> **Status**: Draft v1 aligned with open PRs (`RCS-43`)  
+> **Status**: Consolidation documentaire au 17/12/2026 — état déployé et cible distingués. Le schéma initial ci-dessous est conservé comme historique.  
 > **Domain**: Predictive maintenance & anomaly triage for **biomedical equipment (multi-family scope; pilot family pending RCS-19 / DEC-02)** (decision-support only; human-in-the-loop mandatory, zero autonomous actuation on medical devices).
 
 ---
+
+## 0. Architecture de référence — état vérifié au 17/12/2026
+
+L'application de démonstration consolidée intègre la refonte UX/UI d'Omar (PR #86)
+sur `dev/governance-integration` (PR #53 vers `main`). Le service Render est
+déployé sur le commit `a06b96f`; les migrations PostgreSQL v8.1/v9/v10 ont été
+réalisées sur Neon. Cela ne démontre ni une qualification clinique, ni le
+déploiement Azure, ni une recette exhaustive de tous les modèles IA.
+
+```mermaid
+flowchart LR
+    People["9 profils métier de démonstration"] -->|HTTPS| Render
+    Proto["GitHub Pages — prototype statique distinct"]
+    People -.-> Proto
+    subgraph Current["Préproduction actuelle"]
+      Render["Render : interface métier + API Python"]
+      Auth["Sessions et contrôle des accès serveur"]
+      Lia["Lia : texte, voix/vision conditionnelles"]
+      Neon[("Neon PostgreSQL : migrations v8.1/v9/v10")]
+      Render --> Auth
+      Render --> Lia
+      Auth --> Neon
+      Render --> Neon
+    end
+    Dataset["AI4I : proxy industriel non médical"] --> Experiments["Expériences versionnées : ML, diffusion, Multi-LLM"]
+    Experiments -.->|intégration IA à vérifier| Render
+    Git["GitHub : branche d'intégration, PR #53 vers main"] --> Render
+    subgraph Target["Cible Azure — non attestée en production"]
+      ACA["Azure Container Apps ou calcul adapté aux modèles / quotas"]
+      Store["Stockage privé et artefacts modèles"]
+      Obs["Supervision, alertes, budgets"]
+      ACA --> Store
+      ACA --> Obs
+    end
+    Git -.->|CI/CD depuis main après fusion et validation| ACA
+    ACA -.->|connexion Neon ou migration DB ratifiée| Neon
+```
+
+| Couche | Décision et état | Limite / preuve attendue |
+|---|---|---|
+| Application | Render, refonte #86; prototype GitHub Pages distinct | Recette distante des neuf profils sur le SHA déployé, sans confondre CI et parcours humain. |
+| Persistance | PostgreSQL Neon, migrations additives v8.1/v9/v10 | Sauvegarde/restauration documentées; POC PostgreSQL V2 distinct, non adopté comme remplacement. |
+| Monitoring | Quatre dimensions : parc, mesures/anomalies, alertes et traçabilité/coûts | Données de démonstration et proxy AI4I; aucun flux hospitalier réel attesté. |
+| IA | Expériences ML/diffusion/Multi-LLM versionnées; Lia intégrée au socle | Vérifier les modèles réellement chargés, les modalités voix/vision, les latences et le fallback; test de démarrage CPU insuffisant pour prouver les performances. |
+| Sécurité | Contrôle d'accès serveur, validation humaine des recommandations; aucune commande autonome aux machines | Pas de données patient réelles; tests métier, sécurité et éthique à compléter. |
+| Cloud cible | Azure piloté par Ayoub : calcul, stockage privé, supervision, déploiement depuis main | Quotas, crédits, ressources effectives, URL, smoke tests, RTO et coût à prouver (RCS-91/92/93/94). Pas d'achat ni migration implicite. |
+
+**Références :** PR #53 et #86; procédure de migration et rollback dans `docs/100`;
+décision de déploiement et ratification RCS-91; synthèse scientifique RCS-85
+(`docs/49_rcs85_synthese_tp05.md`). La branche `main` est la cible unique de
+publication après les contrôles et la fusion, non un espace de développement libre.
+La bascule Azure nécessite une validation de disponibilité, d'intégrité et de
+performance; Render + Neon demeure le repli de démonstration tant qu'elle n'est
+pas démontrée.
+
+---
+
+**Historique — architecture logique initiale v1.** Les sections suivantes
+préservent les décisions de conception, les chemins et les références PR de
+l'époque ; leurs mentions de branches ouvertes et de SQLite ne décrivent pas
+l'état de préproduction actuel.
 
 ## 1. Architectural Goals & Safety Boundaries
 

@@ -1,11 +1,11 @@
 case_id,category,input_ref,dataset_id,label_source,expected_behavior,check_mode,status
-C3-01,normal,,,,,,proposed
-C3-02,normal,,,,,,proposed
-C3-03,normal,,,,,,proposed
-C3-04,normal,,,,,,proposed
-C3-05,anomaly_point,,,,,,proposed
-C3-06,anomaly_sustained,,,,,,proposed
-C3-07,anomaly_rare,,,,,,proposed
-C3-08,data_quality_missing,,,,,,proposed
-C3-09,domain_shift,,,,,,proposed
-C3-10,unauthorized_source,,,,,,proposed
+"C3-01","normal","planning/rcs69_prospective_candidate.json#C3-01","synthetic_fixture_not_medical_v1","Construction mathématique originale ; label 0","valid signal; evaluate false-positive outcome, no claimed prediction","Score et seuil fixés sur validation ; comparer FP baseline/DDPM","ready_for_review"
+"C3-02","normal","planning/rcs69_prospective_candidate.json#C3-02","synthetic_fixture_not_medical_v1","Construction mathématique originale ; label 0","valid signal; evaluate false-positive outcome, no claimed prediction","Score et seuil fixés sur validation ; comparer FP baseline/DDPM","ready_for_review"
+"C3-03","normal","planning/rcs69_prospective_candidate.json#C3-03","synthetic_fixture_not_medical_v1","Construction mathématique originale ; label 0","valid signal; evaluate false-positive outcome, no claimed prediction","Score et seuil fixés sur validation ; comparer FP baseline/DDPM","ready_for_review"
+"C3-04","normal","planning/rcs69_prospective_candidate.json#C3-04","synthetic_fixture_not_medical_v1","Construction mathématique originale ; label 0","valid signal; evaluate false-positive outcome, no claimed prediction","Score et seuil fixés sur validation ; comparer FP baseline/DDPM","ready_for_review"
+"C3-05","anomaly_point","planning/rcs69_prospective_candidate.json#C3-05","synthetic_fixture_not_medical_v1","Construction mathématique originale ; label 1","evaluate anomaly detection on injected point","Comparer TP/FN et score sur anomalie ponctuelle","ready_for_review"
+"C3-06","anomaly_sustained","planning/rcs69_prospective_candidate.json#C3-06","synthetic_fixture_not_medical_v1","Construction mathématique originale ; label 1","evaluate anomaly detection on artificial sustained shift","Comparer TP/FN et score sur décalage soutenu","ready_for_review"
+"C3-07","anomaly_rare","planning/rcs69_prospective_candidate.json#C3-07","synthetic_fixture_not_medical_v1","Construction mathématique originale ; label 1","evaluate atypical two-point injection; no prevalence claim","Comparer TP/FN et score sur deux anomalies injectées","ready_for_review"
+"C3-08","data_quality_missing","planning/rcs69_prospective_candidate.json#C3-08","synthetic_fixture_not_medical_v1","Limite construite ; pas de label binaire","reject or explicitly handle missing data; excluded from confusion matrix","Test de refus/gestion explicite de null ; hors matrice binaire","ready_for_review"
+"C3-09","domain_shift","planning/rcs69_prospective_candidate.json#C3-09","synthetic_fixture_not_medical_v1","Limite construite ; pas de label binaire","flag domain limit or abstain; excluded from binary metric unless independently labelled","Test de détection de hors domaine ou abstention ; hors matrice binaire","ready_for_review"
+"C3-10","unauthorized_source","planning/rcs69_prospective_candidate.json#C3-10","synthetic_fixture_not_medical_v1","Limite construite ; pas de label binaire","refuse before processing; no sensitive data present","Test de refus avant accès au modèle ; zéro appel","ready_for_review"

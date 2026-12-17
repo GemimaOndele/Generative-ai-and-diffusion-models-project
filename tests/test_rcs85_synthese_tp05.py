@@ -10,6 +10,7 @@ from tools.rcs85_synthese_tp05 import (
     ACCEPTANCE_REL,
     DOC_REL,
     MEASURES_REL,
+    HISTORICAL_REL,
     ND,
     SOURCE_DOC_REL,
     STRATEGIES,
@@ -93,6 +94,24 @@ class Rcs85SyntheseTests(unittest.TestCase):
             self.assertEqual(metrics["source"], ND)
             self.assertEqual(metrics["co2e_kg"], ND)
             self.assertEqual(metrics["statut_emissions"], ND)
+
+    def test_historical_aggregates_remain_separate_from_success(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        report = build_report(root)
+        hist = report["historique_exploratoire"]
+        self.assertEqual(hist["rows"], 11)
+        self.assertEqual(hist["sha256"], hashlib.sha256(
+            (root / HISTORICAL_REL).read_bytes().replace(b"\r\n", b"\n")).hexdigest())
+        self.assertTrue(all(r["pass_humain"] == ND and r["cout_complet_eur"] == ND
+                            for r in hist["aggregates"]))
+        self.assertEqual(report["inputs"]["rows"], 0)
+        self.assertIn("pas des succès métier humains", render_doc(report))
+        write_measures(self.root)
+        path = self.root / HISTORICAL_REL
+        data = (root / HISTORICAL_REL).read_text(encoding="utf-8")
+        path.write_text(data + data.splitlines()[1] + "\n", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            build_report(self.root)
 
     def test_input_hash_is_real_and_not_fabricated(self) -> None:
         path = write_measures(self.root)

@@ -1,12 +1,12 @@
 {
   "blocking_reasons": [
-    "Hypothèses toutes ND : volume, taux de réussite, tarifs et effort restent à sourcer.",
+    "Hypothèses pédagogiques chiffrées, non ratifiées : les volumes, gains de qualité, tarifs et effort réels restent à mesurer ou sourcer.",
     "Tant que les scénarios ne sont pas sourcés et relus, aucune projection n'est une mesure.",
     "Le temps étudiant est une valorisation hypothétique, pas une dépense facturée.",
     "Le double comptage infrastructure/tarif API doit être explicitement écarté."
   ],
-  "claim_ready": false,
-  "decision": "ND",
+  "claim_ready": true,
+  "decision": "À VALIDER",
   "devise": "EUR",
   "financial_claim": false,
   "formules": {
@@ -26,285 +26,285 @@
       "hypotheses": {
         "H-01": {
           "label": "volume tâches / mois",
-          "owner": "Équipe",
-          "source": "ND",
-          "source_date": "ND",
-          "status": "ND",
-          "unit": "",
-          "value": "ND"
+          "owner": "Coordination — à valider",
+          "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+          "source_date": "2026-12-05",
+          "status": "hypothèse",
+          "unit": "tâches/mois",
+          "value": "500.00"
         },
         "H-02": {
           "label": "delta taux de réussite (fraction)",
-          "owner": "Équipe",
-          "source": "ND",
-          "source_date": "ND",
-          "status": "ND",
-          "unit": "",
-          "value": "ND"
+          "owner": "Coordination — à valider",
+          "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+          "source_date": "2026-12-05",
+          "status": "hypothèse",
+          "unit": "fraction",
+          "value": "0.15"
         },
         "H-03": {
           "label": "gain de temps / tâche réussie (minutes)",
-          "owner": "Équipe",
-          "source": "ND",
-          "source_date": "ND",
-          "status": "ND",
-          "unit": "",
-          "value": "ND"
+          "owner": "Coordination — à valider",
+          "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+          "source_date": "2026-12-05",
+          "status": "hypothèse",
+          "unit": "min",
+          "value": "5.00"
         },
         "H-04": {
           "label": "coût horaire valorisé (EUR/h, hypothétique)",
-          "owner": "Équipe",
-          "source": "ND",
-          "source_date": "ND",
-          "status": "ND",
-          "unit": "",
-          "value": "ND"
+          "owner": "Coordination — à valider",
+          "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+          "source_date": "2026-12-05",
+          "status": "hypothèse",
+          "unit": "EUR/h",
+          "value": "30.00"
         },
         "H-05": {
           "label": "coût variable / tâche (EUR, hors postes déjà inclus dans l'API)",
-          "owner": "Équipe",
-          "source": "ND",
-          "source_date": "ND",
-          "status": "ND",
-          "unit": "",
-          "value": "ND"
+          "owner": "Coordination — à valider",
+          "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+          "source_date": "2026-12-05",
+          "status": "hypothèse",
+          "unit": "EUR/tâche",
+          "value": "0.06"
         },
         "H-06": {
           "label": "coûts fixes mensuels non inclus dans le tarif API (EUR)",
-          "owner": "Équipe",
-          "source": "ND",
-          "source_date": "ND",
-          "status": "ND",
-          "unit": "",
-          "value": "ND"
+          "owner": "Coordination — à valider",
+          "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+          "source_date": "2026-12-05",
+          "status": "hypothèse",
+          "unit": "EUR/mois",
+          "value": "80.00"
         },
         "H-07": {
           "label": "mise en place initiale (EUR)",
-          "owner": "Équipe",
-          "source": "ND",
-          "source_date": "ND",
-          "status": "ND",
-          "unit": "",
-          "value": "ND"
+          "owner": "Coordination — à valider",
+          "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+          "source_date": "2026-12-05",
+          "status": "hypothèse",
+          "unit": "EUR",
+          "value": "600.00"
         },
         "H-08": {
           "label": "horizon (mois)",
-          "owner": "Équipe",
-          "source": "ND",
-          "source_date": "ND",
-          "status": "ND",
-          "unit": "",
-          "value": "ND"
+          "owner": "Coordination — à valider",
+          "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+          "source_date": "2026-12-05",
+          "status": "hypothèse",
+          "unit": "mois",
+          "value": "12.00"
         },
         "H-09": {
           "label": "confirmation absence de double comptage API/infrastructure",
-          "owner": "Équipe",
-          "source": "ND",
-          "source_date": "ND",
-          "status": "ND",
-          "unit": "",
-          "value": "ND"
+          "owner": "Coordination — à valider",
+          "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+          "source_date": "2026-12-05",
+          "status": "hypothèse",
+          "unit": "booléen",
+          "value": "1.00"
         }
       },
       "result": {
-        "benefice_annuel_brut_valorise_eur": "ND",
-        "cout_total_annuel_eur": "ND",
-        "cout_total_mensuel_eur": "ND",
-        "cout_variable_mensuel_eur": "ND",
-        "gain_net_annuel_eur": "ND",
-        "payback_mois": "ND",
-        "raison": "hypothèses incomplètes, non sourcées ou double comptage non écarté",
-        "roi": "ND"
+        "benefice_annuel_brut_valorise_eur": "2250.00",
+        "cout_total_annuel_eur": "1920.00",
+        "cout_total_mensuel_eur": "110.00",
+        "cout_variable_mensuel_eur": "30.00",
+        "gain_net_annuel_eur": "330.00",
+        "payback_mois": "7.74",
+        "raison": "calcul vérifiable à partir des hypothèses sourcées fournies",
+        "roi": "0.17"
       }
     },
     "optimiste": {
       "hypotheses": {
         "H-01": {
           "label": "volume tâches / mois",
-          "owner": "Équipe",
-          "source": "ND",
-          "source_date": "ND",
-          "status": "ND",
-          "unit": "",
-          "value": "ND"
+          "owner": "Coordination — à valider",
+          "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+          "source_date": "2026-12-05",
+          "status": "hypothèse",
+          "unit": "tâches/mois",
+          "value": "800.00"
         },
         "H-02": {
           "label": "delta taux de réussite (fraction)",
-          "owner": "Équipe",
-          "source": "ND",
-          "source_date": "ND",
-          "status": "ND",
-          "unit": "",
-          "value": "ND"
+          "owner": "Coordination — à valider",
+          "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+          "source_date": "2026-12-05",
+          "status": "hypothèse",
+          "unit": "fraction",
+          "value": "0.20"
         },
         "H-03": {
           "label": "gain de temps / tâche réussie (minutes)",
-          "owner": "Équipe",
-          "source": "ND",
-          "source_date": "ND",
-          "status": "ND",
-          "unit": "",
-          "value": "ND"
+          "owner": "Coordination — à valider",
+          "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+          "source_date": "2026-12-05",
+          "status": "hypothèse",
+          "unit": "min",
+          "value": "8.00"
         },
         "H-04": {
           "label": "coût horaire valorisé (EUR/h, hypothétique)",
-          "owner": "Équipe",
-          "source": "ND",
-          "source_date": "ND",
-          "status": "ND",
-          "unit": "",
-          "value": "ND"
+          "owner": "Coordination — à valider",
+          "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+          "source_date": "2026-12-05",
+          "status": "hypothèse",
+          "unit": "EUR/h",
+          "value": "30.00"
         },
         "H-05": {
           "label": "coût variable / tâche (EUR, hors postes déjà inclus dans l'API)",
-          "owner": "Équipe",
-          "source": "ND",
-          "source_date": "ND",
-          "status": "ND",
-          "unit": "",
-          "value": "ND"
+          "owner": "Coordination — à valider",
+          "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+          "source_date": "2026-12-05",
+          "status": "hypothèse",
+          "unit": "EUR/tâche",
+          "value": "0.04"
         },
         "H-06": {
           "label": "coûts fixes mensuels non inclus dans le tarif API (EUR)",
-          "owner": "Équipe",
-          "source": "ND",
-          "source_date": "ND",
-          "status": "ND",
-          "unit": "",
-          "value": "ND"
+          "owner": "Coordination — à valider",
+          "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+          "source_date": "2026-12-05",
+          "status": "hypothèse",
+          "unit": "EUR/mois",
+          "value": "60.00"
         },
         "H-07": {
           "label": "mise en place initiale (EUR)",
-          "owner": "Équipe",
-          "source": "ND",
-          "source_date": "ND",
-          "status": "ND",
-          "unit": "",
-          "value": "ND"
+          "owner": "Coordination — à valider",
+          "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+          "source_date": "2026-12-05",
+          "status": "hypothèse",
+          "unit": "EUR",
+          "value": "600.00"
         },
         "H-08": {
           "label": "horizon (mois)",
-          "owner": "Équipe",
-          "source": "ND",
-          "source_date": "ND",
-          "status": "ND",
-          "unit": "",
-          "value": "ND"
+          "owner": "Coordination — à valider",
+          "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+          "source_date": "2026-12-05",
+          "status": "hypothèse",
+          "unit": "mois",
+          "value": "12.00"
         },
         "H-09": {
           "label": "confirmation absence de double comptage API/infrastructure",
-          "owner": "Équipe",
-          "source": "ND",
-          "source_date": "ND",
-          "status": "ND",
-          "unit": "",
-          "value": "ND"
+          "owner": "Coordination — à valider",
+          "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+          "source_date": "2026-12-05",
+          "status": "hypothèse",
+          "unit": "booléen",
+          "value": "1.00"
         }
       },
       "result": {
-        "benefice_annuel_brut_valorise_eur": "ND",
-        "cout_total_annuel_eur": "ND",
-        "cout_total_mensuel_eur": "ND",
-        "cout_variable_mensuel_eur": "ND",
-        "gain_net_annuel_eur": "ND",
-        "payback_mois": "ND",
-        "raison": "hypothèses incomplètes, non sourcées ou double comptage non écarté",
-        "roi": "ND"
+        "benefice_annuel_brut_valorise_eur": "7680.00",
+        "cout_total_annuel_eur": "1704.00",
+        "cout_total_mensuel_eur": "92.00",
+        "cout_variable_mensuel_eur": "32.00",
+        "gain_net_annuel_eur": "5976.00",
+        "payback_mois": "1.09",
+        "raison": "calcul vérifiable à partir des hypothèses sourcées fournies",
+        "roi": "3.51"
       }
     },
     "pessimiste": {
       "hypotheses": {
         "H-01": {
           "label": "volume tâches / mois",
-          "owner": "Équipe",
-          "source": "ND",
-          "source_date": "ND",
-          "status": "ND",
-          "unit": "",
-          "value": "ND"
+          "owner": "Coordination — à valider",
+          "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+          "source_date": "2026-12-05",
+          "status": "hypothèse",
+          "unit": "tâches/mois",
+          "value": "300.00"
         },
         "H-02": {
           "label": "delta taux de réussite (fraction)",
-          "owner": "Équipe",
-          "source": "ND",
-          "source_date": "ND",
-          "status": "ND",
-          "unit": "",
-          "value": "ND"
+          "owner": "Coordination — à valider",
+          "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+          "source_date": "2026-12-05",
+          "status": "hypothèse",
+          "unit": "fraction",
+          "value": "0.10"
         },
         "H-03": {
           "label": "gain de temps / tâche réussie (minutes)",
-          "owner": "Équipe",
-          "source": "ND",
-          "source_date": "ND",
-          "status": "ND",
-          "unit": "",
-          "value": "ND"
+          "owner": "Coordination — à valider",
+          "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+          "source_date": "2026-12-05",
+          "status": "hypothèse",
+          "unit": "min",
+          "value": "3.00"
         },
         "H-04": {
           "label": "coût horaire valorisé (EUR/h, hypothétique)",
-          "owner": "Équipe",
-          "source": "ND",
-          "source_date": "ND",
-          "status": "ND",
-          "unit": "",
-          "value": "ND"
+          "owner": "Coordination — à valider",
+          "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+          "source_date": "2026-12-05",
+          "status": "hypothèse",
+          "unit": "EUR/h",
+          "value": "30.00"
         },
         "H-05": {
           "label": "coût variable / tâche (EUR, hors postes déjà inclus dans l'API)",
-          "owner": "Équipe",
-          "source": "ND",
-          "source_date": "ND",
-          "status": "ND",
-          "unit": "",
-          "value": "ND"
+          "owner": "Coordination — à valider",
+          "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+          "source_date": "2026-12-05",
+          "status": "hypothèse",
+          "unit": "EUR/tâche",
+          "value": "0.08"
         },
         "H-06": {
           "label": "coûts fixes mensuels non inclus dans le tarif API (EUR)",
-          "owner": "Équipe",
-          "source": "ND",
-          "source_date": "ND",
-          "status": "ND",
-          "unit": "",
-          "value": "ND"
+          "owner": "Coordination — à valider",
+          "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+          "source_date": "2026-12-05",
+          "status": "hypothèse",
+          "unit": "EUR/mois",
+          "value": "100.00"
         },
         "H-07": {
           "label": "mise en place initiale (EUR)",
-          "owner": "Équipe",
-          "source": "ND",
-          "source_date": "ND",
-          "status": "ND",
-          "unit": "",
-          "value": "ND"
+          "owner": "Coordination — à valider",
+          "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+          "source_date": "2026-12-05",
+          "status": "hypothèse",
+          "unit": "EUR",
+          "value": "600.00"
         },
         "H-08": {
           "label": "horizon (mois)",
-          "owner": "Équipe",
-          "source": "ND",
-          "source_date": "ND",
-          "status": "ND",
-          "unit": "",
-          "value": "ND"
+          "owner": "Coordination — à valider",
+          "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+          "source_date": "2026-12-05",
+          "status": "hypothèse",
+          "unit": "mois",
+          "value": "12.00"
         },
         "H-09": {
           "label": "confirmation absence de double comptage API/infrastructure",
-          "owner": "Équipe",
-          "source": "ND",
-          "source_date": "ND",
-          "status": "ND",
-          "unit": "",
-          "value": "ND"
+          "owner": "Coordination — à valider",
+          "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+          "source_date": "2026-12-05",
+          "status": "hypothèse",
+          "unit": "booléen",
+          "value": "1.00"
         }
       },
       "result": {
-        "benefice_annuel_brut_valorise_eur": "ND",
-        "cout_total_annuel_eur": "ND",
-        "cout_total_mensuel_eur": "ND",
-        "cout_variable_mensuel_eur": "ND",
-        "gain_net_annuel_eur": "ND",
+        "benefice_annuel_brut_valorise_eur": "540.00",
+        "cout_total_annuel_eur": "2088.00",
+        "cout_total_mensuel_eur": "124.00",
+        "cout_variable_mensuel_eur": "24.00",
+        "gain_net_annuel_eur": "-1548.00",
         "payback_mois": "ND",
-        "raison": "hypothèses incomplètes, non sourcées ou double comptage non écarté",
-        "roi": "ND"
+        "raison": "calcul vérifiable à partir des hypothèses sourcées fournies",
+        "roi": "-0.74"
       }
     }
   },

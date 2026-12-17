@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 56" role="img" aria-label="RoboCare Sentinel">
+  <title>RoboCare Sentinel</title>
+  <g transform="translate(4 4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="5.5">
+    <path d="M31 24V11a7 7 0 0 0-14 0v6h-6a7 7 0 0 0 0 14h13" stroke="#287C78"/>
+    <path d="M17 24v13a7 7 0 0 0 14 0v-6h6a7 7 0 0 0 0-14H24" stroke="#163B45"/>
+    <path d="M31 21v-8" stroke="#287C78" stroke-linecap="butt"/>
+  </g>
+  <text x="64" y="27" font-family="Inter, Roboto, 'Segoe UI', Arial, sans-serif" font-size="22" font-weight="700" fill="#163B45" letter-spacing="-0.4">RoboCare</text>
+  <text x="64" y="49" font-family="Inter, Roboto, 'Segoe UI', Arial, sans-serif" font-size="21" font-weight="600" fill="#287C78" letter-spacing="-0.2">Sentinel</text>
+</svg>
