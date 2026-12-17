@@ -1,6 +1,6 @@
 # RCS-68 / RCS-95 — Dossier de clôture pour la soutenance du 18 décembre 2026
 
-Instantané historique du 15/12 (§1–6), complété par les relevés opérationnels du 16/12 (§7–8). Préparatoire, non ratifié. En cas de divergence, suivre le §8, dernier relevé, pour les références courantes. Ce dossier complète les livrables existants sans les remplacer. Démonstration sur données fictives, aucune qualification clinique.
+Instantané historique du 15/12 (§1–6), complété par les relevés opérationnels du 16/12 (§7–8) et du 17/12 (§9). Préparatoire, non ratifié. En cas de divergence, suivre le §9, dernier relevé, pour les références courantes. Ce dossier complète les livrables existants sans les remplacer. Démonstration sur données fictives, aucune qualification clinique.
 
 ## 1. Références à figer pour le jour J
 
@@ -168,3 +168,36 @@ Base PostgreSQL 16.16 en région UE, schéma `rcs_demo` présent (16 tables), r�
 - `feature/RCS-92-tp08-inference` : 19 commits uniques, PR #55 remplacée par #56 sans fusion, six chemins historiques distincts ; préserver tant que l'archivage de provenance n'est pas validé.
 - RCS-91 : architecture et seuils documentés, ratification collective manquante. Parcours A local proposé, repli C si une condition manque. RCS-93/94 : protocole intégré mais charge/reprise non exécutées. Aucun nouveau résultat scientifique, coût réel, passage en production clinique ni nouveau déploiement Render revendiqué.
 - RCS-95 : décision préparatoire et conditions d'acceptation restent ouvertes. Les tests de la CI ne constituent pas une recette humaine des neuf profils ni une validation WER sur voix humaines.
+
+
+## 9. Relevé du 17 décembre 2026 pour la soutenance
+
+**Décision proposée au jury.** La démonstration sur données fictives est reproductible en environnement isolé. La validation clinique et la mise en production restent exclues. Aucune ratification collective n’est présumée.
+
+### Versions et périmètre
+
+- [Application #53](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/pull/53), [92aad81](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/commit/92aad81e0bd85f6b6efad17b28b69ebf80e88419). Les 52 workflows ont réussi. La revue indépendante reste ouverte. [Chromium](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/50036240963) couvre neuf profils, l’accueil sans clé, la connexion, les indicateurs de Lia, la déconnexion et le refus des requêtes anonymes. Une session de plus d’une heure peut exiger une reconnexion en raison du cookie de passerelle.
+- [Service Multi-LLM #56](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/pull/56), ede3742. Les 32 workflows ont réussi. Le test de journalisation HTTP utilise des clients simulés. L’approbation du commit 9f8c63c ne couvre pas cette révision. La PR reste en brouillon.
+- [PostgreSQL](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/50036241139) valide les migrations jusqu’à v10 et quatre séries de quatre tests. Le test opérateur Azure rapporté dans [RCS-91](https://gemimakerenondelepourou.atlassian.net/browse/RCS-91) a retrouvé la préférence 37 après redémarrage, puis restauré 80. Le retour de l’API authentifiée a pris 18,522 s. Cette mesure porte sur la version hébergée antérieure.
+- La racine des deux sites affichait encore la clé lors du contrôle. La [configuration Azure](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/50036240109) a passé la CI. Le déploiement depuis main nécessite une activation explicite. Render reste sur a06b96f au dernier contrôle.
+
+### RCS-92. Inférence sur CPU
+
+[Exécution 50036240117](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/50036240117) et [métadonnées brutes](../evidence/rcs92/50036240117/smoke.json). Le service c2a93e5 tourne en boucle locale sur un runner CPU Ubuntu 24.04, Python 3.11, PyTorch 2.8.0. Pour reproduire le test, utiliser le [workflow épinglé](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/blob/92aad81e0bd85f6b6efad17b28b69ebf80e88419/.github/workflows/rcs92-http-cpu-integration.yml) avec les deux valeurs de matrice A et B. Le téléchargement des poids précède la génération hors ligne.
+
+| Modèle | Santé / disponibilité / génération | Aller-retour HTTP | Correspondance exacte au cas de test |
+|---|---|---:|---|
+| SmolLM2 135M | 200 / 200 / 200 | 3 992,117 ms | Non |
+| Qwen2.5 0,5B | 200 / 200 / 200 | 6 278,600 ms | Oui |
+
+Chaque modèle a refusé les quatre requêtes de contrôle avec le statut 403. Une seule génération par modèle ne suffit pas pour classer leur qualité. La comparaison exacte ne mesure pas l’équivalence de sens. Les tests Azure rapportés sur LFM2-350M concernent un autre modèle. Les deux générations ont abouti en 6,920 s en français et 3,612 s en anglais, avec une réponse française jugée peu pertinente.
+
+### RCS-93 et RCS-94. Charge et reprise
+
+Le [test de charge](../evidence/rcs93/92aad81_business_api.json) se reproduit par `python scripts/demo_platform_load.py` sur 92aad81. Le p95 passe de 1,005 à 3,610 ms entre un et cinq clients. Les quarante réponses sont conformes. La cible est l’API métier SQLite, sans génération.
+
+Le [retour arrière](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/50035794205) conserve le dossier et révoque les sessions sur deux versions historiques du service SQLite. Pour valider le service IA, il manque une mesure à deux paliers sur le même modèle et une panne contrôlée avec nouvelle trace de génération après reprise.
+
+### Démonstration et limites
+
+Présenter un dossier fictif, ouvrir les indicateurs du technicien et demander à Lia de résumer les faits. Comparer les sources et la réponse, puis montrer la décision humaine. Pour le volet scientifique, utiliser la [comparaison AI4I](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/blob/92aad81e0bd85f6b6efad17b28b69ebf80e88419/docs/32_rcs71_baseline_vs_diffusion.md). La diffusion est en tête sur les mesures brutes et le z-score sur les variables physiques. Les essais industriels restent exploratoires.

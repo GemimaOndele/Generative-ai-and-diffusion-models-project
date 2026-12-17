@@ -1,0 +1,37 @@
+{
+  "commit": "92aad81e0bd85f6b6efad17b28b69ebf80e88419",
+  "command": "python scripts/demo_platform_load.py",
+  "report": {
+    "scope": "synthetic_local_business_api_not_llm",
+    "path": "/api/tasks",
+    "python": "3.12.16",
+    "sqlite": "3.55.0",
+    "server": "wsgiref single-thread",
+    "warmup_excluded": 2,
+    "tiers": [
+      {
+        "concurrency": 1,
+        "n": 20,
+        "business_contract_success": 20,
+        "http_errors": 0,
+        "p50_ms": 0.661,
+        "p95_ms": 1.005,
+        "throughput_requests_s": 1283.774,
+        "wall_seconds": 0.015579
+      },
+      {
+        "concurrency": 5,
+        "n": 20,
+        "business_contract_success": 20,
+        "http_errors": 0,
+        "p50_ms": 3.241,
+        "p95_ms": 3.61,
+        "throughput_requests_s": 1313.722,
+        "wall_seconds": 0.015224
+      }
+    ],
+    "energy_kwh": null,
+    "cost_eur": null,
+    "limitations": "20 requests per tier; indicative p95. No inference or external telemetry; no production capacity claim."
+  }
+}
