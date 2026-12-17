@@ -228,13 +228,18 @@ def run():
                     # working day rather than submitting an invalid historical slot.
                     from datetime import datetime, timedelta
                     from zoneinfo import ZoneInfo
+                    approval = m.locator(".planning-detail fieldset", has=m.locator("legend", has_text="Validation humaine"))
+                    approval_date = approval.locator("label", has_text="Jour").locator('input[type="date"]')
+                    approval_time = approval.locator("label", has_text="Heure").locator("select")
                     paris_now = datetime.now(ZoneInfo("Europe/Paris"))
-                    if date.value == paris_now.date().isoformat() and tm.input_value() <= paris_now.strftime("%H:%M"):
-                        next_day = paris_now.date() + timedelta(days=1)
+                    selected_day = datetime.strptime(approval_date.input_value(), "%Y-%m-%d").date()
+                    selected_time = approval_time.input_value()
+                    if selected_day < paris_now.date() or (selected_day == paris_now.date() and selected_time <= paris_now.strftime("%H:%M")):
+                        next_day = max(selected_day, paris_now.date()) + timedelta(days=1)
                         while next_day.weekday() >= 5:
                             next_day += timedelta(days=1)
-                        date.fill(next_day.isoformat())
-                        tm.select_option("09:00")
+                        approval_date.fill(next_day.isoformat())
+                        approval_time.select_option("09:00")
                     confirm(m, "Validation humaine", "Valider et planifier…")
                     try:
                         expect(m.locator(".planning-status")).to_have_text("Proposition validée et planifiée.")
