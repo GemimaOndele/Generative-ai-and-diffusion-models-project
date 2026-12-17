@@ -22,6 +22,7 @@ from uuid import uuid4
 
 from src.model_config import BenchmarkPolicy, ModelSpec
 from src.orchestrator import CaseInput, LLMResponse, Orchestrator
+from src.tp09_observability import JsonlTraceSink
 
 MAX_BODY = 4096
 MAX_OUTPUT_TOKENS = 64
@@ -256,8 +257,13 @@ def load_runtime() -> Runtime:
     # live=False est volontaire : la politique TP04 lie live=True aux appels
     # payants. Le service fournit son propre garde-fou local strict ci-dessus.
     policy = BenchmarkPolicy(allow_paid_calls=False, max_calls_per_case=2, max_output_tokens_per_call=64)
+    # TP09 remains opt-in: the configured sink enforces a private directory
+    # outside the repository when the first event is written.
+    trace_path = os.getenv("RCS92_TP09_TRACE_PATH", "").strip()
+    trace_sink = JsonlTraceSink(Path(trace_path)) if trace_path else None
     orchestrator = Orchestrator(
-        client_a, client_b, policy=policy, spec_a=spec_a, spec_b=spec_b, live=False
+        client_a, client_b, policy=policy, spec_a=spec_a, spec_b=spec_b,
+        live=False, trace_sink=trace_sink,
     )
 
     def readiness_check() -> bool:
