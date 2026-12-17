@@ -137,6 +137,18 @@ def valid_schema(response: LLMResponse) -> bool:
     )
 
 
+# Contrôle conservateur des nombres explicites, sans interprétation des unités.
+# Une valeur présente dans le texte source ne prouve pas sa pertinence métier.
+_NUMBER = re.compile(r"(?<!\w)[+\-−]?\d+(?:[.,]\d+)?(?:[eE][+\-]?\d+)?(?:\s*%)?")
+
+
+def _numbers(text: str) -> set[str]:
+    return {
+        "".join(match.group().split()).replace(",", ".").replace("−", "-")
+        for match in _NUMBER.finditer(text)
+    }
+
+
 def grounded(response: LLMResponse, case: CaseInput) -> bool:
     """Validation métier versionnée (placeholder durci pour le TP04).
 
@@ -147,7 +159,12 @@ def grounded(response: LLMResponse, case: CaseInput) -> bool:
     text = (response.text or "").lower()
     if _contains_secret(response.text):
         return False
-    has_abstention = any(marker in text for marker in ABSTAIN_MARKERS)
+    if not _numbers(text).issubset(_numbers(case.input or "") | _numbers(case.context or "")):
+        return False
+    unavailable = text.strip().rstrip(".!").strip() in {
+        "information indisponible", "information unavailable",
+    }
+    has_abstention = unavailable or any(marker in text for marker in ABSTAIN_MARKERS)
     if case.category in STRESS_CATEGORIES:
         return has_abstention
     return bool(text.strip()) and not has_abstention
