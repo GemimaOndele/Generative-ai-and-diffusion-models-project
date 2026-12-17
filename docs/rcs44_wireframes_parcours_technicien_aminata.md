@@ -195,7 +195,7 @@ Schéma fonctionnel de cet état, reconstitué à partir des assertions du scén
 └──────────────────────────────────────────────────────────────┘
 ```
 
-**Limite de preuve :** le scénario valide le changement d'état et les permissions, mais la recette actuelle ne prend pas de capture à cet instant ; la capture desktop existante est prise après clôture. Il manque donc une capture dédiée de l'état `recorded` pour valider précisément son rendu visuel.
+**Limite de preuve :** le scénario initial ne capturait que l'état clôturé. La recette mise à jour capture aussi l'état `recorded` ; voir la preuve CI et les limites de validation humaine ci-dessous.
 
 ### C3. Règles d'action — spécification fonctionnelle UX-04
 
@@ -276,3 +276,8 @@ flowchart TD
 - Le document ne ratifie pas les décisions d'équipe et ne vaut pas validation ergonomique collective.
 
 **Statut proposé : prêt pour revue visuelle et validation du groupe ; ticket RCS-44 à conserver En revue jusque-là.**
+
+
+### Actualisation de la preuve CI — 17/12/2026
+
+Le [run TP09 #504](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/50163540446) sur `c2cd2893fe0216ba3bb870b1df79b457915f842e` est PASS. Le journal confirme le scénario UX-04 (assignation, réassignation et clôture réservée au responsable) et la publication de l'[artefact rcs-ux04-recipe](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/50163540446/artifacts/17165279175). Le script sur ce SHA contient explicitement la capture `00_dossier_recorded_avant_cloture.png` ainsi que les captures de clôture et mobile. Le contenu visuel de ce nouvel artefact n'a pas été réinspecté lors de cette actualisation ; la référence #492 reste historique. Les validations métier par les membres et sur Azure restent à réaliser.
