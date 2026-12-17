@@ -1,0 +1,34 @@
+name: RCS-91 Azure container build and configuration
+on:
+  pull_request:
+    paths:
+      - 'deploy/azure/**'
+      - 'src/rcs/**'
+      - 'scripts/run_rcs_render_preview.py'
+      - 'requirements-rcs-postgres-linux.txt'
+      - '.github/workflows/rcs-azure-container.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build candidate image
+        run: docker build --platform linux/amd64 -f deploy/azure/Dockerfile -t rcs-azure:test .
+      - name: Validate academic preview configuration without live calls
+        run: |
+          python - <<'PY'
+          import json, os, secrets, subprocess
+          names = 'admin responsable technicien medecin manipulateur sage-femme finance achats fournisseur'.split()
+          values = dict(RCS_AZURE_APPROVED='yes', CONTAINER_APP_NAME='rcs',
+                        CONTAINER_APP_ENV_DNS_SUFFIX='example-123.francecentral.azurecontainerapps.io',
+                        RCS_RENDER_ACCESS_KEY=secrets.token_urlsafe(32),
+                        RCS_PREVIEW_PASSWORDS_JSON=json.dumps({n:secrets.token_urlsafe(32) for n in names}))
+          args = ['docker','run','--rm','--network','none']
+          for name in values: args += ['-e',name]
+          subprocess.run(args + ['rcs-azure:test','python','scripts/run_rcs_render_preview.py','--prepare-only'],
+                         env={**os.environ,**values}, check=True, timeout=180)
+          PY

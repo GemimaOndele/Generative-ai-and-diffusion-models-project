@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoboCare Sentinel | Gestion de la maintenance biomédicale</title><meta name="theme-color" content="#163B45"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-192.png"><link rel="apple-touch-icon" href="/icon-192.png"><link rel="stylesheet" href="/demo.css"><link rel="stylesheet" href="/rcs_brand.css"><link rel="icon" type="image/svg+xml" href="/brand/mark.svg"><script defer src="/media_helpers.js"></script><script defer src="/lia_local.js"></script><script defer src="/equipment_ui.js"></script><script defer src="/planning_ui.js"></script><script defer src="/demo.js"></script></head>
+<body><a class="skip-link" href="#main-content">Aller au contenu</a><header class="brandbar"><a class="brand" href="#accueil" id="brand-home" aria-label="RoboCare Sentinel, accueil"><img class="brand-mark" src="/brand/mark.svg" alt="" width="36" height="36"><span class="brand-name"><strong>RoboCare</strong> <span>Sentinel</span></span></a><nav class="public-nav" aria-label="Navigation principale"><a href="#accueil" class="is-current" aria-current="page">Accueil</a><details class="nav-solution"><summary>Solution</summary><div class="nav-drop"><a href="#solution">Les atouts</a><a href="#metiers">Métiers</a><a href="#assistance">Confiance et assistance</a></div></details><a href="#fonctionnalites">Fonctionnalités</a><a href="#tarifs">Tarifs</a><a href="#a-propos">À propos</a></nav><span class="environment">SERVEUR LOCAL</span><button id="open-login" class="header-login" type="button">Se connecter</button><button id="open-signup" class="header-signup" type="button">Créer un compte</button><details id="public-menu" class="public-menu"><summary aria-label="Ouvrir le menu">Menu</summary><nav aria-label="Navigation mobile"><a href="#accueil">Accueil</a><a href="#solution">Solution</a><a href="#fonctionnalites">Fonctionnalités</a><a href="#tarifs">Tarifs</a><a href="#a-propos">À propos</a><a href="#metiers">Métiers</a><a href="#assistance">Assistance</a></nav></details><button id="theme-toggle" class="theme-toggle" type="button" aria-label="Activer le thème sombre" aria-pressed="false">☾ Sombre</button><button id="public-locale" class="public-locale" type="button" lang="en" aria-label="EN, switch to English">EN</button><details id="settings-menu" class="profile-menu" hidden><summary>⚙ Paramètres</summary><div class="profile-menu-content"><strong>Préférences de l’application</strong><label for="profile-theme">Apparence</label><select id="profile-theme"><option value="light">Claire</option><option value="dark">Sombre</option></select><label for="profile-ui-locale">Langue de l’interface</label><select id="profile-ui-locale"><option value="fr-FR">Français</option><option value="en-US">English</option></select><label for="profile-language">Langue de RoboCare AI</label><select id="profile-language"><option value="fr-FR">Français</option><option value="en-US">English</option></select><label for="profile-speed">Vitesse de lecture</label><input id="profile-speed" type="range" min=".85" max="1.35" step=".05" value="1.1"><output id="profile-speed-value" for="profile-speed">1,10×</output><label for="profile-turn">Fin de tour vocal</label><select id="profile-turn"><option value="manual">Manuelle</option><option value="1200">Rapide · 1,2 s</option><option value="2000">Équilibrée · 2 s</option><option value="3500">Longue · 3,5 s</option></select><label for="profile-volume">Volume des alertes de démonstration</label><input id="profile-volume" type="range" min="0" max="100" step="1" value="80"><output id="profile-volume-value" for="profile-volume">80 %</output><label for="profile-notice-level">Notifications sonores</label><select id="profile-notice-level"><option value="all">Tous les états</option><option value="priority">Prioritaires uniquement</option><option value="silent">Silencieux</option></select><label for="profile-notice-filter">Centre de notifications</label><select id="profile-notice-filter"><option value="all">Toutes les notifications</option><option value="priority">Prioritaires uniquement</option></select><small>Les réglages sonores ne modifient pas les alertes visuelles. Les documents conservent leur langue d’origine.</small><small id="profile-sync" role="status">Préférences du compte.</small><button id="profile-save" type="button">Enregistrer mes paramètres</button><button id="profile-reset" type="button" class="secondary">Rétablir les réglages par défaut</button></div></details><details id="notifications-menu" class="profile-menu" hidden><summary><span>Notifications</span> <span id="notification-count" class="notification-count" aria-live="polite">0</span></summary><div class="profile-menu-content"><strong>Centre de notifications</strong><small>État actuel des dossiers, stocks et alertes de démonstration autorisés.</small><p id="notification-status" role="status"></p><div id="notification-list" class="notification-list"></div><button id="notification-refresh" type="button" class="secondary">Actualiser</button></div></details><details id="profile-menu" class="profile-menu" hidden><summary><span id="profile-avatar-badge" aria-hidden="true">RC</span> Compte</summary><div class="profile-menu-content"><strong id="profile-role"></strong><small id="profile-account-name"></small><form id="profile-identity-form" class="profile-account-info"><strong>Identité du compte</strong><small id="profile-email"></small><div class="field-pair"><div><label for="profile-first">Prénom</label><input id="profile-first" autocomplete="given-name" maxlength="80"></div><div><label for="profile-last">Nom</label><input id="profile-last" autocomplete="family-name" maxlength="80"></div></div><button type="submit" class="secondary">Enregistrer mon nom</button><small id="profile-identity-status" role="status"></small></form><label for="profile-avatar-choice">Avatar</label><select id="profile-avatar-choice"><option value="">Initiales</option><option value="✚">Santé</option><option value="⚙">Technique</option><option value="◆">Sentinel</option></select><button id="profile-avatar-save" type="button">Enregistrer mon avatar</button><div class="profile-account-info"><strong>Image de profil</strong><small>Pour protéger la vie privée, utilisez une image fictive ou un avatar non identifiable. Aucun patient ni document confidentiel.</small><label for="profile-photo-file">Image PNG, JPEG ou WebP</label><input id="profile-photo-file" type="file" accept="image/png,image/jpeg,image/webp"><button id="profile-photo-upload" type="button">Enregistrer l’image</button><button id="profile-photo-remove" type="button" class="secondary">Retirer mon image</button><small id="profile-photo-status" role="status"></small></div><small id="profile-account-sync" role="status"></small><div class="profile-account-info"><strong>Offre et abonnement</strong><p id="profile-plan">Démonstration — aucun abonnement payant actif.</p><small>Parcours Premium de test uniquement. Aucun débit bancaire ni droit payant actif.</small><button id="premium-start" type="button" class="secondary" hidden>Essayer le parcours Stripe test</button><div id="premium-checkout"></div><small id="premium-status" role="status"></small></div><div class="profile-account-info"><strong>Sécurité de mon compte</strong><p id="profile-sessions"></p><button id="profile-revoke" type="button" class="secondary">Déconnecter les autres sessions</button><form id="profile-password-form" hidden><label for="profile-current-password">Mot de passe actuel</label><input id="profile-current-password" type="password" autocomplete="current-password" maxlength="128" required><label for="profile-new-password">Nouveau mot de passe (12 caractères minimum)</label><input id="profile-new-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required><label for="profile-confirm-password">Confirmer le nouveau mot de passe</label><input id="profile-confirm-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required><button type="submit">Modifier mon mot de passe</button></form><small id="profile-password-note">Identifiants initiaux administrés séparément.</small><p id="profile-security-status" role="status"></p></div><button id="profile-session" type="button" class="secondary">Ma session</button><button id="profile-logout" type="button">Se déconnecter</button></div></details><a class="header-help" href="#help-center" aria-label="Centre d’aide">?</a></header><main id="main-content">
+<div id="public-home" class="public-home">
+<section id="accueil" class="home-hero" aria-labelledby="home-title">
+<div class="home-hero-text">
+<h1 id="home-title">La gestion biomédicale, simplifiée.</h1>
+<p class="home-lead">Une plateforme intelligente pour superviser vos équipements, anticiper les pannes et optimiser la maintenance dans vos établissements de santé.</p>
+<div class="home-cta"><button id="hero-login" type="button">Se connecter <svg class="btn-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><a class="button-secondary" href="#solution">Découvrir la solution</a></div>
+</div>
+<figure class="home-hero-media" id="home-hero-media"><video id="home-hero-video" muted loop playsinline preload="metadata" poster="/media/HOSP-HERO.jpg" width="1280" height="800" aria-label="Scènes hospitalières : échographie, auscultation, mammographie, bloc opératoire" aria-describedby="home-hero-desc"><source src="/media/HOSP-HERO.webm" type="video/webm"><source src="/media/HOSP-HERO.mp4" type="video/mp4"><img src="/media/HOSP-HERO.jpg" alt="Une médecin réalise une échographie à une patiente allongée" width="1280" height="800"></video><p id="home-hero-desc" class="visually-hidden">Vidéo muette en boucle, sans son : une médecin réalise une échographie, un médecin ausculte une patiente avec un stéthoscope, une manipulatrice accompagne une patiente au mammographe, une équipe opère au bloc.</p><button id="home-hero-toggle" class="home-hero-toggle" type="button" aria-controls="home-hero-video" aria-pressed="false" hidden>❚❚ Pause</button><figcaption><a href="#media-credits" id="home-hero-credits">Photos : Wikimedia Commons · crédits</a></figcaption></figure>
+</section>
+<section id="solution" class="home-values" aria-labelledby="solution-title">
+<h2 id="solution-title" class="visually-hidden">La solution</h2>
+<article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v12H3zM8 20h8M12 16v4"/></svg><div><h3>Supervision en temps réel</h3><p>État et disponibilité de vos équipements</p></div></article>
+<article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5a3 3 0 0 0-5.6-1.2A3 3 0 0 0 4 7.6a3.5 3.5 0 0 0 .4 6.2A3.5 3.5 0 0 0 9 19.2a3 3 0 0 0 3 1.3zM12 4.5a3 3 0 0 1 5.6-1.2A3 3 0 0 1 20 7.6a3.5 3.5 0 0 1-.4 6.2 3.5 3.5 0 0 1-4.6 5.4 3 3 0 0 1-3 1.3zM12 4.5v16M8 9h2M14 9h2M8 14h2.5M13.5 14H16"/></svg><div><h3>Maintenance prédictive</h3><p>Anticipez les pannes grâce à l’IA</p></div></article>
+<article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/></svg><div><h3>Planification optimisée</h3><p>Interventions et ressources au bon moment</p></div></article>
+<article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg><div><h3>Gestion intégrée</h3><p>Stocks, achats, contrats et traçabilité</p></div></article>
+</section>
+<section id="fonctionnalites" class="home-section" aria-labelledby="features-title">
+<div class="home-section-head"><p class="eyebrow">Fonctionnalités</p><h2 id="features-title">Fonctionnalités principales</h2><p>Tout ce dont un service biomédical a besoin au quotidien, sur un seul outil.</p></div>
+<div class="feature-grid">
+<article><h3>Fiche équipement et QR code</h3><p>Le QR code d’un équipement ouvre sa fiche, son historique d’anomalies et ses interventions.</p></article>
+<article><h3>Alertes lisibles</h3><p>Vert, orange, rouge ou gris, toujours avec un libellé. Le gris indique une absence de mesure.</p></article>
+<article><h3>Validation humaine</h3><p>Aucune action automatique sur un équipement : chaque décision est prise et tracée par une personne habilitée.</p></article>
+<article><h3>Historique confidentiel</h3><p>Le journal d’audit reste complet ; chaque intervenant ne voit que les événements de son périmètre.</p></article>
+<article><h3>RoboCare AI</h3><p>Un assistant discret pour retrouver une procédure, préparer un signalement ou lire un document, sur l’appareil quand c’est possible.</p></article>
+<article><h3>Ordinateur, tablette, smartphone</h3><p>Les mêmes parcours sur poste fixe et en mobilité, au pied de l’équipement.</p></article>
+</div>
+</section>
+<section id="tarifs" class="home-section home-pricing" aria-labelledby="pricing-title">
+<div class="home-section-head"><p class="eyebrow">Tarifs</p><h2 id="pricing-title">Une démonstration gratuite</h2><p>Projet académique : aucune offre commerciale n’est proposée et aucun paiement réel n’est possible.</p></div>
+<div class="feature-grid pricing-grid">
+<article><h3>Démonstration</h3><p class="price">Gratuit</p><p>Les 9 espaces métiers, le parc fictif, les interventions, le planning, les stocks, les achats et RoboCare AI.</p></article>
+<article><h3>Premium · parcours de test</h3><p class="price">Mode test</p><p>Parcours d’abonnement Stripe en mode test uniquement, pour démontrer le flux : aucun débit bancaire, aucun droit payant actif.</p></article>
+</div>
+</section>
+<section id="metiers" class="home-section home-roles" aria-labelledby="roles-title">
+<div class="home-section-head"><p class="eyebrow">Métiers</p><h2 id="roles-title">Un espace pour chaque professionnel</h2><p>Le rôle est attribué par l’administration et déterminé automatiquement à la connexion.</p></div>
+<div class="role-groups">
+<article><h3>Soins</h3><ul><li><strong>Médecin</strong> disponibilité des équipements, signalements</li><li><strong>Manipulateur</strong> parc du service et demandes</li><li><strong>Sage-femme</strong> équipements de maternité et néonatalogie</li></ul></article>
+<article><h3>Technique</h3><ul><li><strong>Responsable biomédical</strong> priorités, assignations, planning</li><li><strong>Technicien biomédical</strong> interventions assignées, rondes, QR</li><li><strong>Administrateur IT</strong> comptes, sessions, observabilité</li></ul></article>
+<article><h3>Gestion</h3><ul><li><strong>Finance</strong> budgets et validations</li><li><strong>Achats</strong> commandes, stock, réceptions</li><li><strong>Fournisseur</strong> devis et livraisons attribués</li></ul></article>
+</div>
+</section>
+<section id="a-propos" class="home-section home-about" aria-labelledby="about-title">
+<div class="home-section-head"><p class="eyebrow">À propos</p><h2 id="about-title">Qui sommes-nous</h2></div>
+<div class="feature-grid">
+<article><h3>Qui sommes-nous ?</h3><p>RoboCare Sentinel est conçu par une équipe de cinq étudiants du MSc Intelligence artificielle de l’ECE Paris : données, interface, IA générative, plateforme et coordination.</p></article>
+<article><h3>À propos des données</h3><p>Les données actuellement présentées sont des scénarios simulés. L’application n’est raccordée à aucun hôpital et ne revendique aucune qualification clinique.</p></article>
+<article><h3>Ouvert et traçable</h3><p>Le code, les tests et les décisions sont publiés sur le dépôt du projet ; chaque modification est relue et vérifiée avant intégration.</p></article>
+</div>
+</section>
+<section id="assistance" class="home-section home-trust" aria-labelledby="trust-title">
+<div class="home-section-head"><p class="eyebrow">Confiance et assistance</p><h2 id="trust-title">Sécurité et confidentialité</h2></div>
+<div class="feature-grid">
+<article><h3>Droits contrôlés par le serveur</h3><p>Chaque action est vérifiée côté serveur selon le rôle de l’utilisateur.</p></article>
+<article><h3>Sessions limitées</h3><p>Sessions de 30 minutes prolongeables, avertissement avant expiration, déconnexion des autres appareils.</p></article>
+<article><h3>Données de démonstration</h3><p>Les scénarios de démonstration sont identifiés comme tels et ne sont jamais présentés comme des mesures hospitalières.</p></article>
+</div>
+<p class="home-help">Besoin d’un accès ? Votre administrateur crée votre compte ou valide votre demande d’inscription.</p>
+</section>
+</div>
+<div id="auth-view" class="auth-view">
+<aside class="auth-aside" aria-hidden="true"><img src="/media/SIM-007.jpg" alt="" width="1000" height="750"><div class="auth-aside-body"><strong>RoboCare Sentinel</strong><span>Gestion et maintenance biomédicale</span><ul><li>Sécurisez la disponibilité de vos équipements</li><li>Planifiez et suivez les interventions</li><li>Anticipez les pannes grâce à l’IA</li><li>Centralisez vos stocks et vos achats</li></ul><small>Photo : 副局長, Wikimedia Commons, CC BY-SA 4.0</small></div></aside>
+<section id="session-panel" aria-labelledby="session-title">
+<h2 id="session-title">Connexion</h2>
+<p id="login-intro" class="muted">Accédez à votre espace professionnel.</p>
+<div id="login-fields">
+<div id="auth-demo-section">
+<form id="password-form" method="post" novalidate>
+<label for="username">Adresse e-mail ou nom d’utilisateur</label>
+<div class="field-icon"><svg class="field-symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg><input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Votre identifiant" required maxlength="254"></div>
+<label for="password">Mot de passe</label>
+<div class="field-icon"><svg class="field-symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"/></svg><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Votre mot de passe" required maxlength="128"></div>
+<p class="forgot-line"><button id="email-show-recover" class="auth-text-button" type="button">Mot de passe oublié ?</button></p>
+<button id="password-login" type="submit">Se connecter</button>
+</form>
+<p class="auth-switch-line">Vous n’avez pas de compte ? <button id="email-show-signup" class="auth-text-button" type="button">Créer un compte</button></p>
+</div>
+<div id="email-auth" hidden>
+<p id="email-provider-status" role="status"></p>
+<div id="email-login-section" hidden></div>
+<div id="email-signup-section" hidden>
+<p class="auth-context">Créez votre compte avec une adresse vérifiable. Votre métier est validé par un administrateur avant le premier accès.</p>
+<form id="email-signup-form">
+<div class="field-pair"><div><label for="email-first">Prénom</label><input id="email-first" autocomplete="given-name" maxlength="80" required></div><div><label for="email-last">Nom</label><input id="email-last" autocomplete="family-name" maxlength="80" required></div></div>
+<label for="email-signup">Adresse e-mail professionnelle</label>
+<input id="email-signup" type="email" autocomplete="email" maxlength="254" required>
+<label for="email-role">Métier demandé</label>
+<select id="email-role"></select>
+<label for="email-signup-password">Mot de passe (12 caractères minimum)</label>
+<input id="email-signup-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+<label for="email-signup-confirm">Confirmer le mot de passe</label>
+<input id="email-signup-confirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+<button type="submit">Créer mon compte</button>
+</form>
+<button id="auth-show-verify" class="auth-text-button" type="button">J’ai déjà reçu un code de vérification</button>
+<div class="social-auth" id="social-auth">
+<div class="auth-divider"><span>ou</span></div>
+<button id="social-google" type="button" class="secondary" disabled>Continuer avec Google</button>
+<button id="social-microsoft" type="button" class="secondary" disabled>Continuer avec Microsoft</button>
+<small id="social-auth-status" role="status">Vérification des fournisseurs de connexion…</small>
+</div>
+</div>
+<div id="email-verify-section" hidden>
+<p class="auth-context">Saisissez le code envoyé à votre adresse.</p>
+<form id="email-verify-form">
+<label for="email-verify-address">Adresse à vérifier</label>
+<input id="email-verify-address" type="email" autocomplete="email" required>
+<label for="email-otp">Code reçu par e-mail</label>
+<input id="email-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required>
+<button type="submit">Vérifier le code</button>
+<button id="email-resend" type="button" class="secondary">Renvoyer le code</button>
+</form>
+<button id="auth-back-signup" class="auth-text-button" type="button">Revenir à l’inscription</button>
+</div>
+<div id="email-recover-section" hidden>
+<p class="auth-context">Recevez un code pour réinitialiser votre mot de passe.</p>
+<form id="email-recover-form">
+<label for="email-recover-address">Adresse e-mail</label>
+<input id="email-recover-address" type="email" autocomplete="email" required>
+<button type="submit">Recevoir un code</button>
+</form>
+<button id="auth-show-reset" class="auth-text-button" type="button">J’ai déjà reçu un code de réinitialisation</button>
+</div>
+<div id="email-reset-section" hidden>
+<form id="email-reset-form">
+<label for="email-reset-address">Adresse e-mail</label>
+<input id="email-reset-address" type="email" autocomplete="email" required>
+<label for="email-reset-otp">Code reçu</label>
+<input id="email-reset-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required>
+<label for="email-reset-password">Nouveau mot de passe</label>
+<input id="email-reset-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+<label for="email-reset-confirm">Confirmer le mot de passe</label>
+<input id="email-reset-confirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+<button type="submit">Réinitialiser</button>
+</form>
+<button id="auth-back-recover" class="auth-text-button" type="button">Demander un nouveau code</button>
+</div>
+<p id="email-auth-status" role="status" aria-live="polite"></p>
+<details id="registration">
+<summary>Sans adresse e-mail : demande de compte ou invitation</summary>
+<p class="muted">L’administrateur valide le métier et les droits. Une invitation fixe directement le métier.</p>
+<div class="field-pair"><div><label for="register-first">Prénom</label><input id="register-first" autocomplete="given-name" maxlength="80"></div><div><label for="register-last">Nom</label><input id="register-last" autocomplete="family-name" maxlength="80"></div></div>
+<label for="requested-role">Métier demandé</label>
+<select id="requested-role"></select>
+<label for="invitation">Code d’invitation (facultatif pour une demande)</label>
+<input id="invitation" type="password" autocomplete="off" spellcheck="false">
+<label for="register-username">Nom d’utilisateur</label>
+<input id="register-username" type="text" autocomplete="off" maxlength="40">
+<label for="register-password">Mot de passe (12 caractères minimum)</label>
+<input id="register-password" type="password" autocomplete="new-password" maxlength="128">
+<label for="register-confirm-password">Confirmer le mot de passe</label>
+<input id="register-confirm-password" type="password" autocomplete="new-password" maxlength="128">
+<button id="request-account" type="button">Envoyer ma demande</button>
+<button id="register" type="button" class="secondary">Créer avec une invitation</button>
+<p id="registration-status" role="status"></p>
+<div id="credential-panel" hidden>
+<label for="new-credential">Jeton technique (ancien parcours)</label>
+<input id="new-credential" type="password" readonly autocomplete="off">
+<button id="use-credential" type="button">Utiliser ce jeton</button>
+<button id="clear-credential" type="button">Effacer de l’écran</button>
+</div>
+</details>
+<button id="auth-show-login" class="auth-text-button auth-back" type="button">← Retour à la connexion</button>
+</div>
+<details id="legacy-login">
+<summary>Accès technique par jeton</summary>
+<label for="token">Jeton local</label>
+<input id="token" type="password" autocomplete="off" spellcheck="false">
+<button id="login" type="button" class="secondary">Connexion technique</button>
+</details>
+<div class="auth-bottom"><small>Confidentialité · Ne transmettez aucune donnée patient.</small></div>
+</div>
+<div class="profile-identity"><span id="profile-avatar" class="profile-avatar" hidden aria-hidden="true"></span><p id="identity" role="status">Non connecté</p><span id="account-display-name" class="account-display-name"></span></div><p id="role-description" class="muted"></p><p id="status" role="status" aria-live="polite"></p><button id="logout" type="button" hidden>Se déconnecter</button></section>
+</div><div id="workspace" class="workspace" hidden><aside><nav aria-label="Modules disponibles">
+<div class="nav-section"><span class="nav-section-title">Mon activité</span>
+<a href="#role-dashboard"><span class="nav-label">Tableau de bord</span><span class="nav-short" aria-hidden="true">Accueil</span></a>
+<a href="#business-panel"><span class="nav-label">Dossiers &amp; interventions</span><span class="nav-short" aria-hidden="true">Dossiers</span></a>
+<a id="nav-planning" href="#planning-panel" hidden><span class="nav-label">Planning</span><span class="nav-short" aria-hidden="true">Planning</span></a>
+<a id="nav-equipment" href="#equipment-monitor" hidden><span class="nav-label">Équipements</span><span class="nav-short" aria-hidden="true">Parc</span></a>
+<a id="nav-inventory" href="#inventory-panel" hidden><span class="nav-label">Stock &amp; achats</span><span class="nav-short" aria-hidden="true">Stock</span></a>
+<a id="nav-messages" href="#messages-panel" hidden><span class="nav-label">Messages</span><span class="nav-short" aria-hidden="true">Messages</span></a>
+<a id="nav-assistant" href="#maintenance-assistant" hidden><span class="nav-label">RoboCare AI</span><span class="nav-short" aria-hidden="true">Assistant</span></a>
+</div>
+<div class="nav-section nav-technical"><span class="nav-section-title">Espace technique</span>
+<a id="nav-data" href="#data-panel"><span class="nav-label">Données &amp; modèles</span><span class="nav-short" aria-hidden="true">Données</span></a>
+<a id="nav-monitor" href="#monitor-panel"><span class="nav-label">Observabilité</span><span class="nav-short" aria-hidden="true">Supervision</span></a>
+<a id="nav-admin" href="#account-panel"><span class="nav-label">Administration</span><span class="nav-short" aria-hidden="true">Admin</span></a>
+</div>
+<div class="nav-section"><span class="nav-section-title">Compte</span>
+<a href="#session-overview"><span class="nav-label">Ma session</span><span class="nav-short" aria-hidden="true">Session</span></a>
+</div>
+</nav>
+<details class="nav-help"><summary>À propos</summary><p class="muted">Accès sécurisé. Droits contrôlés côté serveur.</p></details>
+</aside><div class="workspace-content"><div class="workspace-history" aria-label="Historique de navigation"><button id="nav-back" type="button" disabled>← Précédent</button><button id="nav-forward" type="button" disabled>Suivant →</button><nav class="breadcrumb" aria-label="Fil d’Ariane"><button type="button" id="crumb-root" class="crumb-root">Mon espace</button><span class="crumb-sep" aria-hidden="true">›</span><span id="nav-current" role="status">Tableau de bord</span><span class="crumb-sep" id="crumb-detail-sep" aria-hidden="true" hidden>›</span><span id="crumb-detail" hidden></span></nav></div>
+<section id="session-overview"><h2>Ma session</h2><p id="session-overview-status" role="status"></p><div id="session-overview-kpis" class="role-kpis"></div><div class="role-shortcuts"><button id="session-open-account" type="button">Compte</button><button id="session-open-settings" type="button">⚙ Paramètres</button><button id="session-refresh" type="button">Actualiser</button><button id="session-signout" type="button">Se déconnecter</button></div></section><section id="role-dashboard"><div class="dashboard-heading"><div><h2 id="dashboard-greeting">Bonjour</h2><p class="dashboard-intro">Voici les actions qui nécessitent votre attention.</p><p class="dashboard-context"><span id="role-dashboard-title">Mon tableau de bord</span><span id="dashboard-freshness" role="status"></span></p></div><button id="dashboard-refresh" class="secondary" type="button">Actualiser les indicateurs</button></div><div id="role-kpis" class="role-kpis"></div><div id="dash-today" class="dash-today" hidden><article class="today-card today-cases" aria-labelledby="today-cases-title"><h3 id="today-cases-title">Interventions à traiter</h3><p class="today-sub">Dossiers ouverts dans votre périmètre</p><table class="today-table"><thead><tr><th scope="col">Dossier</th><th scope="col">État</th><th scope="col">Action</th></tr></thead><tbody id="today-cases-body"></tbody></table><button type="button" id="today-cases-all" class="today-link">Voir toutes les interventions</button></article><article class="today-card today-plan" id="today-plan" aria-labelledby="today-plan-title" hidden><h3 id="today-plan-title">Planning du jour</h3><ol id="today-plan-list" class="today-plan-list"></ol><button type="button" id="today-plan-all" class="today-link">Ouvrir le planning</button></article></div><div id="dash-distribution" class="dash-distribution"></div><div id="role-shortcuts" class="role-shortcuts"></div></section><section id="equipment-monitor" hidden></section><section id="messages-panel" hidden><h2>Messages des dossiers</h2><button id="discussion-refresh" type="button" class="secondary">Actualiser</button><label for="discussion-dossier">Dossier</label><select id="discussion-dossier"></select><p id="discussion-status" role="status"></p><ol id="discussion-log" class="discussion-log" aria-label="Messages du dossier"></ol><form id="discussion-form" hidden><label for="discussion-text">Votre message</label><textarea id="discussion-text" maxlength="1000" rows="3"></textarea><label for="discussion-media">Joindre une image, un audio ou une vidéo</label><input id="discussion-media" type="file" accept="image/png,image/jpeg,image/webp,audio/wav,audio/webm,audio/ogg,audio/mp4,video/webm,video/mp4"><div class="role-shortcuts"><button id="discussion-record" type="button">Enregistrer un message vocal</button><button id="discussion-remove" type="button">Retirer le média</button></div><p id="discussion-media-status" role="status"></p><small>Fichiers de démonstration autorisés uniquement, sans patient ni personne identifiable. 2 Mo maximum.</small><button type="submit">Envoyer le message</button></form></section><section id="account-panel" hidden><h2>Administration des utilisateurs</h2><button id="account-refresh">Actualiser les comptes</button><p id="account-status" role="status"></p><div id="session-metrics" class="dash-distribution" aria-live="polite"></div><details><summary>Activité des sessions</summary><div id="session-log" class="tablewrap"></div></details><h3>Annuaire des accès</h3><div id="account-list"></div><h3>Demandes de comptes à valider</h3><button id="requests-refresh" type="button">Actualiser les demandes</button><div id="account-requests"></div><h3>Créer une invitation</h3><label for="invite-role">Métier autorisé</label><select id="invite-role"></select><button id="create-invite" type="button">Générer une invitation</button><div id="invite-output" hidden><label for="invite-code">Code valable 10 minutes, usage unique</label><input id="invite-code" type="password" readonly autocomplete="off"><button id="clear-invite" type="button">Effacer le code</button></div><p id="invite-status" role="status"></p><h3>Comptes inscrits par invitation</h3><div id="registered-list"></div></section><section id="business-panel"><h2>Mes dossiers et actions autorisées</h2><div id="ticket-report" hidden><h3>Signaler une anomalie</h3>
+<label for="ticket-description">Observation</label>
+<textarea id="ticket-description" maxlength="600" rows="3" placeholder="Contexte du test et signe observé"></textarea>
+<label for="ticket-log">Extrait de journal de test</label>
+<textarea id="ticket-log" maxlength="2500" rows="3" placeholder="Coller les lignes utiles"></textarea>
+<label for="ticket-log-file">Ou charger un fichier texte</label>
+<input id="ticket-log-file" type="file" accept=".txt,.log,text/plain" aria-describedby="ticket-evidence-help">
+<details class="media-credits"><summary>ⓘ Règles des pièces jointes</summary><p id="ticket-evidence-help">Données fictives ou explicitement autorisées, sans identifiant de personne. La pièce reste dans le dossier, hors entraînement automatique.</p></details>
+<label for="ticket-photo">Photo de l’équipement</label>
+<input id="ticket-photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" aria-describedby="ticket-photo-help">
+<details class="media-credits"><summary>ⓘ Confidentialité des photos</summary><p id="ticket-photo-help">Images de test autorisées uniquement, sans patient ni nom. La photo est accessible aux intervenants habilités.</p></details>
+<img id="ticket-photo-preview" alt="Aperçu local de l’équipement" hidden>
+<button id="clear-ticket-photo" type="button" hidden>Retirer la photo</button>
+<button id="new-ticket" type="button">Envoyer le signalement</button></div><div id="tasks"></div></section><section id="planning-panel" hidden><div class="module-heading"><div><h3>Planning de maintenance</h3><span class="muted">Contrôles, préventif, prédictif, correctif et stock — exemple fictif</span></div></div><div id="planning-root"></div></section><section id="inventory-panel" hidden><div class="module-heading"><div><h3>Stock &amp; achats</h3><span class="muted">Catalogue et commandes de démonstration</span></div><button id="inventory-refresh" type="button">Actualiser</button></div><div id="inventory-kpis" class="role-kpis"></div><div id="inventory-catalog" class="inventory-catalog"></div><div id="inventory-cart"></div><p id="inventory-status" role="status" aria-live="polite"></p><h4>Demandes et commandes</h4><div id="inventory-orders"></div><details><summary>Journal des achats</summary><div id="inventory-log" class="tablewrap"></div></details><details><summary>ⓘ Prix, prévisions et paiement</summary><p>Articles, prix, fournisseurs et consommations fictifs. L’autonomie est une estimation à consommation constante, non une prévision hospitalière. Aucun paiement bancaire réel ni transmission à un fournisseur.</p></details></section>
+<div id="data-panel"><section id="quality-panel"><h2>Centre de qualité des données</h2><p>Vérification périodique des sources autorisées, sans import automatique de données cliniques.</p><button id="source-quality-refresh" type="button">Vérifier les sources</button><p id="source-quality-time" role="status">Contrôle à lancer.</p><div id="source-quality-status" class="role-kpis"></div><div id="source-quality-chart" class="dash-distribution"></div><div id="source-research-evidence" aria-live="polite"></div><button id="quality" disabled>Tester le lot fictif</button><pre id="result" aria-live="polite"></pre></section>
+<section id="lake-panel"><h2>Données multimodales — SIM-001</h2><p>Lecture du résultat Bronze/Silver/Gold vérifié côté serveur. Les données sont synthétiques, sans diagnostic ni inférence réelle.</p><button id="multimodal" disabled>Consulter les données traitées</button><p id="lake-status" role="status">Gris — données non consultées</p><div id="lake-metrics" aria-live="polite"></div><details><summary>Provenance et intégrité (SHA-256)</summary><pre id="lake-proof"></pre></details></section>
+<section id="fleet-lab"><h2>Banque de scénarios multimodaux du parc</h2><p>Un identifiant de scénario commun relie toutes les observations. Données synthétiques, distinctes des documents et données réels. Priorité aux équipements sensibles du projet.</p><div id="fleet-lab-counts" class="role-kpis"></div><label for="fleet-lab-device">Équipement</label><select id="fleet-lab-device"></select><label for="fleet-lab-label">État du scénario</label><select id="fleet-lab-label"><option value="green">Vert · normal</option><option value="orange">Orange · vigilance</option><option value="red">Rouge · critique</option></select><label for="fleet-lab-variant">Variante</label><select id="fleet-lab-variant"><option value="2">Test indépendant</option><option value="0">Entraînement 1</option><option value="1">Entraînement 2</option></select><button id="fleet-lab-load" type="button">Afficher les sept modalités</button><button id="fleet-lab-eval" type="button">Évaluer les modèles sur le test</button><div id="fleet-lab-status" role="status"></div><div id="fleet-lab-results" class="role-kpis"></div><div id="fleet-lab-samples"></div></section><section id="training-lab"><h2>Laboratoire multimodal · données synthétiques annotées</h2><p>Sept modalités, deux classifieurs spécialisés et jeux d’entraînement/test distincts. Aucune valeur n’est un seuil constructeur, aucune vidéo n’est une prise de vue hospitalière.</p><div id="lab-metrics" class="role-kpis"></div><div id="lab-charts" class="dash-distribution"></div><label for="lab-modality">Modalité</label><select id="lab-modality"><option value="measurements">Mesures</option><option value="series">Séries temporelles</option><option value="audio">Audio</option><option value="image">Image</option><option value="video_frames">Animation de machine</option><option value="logs">Logs</option><option value="text">Texte</option></select><label for="lab-label">État du scénario</label><select id="lab-label"><option value="green">Vert · normal</option><option value="orange">Orange · vigilance</option><option value="red">Rouge · critique</option></select><label for="lab-index">Exemple test</label><select id="lab-index"><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option><option value="4">5</option><option value="5">6</option></select><button id="lab-sample" type="button">Consulter l’exemple annoté</button><div id="lab-sample-output" aria-live="polite"></div></section><section><h2>Catalogue des données multimodales</h2><p>Sources scientifiques, nature, droits et état réel d’intégration.</p><button id="sources" disabled>Consulter le catalogue</button><div id="sources-table" aria-live="polite"></div></section><section id="av-panel"><h2>Inspection audiovisuelle — vidéo et son synchronisés</h2><p>Choisissez une vidéo autorisée, sans patient ni personne identifiable. Lecture du fichier original dans le navigateur, sans transfert au serveur ni inférence.</p><h3>Vidéos biomédicales intégrées</h3><p>Trois vidéos WebM incluses dans RoboCare, sans hébergeur externe ; lecteurs externes suspendus tant que l’absence de narration et le contenu ne sont pas vérifiés. Aucun transfert des données locales, aucune inférence.</p><div id="biomedical-library" class="biomedical-library"></div><section id="guided-visit"><h3>Visite guidée de l’atelier biomédical</h3><p>Vidéo documentaire intégrée · atelier, pas une chambre hospitalière. Les étapes décrivent le parcours logiciel, pas une procédure de réparation.</p><video id="guided-video" controls playsinline preload="metadata" muted width="640" aria-label="Vidéo documentaire de l’atelier biomédical" aria-describedby="guided-media-status"></video><p id="guided-media-status" role="status" aria-live="polite"></p><button id="guided-video-retry" type="button" class="secondary" hidden>Recharger la vidéo</button><p><a href="https://commons.wikimedia.org/wiki/File:Arthrex_Arthroscopic_Shaver_Handpiece_switch_removal_%26_installation.webm" target="_blank" rel="noopener noreferrer">SPDarchive · CC0</a></p><div id="guided-steps" class="role-shortcuts"></div><p id="guided-caption" role="status"></p></section><h3>Importer un média local</h3><label for="av-file">Choisir une vidéo autorisée</label><input id="av-file" type="file" accept="video/mp4,video/webm,video/ogg"><video id="av-player" controls preload="metadata" playsinline hidden></video><p id="av-status" role="status">Aucun média sélectionné.</p><div class="video-fields"><label>Fabricant / logo visible<input id="av-brand" maxlength="100" placeholder="ND — à observer"></label><label>Modèle / référence<input id="av-model" maxlength="100" placeholder="ND — à observer"></label><label>Observation du fonctionnement<input id="av-observation" maxlength="100" placeholder="ND — à observer"></label></div><button id="av-clear" type="button">Retirer la vidéo</button><p class="muted">Les informations sont des observations locales non certifiées ; pas de détection automatique du fabricant ou d’une panne.</p></section><section><h2>Monitoring acoustique — MIMII</h2><p>Deux enregistrements de ventilateur industriel, source publique CC BY-SA 4.0, hors périmètre médical. Écoute amplifiée ×20 par défaut à volume modéré ; original disponible. Statistiques originales inchangées.</p><button id="real-audio" disabled>Charger les deux enregistrements vérifiés</button><div id="audio-list" aria-live="polite"></div></section><section><h2>Exploration des données — AI4I S04</h2><p>Source UCI, données industrielles synthétiques non médicales, ordre des observations sans temporalité réelle.</p><button id="ai4i" disabled>Consulter le jeu vérifié</button><div id="ai4i-metrics" aria-live="polite"></div><div id="ai4i-table"></div><details><summary>Provenance et statistiques</summary><pre id="ai4i-proof"></pre></details></section></div><section id="monitor-panel"><h2>Observabilité technique — accès autorisé</h2><button id="monitor" disabled>Actualiser les indicateurs</button><button id="probe" disabled>Tester la disponibilité</button><p id="monitor-status" role="status" aria-live="polite"></p><div class="role-shortcuts"><button id="monitor-open-fleet" type="button">Monitoring des machines et flux</button><button id="monitor-open-data" type="button">Données et qualité</button></div><div id="metrics" aria-live="polite"></div><details id="trace-panel"><summary>Journal des requêtes et alertes</summary><div id="traces" class="tablewrap"></div></details></section>
+</div></div><footer class="app-footer">
+<div class="footer-brand"><img class="brand-mark" src="/brand/mark.svg" alt="" width="28" height="28"><span><strong>RoboCare Sentinel</strong><small>Gestion et maintenance biomédicale</small></span></div>
+<nav class="footer-links" aria-label="Pied de page"><a class="footer-public" href="#solution">Solution</a><a class="footer-public" href="#fonctionnalites">Fonctionnalités</a><a class="footer-public" href="#tarifs">Tarifs</a><a class="footer-public" href="#metiers">Métiers</a><a class="footer-public" href="#a-propos">À propos</a></nav>
+<details id="footer-contact">
+<summary>Contact</summary>
+<p>Accès et comptes : l’administrateur de votre espace. Questions sur le projet : ouvrez un ticket sur le <a href="https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/issues" target="_blank" rel="noopener noreferrer">dépôt GitHub du projet</a>. Aucune adresse e-mail publique n’est publiée.</p>
+</details>
+<details id="help-center">
+<summary>Centre d’aide</summary>
+<p>Connexion et invitations : contactez l’administrateur de votre espace.</p>
+<p>Les dossiers, alertes et demandes d’achat sont accessibles selon le rôle indiqué dans votre profil.</p>
+</details>
+<details>
+<summary>Confidentialité et données</summary>
+<p>Ne transmettez aucune donnée patient. Les sessions expirent après 30 minutes. Le stockage cloud conserve les comptes, les dossiers et les stocks ; sans stockage cloud, les comptes restent temporaires.</p>
+</details>
+<details id="legal-notice">
+<summary>Mentions légales</summary>
+<p>Application développée par l’équipe RoboCare Sentinel (ECE Paris, MSc IA). Aucun service commercial, aucun paiement réel, aucune qualification clinique. Code source : <a href="https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project" target="_blank" rel="noopener noreferrer">dépôt GitHub du projet</a>.</p>
+</details>
+<details id="media-credits">
+<summary>Crédits médias</summary>
+<p>Vidéo d’accueil montée à partir de photographies Wikimedia Commons : échographie, RG72 (CC BY-SA 4.0, vidéo dérivée sous la même licence) ; auscultation, National Cancer Institute ; mammographie, U.S. Navy ; bloc opératoire, John Crawford (domaine public). Connexion : moniteur patient, 副局長 (CC BY-SA 4.0). Police Inter, SIL Open Font License 1.1. Logo et icônes : création originale RoboCare Sentinel.</p>
+</details>
+<small class="footer-copy">© 2026 RoboCare Sentinel · Données simulées identifiées</small>
+</footer>
+</main></body></html>

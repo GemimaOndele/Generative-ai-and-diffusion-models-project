@@ -1,0 +1,228 @@
+{
+  "scope": "illustrative_only_not_budget_approval",
+  "description": "Hypothèses pédagogiques de sensibilité sur 12 mois. Coûts fixes et variables supposés disjoints. Gain valorisé sur les réussites incrémentales, sans assimilation à un gain de trésorerie. Aucun tarif externe, résultat IA ni dépense réelle.",
+  "scenarios": {
+    "pessimiste": {
+      "H-01": {
+        "value": 300,
+        "unit": "tâches/mois",
+        "status": "hypothèse",
+        "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+        "source_date": "2026-12-05",
+        "owner": "Coordination — à valider"
+      },
+      "H-02": {
+        "value": 0.1,
+        "unit": "fraction",
+        "status": "hypothèse",
+        "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+        "source_date": "2026-12-05",
+        "owner": "Coordination — à valider"
+      },
+      "H-03": {
+        "value": 3,
+        "unit": "min",
+        "status": "hypothèse",
+        "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+        "source_date": "2026-12-05",
+        "owner": "Coordination — à valider"
+      },
+      "H-04": {
+        "value": 30,
+        "unit": "EUR/h",
+        "status": "hypothèse",
+        "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+        "source_date": "2026-12-05",
+        "owner": "Coordination — à valider"
+      },
+      "H-05": {
+        "value": 0.08,
+        "unit": "EUR/tâche",
+        "status": "hypothèse",
+        "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+        "source_date": "2026-12-05",
+        "owner": "Coordination — à valider"
+      },
+      "H-06": {
+        "value": 100,
+        "unit": "EUR/mois",
+        "status": "hypothèse",
+        "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+        "source_date": "2026-12-05",
+        "owner": "Coordination — à valider"
+      },
+      "H-07": {
+        "value": 600,
+        "unit": "EUR",
+        "status": "hypothèse",
+        "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+        "source_date": "2026-12-05",
+        "owner": "Coordination — à valider"
+      },
+      "H-08": {
+        "value": 12,
+        "unit": "mois",
+        "status": "hypothèse",
+        "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+        "source_date": "2026-12-05",
+        "owner": "Coordination — à valider"
+      },
+      "H-09": {
+        "value": true,
+        "unit": "booléen",
+        "status": "hypothèse",
+        "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+        "source_date": "2026-12-05",
+        "owner": "Coordination — à valider"
+      }
+    },
+    "central": {
+      "H-01": {
+        "value": 500,
+        "unit": "tâches/mois",
+        "status": "hypothèse",
+        "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+        "source_date": "2026-12-05",
+        "owner": "Coordination — à valider"
+      },
+      "H-02": {
+        "value": 0.15,
+        "unit": "fraction",
+        "status": "hypothèse",
+        "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+        "source_date": "2026-12-05",
+        "owner": "Coordination — à valider"
+      },
+      "H-03": {
+        "value": 5,
+        "unit": "min",
+        "status": "hypothèse",
+        "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+        "source_date": "2026-12-05",
+        "owner": "Coordination — à valider"
+      },
+      "H-04": {
+        "value": 30,
+        "unit": "EUR/h",
+        "status": "hypothèse",
+        "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+        "source_date": "2026-12-05",
+        "owner": "Coordination — à valider"
+      },
+      "H-05": {
+        "value": 0.06,
+        "unit": "EUR/tâche",
+        "status": "hypothèse",
+        "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+        "source_date": "2026-12-05",
+        "owner": "Coordination — à valider"
+      },
+      "H-06": {
+        "value": 80,
+        "unit": "EUR/mois",
+        "status": "hypothèse",
+        "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+        "source_date": "2026-12-05",
+        "owner": "Coordination — à valider"
+      },
+      "H-07": {
+        "value": 600,
+        "unit": "EUR",
+        "status": "hypothèse",
+        "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+        "source_date": "2026-12-05",
+        "owner": "Coordination — à valider"
+      },
+      "H-08": {
+        "value": 12,
+        "unit": "mois",
+        "status": "hypothèse",
+        "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+        "source_date": "2026-12-05",
+        "owner": "Coordination — à valider"
+      },
+      "H-09": {
+        "value": true,
+        "unit": "booléen",
+        "status": "hypothèse",
+        "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+        "source_date": "2026-12-05",
+        "owner": "Coordination — à valider"
+      }
+    },
+    "optimiste": {
+      "H-01": {
+        "value": 800,
+        "unit": "tâches/mois",
+        "status": "hypothèse",
+        "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+        "source_date": "2026-12-05",
+        "owner": "Coordination — à valider"
+      },
+      "H-02": {
+        "value": 0.2,
+        "unit": "fraction",
+        "status": "hypothèse",
+        "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+        "source_date": "2026-12-05",
+        "owner": "Coordination — à valider"
+      },
+      "H-03": {
+        "value": 8,
+        "unit": "min",
+        "status": "hypothèse",
+        "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+        "source_date": "2026-12-05",
+        "owner": "Coordination — à valider"
+      },
+      "H-04": {
+        "value": 30,
+        "unit": "EUR/h",
+        "status": "hypothèse",
+        "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+        "source_date": "2026-12-05",
+        "owner": "Coordination — à valider"
+      },
+      "H-05": {
+        "value": 0.04,
+        "unit": "EUR/tâche",
+        "status": "hypothèse",
+        "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+        "source_date": "2026-12-05",
+        "owner": "Coordination — à valider"
+      },
+      "H-06": {
+        "value": 60,
+        "unit": "EUR/mois",
+        "status": "hypothèse",
+        "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+        "source_date": "2026-12-05",
+        "owner": "Coordination — à valider"
+      },
+      "H-07": {
+        "value": 600,
+        "unit": "EUR",
+        "status": "hypothèse",
+        "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+        "source_date": "2026-12-05",
+        "owner": "Coordination — à valider"
+      },
+      "H-08": {
+        "value": 12,
+        "unit": "mois",
+        "status": "hypothèse",
+        "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+        "source_date": "2026-12-05",
+        "owner": "Coordination — à valider"
+      },
+      "H-09": {
+        "value": true,
+        "unit": "booléen",
+        "status": "hypothèse",
+        "source": "Exercice de sensibilité RCS-90, valeurs de travail non ratifiées, ni tarif ni mesure",
+        "source_date": "2026-12-05",
+        "owner": "Coordination — à valider"
+      }
+    }
+  }
+}

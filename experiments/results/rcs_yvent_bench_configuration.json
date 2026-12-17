@@ -1,0 +1,242 @@
+{
+  "scope": "bench_configuration_classification_not_failure_prediction",
+  "source": {
+    "repo": "MSwoboda/yvent",
+    "revision": "7f7d40e23ba6de20127959ff4c31147003498679",
+    "license_repository": "GPL-3.0",
+    "data_specific_license": "not separately established; no raw data copied"
+  },
+  "quality_rule": "strict ASCII numeric pairs; reject file if <100 valid rows or >1% malformed rows; entire 140 group excluded due to connector decoding problem",
+  "samples": [
+    {
+      "path": "datasets/yvent_v3wPEEP/yvent_v3w5PEEP_40cmH2O.csv",
+      "blob": "849791ba24d755b2d68b637d8cf1825b3c2e9114",
+      "condition": 5,
+      "group": 40,
+      "n": 613,
+      "rejected": 0
+    },
+    {
+      "path": "datasets/yvent_v3wPEEP/yvent_v3w5PEEP_60cmH2O.csv",
+      "blob": "3790c344f0ef431b905188f5a71683ea47fc7ad7",
+      "condition": 5,
+      "group": 60,
+      "n": 879,
+      "rejected": 1
+    },
+    {
+      "path": "datasets/yvent_v3wPEEP/yvent_v3w5PEEP_80cmH2O.csv",
+      "blob": "69769ab1b89b13941e58685ba8160a79ef65c871",
+      "condition": 5,
+      "group": 80,
+      "n": 683,
+      "rejected": 1
+    },
+    {
+      "path": "datasets/yvent_v3wPEEP/yvent_v3w5PEEP_100cmH2O.csv",
+      "blob": "d6bc10c3d10f89a8611d469636c6220fcad39566",
+      "condition": 5,
+      "group": 100,
+      "n": 626,
+      "rejected": 1
+    },
+    {
+      "path": "datasets/yvent_v3wPEEP/yvent_v3w5PEEP_120cmH2O.csv",
+      "blob": "71dee608dbe61379ca4b91d3002bf26a39a2ede3",
+      "condition": 5,
+      "group": 120,
+      "n": 602,
+      "rejected": 0
+    },
+    {
+      "path": "datasets/yvent_v3wPEEP/yvent_v3w10cmH2OPEEP_40cmH2O.csv",
+      "blob": "ab7ae26f4b5bb5e1f3d0986b727808d31e528c68",
+      "condition": 10,
+      "group": 40,
+      "n": 942,
+      "rejected": 5
+    },
+    {
+      "path": "datasets/yvent_v3wPEEP/yvent_v3w10cmH2OPEEP_60cmH2O.csv",
+      "blob": "30d0f1cedf1a5c17172bce188e002f2d6e9789a1",
+      "condition": 10,
+      "group": 60,
+      "n": 998,
+      "rejected": 3
+    },
+    {
+      "path": "datasets/yvent_v3wPEEP/yvent_v3w10cmH2OPEEP_80cmH2O.csv",
+      "blob": "46ccffa5131924e5df743c7e17c4c6140ac12fed",
+      "condition": 10,
+      "group": 80,
+      "n": 576,
+      "rejected": 0
+    },
+    {
+      "path": "datasets/yvent_v3wPEEP/yvent_v3w10cmH2OPEEP_100cmH2O.csv",
+      "blob": "a87b7f370be80cb7cc11e4da2033a34a3260475a",
+      "condition": 10,
+      "group": 100,
+      "n": 551,
+      "rejected": 0
+    },
+    {
+      "path": "datasets/yvent_v3wPEEP/yvent_v3w10cmH2OPEEP_120cmH2O.csv",
+      "blob": "f83825b5f7de5259d380ee3366555e84adfd2b10",
+      "condition": 10,
+      "group": 120,
+      "n": 948,
+      "rejected": 0
+    },
+    {
+      "path": "datasets/yvent_v3wPEEP/yvent_v3w20cmH2OPEEP_40cmH2O.csv",
+      "blob": "91c349b60a68c64124079cad716c9127fe5fb438",
+      "condition": 20,
+      "group": 40,
+      "n": 878,
+      "rejected": 3
+    },
+    {
+      "path": "datasets/yvent_v3wPEEP/yvent_v3w20cmH2OPEEP_60cmH2O.csv",
+      "blob": "71343d0f8ef12c72e9e6fd7a063e05647850a025",
+      "condition": 20,
+      "group": 60,
+      "n": 610,
+      "rejected": 4
+    },
+    {
+      "path": "datasets/yvent_v3wPEEP/yvent_v3w20cmH2OPEEP_80cmH2O.csv",
+      "blob": "c60b793bb741552f52a81eed360f3064cb83b0d4",
+      "condition": 20,
+      "group": 80,
+      "n": 650,
+      "rejected": 0
+    },
+    {
+      "path": "datasets/yvent_v3wPEEP/yvent_v3w20cmH2OPEEP_100cmH2O.csv",
+      "blob": "298b3a4840b28184bb11da674e0cbca78568c5d2",
+      "condition": 20,
+      "group": 100,
+      "n": 785,
+      "rejected": 0
+    },
+    {
+      "path": "datasets/yvent_v3wPEEP/yvent_v3w20cmH2OPEEP_120cmH2O.csv",
+      "blob": "48f7a24e8b7e8b46a206a3b7915e18c597fa69cd",
+      "condition": 20,
+      "group": 120,
+      "n": 830,
+      "rejected": 1
+    }
+  ],
+  "total_samples": 11171,
+  "method": "per-file mean, population standard deviation, 10th/90th percentile for each of two channels; training-only scaling; nearest centroid; leave-one-input-setting-out",
+  "classes": [
+    5,
+    10,
+    20
+  ],
+  "groups": [
+    40,
+    60,
+    80,
+    100,
+    120
+  ],
+  "folds": [
+    {
+      "group": 40,
+      "actual": 5,
+      "predicted": 5
+    },
+    {
+      "group": 40,
+      "actual": 10,
+      "predicted": 10
+    },
+    {
+      "group": 40,
+      "actual": 20,
+      "predicted": 20
+    },
+    {
+      "group": 60,
+      "actual": 5,
+      "predicted": 5
+    },
+    {
+      "group": 60,
+      "actual": 10,
+      "predicted": 5
+    },
+    {
+      "group": 60,
+      "actual": 20,
+      "predicted": 20
+    },
+    {
+      "group": 80,
+      "actual": 5,
+      "predicted": 5
+    },
+    {
+      "group": 80,
+      "actual": 10,
+      "predicted": 10
+    },
+    {
+      "group": 80,
+      "actual": 20,
+      "predicted": 20
+    },
+    {
+      "group": 100,
+      "actual": 5,
+      "predicted": 5
+    },
+    {
+      "group": 100,
+      "actual": 10,
+      "predicted": 10
+    },
+    {
+      "group": 100,
+      "actual": 20,
+      "predicted": 20
+    },
+    {
+      "group": 120,
+      "actual": 5,
+      "predicted": 5
+    },
+    {
+      "group": 120,
+      "actual": 10,
+      "predicted": 10
+    },
+    {
+      "group": 120,
+      "actual": 20,
+      "predicted": 20
+    }
+  ],
+  "confusion": [
+    [
+      5,
+      0,
+      0
+    ],
+    [
+      1,
+      4,
+      0
+    ],
+    [
+      0,
+      0,
+      5
+    ]
+  ],
+  "accuracy": 0.9333333333333333,
+  "baseline": 0.3333333333333333
+}

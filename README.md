@@ -178,3 +178,63 @@ Les documents collaboratifs **fiche d'équipe V5, bibliothèque V3.6 et cahier d
 *ECE Paris · MSc2 AI · 2026–2027*
 
 </div>
+
+## Préparation des livrables Gémima — PR de rôle (05/12/2026)
+
+- [Charte, compétences, accès et Sprint](docs/51_rcs_governance_coordination.md) — RCS-11/13/15/17.
+- [Faisabilité des données et note C2](docs/52_rcs26_27_29_data_feasibility.md) — RCS-26/27/29 ; [cartographie conceptuelle des 46 entrées](planning/rcs26_source_mapping_v2_candidate.csv) (V2 candidate, pas une preuve d'ingestion).
+- [Préparation des gels, traces, coûts et historique](docs/53_rcs_readiness_and_individual_evidence.md) — RCS-54/69/78/81/90.
+- [Matrice de décision TP08](docs/50_rcs95_tp08_decision_preparation.md) — RCS-95 ; aucune inférence réelle ni GO présumé.
+- Historique industriel local : `streamlit run src/rcs/ui/interventions_app.py --server.address 127.0.0.1` avec base AI4I POC autorisée (`RCS_DB`). Lecture seule, aucune commande machine, aucune base hospitalière. Test : `python -m unittest discover -s tests -p test_rcs54_intervention_history.py -v`.
+
+Ces livrables sont préparés sur la branche permanente de gouvernance ; validation indépendante, données/gel et preuves de TP08 restent nécessaires.
+
+- [Architecture multi-utilisateurs, valeur et contrôle des données](docs/54_rcs_multiuser_architecture_value.md) — cible MVP ; politique de référence `src/rcs/access_policy.py` et tests `tests/test_rcs_multiuser_policy.py`. Authentification et intégration serveur non démontrées. Soutenance annoncée le 18/12/2026, 15h15–19h30.
+- [Recette MVP et critères de passage](docs/56_rcs_mvp_integration_and_release_gates.md) — contrôle qualité, workflow multi-utilisateurs isolé, historique, cas prospectifs J1/J2 non gelés. Exécuter les suites documentées avant revue.
+- [Démonstration multi-utilisateurs et recette](docs/57_rcs_demo_api_and_operational_decisions.md) — API et interface loopback, jetons locaux éphémères, parcours fictifs et limites. Pas de service hospitalier ni de déploiement TP08 revendiqué.
+- [Architecture AS BUILT / cible et frontières](docs/59_rcs43_architecture_as_built_target.md) — complément RCS-43 en revue.
+- [Preuves DDPM réellement exécutées et analyse de l'échec](docs/58_rcs70_ci_execution_evidence.md) — RCS-70/72, deux rejeux synthétiques historiques, pas de gel prospectif ni validation biomédicale.
+- [Décision de déploiement TP08](docs/deployment_decision.md) — parcours C constaté, A conditionnel ; [procédure de reprise](docs/incident_runbook.md) — à exécuter sur propre backend autorisé. Aucun GO d'inférence, mesure de charge ou reprise réelle revendiqué.
+- [TP09 — Industrialisation, monitoring, optimisation et readiness](docs/industrialisation.md) — audit des acquis, dimensionnement, SLO candidats, protocole de charge/incident/rollback et comparaison avant/après ; preuves manquantes explicites.
+
+- [Console publique unifiée — PR #57 et recette](docs/README_PAGES.md#extension-interactive-tp09--05122026) : source unique gh-pages, 10 modules/9 rôles, mode fictif sans inférence ni données réelles ; publication après revue.
+
+
+## Accès aux deux applications — état vérifié du 05/12/2026
+
+Les sections historiques ci-dessus documentent les versions antérieures et ne remplacent pas cette actualisation.
+
+- **[Prototype interactif public](https://gemimaondele.github.io/Generative-ai-and-diffusion-models-project/platform/)** — PR #57–60 intégrées dans gh-pages, connexion simulée, neuf métiers, 3D schématique, achats/interventions, catalogue et lecteurs MIMII. [Disponibilité HTTPS vérifiée](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47569701443). Ne saisir aucune donnée personnelle.
+- **[MVP local — PR #53](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/pull/53)** — branche dev/governance-integration, [recette fonctionnelle](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47569271760). Authentification par jetons/invitations locaux, SQLite, rôles, sessions, API, AI4I et MIMII vérifiés. Démarrage reproductible : `python scripts/run_rcs_mvp.py --download-ai4i`, puis http://127.0.0.1:8765. Ne pas exposer ce serveur à Internet. Revue indépendante avant intégration main.
+- **[RCS-90 : scénarios hypothétiques et coûts](docs/15_rcs90_budget_execution.md)** — `python -m tools.rcs90_scenarios` ; registres réels séparés, hypothèses non ratifiées.
+- **[RCS-95 : décision de coordination](docs/50_rcs95_tp08_decision_preparation.md#7-dossier-consolidé-de-décision--05122026)** — NO-GO inférence TP08 faute de preuve live et topologie ratifiée ; pas de GO clinique ou de production.
+
+La console publique n'est pas le serveur MVP. Aucune dépense, preuve de charge moteur, reprise d'inférence ou validation scientifique n'est présumée.
+
+## Application locale — paquet Windows
+
+Le fichier `Lancer_RoboCare.cmd` lance le MVP sur Windows avec Python 3.12 installé et télécharge AI4I depuis la source épinglée. Décompresser le ZIP généré par le workflow RCS — acquisition audiovisuelle et paquet MVP, puis double-cliquer sur ce lanceur. Ouvrir http://127.0.0.1:8765 et lire le jeton it_admin dans le fichier temporaire tokens.json indiqué dans la console. L'application n'est ni hébergée à distance ni installateur autonome. Ne pas exposer le serveur.
+
+Le module d'inspection audiovisuelle lit un fichier sélectionné localement sans l'envoyer au serveur : image et audio originaux (si présents), pause, métadonnées et champs d'observation du fabricant et modèle. La source CNC AV-CNC-01 est une candidate industrielle, CC BY 3.0, contrôlée techniquement par `scripts/acquire_rcs_av.py` ; aucun logo ni bruit de machine n'est certifié par la seule présence des deux pistes. Revue intégrale humaine avant toute republication. Aucune inférence ni données patient.
+
+## Connexion locale simplifiée — correction du portail
+
+Arrêter l'ancienne instance (Ctrl+C dans le terminal qui l'exécute), récupérer la branche actualisée ou extraire le nouveau paquet, lancer `Lancer_RoboCare.cmd`, puis ouvrir http://127.0.0.1:8765/ dans un navigateur externe. Le lanceur active explicitement le mode académique local avec **admin / RoboCareDemo2026!**. Ce mot de passe est public et n'est valable que pour une démonstration isolée ; il ne doit jamais être utilisé pour une instance distante. Les neuf comptes préconfigurés ont des identifiants correspondant aux métiers (admin, responsable, technicien, medecin, manipulateur, sage-femme, finance, achats, fournisseur). Le serveur vérifie les mots de passe via PBKDF2-SHA256 avec sel, délivre une session expirante et applique les rôles. Un nouvel utilisateur choisit son identifiant et mot de passe de démonstration après invitation à usage unique du rôle autorisé par l'administrateur. Comptes et sessions en mémoire ; jetons techniques conservés pour la compatibilité des tests. Aucune identité réelle, aucun IAM de production.
+
+Références audiovisuelles biomédicales : IRM GE Signa Excite HDxt (https://www.medicalimagingsource.com/mri-sounds-inside-scan-room-with-audio-analyzer), vidéos officielles pompes B. Braun Space (https://www.bbraun.co.uk/en/products-and-solutions/therapies/infusion-therapy/Infusion-pumps/b--braun-space-videos.html). Liens documentaires uniquement ; pas de copie, ingestion, validation de licence ou certification du son revendiquée. Le CNC reste un test de lecteur, non un équipement de santé.
+
+## Bibliothèque audiovisuelle intégrée et écoute améliorée — 06/12/2026
+
+Le module multimodal offre trois lecteurs intégrés : IRM en salle d'examen (MRIPETCTSOURCE), Infusomat Space (B. Braun Colombia), portique CT (Commons CC BY-SA 3.0, sans audio). Lecture à la demande dans l'interface, pas une redirection vers le site source ; les deux premiers sont des intégrations officielles YouTube en mode confidentialité renforcée, le troisième un lecteur natif connecté à Commons. Internet et disponibilité chez l'hébergeur nécessaires. Aucun téléchargement YouTube ni inférence scientifique. Les liens source documentent l'attribution. Le bruit exclusif et modèle exact de chaque séquence restent à valider. Aucun transfert des fichiers locaux.
+
+Les deux extraits MIMII conservent leurs données originales, SHA-256, RMS et crêtes. Le lecteur génère une copie d'écoute ×20 (+26,0 dB), initialement à 60 % du volume, sélection originale possible. Aucun changement de modèle, seuil, mesure ou corpus scientifique. Le prototype garde sa charte et sa connexion.
+
+
+## Préproduction privée — proposition testée hors réseau (06/12/2026)
+
+Le MVP local reste accessible via `Lancer_RoboCare.cmd`, identifiants de démonstration réservés au loopback. La nouvelle configuration [deploy/private-preview](deploy/private-preview/README.md) prépare un test distant sur un hôte autorisé : comptes privés générés, backend loopback, edge TLS restreint et contrôles de frontière. [Recette de préparation](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/47610662018) réussie. Aucun serveur distant n'est déployé ; ne pas utiliser les identifiants publics sur Internet. Approbation RCS-91, accès hébergeur et budget restent nécessaires. Le prototype public v7 et sa connexion restent inchangés.
+
+
+## Incrément local — lecture et démarrage robustes (06/12/2026)
+
+Les vidéos natives vérifiées sont servies avec des plages HTTP simples (206, 416) pour permettre la navigation temporelle ; la vérification SHA-256 précède chaque réponse. Le lanceur Windows fonctionne sans Internet par défaut, AI4I est facultatif (`Lancer_RoboCare.cmd --download-ai4i`), et le panneau indique ND si la source épinglée est absente. La copie d’écoute MIMII ×20 à 60 % conserve les WAV scientifiques originaux ; aucune mesure clinique. Les deux vidéos externes restent dépendantes de leur hébergeur.

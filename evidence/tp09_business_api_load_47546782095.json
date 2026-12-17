@@ -1,0 +1,41 @@
+{
+  "provenance": {
+    "commit": "372ed102b0b2eb0acc85675ae2269a226abfb732",
+    "run_id": 47546782095,
+    "job_id": 145757065156,
+    "extraction": "Actual JSON printed by CI, reformatted; no external model or hardware claim."
+  },
+  "report": {
+    "scope": "synthetic_local_business_api_not_llm",
+    "path": "/api/tasks",
+    "python": "3.12.16",
+    "sqlite": "3.46.1",
+    "server": "wsgiref single-thread",
+    "warmup_excluded": 2,
+    "tiers": [
+      {
+        "concurrency": 1,
+        "n": 20,
+        "business_contract_success": 20,
+        "http_errors": 0,
+        "p50_ms": 1.105,
+        "p95_ms": 1.181,
+        "throughput_requests_s": 870.407,
+        "wall_seconds": 0.022978
+      },
+      {
+        "concurrency": 5,
+        "n": 20,
+        "business_contract_success": 20,
+        "http_errors": 0,
+        "p50_ms": 4.631,
+        "p95_ms": 5.185,
+        "throughput_requests_s": 962.545,
+        "wall_seconds": 0.020778
+      }
+    ],
+    "energy_kwh": null,
+    "cost_eur": null,
+    "limitations": "20 requests per tier; indicative p95. No inference or external telemetry; no production capacity claim."
+  }
+}
