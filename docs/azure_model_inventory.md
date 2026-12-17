@@ -1,7 +1,7 @@
 # RCS-91 — Inventaire IA Azure et choix du modèle
 
 **Relevé documentaire : 17/12/2026 — auteur technique : Elias**  
-**Périmètre :** environnement Azure Container Apps académique, sans qualification clinique. Ce document distingue le modèle présent dans le code, le modèle réellement activé et la cible recommandée.
+**Périmètre :** Azure Container Apps en France Central est l'environnement cloud principal de production technique ; l'application est distribuée en SaaS, sans installation locale côté utilisateur. Render reste le MVP de préproduction et la solution de secours. Cette qualification technique ne vaut pas qualification clinique ni autorisation d'usage médical. Ce document distingue le modèle présent dans le code, le modèle réellement activé et la cible recommandée.
 
 ## 1. Réponse factuelle : qu'est-ce qui tourne actuellement sur Azure ?
 
