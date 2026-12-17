@@ -12,7 +12,13 @@ class AzureGatewayTests(unittest.TestCase):
         self.key = secrets.token_urlsafe(32)
 
     def test_exact_origin(self):
-        gateway = make_azure_gateway(None, self.config, self.key)
+        def public_home(env, start):
+            self.assertEqual(env['PATH_INFO'], '/')
+            self.assertTrue(env.get('rcs.direct_login'))
+            payload = b'<main>RoboCare Sentinel public home</main>'
+            start('200 OK', [('Content-Type', 'text/html'), ('Content-Length', str(len(payload)))])
+            return [payload]
+        gateway = make_azure_gateway(public_home, self.config, self.key)
         for host, scheme, origin, allowed in [
             (self.host, 'https', 'https://' + self.host, True),
             ('other.' + self.host, 'https', 'https://' + self.host, False),
