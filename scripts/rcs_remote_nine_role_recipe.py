@@ -22,6 +22,7 @@ def main():
     parser.add_argument("--target", choices=TARGETS, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--password-file", type=Path, help="Local JSON mapping of demo usernames to passwords")
+    parser.add_argument("--role", choices=ROLES, help="Run only one role for diagnosis")
     args = parser.parse_args()
     url = TARGETS[args.target]
     raw = args.password_file.read_text(encoding="utf-8-sig") if args.password_file else os.environ.get("RCS_PREVIEW_PASSWORDS_JSON")
@@ -41,11 +42,12 @@ def main():
                 print("Empty password; please try again.")
     if not isinstance(passwords, dict) or any(not isinstance(passwords.get(u), str) or not passwords[u] for u in ROLES.values()):
         parser.error("Nine demo account passwords required")
+    selected = {args.role: ROLES[args.role]} if args.role else ROLES
     rows = []
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
-            for role, username in ROLES.items():
+            for role, username in selected.items():
                 started = monotonic()
                 context = browser.new_context(viewport={"width":1440,"height":900})
                 stage = "anonymous"
@@ -55,12 +57,16 @@ def main():
                     page.goto(url + "/connexion", timeout=120000)
                     if not page.url.startswith(url + "/"):
                         raise RuntimeError("unexpected origin")
-                    assert page.request.get(url+"/api/accounts").status == 401
+                    stage = "anonymous_api"
+                    anonymous_status = page.request.get(url+"/api/accounts", timeout=120000).status
+                    if anonymous_status != 401:
+                        rows.append({"role":role,"passed":False,"stage":stage,"http_status":anonymous_status,"duration_ms":round((monotonic()-started)*1000)})
+                        continue
                     stage = "login"
                     page.locator("#username").fill(username)
                     page.locator("#password").fill(passwords[username])
                     page.locator("#password-login").click()
-                    expect(page.locator("body")).to_have_attribute("data-role", role)
+                    expect(page.locator("body")).to_have_attribute("data-role", role, timeout=30000)
                     stage = "dashboard"
                     expect(page.locator("#role-dashboard")).to_be_visible()
                     expect(page.locator("#dashboard-views")).to_be_visible()
@@ -81,12 +87,12 @@ def main():
             browser.close()
     result = {"scope":"remote_demo_browser_read_only","target":args.target,"url":url,
               "timestamp_utc":datetime.now(timezone.utc).isoformat(),
-              "passed":sum(r["passed"] for r in rows),"total":len(ROLES),"roles":rows,
+              "passed":sum(r["passed"] for r in rows),"total":len(selected),"roles":rows,
               "limitations":["No clinical validation","No physical voice or vision test","No business mutation tested","Deployment SHA not independently attested"]}
     args.out.parent.mkdir(parents=True,exist_ok=True)
     args.out.write_text(json.dumps(result,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(result,indent=2))
-    return 0 if result["passed"] == len(ROLES) else 1
+    return 0 if result["passed"] == len(selected) else 1
 
 if __name__ == "__main__":
     raise SystemExit(main())
