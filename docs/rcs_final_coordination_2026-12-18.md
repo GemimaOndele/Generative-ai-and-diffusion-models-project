@@ -35,7 +35,7 @@ Comparaison GitHub de chaque branche par rapport à `main` : `dev/data-benchmark
 
 ### RoboCare AI — pièces jointes (RCS-96)
 
-L'audit du code sur `main` a confirmé que le sélecteur acceptait PDF/DOCX sans extraction de texte. PR #97 (`fix/rcs96-attachment-claims`) retire temporairement ces formats de la sélection et de la validation ; les fichiers texte restent insérés explicitement après confirmation et les images/vidéos restent traitées localement sur demande. Aucun contenu n'est envoyé automatiquement au LLM. La PR demeure Draft ; CI et revue indépendante doivent finir avant fusion. Le ticket Jira RCS-96 reste ouvert. Ce correctif conservateur ne prétend pas ajouter un parseur PDF/DOCX.
+L'audit du code sur `main` a confirmé que le sélecteur acceptait PDF/DOCX sans extraction de texte. PR #97 (`fix/rcs96-attachment-claims`) retire ces formats de la sélection et de la validation ; les fichiers texte restent insérés explicitement après confirmation et les images/vidéos restent traitées localement sur demande. Aucun contenu n'est envoyé automatiquement au LLM. Conformément au gel de périmètre du 18/12, PDF/DOCX sont documentés comme limite et perspective, sans développement d'extraction dans cette livraison. PR #97 est sortie du Draft ; CI 40/40 succès au HEAD contrôlé. La revue indépendante et la recette navigateur restent à consigner avant fusion. Le ticket Jira RCS-96 reste ouvert jusqu'à validation des critères restants. Ce correctif conservateur ne prétend pas ajouter un parseur PDF/DOCX.
 
 ### Lia — voix (RCS-97)
 
