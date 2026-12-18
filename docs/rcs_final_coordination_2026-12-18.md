@@ -31,7 +31,7 @@ Les PR historiques #56, #90, #91, #93 et #94 sont toutes **fusionnées** dans `m
 
 ### Audit des branches permanentes
 
-Comparaison GitHub de chaque branche par rapport à `main` : `dev/data-benchmark` 0 ahead / 226 behind ; `dev/functional-ux-quality` 0/972 ; `dev/genai-diffusion-llm` 0/101 ; `dev/governance-integration` 0/219 ; `dev/platform-monitoring` 0/13 ; `fix/remote-nine-role-recipe` 0/1. Aucun commit propre non intégré n'est signalé par ces comparaisons ; ces branches restent conservées. `gh-pages` diverge (13 commits ahead / 1 014 behind) et contient le site publié : **ne pas supprimer ni synchroniser automatiquement**.
+Comparaison GitHub **avant synchronisation fast-forward du 18/12** : `dev/data-benchmark` 0 ahead / 226 behind ; `dev/functional-ux-quality` 0/972 ; `dev/genai-diffusion-llm` 0/101 ; `dev/governance-integration` 0/219 ; `dev/platform-monitoring` 0/13 ; `fix/remote-nine-role-recipe` 0/1. Ces valeurs sont un instantané historique pré-synchronisation, pas l'état courant. Après fast-forward non forcé, les cinq branches permanentes `dev/*` sont à 0 ahead / 0 behind par rapport à `main`. `fix/remote-nine-role-recipe` reste en retard d'un commit sans commit propre en avance. `gh-pages` diverge (13 commits ahead / 1 014 behind) et contient le site publié : **ne pas supprimer ni synchroniser automatiquement**.
 
 ### RoboCare AI — pièces jointes (RCS-96)
 
