@@ -1,0 +1,78 @@
+"""Read-only remote browser acceptance for the nine reserved demo accounts."""
+import argparse
+import getpass
+import json
+import os
+from pathlib import Path
+from datetime import datetime, timezone
+from time import monotonic
+from playwright.sync_api import sync_playwright, expect
+
+TARGETS = {
+    "azure": "https://robocare-sentinel.redcoast-3909ee01.francecentral.azurecontainerapps.io",
+    "render": "https://robotcare-sentinel.onrender.com",
+}
+ROLES = {"it_admin":"admin","biomedical_manager":"responsable",
+         "biomedical_technician":"technicien","clinical_staff":"medecin",
+         "operator":"manipulateur","midwife":"sage-femme","finance":"finance",
+         "procurement":"achats","supplier":"fournisseur"}
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--target", choices=TARGETS, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    url = TARGETS[args.target]
+    raw = os.environ.get("RCS_PREVIEW_PASSWORDS_JSON") or getpass.getpass("Demo passwords JSON (hidden): ")
+    passwords = json.loads(raw)
+    if not isinstance(passwords, dict) or any(not isinstance(passwords.get(u), str) or not passwords[u] for u in ROLES.values()):
+        parser.error("Nine demo account passwords required")
+    rows = []
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            for role, username in ROLES.items():
+                started = monotonic()
+                context = browser.new_context(viewport={"width":1440,"height":900})
+                stage = "anonymous"
+                try:
+                    page = context.new_page()
+                    page.set_default_timeout(30000)
+                    page.goto(url + "/connexion", timeout=120000)
+                    if not page.url.startswith(url + "/"):
+                        raise RuntimeError("unexpected origin")
+                    assert page.request.get(url+"/api/accounts").status == 401
+                    stage = "login"
+                    page.locator("#username").fill(username)
+                    page.locator("#password").fill(passwords[username])
+                    page.locator("#password-login").click()
+                    expect(page.locator("body")).to_have_attribute("data-role", role)
+                    stage = "dashboard"
+                    expect(page.locator("#role-dashboard")).to_be_visible()
+                    expect(page.locator("#dashboard-views")).to_be_visible()
+                    assert page.locator("#role-kpis > article").count() >= 2
+                    stage = "mobile"
+                    page.set_viewport_size({"width":390,"height":844})
+                    expect(page.locator("#role-dashboard")).to_be_visible()
+                    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+                    stage = "logout"
+                    page.locator("#logout").click()
+                    expect(page.locator("#password-form")).to_be_visible()
+                    rows.append({"role":role,"passed":True,"duration_ms":round((monotonic()-started)*1000)})
+                except Exception:
+                    rows.append({"role":role,"passed":False,"stage":stage,"duration_ms":round((monotonic()-started)*1000)})
+                finally:
+                    context.close()
+        finally:
+            browser.close()
+    result = {"scope":"remote_demo_browser_read_only","target":args.target,"url":url,
+              "timestamp_utc":datetime.now(timezone.utc).isoformat(),
+              "passed":sum(r["passed"] for r in rows),"total":len(ROLES),"roles":rows,
+              "limitations":["No clinical validation","No physical voice or vision test","No business mutation tested","Deployment SHA not independently attested"]}
+    args.out.parent.mkdir(parents=True,exist_ok=True)
+    args.out.write_text(json.dumps(result,indent=2)+"\n",encoding="utf-8")
+    print(json.dumps(result,indent=2))
+    return 0 if result["passed"] == len(ROLES) else 1
+
+if __name__ == "__main__":
+    raise SystemExit(main())
