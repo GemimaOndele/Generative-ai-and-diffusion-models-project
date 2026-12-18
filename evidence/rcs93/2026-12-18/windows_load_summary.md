@@ -10,3 +10,5 @@ Hypothèse préalable : la concurrence augmente la latence. T01 synthétique, mo
 | 11:32:31.203461 | 3 | 18 | 18 | 0 | 23.324 | 0.7717 | 3673.793 | 3776.628 | 4395.929 |
 
 Health et readiness finale HTTP 200 aux deux paliers. Décision A_TESTER. Débit +22.0 %, p95 +156.4 %. Aucun prompt ni réponse stockés par le script. Succès technique, non qualité métier ; p95 fragile, aucun SLO validé, énergie/carbone/coût ND. CSV et JSON originaux annoncés sur le poste opérateur : outputs/rcs93_load_c1.csv/.json et outputs/rcs93_load_c3.csv/.json ; à joindre pour reproductibilité complète.
+
+Mise à jour : les sept fichiers de l’archive opérateur ont été intégrés dans ce dossier avec normalisation du formatage (CSV et JSON). Les CSV ont été comparés aux valeurs de l’archive. Les fichiers publiés ne sont pas des copies binaires certifiées.
