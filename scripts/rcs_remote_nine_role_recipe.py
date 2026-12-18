@@ -21,9 +21,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", choices=TARGETS, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--password-file", type=Path, help="Local JSON mapping of demo usernames to passwords")
     args = parser.parse_args()
     url = TARGETS[args.target]
-    raw = os.environ.get("RCS_PREVIEW_PASSWORDS_JSON")
+    raw = args.password_file.read_text(encoding="utf-8-sig") if args.password_file else os.environ.get("RCS_PREVIEW_PASSWORDS_JSON")
     if raw:
         try:
             passwords = json.loads(raw)
@@ -72,8 +73,8 @@ def main():
                     page.locator("#logout").click()
                     expect(page.locator("#password-form")).to_be_visible()
                     rows.append({"role":role,"passed":True,"duration_ms":round((monotonic()-started)*1000)})
-                except Exception:
-                    rows.append({"role":role,"passed":False,"stage":stage,"duration_ms":round((monotonic()-started)*1000)})
+                except Exception as exc:
+                    rows.append({"role":role,"passed":False,"stage":stage,"error_type":type(exc).__name__,"duration_ms":round((monotonic()-started)*1000)})
                 finally:
                     context.close()
         finally:
