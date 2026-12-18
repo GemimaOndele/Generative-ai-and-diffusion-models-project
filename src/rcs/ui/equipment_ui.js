@@ -779,7 +779,7 @@ window.mountRoboCareChat=function(opts={}){
   try{const img=new Image();img.src=item.url;await img.decode();if(closed||!attachments.includes(item))return;await scanCanvas(frameCanvas(img,img.naturalWidth,img.naturalHeight),item);}catch{if(attachments.includes(item))attachmentNotice.textContent="Image non décodable.";}
  }
  async function isSupportedTextFile(file){
-  const bytes=new Uint8Array(await file.slice(0,4096).arrayBuffer());
+  const bytes=new Uint8Array(await file.arrayBuffer());
   const ascii=new TextDecoder("ascii").decode(bytes.slice(0,1024));
   const isZip=bytes.length>=4&&bytes[0]===0x50&&bytes[1]===0x4b&&[0x03,0x05,0x07].includes(bytes[2])&&[0x04,0x06,0x08].includes(bytes[3]);
   const isOle=bytes.length>=8&&[0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1].every((v,i)=>bytes[i]===v);
