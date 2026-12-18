@@ -2,13 +2,14 @@
 
 ## Evidence — 17 December 2026
 
-Academic mirror in France Central, **not a clinical production service**.
+Primary technical production cloud environment in France Central, delivered as a SaaS application (users access the hosted service without local installation); **not a clinically qualified or clinical production system**. Render remains the MVP/preproduction environment and fallback.
 
 - Dedicated group `rg-robocare-sentinel`, environment `cae-robocare-sentinel`, private Basic ACR `rcsreg5d564eeb` (admin disabled), user-assigned runtime identity `rcs-runtime-mi` scoped to ACR pull.
 - App: https://robocare-sentinel.redcoast-3909ee01.francecentral.azurecontainerapps.io. Image commit `bb38a2722b117933f4f01ed601b9ed7f901f8b8f`, ACR build dd4 in 36 s, digest `sha256:9dbf15b8b9a2bd058da04f3753c22967e631d8d8d239394bd6c6f16266e27042`. Revision Healthy / Provisioned, HTTPS /healthz HTTP 200 alive, traffic 100%. Source commit CI 52/52 success.
 - Startup: 10,000 pinned AI4I observations, synthetic multimodal lab 378 train / 126 test. Remote authenticated recipe 9/9 (login, role identity, dashboard, preference read, notifications); elapsed per complete recipe 374–698 ms. Not an inference latency, load, clinical, or accessibility benchmark.
-- Preferences currently report memory_until_restart. Neon branch `rcs-azure-demo` created from main, database robocare, runtime role rcs_runtime. Read permissions, sequence USAGE, allowed preference column UPDATE, and denial of schema CREATE and neon_auth USAGE verified; Azure connection and durable roundtrip not yet demonstrated.
+- Initial snapshot: preferences reported memory_until_restart. Neon branch `rcs-azure-demo` created from main, database robocare, runtime role rcs_runtime. Read permissions, sequence USAGE, allowed preference column UPDATE, and denial of schema CREATE and neon_auth USAGE verified; Azure connection and durable roundtrip were not yet demonstrated in that initial snapshot. A subsequent RCS-94 controlled restart reported a PostgreSQL preference roundtrip and recovery in 18,522 ms; the currently active revision still needs to be tied to a fresh authenticated test.
 - Hosted CPU assistant initially disabled. No GPU allocated; A100 quota 0. No live RCS-92/93/94 test results claimed. Render + Neon main remain the fallback.
+- **Model inventory and Elias technical recommendation:** see [docs/azure_model_inventory.md](../../docs/azure_model_inventory.md). No model is currently attested as active on Azure; LFM2-350M is the existing CPU candidate in source, not a deployed inference proof.
 
 ## Build and configuration
 
@@ -27,3 +28,19 @@ Microsoft references: https://learn.microsoft.com/en-us/azure/developer/github/c
 ## Monitoring and rollback
 
 Log destination currently none; bounded monitoring must be configured and cost reviewed. Keep Render and its Neon main untouched; Azure uses its own database branch. If promotion cannot be confirmed, verify rollback and use Render fallback. Do not remove dedicated resources or evidence without checking dependencies and authorization.
+
+
+## Custom HTTPS domain — zero-new-spend assessment (17 December 2026)
+
+**Decision: technically feasible without buying a certificate, but not configured.** Azure Container Apps supports a free managed TLS certificate for a custom hostname. This does not make domain registration free: use only a domain/subdomain already owned by the project or institution, and confirm the DNS provider has no incremental charge. If no suitable domain is already owned, retain the generated Azure hostname; do not purchase one for the soutenance.
+
+Preferred low-change option: bind a dedicated subdomain such as `app.<existing-domain>` directly to this Container App. For a subdomain, Azure requires:
+- a CNAME from the chosen hostname directly to the app's generated Container Apps FQDN (no intermediate CNAME/proxy);
+- a TXT record named `asuid.<subdomain>` containing the Azure domain-verification value;
+- successful domain validation and binding to an Azure-managed certificate.
+
+If the DNS zone has CAA restrictions, allow DigiCert (`0 issue digicert.com`) for managed-certificate issuance/renewal. Azure requires public HTTP ingress reachable by DigiCert during issuance and renewal. The managed certificate itself is free and auto-renewed while its prerequisites remain satisfied. An apex/root domain uses A + TXT records instead; prefer a subdomain to avoid changing root-domain routing.
+
+**No changes have been made to DNS, ingress, certificates, app configuration, or deployment.** Before proceeding, the domain owner must provide the existing hostname and authorize DNS changes; the Azure owner must confirm the target app/environment and any runtime/availability implications. Check current Azure budget/credit and DNS-provider pricing first. Keep the existing Azure-generated HTTPS URL and Render fallback until the custom hostname has a verified TLS status, HTTP-to-HTTPS behavior, authentication, and end-to-end application smoke test.
+
+Microsoft procedure: https://learn.microsoft.com/azure/container-apps/custom-domains-managed-certificates
