@@ -593,7 +593,7 @@ window.mountRoboCareChat=function(opts={}){
  const composer = A(E("form", null, "assistant-composer"), input, send);
  // Local-only attachments: no server upload, no external inference, no persistence.
  const attachmentInput=E("input");attachmentInput.type="file";attachmentInput.multiple=true;attachmentInput.hidden=true;
- attachmentInput.accept=".pdf,.docx,.txt,.csv,.md,.log,image/png,image/jpeg,image/webp,video/mp4,video/webm";
+ attachmentInput.accept=".txt,.csv,.md,.log,image/png,image/jpeg,image/webp,video/mp4,video/webm";
  attachmentInput.setAttribute("aria-label","Choisir des pièces jointes");
  const attachmentNotice=E("p","","assistant-mode"),attachmentTray=E("div",null,"assistant-attachments");
  attachmentTray.hidden=true;
@@ -779,11 +779,11 @@ window.mountRoboCareChat=function(opts={}){
   try{const img=new Image();img.src=item.url;await img.decode();if(closed||!attachments.includes(item))return;await scanCanvas(frameCanvas(img,img.naturalWidth,img.naturalHeight),item);}catch{if(attachments.includes(item))attachmentNotice.textContent="Image non décodable.";}
  }
  function addAttachment(file){
-  const supported=/\.(pdf|docx|txt|csv|md|log)$/i.test(file.name)||["image/png","image/jpeg","image/webp","video/mp4","video/webm"].includes(file.type);
+  const supported=/\.(txt|csv|md|log)$/i.test(file.name)||["image/png","image/jpeg","image/webp","video/mp4","video/webm"].includes(file.type);
   if(!supported||file.size<1||file.size>10*1024*1024||attachments.length>=4||attachments.reduce((n,x)=>n+x.file.size,0)+file.size>20*1024*1024){attachmentNotice.textContent="Fichier refusé : format non accepté ou limite (4 fichiers, 10 Mio chacun, 20 Mio au total).";return null;}
   const url=["image/png","image/jpeg","image/webp","video/mp4","video/webm"].includes(file.type)?URL.createObjectURL(file):null;
   if(url)attachmentURLs.add(url);const item={file,url};attachments.push(item);
-  attachmentNotice.textContent="Pièces jointes locales. Scan image : mesures de pixels, codes compatibles et lecture du texte (OCR) sur cet appareil. Aucun contenu visuel analysé par le LLM. Les documents texte peuvent être insérés explicitement. Aucun envoi automatique.";
+  attachmentNotice.textContent="Pièces jointes locales : images et vidéos (analyse locale sur demande), fichiers texte (extrait inséré manuellement après confirmation). PDF et DOCX ne sont pas pris en charge pour le moment. Aucun envoi ni analyse automatique.";
   return item;
  }
  attachmentButton.title="Ajouter des documents, images ou vidéos locales";
