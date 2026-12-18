@@ -128,7 +128,16 @@ def run():
                     dossiers(page).get_by_role("button", name="Enregistrer l'intervention", exact=True).click()
                     confirm(page)
                     expect(page.locator("#status")).to_contain_text("Action tracée : recorded")
-                    expect(dossiers(page).get_by_role("button", name="Clôturer l'intervention")).to_have_count(0)
+                    recorded_card = dossiers(page)
+                    expect(recorded_card.get_by_role("button", name="Clôturer l'intervention")).to_have_count(0)
+                    expect(recorded_card.locator(".state-badge")).to_have_text("Intervention consignée")
+                    recorded_card.locator(".dossier-history summary").click()
+                    expect(recorded_card.locator(".dossier-history")).to_contain_text("Enregistrer l'intervention")
+                    # Capture the technician's recorded state before the manager closes it.
+                    page.locator("#business-panel").screenshot(
+                        path=str(output / "00_dossier_recorded_avant_cloture.png"),
+                        animations="disabled",
+                    )
 
                     # Manager reviews and closes; history shows the whole trail.
                     login(page, "responsable")
