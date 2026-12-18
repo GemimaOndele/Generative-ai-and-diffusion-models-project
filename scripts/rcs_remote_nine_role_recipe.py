@@ -23,8 +23,21 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     url = TARGETS[args.target]
-    raw = os.environ.get("RCS_PREVIEW_PASSWORDS_JSON") or getpass.getpass("Demo passwords JSON (hidden): ")
-    passwords = json.loads(raw)
+    raw = os.environ.get("RCS_PREVIEW_PASSWORDS_JSON")
+    if raw:
+        try:
+            passwords = json.loads(raw)
+        except json.JSONDecodeError:
+            parser.error("RCS_PREVIEW_PASSWORDS_JSON is invalid JSON; unset it to enter passwords individually")
+    else:
+        passwords = {}
+        for username in ROLES.values():
+            while True:
+                password = getpass.getpass(f"Password for {username} (hidden): ")
+                if password:
+                    passwords[username] = password
+                    break
+                print("Empty password; please try again.")
     if not isinstance(passwords, dict) or any(not isinstance(passwords.get(u), str) or not passwords[u] for u in ROLES.values()):
         parser.error("Nine demo account passwords required")
     rows = []
