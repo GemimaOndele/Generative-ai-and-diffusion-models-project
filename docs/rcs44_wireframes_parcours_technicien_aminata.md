@@ -281,3 +281,24 @@ flowchart TD
 ### Actualisation de la preuve CI — 17/12/2026
 
 Le [run TP09 #504](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/50163540446) sur `c2cd2893fe0216ba3bb870b1df79b457915f842e` est PASS. Le journal confirme le scénario UX-04 (assignation, réassignation et clôture réservée au responsable) et la publication de l'[artefact rcs-ux04-recipe](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/50163540446/artifacts/17165279175). Le script sur ce SHA contient explicitement la capture `00_dossier_recorded_avant_cloture.png` ainsi que les captures de clôture et mobile. Le contenu visuel de ce nouvel artefact n'a pas été réinspecté lors de cette actualisation ; la référence #492 reste historique. Les validations métier par les membres et sur Azure restent à réaliser.
+
+
+### Vérification visuelle de l'artefact du 18/12/2026
+
+[TP09 — visual platform recipe, run 50194788188](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/50194788188) **PASS** sur `69785fe41afbeb8fc2151eade8dea810426c8b43` (33/33 workflows réussis au relevé). [Artefact UX-04 17181647895](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/50194788188/artifacts/17181647895), téléchargé et contrôlé : SHA-256 `728f04cbcf228d92e66e66efbc903c2cfbcdb1f32333efd73ae1cbfd868802d3`, égal à celui publié par GitHub. Les trois PNG ont été ouverts et examinés :
+
+| Capture | Dimensions | Résultat observé |
+|---|---|---|
+| 00_dossier_recorded_avant_cloture.png | 1001 × 824 | Intervention consignée, étape 5/6 ; technicien fictif assigné ; six événements ; aucun bouton de clôture visible |
+| 01_dossier_cloture_historique.png | 1001 × 1102 | Intervention clôturée, étape 6/6 ; sept événements dont clôture par le responsable ; dossier de remplacement distinct |
+| 02_technicien_mobile.png | 390 × 923 | Écran technicien en format mobile ; dossier clôturé, historique repliable, navigation inférieure, contenu principal visible |
+
+Empreintes des PNG :
+
+```
+58caf944faa6f60a3ea9d6eb80ef27a442f7541d4d7845e543de700145dd1cb1  00_dossier_recorded_avant_cloture.png
+0a914e4336ded7eecec8455cc0982ee019fdb67d89a5c835b21ec0c6748a28f0  01_dossier_cloture_historique.png
+3cbef2f8b105fdaf84fe49d9a1eeff4a6a100238f8af4a1252ab4dfe14d085eb  02_technicien_mobile.png
+```
+
+Les captures et le journal PASS attestent une recette navigateur CI, avec comptes fictifs et serveur local. Elles ne représentent ni une recette authentifiée Azure ni un test utilisateur humain. La navigation inférieure mobile présente un élément à droite partiellement visible dans cette capture ; à examiner lors de la recette humaine, sans changer l'UX pendant le gel. L'artefact expire le 18/03/2027 ; conserver les preuves autorisées dans le dossier de remise. Les cases de validation humaine restent ouvertes.
