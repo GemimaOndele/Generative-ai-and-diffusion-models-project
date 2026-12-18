@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.1",
+  "service_url": "http://127.0.0.1:18081",
+  "commit": "c2f8578bc528ef006b23f30ef46c4d52592cc5ec",
+  "hardware": {
+    "os": "Windows",
+    "architecture": "AMD64",
+    "cpu_logical_count": 12,
+    "ram_total_mb": null,
+    "python_version": "3.12.2"
+  },
+  "healthz": {
+    "http_status": 200,
+    "status": "ok"
+  },
+  "readyz": {
+    "http_status": 503,
+    "status": "not_ready",
+    "model_count": 0,
+    "models": []
+  },
+  "inference": {
+    "attempted": false,
+    "status": "ND"
+  },
+  "captured_at_utc": "2026-12-18T11:40:16Z",
+  "prompt_stored": false,
+  "answer_stored": false,
+  "decision": "NO_GO_TECHNIQUE"
+}
