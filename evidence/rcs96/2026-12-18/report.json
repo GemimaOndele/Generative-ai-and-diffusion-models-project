@@ -1,0 +1,222 @@
+{
+  "scope": "synthetic_local_browser_recipe",
+  "ticket": "RCS-96",
+  "captured_at_utc": "2026-12-18T11:58:09+00:00",
+  "results": [
+    {
+      "viewport": "desktop",
+      "checks": [
+        {
+          "check": "picker_excludes_pdf_docx",
+          "pass": true,
+          "detail": ".txt,.csv,.md,.log,image/png,image/jpeg,image/webp,video/mp4,video/webm"
+        },
+        {
+          "check": "picker_lists_text_formats",
+          "pass": true,
+          "detail": ".txt,.csv,.md,.log,image/png,image/jpeg,image/webp,video/mp4,video/webm"
+        },
+        {
+          "check": "valid_txt_accepted",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "check": "dismiss_keeps_message_empty",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "check": "confirmation_requested",
+          "pass": true,
+          "detail": "Insérer jusqu’à 1 800 caractères dans le message ? Vérifiez qu’aucune donnée patient, personnelle ou confidentielle n’y figure avant l’envoi."
+        },
+        {
+          "check": "insertion_marked_untrusted",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "check": "excerpt_bounded_1800",
+          "pass": true,
+          "detail": "excerpt=1800 chars"
+        },
+        {
+          "check": "refused_real_pdf",
+          "pass": true,
+          "detail": "Fichier refusé : format non accepté ou limite (4 fichiers, 10 Mio chacun, 20 Mio au total)."
+        },
+        {
+          "check": "refused_pdf_renamed_txt",
+          "pass": true,
+          "detail": "Fichier refusé : le contenu réel n’est pas un fichier texte UTF-8 pris en charge (PDF, DOCX et fichiers binaires interdi"
+        },
+        {
+          "check": "refused_docx_renamed_md",
+          "pass": true,
+          "detail": "Fichier refusé : le contenu réel n’est pas un fichier texte UTF-8 pris en charge (PDF, DOCX et fichiers binaires interdi"
+        },
+        {
+          "check": "refused_binary_log",
+          "pass": true,
+          "detail": "Fichier refusé : le contenu réel n’est pas un fichier texte UTF-8 pris en charge (PDF, DOCX et fichiers binaires interdi"
+        },
+        {
+          "check": "refused_empty_txt",
+          "pass": true,
+          "detail": "Fichier refusé : format non accepté ou limite (4 fichiers, 10 Mio chacun, 20 Mio au total)."
+        },
+        {
+          "check": "refused_over_10mib",
+          "pass": true,
+          "detail": "Fichier refusé : format non accepté ou limite (4 fichiers, 10 Mio chacun, 20 Mio au total)."
+        },
+        {
+          "check": "image_accepted_actions_on_demand",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "check": "four_files_in_tray",
+          "pass": true,
+          "detail": "4"
+        },
+        {
+          "check": "fifth_file_refused",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "check": "remove_updates_tray",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "check": "no_foreign_request",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "check": "no_file_content_in_requests",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "check": "no_page_error",
+          "pass": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "viewport": "mobile",
+      "checks": [
+        {
+          "check": "picker_excludes_pdf_docx",
+          "pass": true,
+          "detail": ".txt,.csv,.md,.log,image/png,image/jpeg,image/webp,video/mp4,video/webm"
+        },
+        {
+          "check": "picker_lists_text_formats",
+          "pass": true,
+          "detail": ".txt,.csv,.md,.log,image/png,image/jpeg,image/webp,video/mp4,video/webm"
+        },
+        {
+          "check": "valid_txt_accepted",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "check": "dismiss_keeps_message_empty",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "check": "confirmation_requested",
+          "pass": true,
+          "detail": "Insérer jusqu’à 1 800 caractères dans le message ? Vérifiez qu’aucune donnée patient, personnelle ou confidentielle n’y figure avant l’envoi."
+        },
+        {
+          "check": "insertion_marked_untrusted",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "check": "excerpt_bounded_1800",
+          "pass": true,
+          "detail": "excerpt=1800 chars"
+        },
+        {
+          "check": "refused_real_pdf",
+          "pass": true,
+          "detail": "Fichier refusé : format non accepté ou limite (4 fichiers, 10 Mio chacun, 20 Mio au total)."
+        },
+        {
+          "check": "refused_pdf_renamed_txt",
+          "pass": true,
+          "detail": "Fichier refusé : le contenu réel n’est pas un fichier texte UTF-8 pris en charge (PDF, DOCX et fichiers binaires interdi"
+        },
+        {
+          "check": "refused_docx_renamed_md",
+          "pass": true,
+          "detail": "Fichier refusé : le contenu réel n’est pas un fichier texte UTF-8 pris en charge (PDF, DOCX et fichiers binaires interdi"
+        },
+        {
+          "check": "refused_binary_log",
+          "pass": true,
+          "detail": "Fichier refusé : le contenu réel n’est pas un fichier texte UTF-8 pris en charge (PDF, DOCX et fichiers binaires interdi"
+        },
+        {
+          "check": "refused_empty_txt",
+          "pass": true,
+          "detail": "Fichier refusé : format non accepté ou limite (4 fichiers, 10 Mio chacun, 20 Mio au total)."
+        },
+        {
+          "check": "refused_over_10mib",
+          "pass": true,
+          "detail": "Fichier refusé : format non accepté ou limite (4 fichiers, 10 Mio chacun, 20 Mio au total)."
+        },
+        {
+          "check": "image_accepted_actions_on_demand",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "check": "four_files_in_tray",
+          "pass": true,
+          "detail": "4"
+        },
+        {
+          "check": "fifth_file_refused",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "check": "remove_updates_tray",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "check": "no_foreign_request",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "check": "no_file_content_in_requests",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "check": "no_page_error",
+          "pass": true,
+          "detail": ""
+        }
+      ]
+    }
+  ],
+  "browser": "Chromium 158.0.8127.88",
+  "summary": {
+    "checks": 40,
+    "passed": 40
+  }
+}
