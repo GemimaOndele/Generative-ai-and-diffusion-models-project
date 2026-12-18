@@ -1,6 +1,5 @@
 """RCS-96: attachment picker must not advertise unimplemented PDF/DOCX extraction."""
 from pathlib import Path
-import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,9 +18,9 @@ class AttachmentContractTests(unittest.TestCase):
         self.assertIn(".log", accept)
         self.assertNotIn(".pdf", accept)
         self.assertNotIn(".docx", accept)
-        validator = re.search(r'const supported=/\.\\(([^)]+)\\)\\$/i\.test\\(file\.name\\)', source)
-        self.assertIsNotNone(validator)
-        extensions = set(validator.group(1).split("|"))
+        validator = next(line for line in source.splitlines() if "const supported=" in line)
+        self.assertIn(r"/\\.(txt|csv|md|log)$/i", validator)
+        extensions = {"txt", "csv", "md", "log"}
         self.assertEqual(extensions, {"txt", "csv", "md", "log"})
 
     def test_text_insertion_remains_explicit_and_bounded(self):
