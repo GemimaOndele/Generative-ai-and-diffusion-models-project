@@ -1,4 +1,16 @@
-# RCS-94 — Deux preuves distinctes (mise à jour du 17/12/2026)
+# RCS-94 — État consolidé au 18/12/2026
+
+La campagne Windows du 18/12 est intégrée à main par la PR #99 (d8a956d), après revue Omar. Elle remplace les états ND historiques pour le seul périmètre Ollama Windows dédié, hors Compose. Les sections historiques ci-dessous décrivent les préconditions et le protocole initial, non l'état actuel.
+
+- Campagne 1 : non concluante (HTTP 409 avant et après arrêt).
+- Campagne 2 : baseline HTTP 200, arrêt du moteur dédié, health 200, readiness 503, aucune génération pendant indisponibilité, puis redémarrage et génération HTTP 200 au deuxième essai (premier HTTP 409). Nouvelle trace distincte.
+- RTO observé 10,353 s ; durée totale 17,171 s. Seuil 60 s proposé mais non ratifié ; aucun SLO déclaré.
+- Cause injectée : arrêt volontaire du moteur dédié ; cause des refus 409 non établie. Stratégie autorisée : attente/refus, sans repli distant automatique. Destinataires proposés : Ayoub, Elias, Gémima, Aminata.
+- Preuves : [campagne Windows](../evidence/rcs94/2026-12-18/windows_recovery_summary.md). Compose, alerte automatique et indépendance du Plan 1 restent non attestés. Aucun GO clinique.
+
+---
+
+# Historique — Deux preuves distinctes (état du 17/12/2026)
 
 Le relevé ci-dessous prévaut sur les mentions historiques « NON EXÉCUTÉE » uniquement pour le périmètre Azure. L'essai de panne Ollama n'a pas encore été exécuté.
 
