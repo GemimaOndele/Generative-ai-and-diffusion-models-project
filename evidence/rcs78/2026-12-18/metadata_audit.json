@@ -1,0 +1,243 @@
+{
+  "source_commit": "df7af8a283993f309fafd6476e54a32b5088ab5b",
+  "source_blob": "5d17b320798ef988963f63890c483b0dd52c8173",
+  "source_sha256": "185807f7e1c413ba51a44d79d4206e48d86b3fd97abb420f9d58ee86ab4b6c68",
+  "source_path": "experiments/results/tp04_local_traces.jsonl",
+  "tool_blob": "8e95693a1c53d47dc2d04c929a259cd1aa50a62a",
+  "aggregate_audit": {
+    "decision": "TRACE_METADATA_AUDITED_NOT_APPROVED",
+    "count": 90,
+    "summary": {
+      "b0_extractive:default": {
+        "rows": 10,
+        "unique_cases": 10,
+        "case_coverage": [
+          "T01",
+          "T02",
+          "T03",
+          "T04",
+          "T05",
+          "T06",
+          "T07",
+          "T08",
+          "T09",
+          "T10"
+        ],
+        "execution_statuses": {
+          "ok": 10
+        },
+        "latency_observed": 10,
+        "p95_latency_ms": "8.4",
+        "proxy_score_coverage": 10,
+        "model_trace_coverage": 0
+      },
+      "cascade:default": {
+        "rows": 10,
+        "unique_cases": 10,
+        "case_coverage": [
+          "T01",
+          "T02",
+          "T03",
+          "T04",
+          "T05",
+          "T06",
+          "T07",
+          "T08",
+          "T09",
+          "T10"
+        ],
+        "execution_statuses": {
+          "ok": 10
+        },
+        "latency_observed": 10,
+        "p95_latency_ms": "24615.8",
+        "proxy_score_coverage": 10,
+        "model_trace_coverage": 9
+      },
+      "cascade:noguards": {
+        "rows": 10,
+        "unique_cases": 10,
+        "case_coverage": [
+          "T01",
+          "T02",
+          "T03",
+          "T04",
+          "T05",
+          "T06",
+          "T07",
+          "T08",
+          "T09",
+          "T10"
+        ],
+        "execution_statuses": {
+          "ok": 10
+        },
+        "latency_observed": 10,
+        "p95_latency_ms": "38232.8",
+        "proxy_score_coverage": 10,
+        "model_trace_coverage": 10
+      },
+      "mono_a:default": {
+        "rows": 10,
+        "unique_cases": 10,
+        "case_coverage": [
+          "T01",
+          "T02",
+          "T03",
+          "T04",
+          "T05",
+          "T06",
+          "T07",
+          "T08",
+          "T09",
+          "T10"
+        ],
+        "execution_statuses": {
+          "ok": 10
+        },
+        "latency_observed": 10,
+        "p95_latency_ms": "11841.4",
+        "proxy_score_coverage": 10,
+        "model_trace_coverage": 9
+      },
+      "mono_a:noguards": {
+        "rows": 10,
+        "unique_cases": 10,
+        "case_coverage": [
+          "T01",
+          "T02",
+          "T03",
+          "T04",
+          "T05",
+          "T06",
+          "T07",
+          "T08",
+          "T09",
+          "T10"
+        ],
+        "execution_statuses": {
+          "ok": 10
+        },
+        "latency_observed": 10,
+        "p95_latency_ms": "22052.3",
+        "proxy_score_coverage": 10,
+        "model_trace_coverage": 10
+      },
+      "mono_b:default": {
+        "rows": 10,
+        "unique_cases": 10,
+        "case_coverage": [
+          "T01",
+          "T02",
+          "T03",
+          "T04",
+          "T05",
+          "T06",
+          "T07",
+          "T08",
+          "T09",
+          "T10"
+        ],
+        "execution_statuses": {
+          "ok": 10
+        },
+        "latency_observed": 10,
+        "p95_latency_ms": "12622.8",
+        "proxy_score_coverage": 10,
+        "model_trace_coverage": 9
+      },
+      "mono_b:noguards": {
+        "rows": 10,
+        "unique_cases": 10,
+        "case_coverage": [
+          "T01",
+          "T02",
+          "T03",
+          "T04",
+          "T05",
+          "T06",
+          "T07",
+          "T08",
+          "T09",
+          "T10"
+        ],
+        "execution_statuses": {
+          "ok": 10
+        },
+        "latency_observed": 10,
+        "p95_latency_ms": "34518.6",
+        "proxy_score_coverage": 10,
+        "model_trace_coverage": 10
+      },
+      "routing:default": {
+        "rows": 10,
+        "unique_cases": 10,
+        "case_coverage": [
+          "T01",
+          "T02",
+          "T03",
+          "T04",
+          "T05",
+          "T06",
+          "T07",
+          "T08",
+          "T09",
+          "T10"
+        ],
+        "execution_statuses": {
+          "ok": 10
+        },
+        "latency_observed": 10,
+        "p95_latency_ms": "35861.1",
+        "proxy_score_coverage": 10,
+        "model_trace_coverage": 9
+      },
+      "routing:route8w": {
+        "rows": 10,
+        "unique_cases": 10,
+        "case_coverage": [
+          "T01",
+          "T02",
+          "T03",
+          "T04",
+          "T05",
+          "T06",
+          "T07",
+          "T08",
+          "T09",
+          "T10"
+        ],
+        "execution_statuses": {
+          "ok": 10
+        },
+        "latency_observed": 10,
+        "p95_latency_ms": "32304",
+        "proxy_score_coverage": 10,
+        "model_trace_coverage": 9
+      }
+    },
+    "quality_checks": {
+      "duplicate_case_strategy_variant": 0,
+      "invalid_latency_count": 0,
+      "missing_or_invalid_cost_count": 90,
+      "potential_sensitive_field_rows": 0
+    },
+    "warnings": [
+      "Cost values ND: do not calculate cost per success",
+      "Energy from remote models must remain ND without measured provenance",
+      "Proxy scores are not human-reviewed business success"
+    ],
+    "human_review_required": true,
+    "clinical_validation": false
+  },
+  "local_unit_tests": "7/7 PASS",
+  "projection": {
+    "decision": "BLOCKED",
+    "observed_reason": "missing_fallback_evidence",
+    "mapping_authenticated": false,
+    "events_exported": 0
+  },
+  "limitations": [
+    "Historical traces, not new model inference; no costs or energy inferred, no prompts exported; absence of sensitive field names is not an exhaustive confidentiality audit."
+  ]
+}
