@@ -1,0 +1,31 @@
+name: RCS-30 — validation structurelle BPMN
+
+on:
+  pull_request:
+    paths:
+      - 'docs/rcs30_processus_to_be.bpmn'
+      - 'scripts/validate_bpmn.py'
+      - '.github/workflows/rcs30-bpmn-validation.yml'
+  push:
+    branches:
+      - docs/aminata-rcs30-66-74-closure
+    paths:
+      - 'docs/rcs30_processus_to_be.bpmn'
+      - 'scripts/validate_bpmn.py'
+      - '.github/workflows/rcs30-bpmn-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-bpmn:
+    name: Validate BPMN XML and diagram references
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate BPMN structure and BPMN-DI layout
+        run: python scripts/validate_bpmn.py docs/rcs30_processus_to_be.bpmn
