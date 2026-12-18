@@ -1,0 +1,56 @@
+{
+  "schema_version": "1.1",
+  "service_url": "http://127.0.0.1:18081",
+  "commit": "c2f8578bc528ef006b23f30ef46c4d52592cc5ec",
+  "hardware": {
+    "os": "Windows",
+    "architecture": "AMD64",
+    "cpu_logical_count": 12,
+    "ram_total_mb": null,
+    "python_version": "3.12.2"
+  },
+  "healthz": {
+    "http_status": 200,
+    "status": "ok"
+  },
+  "readyz": {
+    "http_status": 200,
+    "status": "ready",
+    "model_count": 2,
+    "models": [
+      {
+        "model": "qwen2.5:0.5b",
+        "version": "0.5b",
+        "provider": "ollama-local",
+        "digest": "sha256:a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67"
+      },
+      {
+        "model": "smollm2:135m",
+        "version": "135m",
+        "provider": "ollama-local",
+        "digest": "sha256:9077fe9d2ae1a4a41a868836b56b8163731a8fe16621397028c2c76f838c6907"
+      }
+    ]
+  },
+  "inference": {
+    "attempted": true,
+    "status": "PASS",
+    "http_status": 200,
+    "strategy": "mono_a",
+    "model": "qwen2.5:0.5b",
+    "version": "0.5b",
+    "provider": "ollama-local",
+    "model_digest": "sha256:a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67",
+    "model_digests": null,
+    "latency_ms": 1408.357,
+    "http_elapsed_ms": 1566.739,
+    "trace_id": "68e1b24a-a9fc-4d1d-8e80-470966661017",
+    "call_count": 1,
+    "input_tokens": null,
+    "output_tokens": null
+  },
+  "captured_at_utc": "2026-12-18T11:40:06Z",
+  "prompt_stored": false,
+  "answer_stored": false,
+  "decision": "A_TESTER"
+}
