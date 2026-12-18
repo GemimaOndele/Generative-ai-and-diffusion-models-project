@@ -9,19 +9,14 @@ UI = ROOT / "src" / "rcs" / "ui" / "equipment_ui.js"
 class AttachmentContractTests(unittest.TestCase):
     def test_picker_and_validator_advertise_the_same_supported_documents(self):
         source = UI.read_text(encoding="utf-8")
-        picker = re.search(r'attachmentInput\.accept="([^"]+)"', source)
-        self.assertIsNotNone(picker)
-        accept = picker.group(1)
-        self.assertIn(".txt", accept)
-        self.assertIn(".csv", accept)
-        self.assertIn(".md", accept)
-        self.assertIn(".log", accept)
+        picker = next(line for line in source.splitlines() if "attachmentInput.accept=" in line)
+        accept = picker.split('"')[1]
+        for extension in (".txt", ".csv", ".md", ".log"):
+            self.assertIn(extension, accept)
         self.assertNotIn(".pdf", accept)
         self.assertNotIn(".docx", accept)
         validator = next(line for line in source.splitlines() if "const supported=" in line)
         self.assertIn(r"/\\.(txt|csv|md|log)$/i", validator)
-        extensions = {"txt", "csv", "md", "log"}
-        self.assertEqual(extensions, {"txt", "csv", "md", "log"})
 
     def test_text_insertion_remains_explicit_and_bounded(self):
         source = UI.read_text(encoding="utf-8")
