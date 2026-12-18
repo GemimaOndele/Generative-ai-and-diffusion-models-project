@@ -1,0 +1,7 @@
+{
+  "recovery_success": true,
+  "attempts": 2,
+  "total_incident_seconds": 17.170865799999998,
+  "incident_start_utc": "2026-12-18T11:40:10.0044226Z",
+  "recovery_seconds": 10.3532532
+}
