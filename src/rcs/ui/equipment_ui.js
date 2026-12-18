@@ -783,7 +783,7 @@ window.mountRoboCareChat=function(opts={}){
   if(!supported||file.size<1||file.size>10*1024*1024||attachments.length>=4||attachments.reduce((n,x)=>n+x.file.size,0)+file.size>20*1024*1024){attachmentNotice.textContent="Fichier refusé : format non accepté ou limite (4 fichiers, 10 Mio chacun, 20 Mio au total).";return null;}
   const url=["image/png","image/jpeg","image/webp","video/mp4","video/webm"].includes(file.type)?URL.createObjectURL(file):null;
   if(url)attachmentURLs.add(url);const item={file,url};attachments.push(item);
-  attachmentNotice.textContent="Pièces jointes locales : images et vidéos (analyse locale sur demande), fichiers texte (extrait inséré manuellement après confirmation). PDF et DOCX ne sont pas pris en charge pour le moment. Aucun envoi ni analyse automatique.";
+  attachmentNotice.textContent="Pièces jointes locales : images et vidéos (analyse locale sur demande), fichiers texte (extrait inséré manuellement après confirmation). PDF et DOCX ne sont pas pris en charge pour le moment. Aucun contenu visuel analysé automatiquement ; aucun envoi automatique.";
   return item;
  }
  attachmentButton.title="Ajouter des documents, images ou vidéos locales";
