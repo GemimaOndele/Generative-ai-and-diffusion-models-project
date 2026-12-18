@@ -11,6 +11,8 @@ on:
       - 'tests/test_rcs_azure_gateway.py'
       - 'deploy/render/**'
       - '.github/workflows/rcs-render-preview.yml'
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read

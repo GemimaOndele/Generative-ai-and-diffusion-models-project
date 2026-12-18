@@ -7,6 +7,8 @@ on:
       - 'scripts/run_rcs_render_preview.py'
       - 'requirements-rcs-postgres-linux.txt'
       - '.github/workflows/rcs-azure-container.yml'
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
