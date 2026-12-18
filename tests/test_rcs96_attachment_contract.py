@@ -15,8 +15,9 @@ class AttachmentContractTests(unittest.TestCase):
             self.assertIn(extension, accept)
         self.assertNotIn(".pdf", accept)
         self.assertNotIn(".docx", accept)
-        validator = next(line for line in source.splitlines() if "const supported=" in line)
-        self.assertIn(r"/\.(txt|csv|md|log)$/i", validator)
+        validator = next(line for line in source.splitlines() if "const isText=" in line)
+        self.assertIn(r"/\\.(txt|csv|md|log)$/i", validator)
+        self.assertIn("isMedia=", source)
 
     def test_renamed_binary_documents_are_rejected_by_content(self):
         source = UI.read_text(encoding="utf-8")
