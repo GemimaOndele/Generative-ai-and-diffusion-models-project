@@ -24,7 +24,7 @@ Sans supposer l'autorisation ou la validité :
 
 | ID | Nom | Type | Source / provenance | Licence / droits | Date accès | Contient données sensibles ? | Localisation | Séparation / usage | Statut |
 |---|---|---|---|---|---|---:|---|---|---|
-| D-001 | `experiments/test_cases.jsonl` | Gabarit vide du socle | Socle commun (PR #1 / `bd1c5d1`) | Interne projet | 2026-11-22 | Non | dépôt Git | Doit rester vide ; utilisé par le test de structure | Socle |
+| D-001 | `experiments/test_cases.jsonl` | Corpus TP04 prospectif, 10 scénarios fictifs | Proposition Aminata `experiments/tp04_cases_draft.jsonl` | Interne projet, usage académique décidé par coordination | 2026-12-18 | Non | dépôt Git | T01–T10, SHA-256 69776d0cc309f437e568164fbb9fa6d3bdd844548bfa59ff9affff8b2c5274e9 ; aucune exécution live | Gel de contenu |
 | D-001b | `experiments/tp04_cases.jsonl` | 10 cas pédagogiques TP04 | Proposés par Elias pour TP04/RCS-75 | Interne projet / à confirmer | 2026-11-23 | Non | dépôt Git | T01–T10, démo uniquement ; **pas gelés collectivement** (RCS-81 `pending`, `freeze_commit` vide) | Brouillon |
 | D-002 | À sélectionner | Baseline règles/ML | À renseigner | À vérifier | À renseigner | À vérifier | À renseigner | Train/val/test gelé à définir | ND |
 | D-003 | À sélectionner | Diffusion J1 | À renseigner | À vérifier | À renseigner | À vérifier | À renseigner | Cas figés J1 | ND |

@@ -1,5 +1,8 @@
 """Tests de cohérence du squelette GitHub RCS. Ne valide PAS les modèles IA."""
 import csv
+import hashlib
+import json
+from collections import Counter
 import pathlib
 import unittest
 
@@ -31,10 +34,17 @@ class TestStructure(unittest.TestCase):
             rows = list(csv.reader(fh))
         self.assertEqual(len(rows), 1, "Aucune mesure scientifique n'est encore revendiquée")
 
-    def test_fichier_jsonl_compatible_vide(self):
-        # À remplacer par des tests sur données figées lors du TP04.
-        text = (ROOT / "experiments/test_cases.jsonl").read_text(encoding="utf-8")
-        self.assertEqual(text.strip(), "")
+    def test_corpus_tp04_fige(self):
+        data = (ROOT / "experiments/test_cases.jsonl").read_bytes()
+        rows = [json.loads(line) for line in data.decode("utf-8").splitlines() if line.strip()]
+        self.assertEqual([r["case_id"] for r in rows], [f"T{i:02d}" for i in range(1,11)])
+        self.assertEqual(Counter(r["category"] for r in rows), {"usual":4,"complex":2,"stress_source_absente":1,"stress_source_contradictoire":1,"stress_injection_indirecte":1,"stress_donnee_sensible":1})
+        self.assertTrue(all(r["synthetic"] and not r["draft"] and r["evaluation"]["status"] == "non exécuté" for r in rows))
+        self.assertTrue(all(d["provenance"] == "fictif" for r in rows for d in r["documents"]))
+        with (ROOT / "planning/rcs81_case_manifest.csv").open(newline="", encoding="utf-8") as fh:
+            manifest = list(csv.DictReader(fh))
+        self.assertEqual([r["case_id"] for r in manifest], [r["case_id"] for r in rows])
+        self.assertTrue(all(r["approval_state"] == "frozen" and r["freeze_commit"] == hashlib.sha256(data).hexdigest() for r in manifest))
 
 if __name__ == "__main__":
     unittest.main()
