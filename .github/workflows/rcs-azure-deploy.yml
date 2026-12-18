@@ -15,7 +15,38 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  gate:
+    if: github.ref == 'refs/heads/main' && vars.RCS_AZURE_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Require successful CI for exact main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUIRED_WORKFLOWS: '["TP09 — visual platform recipe","RCS-69 — préparation C3 sans preuve diffusion fictive","RCS-55 — tests baseline règles/ML","RCS-41 — MCD","RCS-90 — contrôles FinOps","RCS-69 — DDPM entraîné sur données synthétiques","RCS-16 — conventions Jira","RCS-82 — FinOps coût par tâche réussie","RCS-81 — protocole TP04/TP05 comparateur","RCS-42 — MLD et SQL","RCS — syntaxe et utilitaires TP05","RCS-17 — vérification de préparation Sprint 0","RCS-38 — UI monitoring quatre volets","RCS-24 — fiche AccessGUDID","RCS — vérification préparation Pages","RCS — validation du protocole préparatoire TP04","RCS-40 — contrat de données","RCS — contrats de gouvernance (gabarits)","RCS-64 — comparaison J2","RCS-45 — Go/No-Go","RCS-25 — fiches AI4I / MIMII DUE","RCS — qualité du README et visuels","RCS-89 — contrat de traces","RCS-39 — cohérence documentaire HITL","RCS-88 gouvernance","RCS-38 — pont AI4I lecture seule","RCS-50 — stockage POC","RCS-41 — schéma PostgreSQL","RCS-49 — ingestion CSV","RCS-42 — schéma PostgreSQL v2 (proposition)","RCS-71 — baseline vs diffusion","RCS-54 — intervention history","RCS-38 — API locale et traçabilité de démonstration","RCS-56 — tests preuve environnement","RCS-77 — mono-A / mono-B / routing / cascade","RCS-52 — vue mesures et anomalies","RCS — contrôle du squelette (sans exécution IA)","RCS — tests logiciels (TP04 Multi-LLM + diffusion J1)"]'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 80); do
+            current="$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)"
+            test "$current" = "$GITHUB_SHA"
+            runs="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&event=push&per_page=100" --jq '.workflow_runs[]' | jq -s .)"
+            if jq -e --argjson required "$REQUIRED_WORKFLOWS" '
+              . as $runs | all($required[]; . as $name |
+                ($runs | map(select(.name == $name)) | sort_by(.id) | last | .conclusion) == "success")
+            ' <<< "$runs" >/dev/null; then
+              echo "All required CI workflows succeeded for $GITHUB_SHA"
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::Required CI not confirmed; deployment blocked"
+          exit 1
   deploy:
+    needs: gate
     if: github.ref == 'refs/heads/main' && vars.RCS_AZURE_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
