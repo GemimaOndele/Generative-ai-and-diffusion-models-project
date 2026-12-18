@@ -225,3 +225,17 @@ Ce relevé décrit un état antérieur. La refonte Omar #86 est fusionnée dans 
 #82 est fusionnée dans dev/platform-monitoring (`3666773701df5e5d0dcf788f1f65fa2bdd4fe26b`) après revue documentaire de coordination; aucune ratification implicite. RCS-23/26/27 terminés par coordination sur leur périmètre documentaire/faisabilité, 49/95 Jira terminés à ce relevé. OneDrive consolidé le 17/12 et mis à jour en ligne par Gémima (confirmation de la coordinatrice). Aminata doit compléter les documents existants, sans inventer de preuves ni dupliquer le dossier.
 
 **Décision de pilotage :** Azure cible à réaliser pour les modèles et capacités, Render+Neon repli stable. Azure for Students annoncé par Ayoub ; aucun solde, quota, coût ni instance miroir réellement vérifiés ici. La cible ne vaut pas accord pour dépense, exposition publique d'Ollama, inférence live ni production clinique. Conserver les portes RCS-91 à 95 ; autorisation et preuves distinctes. #53 reste soumise à la protection de main et à l'approbation indépendante du HEAD intégré. Le dossier de clôture est préparatoire, pas un GO de production.
+
+
+## Relevé du 18/12 — portes de campagne distinctes
+
+Le Parcours A local est préparé, pas exécuté : avis §9 RCS-91 5/5 sous conditions, modèles Ollama Qwen/SmolLM2 pré-téléchargés par Ayoub et digests rapportés (§6, Jira 11133–11134), CI #56 39/39 au SHA `be25636082bdc1628c18f2fae1814bab93e6fb65`. Le statut Draft est maintenu au relevé. Elias doit confirmer l'arbitrage HTTP standard-library/FastAPI et les seuils §5.2, notamment RTO <= 60 s ; Omar doit confirmer par écrit le protocole et la machine pour RCS-93. Une sortie de Draft autorise une revue, pas une fusion ni une campagne live. Les autres portes §7 demeurent applicables. Aucune valeur SLO n'est ratifiée par ce relevé.
+
+| Étape | Preuve requise | État |
+|---|---|---|
+| RCS-92 | smoke Ollama réel avec commit, runtime, droits, digests et configuration contrôlés | ND |
+| RCS-94 | readiness 503 pendant arrêt Ollama, reprise 200 et génération valide, délai selon seuil pré-ratifié | ND |
+| RCS-93 | deux paliers sur la même machine, 12/1 puis 18/3, arrêt si palier 1 non conforme, agrégats minimisés | ND |
+| Azure | disponibilité web, révision/digest et recette authentifiée séparés de l'inférence | application documentée ; inférence active ND |
+
+Le test de reprise Azure/BDD de 18,522 s ainsi que les générations LFM2 historiques FR/EN ne remplacent pas RCS-94 Ollama. Le corpus opérationnel T01 du service #56 est distinct de la proposition de gel RCS-74 ; aucun résultat H2 n'est déduit. Domaine personnalisé reporté après soutenance pour préserver le gateway ; aucun achat ni modification de DNS. Décision de repli C si une condition manque. RCS-95 reste en cours.

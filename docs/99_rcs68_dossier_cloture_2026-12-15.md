@@ -1,6 +1,6 @@
 # RCS-68 / RCS-95 — Dossier de clôture pour la soutenance du 18 décembre 2026
 
-Instantané historique du 15/12 (§1–6), complété par les relevés opérationnels du 16/12 (§7–8) et du 17/12 (§9). Préparatoire, non ratifié. En cas de divergence, suivre le §10 puis le §9, dernier relevé, pour les références courantes. Ce dossier complète les livrables existants sans les remplacer. Démonstration sur données fictives, aucune qualification clinique.
+Instantané historique du 15/12 (§1–6), complété par les relevés opérationnels du 16/12 (§7–8) et du 17/12 (§9). Préparatoire, non ratifié. En cas de divergence, suivre le dernier relevé daté du 18/12 en fin de document, puis le §10 ; les instantanés plus anciens restent historiques. Ce dossier complète les livrables existants sans les remplacer. Démonstration sur données fictives, aucune qualification clinique.
 
 ## 1. Références à figer pour le jour J
 
@@ -279,3 +279,16 @@ Contrôles consignés dans Jira le 17/12 :
 6. Synchroniser les versions finales dans l'espace de remise partagé et consigner le lien/version réellement accessible à l'équipe.
 
 **Décision de statut : RCS-68 reste En cours.** Le dossier et le ZIP constituent un candidat de livraison documenté et audité structurellement, mais le support de soutenance, la vidéo éventuelle, la provenance des rendus, la répétition et la revue finale des cinq membres restent à confirmer. Aucune clôture ni fusion de PR n'est demandée par cette actualisation.
+
+
+## Relevé de coordination — 18/12/2026, avant la soutenance de 15 h 15
+
+- Main vérifié : `e0f2e43135a75ba42587c93e530afb172f210777`, #92 fusionnée ; #91 à zéro commit de retard, mergeable au relevé sur `3dda1db`, 33/33 workflows réussis. Cela ne lève pas les revues requises ni la provenance des rendus.
+- Jira : 61 terminés, 16 en revue, 18 en cours sur 95. RCS-30 corrigé et en revue ; RCS-66/74 encore ouverts, RCS-68 en cours.
+- RCS-30 : Omar a validé favorablement les cinq corrections métier et l'import bpmn-js de la version examinée (Jira 11132). Les finitions de surveillance, préventif, réception et tracés ont été versionnées dans #90 ; validation finale sur le nouveau HEAD attendue.
+- RCS-44 : [recette TP09 50194788188 PASS](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/50194788188), SHA `69785fe41afbeb8fc2151eade8dea810426c8b43` ; [trois captures UX-04](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/50194788188/artifacts/17181647895) téléchargées, empreintes et contenu vérifiés (consignation 5/6, clôture 6/6 par responsable, technicien mobile 390 px). Recette automatisée locale, pas une recette Azure humaine. Conserver ces captures autorisées avant expiration.
+- RCS-91 : 5/5 avis conditionnels. Préparation sur Mac M2 Pro par Ayoub (Jira 11133/11134) : modèles Ollama A/B téléchargés et digests consignés, aucun smoke live. Domaine personnalisé différé après soutenance (compatibilité gateway à traiter hors gel).
+- Blocage opérationnel : Elias doit statuer sur la sortie Draft de #56, les SLO (dont RTO <= 60 s) et l'écart HTTP standard-library/FastAPI ; Omar doit consigner l'accord écrit de campagne RCS-93 sur l'hôte d'Ayoub. Vérifier droits, config et isolation avant toute exécution. Ne pas confondre passage Ready for review, approbation, autorisation live et fusion. Ordre envisagé : smoke RCS-92, exercice RCS-94, puis paliers RCS-93 si autorisés et contrôle de reprise réussi.
+- ZIP `livrables/RoboCare_Soutenance.zip` inchangé (blob `50d4b3a9051fa3f53908289d014e77cd5765e27e`) ; archive historique, pas de PPTX ni vidéo, provenance des 4 rendus à compléter par les producteurs. Les nouveaux résultats ne figurent pas dans ce ZIP ; ne pas le présenter comme paquet final actualisé. Omar et l'équipe gardent la charge du rapport et support final.
+
+**Décision de présentation :** conserver Azure SaaS académique et Render en repli ; aucun changement d'infrastructure ni domaine avant soutenance. Sur les essais non exécutés : montrer les preuves historiques ou le mode démo en l'annonçant ; aucune revendication de GO scientifique, LLM actif Azure ou usage clinique. Ce relevé ne remplace ni les signatures restantes, ni les preuves d'exécution.
