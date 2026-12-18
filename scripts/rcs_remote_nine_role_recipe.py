@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from datetime import datetime, timezone
 from time import monotonic
+from hashlib import sha256
 from playwright.sync_api import sync_playwright, expect
 
 TARGETS = {
@@ -51,6 +52,7 @@ def main():
                 started = monotonic()
                 context = browser.new_context(viewport={"width":1440,"height":900})
                 stage = "anonymous"
+                login_statuses = []
                 try:
                     page = context.new_page()
                     page.set_default_timeout(30000)
@@ -65,6 +67,7 @@ def main():
                     stage = "login"
                     page.locator("#username").fill(username)
                     page.locator("#password").fill(passwords[username])
+                    page.on("response", lambda response: login_statuses.append(response.status) if response.request.method == "POST" and response.url.startswith(url + "/") else None)
                     page.locator("#password-login").click()
                     expect(page.locator("body")).to_have_attribute("data-role", role, timeout=30000)
                     stage = "dashboard"
@@ -80,13 +83,14 @@ def main():
                     expect(page.locator("#password-form")).to_be_visible()
                     rows.append({"role":role,"passed":True,"duration_ms":round((monotonic()-started)*1000)})
                 except Exception as exc:
-                    rows.append({"role":role,"passed":False,"stage":stage,"error_type":type(exc).__name__,"duration_ms":round((monotonic()-started)*1000)})
+                    rows.append({"role":role,"passed":False,"stage":stage,"error_type":type(exc).__name__,"login_http_statuses":login_statuses,"duration_ms":round((monotonic()-started)*1000)})
                 finally:
                     context.close()
         finally:
             browser.close()
     result = {"scope":"remote_demo_browser_read_only","target":args.target,"url":url,
               "timestamp_utc":datetime.now(timezone.utc).isoformat(),
+              "recipe_sha256":sha256(Path(__file__).read_bytes()).hexdigest(),
               "passed":sum(r["passed"] for r in rows),"total":len(selected),"roles":rows,
               "limitations":["No clinical validation","No physical voice or vision test","No business mutation tested","Deployment SHA not independently attested"]}
     args.out.parent.mkdir(parents=True,exist_ok=True)
