@@ -121,9 +121,11 @@ Les résultats historiques J1 de #25 sont exploratoires et documentés dans la f
 
 **52 missions historiques validées**, complétées par les tâches pédagogiques et de gouvernance. Les nouvelles attributions RCS-81 à RCS-90 sont **à ratifier** ; chaque ticket précise responsable, binôme, relais et relecteur.
 
-## 🚦 État réel du dépôt — 17 décembre 2026
+## 🚦 État réel du dépôt — 18 décembre 2026
 
-Le socle applicatif est fusionné dans main (#53), ainsi que le correctif planning #89 (efc2e9a). Azure est l'environnement principal de production technique académique : [application SaaS](https://robocare-sentinel.redcoast-3909ee01.francecentral.azurecontainerapps.io). [Render](https://robotcare-sentinel.onrender.com) reste le MVP de préproduction et secours. La recette visuelle Azure 9/9 est rapportée dans RCS-38, commentaire 11054 ; elle ne prouve pas le déploiement du dernier main. Les PR ouvertes au 17/12 sont #56, #90, #91, #92, #93 et #94 ; leurs états et limites sont suivis dans [l'audit GitHub historique](docs/GITHUB_AUDIT_2026-11-21.md) et leurs revues respectives. RCS-91 comporte 5/5 avis favorables sous conditions ; aucun GO d'inférence live Azure ni GO clinique n'est donné. L'instantané Azure initial documente l'assistant désactivé ; des générations CPU LFM2 FR/EN ont été rapportées ensuite, mais l'état courant de l'inférence reste ND et aucun modèle actif n'est actuellement attesté.
+Azure est l'environnement principal ; Render + Neon restent le secours. Le relevé opérationnel du 18/12 est consigné dans [l'addendum de coordination](docs/rcs_final_coordination_2026-12-18.md) : PR #56, #90, #91, #93 et #94 fusionnées dans `main`, HEAD `012dcc5` avec 39/39 workflows `push` réussis au relevé. Les preuves Azure de 9/9 jetons datent du 17/12 ; le message d'équipe du 18/12 rapporte à nouveau 9/9, tandis que le smoke post-redimensionnement documenté dans Jira couvre le compte administrateur. La reprise Azure de 18,522 s et la persistance PostgreSQL sont des preuves antérieures, pas un nouveau test post-resize.
+
+Les PR #97 (RCS-96, pièces jointes) et #98 (RCS-68, traçabilité) ne sont pas fusionnées : #97 reste en Draft pendant l'implémentation et la recette de l'extraction documentaire ; #98 est proposée à la revue indépendante. Le sélecteur de pièces jointes ne doit pas laisser croire que PDF/DOCX sont analysés tant que l'extraction locale bornée n'est pas livrée. RCS-93 (charge Ollama) et RCS-94 (panne/reprise Ollama) restent non exécutés ; les preuves de charge SQLite et de reprise Azure ne les remplacent pas. Les benchmarks live Multi-LLM, qualité, coût, p95 et CO₂e restent ND. Aucun GO d'inférence live Azure ni GO clinique n'est donné.
 
 ### Preuves C3 — RCS-73
 
