@@ -18,6 +18,15 @@ class AttachmentContractTests(unittest.TestCase):
         validator = next(line for line in source.splitlines() if "const supported=" in line)
         self.assertIn(r"/\.(txt|csv|md|log)$/i", validator)
 
+    def test_renamed_binary_documents_are_rejected_by_content(self):
+        source = UI.read_text(encoding="utf-8")
+        self.assertIn("async function isSupportedTextFile(file)", source)
+        self.assertIn('ascii.includes("%PDF-")', source)
+        self.assertIn("isZip", source)
+        self.assertIn("isOle", source)
+        self.assertIn('new TextDecoder("utf-8",{fatal:true})', source)
+        self.assertIn("isText&&!await isSupportedTextFile(file)", source)
+
     def test_text_insertion_remains_explicit_and_bounded(self):
         source = UI.read_text(encoding="utf-8")
         self.assertIn("window.confirm", source)
