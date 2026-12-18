@@ -21,3 +21,26 @@ Correction du contrôle RCS-79 : rétablissement du manifeste collectif intact a
 
 ## Adaptation logicielle du corpus (démo uniquement)
 Le runner accepte maintenant explicitement le format canonique avec --mode demo, mappe T07-T10 vers les catégories internes, transmet seulement question et extraits fictifs (oracle exclu), et interdit le format de coordination en mode live même si les options de paiement sont présentes. Tests locaux : 2/2 (refus par défaut, projection et zéro appel sur cas sensible dans les quatre stratégies). Smoke déterministe : 40 lignes (10 cas × 4 stratégies), aucun appel LLM ni score métier réel ; ne pas publier les scores proxy comme H2. Le token clair accent devient #267673 pour améliorer le contraste des liens au survol ; sombre et statuts toujours inchangés.
+
+
+## Addendum opérationnel — 18/12/2026, 09:xx CET
+
+### Intégration GitHub vérifiée
+
+Les PR historiques #56, #90, #91, #93 et #94 sont toutes **fusionnées** dans `main` (et non simplement fermées). Références de merge respectives : #56 `df7af8a`, #90 `c4949bf`, #91 `89cfcd5`, #93 `91d05cb`, #94 `4e5265d`. Le HEAD `main` contrôlé est `012dcc530b064a45182bc856a9d7a2dd23a34f00`, avec 39/39 workflows `push` réussis au relevé.
+
+### Audit des branches permanentes
+
+Comparaison GitHub de chaque branche par rapport à `main` : `dev/data-benchmark` 0 ahead / 226 behind ; `dev/functional-ux-quality` 0/972 ; `dev/genai-diffusion-llm` 0/101 ; `dev/governance-integration` 0/219 ; `dev/platform-monitoring` 0/13 ; `fix/remote-nine-role-recipe` 0/1. Aucun commit propre non intégré n'est signalé par ces comparaisons ; ces branches restent conservées. `gh-pages` diverge (13 commits ahead / 1 014 behind) et contient le site publié : **ne pas supprimer ni synchroniser automatiquement**.
+
+### RoboCare AI — pièces jointes (RCS-96)
+
+L'audit du code sur `main` a confirmé que le sélecteur acceptait PDF/DOCX sans extraction de texte. PR #97 (`fix/rcs96-attachment-claims`) retire temporairement ces formats de la sélection et de la validation ; les fichiers texte restent insérés explicitement après confirmation et les images/vidéos restent traitées localement sur demande. Aucun contenu n'est envoyé automatiquement au LLM. La PR demeure Draft ; CI et revue indépendante doivent finir avant fusion. Jira RCS-96 créé. Ce correctif conservateur ne prétend pas ajouter un parseur PDF/DOCX.
+
+### Lia — voix (RCS-97)
+
+La synthèse Piper/Kokoro est déjà progressive. Le dossier de recette du 10/12 indique environ 5 s pour la transcription Whisper CPU et 6,4–8,0 s entre fin de parole et première voix sur runner Linux 4 cœurs sans GPU. RCS-97 demande une campagne FR/EN standard/léger, appareil et mesures médiane/p95, WER et mémoire ; aucun gain n'est revendiqué sans nouvelle recette.
+
+### Recette et déploiement
+
+La preuve Render de 9/9 rôles date d'un déploiement antérieur ; les neuf rôles Azure doivent être re-testés sur la révision active. La charge synthétique de l'API métier SQLite (20 requêtes à concurrence 1 puis 20 à concurrence 5) n'est pas une charge Ollama/LLM. La panne Ollama réelle et la reprise avec nouvelle inférence restent ND. Azure reste la plateforme principale et Render le secours ; aucun déploiement ni changement de secrets/DNS n'est effectué par cet addendum.
