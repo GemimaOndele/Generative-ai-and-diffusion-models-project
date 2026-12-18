@@ -44,3 +44,8 @@ If the DNS zone has CAA restrictions, allow DigiCert (`0 issue digicert.com`) fo
 **No changes have been made to DNS, ingress, certificates, app configuration, or deployment.** Before proceeding, the domain owner must provide the existing hostname and authorize DNS changes; the Azure owner must confirm the target app/environment and any runtime/availability implications. Check current Azure budget/credit and DNS-provider pricing first. Keep the existing Azure-generated HTTPS URL and Render fallback until the custom hostname has a verified TLS status, HTTP-to-HTTPS behavior, authentication, and end-to-end application smoke test.
 
 Microsoft procedure: https://learn.microsoft.com/azure/container-apps/custom-domains-managed-certificates
+
+
+### Application gateway compatibility — 18 December 2026
+
+The domain study in RCS-91 (#91, Jira comment 11133) identifies an additional application-side prerequisite. The Azure host validator in `src/rcs/render_gateway.py` accepts the native `*.azurecontainerapps.io` pattern and enforces exact host/origin conditions. A custom hostname is not currently an accepted replacement. A valid TLS certificate alone would not demonstrate application access. Defer DNS and custom-domain binding until after the defense; keep the native HTTPS hostname. A later change must use an explicitly configured exact origin/hostname, preserve the current fail-closed behavior, and pass host/origin, authentication, cookies, OAuth/redirection and end-to-end regression tests before promotion. No wildcard widening, DNS change or deployment is included here.
