@@ -23,6 +23,8 @@ class AttachmentContractTests(unittest.TestCase):
         source = UI.read_text(encoding="utf-8")
         self.assertIn("async function isSupportedTextFile(file)", source)
         self.assertIn('ascii.includes("%PDF-")', source)
+        self.assertIn("await file.arrayBuffer()", source)
+        self.assertNotIn("file.slice(0,4096)", source)
         self.assertIn("isZip", source)
         self.assertIn("isOle", source)
         self.assertIn('new TextDecoder("utf-8",{fatal:true})', source)
