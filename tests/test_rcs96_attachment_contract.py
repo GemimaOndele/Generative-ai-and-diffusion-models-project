@@ -16,7 +16,7 @@ class AttachmentContractTests(unittest.TestCase):
         self.assertNotIn(".pdf", accept)
         self.assertNotIn(".docx", accept)
         validator = next(line for line in source.splitlines() if "const supported=" in line)
-        self.assertIn(r"/\\.(txt|csv|md|log)$/i", validator)
+        self.assertIn(r"/\.(txt|csv|md|log)$/i", validator)
 
     def test_text_insertion_remains_explicit_and_bounded(self):
         source = UI.read_text(encoding="utf-8")
