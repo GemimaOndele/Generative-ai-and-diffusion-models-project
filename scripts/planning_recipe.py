@@ -247,8 +247,31 @@ def run():
                     expect(detail).to_contain_text("Proposition RoboCare AI")
                     expect(detail).to_contain_text("pas une probabilité clinique de panne")
                     m.screenshot(path=str(SHOTS / "11-proposition-detail.png"), full_page=True)
+                    # No-capacity proposals now have no default date (#89). On late-day runs
+                    # a suggested slot may also be in the past. Supply an explicit future
+                    # working date instead of submitting an empty or historical slot.
+                    from datetime import datetime, timedelta
+                    from zoneinfo import ZoneInfo
+                    approval = m.locator(".planning-detail fieldset", has=m.locator("legend", has_text="Validation humaine"))
+                    approval_date = approval.locator("label", has_text="Jour").locator('input[type="date"]')
+                    approval_time = approval.locator("label", has_text="Heure").locator("select")
+                    paris_now = datetime.now(ZoneInfo("Europe/Paris"))
+                    date_value = approval_date.input_value()
+                    selected_day = datetime.strptime(date_value, "%Y-%m-%d").date() if date_value else None
+                    selected_time = approval_time.input_value()
+                    if selected_day is None or selected_day < paris_now.date() or (selected_day == paris_now.date() and selected_time <= paris_now.strftime("%H:%M")):
+                        next_day = max(selected_day or paris_now.date(), paris_now.date()) + timedelta(days=1)
+                        while next_day.weekday() >= 5:
+                            next_day += timedelta(days=1)
+                        approval_date.fill(next_day.isoformat())
+                        approval_time.select_option("09:00")
                     confirm(m, "Validation humaine", "Valider et planifier…")
-                    expect(m.locator(".planning-status")).to_have_text("Proposition validée et planifiée.")
+                    try:
+                        expect(m.locator(".planning-status")).to_have_text("Proposition validée et planifiée.")
+                    except AssertionError as exc:
+                        detail_error = m.locator(".planning-error")
+                        reason = detail_error.inner_text() if detail_error.count() else "aucun message .planning-error"
+                        raise AssertionError(f"{exc}; erreur de planification: {reason}") from exc
                     expect(detail).to_contain_text("Proposition IA validée par le responsable biomédical")
                     expect(m.locator(".planning-body .planning-slot.origin-ai_accepted")).to_have_count(1)
                     expect(m.locator(".planning-proposals li.planning-proposal")).to_have_count(count - 1)
@@ -372,3 +395,4 @@ def run():
 
 if __name__ == "__main__":
     run()
+

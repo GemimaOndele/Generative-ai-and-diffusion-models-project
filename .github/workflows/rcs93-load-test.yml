@@ -1,0 +1,38 @@
+name: RCS-93 — tests du probe de charge local
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/tp08_load_test.py'
+      - 'tests/test_tp08_load_test.py'
+      - 'tools/rcs92_inference_service.py'
+      - 'requirements-rcs92.txt'
+      - '.github/workflows/rcs93-load-test.yml'
+      - 'docs/64_rcs93_tp08_load_test_protocol.md'
+
+permissions:
+  contents: read
+
+jobs:
+  load-probe-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install runtime dependencies
+        run: python -m pip install -r requirements-rcs92.txt
+      - name: Install test dependencies
+        run: python -m pip install "numpy<3" "pandas<4" "scikit-learn<2" "jsonschema<5"
+      - name: Compile load probe and service
+        run: python -m compileall -q scripts/tp08_load_test.py tools/rcs92_inference_service.py tests/test_tp08_load_test.py
+      - name: Run RCS-93 offline contract tests
+        run: python -m unittest discover -s tests -p 'test_tp08_load_test.py' -v
+      - name: Verify direct invocation refuses live mode by default
+        run: |
+          set +e
+          python scripts/tp08_load_test.py --requests 1
+          code=$?
+          set -e
+          test "$code" -eq 2
