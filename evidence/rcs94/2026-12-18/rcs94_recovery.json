@@ -1,0 +1,7 @@
+{
+  "total_incident_seconds": 27.2124803,
+  "recovery_success": false,
+  "incident_start_utc": "2026-12-18T11:36:51.8578128Z",
+  "end_utc": "2026-12-18T11:37:19.0612969Z",
+  "recovery_seconds": 7.6070962
+}
