@@ -670,7 +670,7 @@ window.mountRoboCareChat=function(opts={}){
    if(!blob||closed||stamp!==cameraGeneration)return;
    const file=new File([blob],"capture-"+Date.now()+".jpg",{type:"image/jpeg"});
    stopCamera();
-   const item=addAttachment(file);
+   const item=await addAttachment(file);
    if(item){renderAttachments();await scanCanvas(canvas,item);}
   }catch{if(stamp===cameraGeneration){captureButton.disabled=false;cameraNotice.textContent="Capture impossible. Vérifiez que l’image est visible.";}}
  }
@@ -778,10 +778,20 @@ window.mountRoboCareChat=function(opts={}){
  async function scanFile(item){
   try{const img=new Image();img.src=item.url;await img.decode();if(closed||!attachments.includes(item))return;await scanCanvas(frameCanvas(img,img.naturalWidth,img.naturalHeight),item);}catch{if(attachments.includes(item))attachmentNotice.textContent="Image non décodable.";}
  }
- function addAttachment(file){
-  const supported=/\.(txt|csv|md|log)$/i.test(file.name)||["image/png","image/jpeg","image/webp","video/mp4","video/webm"].includes(file.type);
-  if(!supported||file.size<1||file.size>10*1024*1024||attachments.length>=4||attachments.reduce((n,x)=>n+x.file.size,0)+file.size>20*1024*1024){attachmentNotice.textContent="Fichier refusé : format non accepté ou limite (4 fichiers, 10 Mio chacun, 20 Mio au total).";return null;}
-  const url=["image/png","image/jpeg","image/webp","video/mp4","video/webm"].includes(file.type)?URL.createObjectURL(file):null;
+ async function isSupportedTextFile(file){
+  const bytes=new Uint8Array(await file.slice(0,4096).arrayBuffer());
+  const ascii=new TextDecoder("ascii").decode(bytes.slice(0,1024));
+  const isZip=bytes.length>=4&&bytes[0]===0x50&&bytes[1]===0x4b&&[0x03,0x05,0x07].includes(bytes[2])&&[0x04,0x06,0x08].includes(bytes[3]);
+  const isOle=bytes.length>=8&&[0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1].every((v,i)=>bytes[i]===v);
+  if(ascii.includes("%PDF-")||isZip||isOle||bytes.includes(0))return false;
+  try{const safeLength=Math.max(0,bytes.length-4);new TextDecoder("utf-8",{fatal:true}).decode(bytes.slice(0,safeLength));return true;}catch{return false;}
+ }
+ async function addAttachment(file){
+  const isText=/\.(txt|csv|md|log)$/i.test(file.name);
+  const isMedia=["image/png","image/jpeg","image/webp","video/mp4","video/webm"].includes(file.type);
+  if((!isText&&!isMedia)||file.size<1||file.size>10*1024*1024||attachments.length>=4||attachments.reduce((n,x)=>n+x.file.size,0)+file.size>20*1024*1024){attachmentNotice.textContent="Fichier refusé : format non accepté ou limite (4 fichiers, 10 Mio chacun, 20 Mio au total).";return null;}
+  if(isText&&!await isSupportedTextFile(file)){attachmentNotice.textContent="Fichier refusé : le contenu réel n’est pas un fichier texte UTF-8 pris en charge (PDF, DOCX et fichiers binaires interdits, même renommés).";return null;}
+  const url=isMedia?URL.createObjectURL(file):null;
   if(url)attachmentURLs.add(url);const item={file,url};attachments.push(item);
   attachmentNotice.textContent="Pièces jointes locales : images et vidéos (analyse locale sur demande), fichiers texte (extrait inséré manuellement après confirmation). PDF et DOCX ne sont pas pris en charge pour le moment. Aucun contenu visuel analysé automatiquement ; aucun envoi automatique.";
   return item;
@@ -807,8 +817,8 @@ window.mountRoboCareChat=function(opts={}){
    attachmentTray.append(row);
   }
  }
- attachmentInput.addEventListener("change",()=>{
-  for(const file of Array.from(attachmentInput.files||[]))addAttachment(file);
+ attachmentInput.addEventListener("change",async()=>{
+  for(const file of Array.from(attachmentInput.files||[]))await addAttachment(file);
   attachmentInput.value="";renderAttachments();
  });
  composer.hidden = false;
