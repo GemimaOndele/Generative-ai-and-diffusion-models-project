@@ -44,3 +44,8 @@ La synthèse Piper/Kokoro est déjà progressive. Le dossier de recette du 10/12
 ### Recette et déploiement
 
 La preuve Render de 9/9 rôles date d'un déploiement antérieur ; les neuf rôles Azure doivent être re-testés sur la révision active. La charge synthétique de l'API métier SQLite (20 requêtes à concurrence 1 puis 20 à concurrence 5) n'est pas une charge Ollama/LLM. La panne Ollama réelle et la reprise avec nouvelle inférence restent ND. Azure reste la plateforme principale et Render le secours ; aucun déploiement ni changement de secrets/DNS n'est effectué par cet addendum.
+
+
+### Synchronisation non destructive des branches de développement
+
+Le 18/12, les cinq branches permanentes `dev/data-benchmark`, `dev/functional-ux-quality`, `dev/genai-diffusion-llm`, `dev/governance-integration` et `dev/platform-monitoring` ont été avancées jusqu'au HEAD `main` `012dcc5` par fast-forward uniquement. Avant chaque mise à jour, la comparaison GitHub indiquait 0 commit en avance sur main ; l'ancien HEAD était le merge-base. Aucun force-push ni réécriture d'historique n'a été utilisé. Contrôle après mise à jour : les cinq branches sont à 0 ahead / 0 behind. `gh-pages` n'a pas été modifiée. Les branches temporaires des PR #97 et #98 sont conservées tant que ces PR ne sont pas fusionnées. La suppression des refs de branches n'est pas disponible via l'accès GitHub utilisé ; aucune suppression n'a été tentée.
