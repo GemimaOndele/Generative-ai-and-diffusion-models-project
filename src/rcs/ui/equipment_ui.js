@@ -784,7 +784,7 @@ window.mountRoboCareChat=function(opts={}){
   const isZip=bytes.length>=4&&bytes[0]===0x50&&bytes[1]===0x4b&&[0x03,0x05,0x07].includes(bytes[2])&&[0x04,0x06,0x08].includes(bytes[3]);
   const isOle=bytes.length>=8&&[0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1].every((v,i)=>bytes[i]===v);
   if(ascii.includes("%PDF-")||isZip||isOle||bytes.includes(0))return false;
-  try{const safeLength=bytes.length>4?bytes.length-4:bytes.length;new TextDecoder("utf-8",{fatal:true}).decode(bytes.slice(0,safeLength));return true;}catch{return false;}
+  try{new TextDecoder("utf-8",{fatal:true}).decode(bytes);return true;}catch{return false;}
  }
  async function addAttachment(file){
   const isText=/\.(txt|csv|md|log)$/i.test(file.name);
