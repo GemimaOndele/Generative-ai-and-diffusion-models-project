@@ -121,4 +121,6 @@ Arrêter immédiatement en cas d'accès non autorisé, fuite, exposition réseau
 
 Pour le ticket RCS-94, consigner également : **cause probable**, **cause confirmée** (ou `ND`), **risque résiduel**, **stratégie Multi-LLM autorisée** (`repli`, `attente` ou `refus`) et confirmation que le Plan 1 (voie critique locale/edge) reste indépendant d'une indisponibilité LLM.
 
-**État : ND — aucune panne contrôlée ni reprise live revendiquée.**
+**État au 18/12/2026 : panne contrôlée et reprise live observées sur Windows, hors Compose.**
+
+Voir [preuves et limites](../evidence/rcs94/2026-12-18/windows_recovery_summary.md). Première campagne non concluante ; deuxième campagne : baseline PASS, health 200, readiness 503, puis readiness 200 et génération PASS au deuxième essai après redémarrage. RTO observé 10,353 s, incident total 17,171 s. Seuil 60 s proposé, non ratifié indépendamment. Le premier HTTP409 après redémarrage reste un risque résiduel ; aucune protection désactivée. Les tentatives successives constituent une variante opérateur du protocole à essai unique ci-dessus. Alerte automatique, indépendance du Plan 1 et revue indépendante non attestées par cette campagne. Aucun SLO production ni GO clinique.
