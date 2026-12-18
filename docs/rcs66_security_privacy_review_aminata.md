@@ -142,3 +142,15 @@ Le relecteur des critères d'acceptation (Omar) a confirmé que le registre conf
 6. Compléter la matrice route → identité serveur → périmètre → refus et relier chaque risque à une preuve, un responsable, une mitigation et un risque résiduel dans le registre canonique.
 
 **Décision :** RCS-66 reste En cours. Les preuves locales renforcent la couverture technique, mais ne satisfont pas encore le critère de registre conformité et atténuations suivies. Aucune certification RGPD/AI Act, conformité globale, validation clinique ou sécurité de production n'est revendiquée.
+
+
+## Complément du 18/12 — préparation de l'hôte local (RCS-91)
+
+Le [commentaire Jira RCS-91 #11133](https://gemimakerenondelepourou.atlassian.net/browse/RCS-91?focusedCommentId=11133) et la PR #91 (commit `18da550`, puis `3dda1db`) consignent la préparation rapportée par Ayoub : Mac M2 Pro, Ollama 0.40.22, écoute loopback constatée puis arrêtée ; deux artefacts locaux pré-téléchargés, sans génération live.
+
+| Candidat local | Format et licence déclarés | Digest Ollama local rapporté |
+|---|---|---|
+| `qwen2.5:0.5b` | GGUF Q4_K_M, Apache-2.0 | `sha256:a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67` |
+| `smollm2:135m` | GGUF F16, Apache-2.0 | `sha256:9077fe9d2ae1a4a41a868836b56b8163731a8fe16621397028c2c76f838c6907` |
+
+Ces empreintes sont distinctes des SHA-256 des poids Transformers des preuves CI ; elles ne prouvent ni l'exécution, ni le déploiement Azure, ni une autorisation de traitement. Les licences déclarées, droits effectifs sur les artefacts et digests doivent être confirmés avant activation. Le registre de modèles promus reste non renseigné tant que ces validations et les preuves live manquent. Rétention effective, droits du corpus et revue sécurité restent ouverts.

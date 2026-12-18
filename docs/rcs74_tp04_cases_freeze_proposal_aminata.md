@@ -77,3 +77,16 @@ L'hypothèse est falsifiable seulement si les modèles, versions, référence mo
 ## Décision de statut au 17/12/2026
 
 **Proposition prête pour revue, mais corpus non approuvé, non gelé et benchmark non exécuté.** Les droits du jeu D-001b restent à confirmer ; les modèles A/B ne sont pas identifiés dans le registre. Aucun score, gain H2, p95, coût/succès, énergie ou GO n'est revendiqué. La prochaine action est la décision collective sur le corpus et les seuils, pas une exécution automatique.
+
+
+## Précontrôle du 18/12 — empreintes avant décision collective
+
+Contrôle lecture seule sur main `e0f2e43135a75ba42587c93e530afb172f210777` : les trois fichiers JSONL sont lisibles, chacun contient 10 identifiants uniques (T01–T10 : 4 usuels, 2 complexes, 4 stress). **Les identifiants communs ne signifient pas que les cas sont identiques.** Le format des catégories et des attendus diffère.
+
+| Candidat | SHA-256 du contenu exact | Usage |
+|---|---|---|
+| `experiments/tp04_cases_draft.jsonl` | `76143befb47315db281de3b3cbfd6036349e57ff07cf5eacca84e19c708b5e84` | Proposition RCS-74, oracle détaillé de la proposition |
+| `experiments/tp04_cases.jsonl` | `c84801d44796f43f0404889a6c8814e0b54bb1c046bc27df8d8678d97445074d` | Fixtures actuelles du service HTTP #56 ; T01 pour smoke/charge opérationnels |
+| `experiments/rcs77_cases_candidate.jsonl` | `992bc76caa3b0aca23dd3addfde74ce9e404fbd9bb5908ac98f74be34b353f8d` | Corpus candidat de l'orchestrateur RCS-77, oracle distinct |
+
+Le futur corpus scientifique doit être choisi avec son oracle et ses catégories puis adapté explicitement au contrat RCS-81 avant gel. Ne pas remplacer les fixtures du smoke par la proposition de gel, ni attribuer ses résultats à H2. La préparation de ces empreintes ne constitue ni une approbation des droits, ni un gel, ni une validation des seuils. Les lignes du manifeste demeurent pending.
