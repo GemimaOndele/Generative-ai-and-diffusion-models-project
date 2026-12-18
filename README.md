@@ -16,6 +16,9 @@
 > [!IMPORTANT]
 > **Projet pédagogique en développement — pas un dispositif médical validé.** Les données industrielles ou fictives ne prouvent aucune efficacité hospitalière. L'IA ne diagnostique aucun patient, ne commande aucune machine et ne remplace jamais le technicien biomédical habilité.
 
+
+> Actualisation 18/12/2026 : voir [gel de coordination et preuves](docs/rcs_final_coordination_2026-12-18.md). Le corpus canonique contient dix cas fictifs gelés par coordination, utilisables uniquement en démo ; manifeste collectif et validation live toujours bloqués. Les anciens résultats portent sur des corpus historiques distincts.
+
 ## ✨ Le projet en une minute
 
 **RoboCare Sentinel** vise à développer une **plateforme web d'aide à la maintenance biomédicale** qui rassemble des données techniques autorisées, détecte expérimentalement des anomalies, facilite l'analyse de documents et présente les informations nécessaires à une **décision humaine traçable**.

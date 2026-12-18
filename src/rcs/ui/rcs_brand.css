@@ -8,7 +8,7 @@
 :root{
   --rc-primary:#163B45;          /* confiance, structure */
   --rc-primary-hover:#0F2C34;
-  --rc-accent:#287C78;           /* actions, repères */
+  --rc-accent:#267673;           /* actions, repères */
   --rc-accent-strong:#1F6764;    /* bouton principal (contraste AA sur blanc) */
   --rc-accent-soft:#E6F2F1;
   --rc-bg:#E9F2F7;

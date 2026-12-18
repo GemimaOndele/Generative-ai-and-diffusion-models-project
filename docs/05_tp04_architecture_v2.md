@@ -1,5 +1,7 @@
 # Architecture V2 Multi-LLM — TP04 · RCS-75 et RCS-76
 
+> Actualisation 18/12/2026 : [décision de coordination et preuves](rcs_final_coordination_2026-12-18.md). Le corpus canonique est maintenant gelé par coordination, mais aucun benchmark live réalisé ; le manifeste collectif reste pending. Les constats ci-dessous sont historiques.
+
 > **Statut :** complète le gabarit du socle (`main`, squash `bd1c5d1`) après rebase de cette branche. Structure à valider en revue Sprint 0 : **aucun benchmark ni résultat expérimental n'est rapporté, aucune exécution live de deux LLM n'est déclarée**. Les seules exécutions sont des tests logiciels locaux en mode démo.
 
 ## Problème et hypothèse

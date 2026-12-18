@@ -18,3 +18,6 @@ Protocole commit `77ebb5fb6029b1ddf1949fe0b5589f6042f3dcd2`, preuve `evidence/rc
 Les cinq seuils initiaux déjà proposés dans docs/41 sont ratifiés par coordination pour le suivi du démonstrateur, pas comme SLO mesurés. Dix KPI documentés dans governance/monitoring_catalog.csv ; les métriques non établies restent ND. Aucun changement de configuration de production.
 
 Correction du contrôle RCS-79 : rétablissement du manifeste collectif intact afin de préserver la porte d'autorisation ; le manifeste de coordination est distinct et le test vérifie les deux. Aucun affaiblissement du garde-fou ni nouvel appel live.
+
+## Adaptation logicielle du corpus (démo uniquement)
+Le runner accepte maintenant explicitement le format canonique avec --mode demo, mappe T07-T10 vers les catégories internes, transmet seulement question et extraits fictifs (oracle exclu), et interdit le format de coordination en mode live même si les options de paiement sont présentes. Tests locaux : 2/2 (refus par défaut, projection et zéro appel sur cas sensible dans les quatre stratégies). Smoke déterministe : 40 lignes (10 cas × 4 stratégies), aucun appel LLM ni score métier réel ; ne pas publier les scores proxy comme H2. Le token clair accent devient #267673 pour améliorer le contraste des liens au survol ; sombre et statuts toujours inchangés.
