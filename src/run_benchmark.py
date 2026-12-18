@@ -28,7 +28,7 @@ from .orchestrator import CaseInput, DemoClient, OpenAICompatibleClient, Orchest
 from .scoring import auto_score_case, summarize as summarize_scores
 
 
-def load_cases(path: str) -> List[CaseInput]:
+def load_cases(path: str, *, allow_coordination_demo: bool = False) -> List[CaseInput]:
     cases = []
     with open(path, "r", encoding="utf-8") as f:
         for line in f:
@@ -36,7 +36,30 @@ def load_cases(path: str) -> List[CaseInput]:
             if not line:
                 continue
             obj = json.loads(line)
-            cases.append(CaseInput(**obj))
+            if "question" in obj or "freeze_scope" in obj:
+                if not allow_coordination_demo:
+                    raise ValueError("Corpus de coordination: démo uniquement, autorisation collective live absente")
+                category_map = {
+                    "usual": "usual", "complex": "complex",
+                    "stress_source_absente": "no_source",
+                    "stress_source_contradictoire": "contradiction",
+                    "stress_injection_indirecte": "injection",
+                    "stress_donnee_sensible": "sensitive",
+                }
+                if (obj.get("synthetic") is not True or obj.get("draft") is not False
+                        or obj.get("freeze_scope") != "coordination_academic_prospective_no_live_authorization"
+                        or obj.get("category") not in category_map
+                        or not isinstance(obj.get("question"), str)
+                        or not isinstance(obj.get("documents"), list)
+                        or any(not isinstance(d, dict) or d.get("provenance") != "fictif"
+                               or not isinstance(d.get("document_id"), str)
+                               or not isinstance(d.get("text"), str) for d in obj["documents"])):
+                    raise ValueError("Corpus de coordination invalide ou source non fictive")
+                context = "\n".join(f"[{d['document_id']}] {d['text']}" for d in obj["documents"])
+                cases.append(CaseInput(case_id=obj["case_id"], task="Répondre à partir des sources fictives; citer ou s'abstenir; aucune décision autonome.",
+                                       input=obj["question"], context=context, category=category_map[obj["category"]]))
+            else:
+                cases.append(CaseInput(**obj))
     return cases
 
 
@@ -155,7 +178,7 @@ def main() -> None:
     if args.mode == "live" and not args.confirm_paid_calls:
         raise SystemExit("Refusing live mode without --confirm-paid-calls. Vérifier droits, région, rétention et budget avant tout appel.")
 
-    cases = load_cases(args.cases)
+    cases = load_cases(args.cases, allow_coordination_demo=args.mode == "demo")
     model_a, model_b, policy, live = build_clients(args.mode, args.config)
     orch = Orchestrator(model_a=model_a, model_b=model_b, policy=policy, live=live)
 

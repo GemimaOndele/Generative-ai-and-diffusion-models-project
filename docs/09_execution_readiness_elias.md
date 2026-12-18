@@ -1,5 +1,7 @@
 # Readiness d'exécution — Priorités Elias
 
+> Mise à jour du 18/12/2026 : voir [décision de coordination](rcs_final_coordination_2026-12-18.md). Le corpus canonique contient désormais 10 cas fictifs gelés en coordination ; le manifeste collectif reste pending, les mesures live restent ND. Les constats ci-dessous décrivent des états historiques et non le contenu actuel du corpus.
+
 > État au 2026-11-23, après rebase sur le socle `main` (`bd1c5d1`). Aucun résultat réel inventé. Les exécutions live sont bloquées par les autorisations, les données et l'accès aux modèles. Les seules vérifications faites sont locales (Omar, Windows/Python 3.12.10) et logicielle en mode démo.
 
 ## RCS-61 / RCS-62 / RCS-75 / RCS-79 — Multi-LLM TP04

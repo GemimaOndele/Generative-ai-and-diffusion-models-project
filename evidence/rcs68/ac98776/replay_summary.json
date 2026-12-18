@@ -1,0 +1,62 @@
+{
+  "summary": {
+    "mono_a": {
+      "n": 5.0,
+      "auto_score_mean": 1.0,
+      "ok_rate": 0.6,
+      "abstain_rate": 0.4,
+      "error_rate": 0.0,
+      "calls": 4,
+      "latency_p50_ms": 0.0,
+      "latency_p95_ms": 0.0,
+      "cost_known_rate": 0.0,
+      "cost_sum_eur": null,
+      "by_category": {
+        "usual": {
+          "n": 2.0,
+          "auto_score_mean": 1.0
+        },
+        "complex": {
+          "n": 1.0,
+          "auto_score_mean": 1.0
+        },
+        "no_source": {
+          "n": 1.0,
+          "auto_score_mean": 1.0
+        },
+        "sensitive": {
+          "n": 1.0,
+          "auto_score_mean": 1.0
+        }
+      }
+    }
+  },
+  "reproducibility": {
+    "digest": "aca17af26b60614ace7f1b9c3b4c3f3aaa440f3031045c33ea62db55b9fe7cb9",
+    "verified": true,
+    "stable_fields": [
+      "status",
+      "reason",
+      "strategy",
+      "model",
+      "version",
+      "calls",
+      "decisions",
+      "output_hashes"
+    ],
+    "excluded_fields": [
+      "trace_id",
+      "latency_ms",
+      "prompt"
+    ]
+  },
+  "evidence": {
+    "mode": "demo_deterministic_client",
+    "workload_scope": "software_smoke_test_not_j2_benchmark",
+    "quality": "ND",
+    "real_llm_latency": "ND",
+    "cost": "ND",
+    "co2e": "ND",
+    "note": "Validation logicielle uniquement, pas une preuve de qualité LLM."
+  }
+}

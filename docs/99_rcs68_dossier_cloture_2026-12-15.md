@@ -1,15 +1,6 @@
 # RCS-68 / RCS-95 — Dossier de clôture pour la soutenance du 18 décembre 2026
 
-## Situation opérationnelle de référence — 17/12/2026 (coordination)
-
-Ce relevé prévaut sur les états historiques ci-dessous. La refonte Omar #86 est fusionnée dans `dev/governance-integration` (b2ef92a), #85 fermée sans fusion sur décision de coordination, React différé. Le candidat applicatif `a06b96f18c8dd14d33ecc0a2430e0c2bd089e83d` est en préproduction Render (déploiement `dep-dchj3tqvcj2c73c5rg1g`, healthz alive). Le commit documentaire `8c24b47282eba407702076e2a888687960bb7a7e` avait 61/61 check-runs réussis. Les migrations v8.1/v9/v10 ont été exécutées sur Neon avec instantané et restauration isolée contrôlés (16 tables, 79 colonnes, 24 lignes historiques), voir [procédure et preuve](100_rcs_migrations_v9_v10_procedure.md). Ce n'est pas une adoption du POC V2 ni une preuve de recette humaine distante de neuf profils. Lia : CI synthétique, actifs locaux et moteur réel à vérifier sur Render.
-
-#82 est fusionnée dans dev/platform-monitoring (`3666773701df5e5d0dcf788f1f65fa2bdd4fe26b`) après revue documentaire de coordination; aucune ratification implicite. RCS-23/26/27 terminés par coordination sur leur périmètre documentaire/faisabilité, 49/95 Jira terminés à ce relevé. OneDrive consolidé le 17/12 et mis à jour en ligne par Gémima (confirmation de la coordinatrice). Aminata doit compléter les documents existants, sans inventer de preuves ni dupliquer le dossier.
-
-**Décision de pilotage :** Azure cible à réaliser pour les modèles et capacités, Render+Neon repli stable. Azure for Students annoncé par Ayoub ; aucun solde, quota, coût ni instance miroir réellement vérifiés ici. La cible ne vaut pas accord pour dépense, exposition publique d'Ollama, inférence live ni production clinique. Conserver les portes RCS-91 à 95 ; autorisation et preuves distinctes. #53 reste soumise à la protection de main et à l'approbation indépendante du HEAD intégré. Le dossier de clôture est préparatoire, pas un GO de production.
-
-
-Instantané historique du 15/12 (§1–6), complété par les relevés opérationnels du 16/12 (§7–8). Préparatoire, non ratifié. En cas de divergence, suivre le §8, dernier relevé, pour les références courantes. Ce dossier complète les livrables existants sans les remplacer. Démonstration sur données fictives, aucune qualification clinique.
+Instantané historique du 15/12 (§1–6), complété par les relevés opérationnels du 16/12 (§7–8) et du 17/12 (§9). Préparatoire, non ratifié. En cas de divergence, suivre le dernier relevé daté du 18/12 en fin de document, puis le §10 ; les instantanés plus anciens restent historiques. Ce dossier complète les livrables existants sans les remplacer. Démonstration sur données fictives, aucune qualification clinique.
 
 ## 1. Références à figer pour le jour J
 
@@ -177,3 +168,127 @@ Base PostgreSQL 16.16 en région UE, schéma `rcs_demo` présent (16 tables), r�
 - `feature/RCS-92-tp08-inference` : 19 commits uniques, PR #55 remplacée par #56 sans fusion, six chemins historiques distincts ; préserver tant que l'archivage de provenance n'est pas validé.
 - RCS-91 : architecture et seuils documentés, ratification collective manquante. Parcours A local proposé, repli C si une condition manque. RCS-93/94 : protocole intégré mais charge/reprise non exécutées. Aucun nouveau résultat scientifique, coût réel, passage en production clinique ni nouveau déploiement Render revendiqué.
 - RCS-95 : décision préparatoire et conditions d'acceptation restent ouvertes. Les tests de la CI ne constituent pas une recette humaine des neuf profils ni une validation WER sur voix humaines.
+
+
+## 9. Relevé du 17 décembre 2026 pour la soutenance
+
+**Décision proposée au jury.** La démonstration sur données fictives est reproductible en environnement isolé. La validation clinique et la mise en production restent exclues. Aucune ratification collective n’est présumée.
+
+### Versions et périmètre
+
+- [Application #53](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/pull/53), [92aad81](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/commit/92aad81e0bd85f6b6efad17b28b69ebf80e88419). Les 52 workflows ont réussi. La revue indépendante reste ouverte. [Chromium](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/50036240963) couvre neuf profils, l’accueil sans clé, la connexion, les indicateurs de Lia, la déconnexion et le refus des requêtes anonymes. Une session de plus d’une heure peut exiger une reconnexion en raison du cookie de passerelle.
+- [Service Multi-LLM #56](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/pull/56), ede3742. Les 32 workflows ont réussi. Le test de journalisation HTTP utilise des clients simulés. L’approbation du commit 9f8c63c ne couvre pas cette révision. La PR reste en brouillon.
+- [PostgreSQL](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/50036241139) valide les migrations jusqu’à v10 et quatre séries de quatre tests. Le test opérateur Azure rapporté dans [RCS-91](https://gemimakerenondelepourou.atlassian.net/browse/RCS-91) a retrouvé la préférence 37 après redémarrage, puis restauré 80. Le retour de l’API authentifiée a pris 18,522 s. Cette mesure porte sur la version hébergée antérieure.
+- La racine des deux sites affichait encore la clé lors du contrôle. La [configuration Azure](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/50036240109) a passé la CI. Le déploiement depuis main nécessite une activation explicite. Render reste sur a06b96f au dernier contrôle.
+
+### RCS-92. Inférence sur CPU
+
+[Exécution 50036240117](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/50036240117) et [métadonnées brutes](../evidence/rcs92/50036240117/smoke.json). Le service c2a93e5 tourne en boucle locale sur un runner CPU Ubuntu 24.04, Python 3.11, PyTorch 2.8.0. Pour reproduire le test, utiliser le [workflow épinglé](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/blob/92aad81e0bd85f6b6efad17b28b69ebf80e88419/.github/workflows/rcs92-http-cpu-integration.yml) avec les deux valeurs de matrice A et B. Le téléchargement des poids précède la génération hors ligne.
+
+| Modèle | Santé / disponibilité / génération | Aller-retour HTTP | Correspondance exacte au cas de test |
+|---|---|---:|---|
+| SmolLM2 135M | 200 / 200 / 200 | 3 992,117 ms | Non |
+| Qwen2.5 0,5B | 200 / 200 / 200 | 6 278,600 ms | Oui |
+
+Chaque modèle a refusé les quatre requêtes de contrôle avec le statut 403. Une seule génération par modèle ne suffit pas pour classer leur qualité. La comparaison exacte ne mesure pas l’équivalence de sens. Les tests Azure rapportés sur LFM2-350M concernent un autre modèle. Les deux générations ont abouti en 6,920 s en français et 3,612 s en anglais, avec une réponse française jugée peu pertinente.
+
+### RCS-93 et RCS-94. Charge et reprise
+
+Le [test de charge](../evidence/rcs93/92aad81_business_api.json) se reproduit par `python scripts/demo_platform_load.py` sur 92aad81. Le p95 passe de 1,005 à 3,610 ms entre un et cinq clients. Les quarante réponses sont conformes. La cible est l’API métier SQLite, sans génération.
+
+Le [retour arrière](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/50035794205) conserve le dossier et révoque les sessions sur deux versions historiques du service SQLite. Pour valider le service IA, il manque une mesure à deux paliers sur le même modèle et une panne contrôlée avec nouvelle trace de génération après reprise.
+
+### Démonstration et limites
+
+Présenter un dossier fictif, ouvrir les indicateurs du technicien et demander à Lia de résumer les faits. Comparer les sources et la réponse, puis montrer la décision humaine. Pour le volet scientifique, utiliser la [comparaison AI4I](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/blob/92aad81e0bd85f6b6efad17b28b69ebf80e88419/docs/32_rcs71_baseline_vs_diffusion.md). La diffusion est en tête sur les mesures brutes et le z-score sur les variables physiques. Les essais industriels restent exploratoires.
+
+## 10. Candidat du 17 décembre après correction du renouvellement
+
+Le [commit ac98776](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/commit/ac98776d1ca1059e1c05b645a7b9dc45395b8d17) complète le §9 et remplace 92aad81 comme candidat de la PR #53. Le déploiement reste à vérifier séparément. Le statut des contrôles de cette révision est visible dans [GitHub Actions](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/commit/ac98776d1ca1059e1c05b645a7b9dc45395b8d17/checks).
+
+### Session et droits
+
+Le cookie de passerelle est renouvelé sur une réponse 200 du serveur à une demande de renouvellement authentifiée. Un refus ne crée aucun cookie. Le [test de régression](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/blob/ac98776d1ca1059e1c05b645a7b9dc45395b8d17/tests/test_rcs_render_preview.py) vérifie que la limite applicative de huit heures reste effective. La [recette Chromium](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/50039441442) et l’[intégration PostgreSQL](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/50039441983) ont réussi.
+
+Sur la copie de travail ac98776, placer [recette_sessions.py](../evidence/rcs68/ac98776/recette_sessions.py) à la racine et lancer `python recette_sessions.py` avec Python 3.12 sans optimisation. Le script utilise uniquement des identités synthétiques locales et une horloge simulée. [Neuf profils sur neuf](../evidence/rcs68/ac98776/roles.json) retrouvent leur rôle après 3 601 secondes. L’ancien cookie est refusé. Seul l’administrateur accède à la liste des comptes. Chaque déconnexion invalide le jeton.
+
+### Résultats distincts des tests de modèle et de service
+
+- [Exécution CPU](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/50039441567) et [métadonnées](../evidence/rcs68/ac98776/cpu.json). SmolLM2 répond en 4 230,715 ms et Qwen2.5 en 6 860,203 ms. Seul Qwen reproduit exactement la sortie attendue. Un cas par modèle, service c2a93e5 sur boucle locale.
+- RCS-61. Lancer deux fois `python -m src.run_baseline_mono`, avec `--out experiments/results/replay` la seconde fois. Les empreintes des [premiers résultats](../evidence/rcs68/ac98776/rcs61_baseline_mono_summary.json) et du [rejeu](../evidence/rcs68/ac98776/replay_summary.json) concordent sur cinq cas déterministes. Les trois réponses et deux abstentions attestent la reproductibilité logicielle uniquement.
+- RCS-93. [Nouvelle mesure](../evidence/rcs68/ac98776/load_ac.json) par `python scripts/demo_platform_load.py` sur SQLite. Quarante réponses conformes. P95 de 0,952 ms à un client et de 4,941 ms à cinq clients. Essai court sans inférence.
+- RCS-73. La [preuve C3](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/blob/ac98776d1ca1059e1c05b645a7b9dc45395b8d17/docs/03_preuve_technique.md) documente la baisse des faux négatifs de 57 à 0 sur 64 anomalies synthétiques entre 20 et 250 mises à jour. Cette comparaison historique ne remplace ni le gel préalable ni des essais sur équipements réels.
+
+
+## 17/12/2026 — recette distante finale de l'application Render
+
+Déploiement dep-dci0qkutlv9c73cp6lpg, commit ac98776d1ca1059e1c05b645a7b9dc45395b8d17, résultat enregistré à 2026-12-17T16:30:34.863011154Z UTC. [Rapport JSON](../evidence/rcs68/render_ac98776_remote_roles.json) extrait du journal Render. Les neuf rôles obtiennent PASS, soit 9/9. La recette vérifie les accès, préférences PostgreSQL (réécriture de la même valeur), droits et révocation après déconnexion. Les logs attestent également la configuration email, Google et l'initiation OAuth, sans prouver une inscription réelle. L'accueil sans clé avait déjà été contrôlé. Les modèles CPU ont généré deux réponses de démarrage ; cela ne valide pas leur pertinence métier ni la panne/reprise Ollama. Azure conserve l'ancienne page ; la CI/CD opt-in reste désactivée. Le §9 de RCS-91 compte 3/5 accords (arbitrage délégué par Gémima, Ayoub, Aminata), avis Omar et Elias attendus. La PR #56 est encore Draft, 39/39 workflows sur c69999a. Présentation Render possible avec données fictives ; NO-GO clinique et essai Ollama encore ND.
+
+
+## Archive de coordination issue de main — relevé antérieur du 17/12
+
+Ce relevé est historique ; les décisions et preuves plus récentes du présent document prévalent.
+
+### Relevé historique de coordination
+
+Ce relevé décrit un état antérieur. La refonte Omar #86 est fusionnée dans `dev/governance-integration` (b2ef92a), #85 fermée sans fusion sur décision de coordination, React différé. Le candidat applicatif `a06b96f18c8dd14d33ecc0a2430e0c2bd089e83d` est en préproduction Render (déploiement `dep-dchj3tqvcj2c73c5rg1g`, healthz alive). Le commit documentaire `8c24b47282eba407702076e2a888687960bb7a7e` avait 61/61 check-runs réussis. Les migrations v8.1/v9/v10 ont été exécutées sur Neon avec instantané et restauration isolée contrôlés (16 tables, 79 colonnes, 24 lignes historiques), voir [procédure et preuve](100_rcs_migrations_v9_v10_procedure.md). Ce n'est pas une adoption du POC V2 ni une preuve de recette humaine distante de neuf profils. Lia : CI synthétique, actifs locaux et moteur réel à vérifier sur Render.
+
+#82 est fusionnée dans dev/platform-monitoring (`3666773701df5e5d0dcf788f1f65fa2bdd4fe26b`) après revue documentaire de coordination; aucune ratification implicite. RCS-23/26/27 terminés par coordination sur leur périmètre documentaire/faisabilité, 49/95 Jira terminés à ce relevé. OneDrive consolidé le 17/12 et mis à jour en ligne par Gémima (confirmation de la coordinatrice). Aminata doit compléter les documents existants, sans inventer de preuves ni dupliquer le dossier.
+
+**Décision de pilotage :** Azure cible à réaliser pour les modèles et capacités, Render+Neon repli stable. Azure for Students annoncé par Ayoub ; aucun solde, quota, coût ni instance miroir réellement vérifiés ici. La cible ne vaut pas accord pour dépense, exposition publique d'Ollama, inférence live ni production clinique. Conserver les portes RCS-91 à 95 ; autorisation et preuves distinctes. #53 reste soumise à la protection de main et à l'approbation indépendante du HEAD intégré. Le dossier de clôture est préparatoire, pas un GO de production.
+
+
+## 11. Actualisation de convergence et audit du paquet — 17/12/2026, 23 h
+
+Cette section complète les instantanés historiques (§1–10). Elle décrit l'état observé sur la branche `dev/platform-monitoring`, HEAD `4f120e6ffdc941b07e0aa72da54084ede10b9969`, candidat de la PR #91. Elle ne remplace pas une validation finale des cinq membres.
+
+### Convergence et CI
+
+- La PR [#91](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/pull/91) est ouverte et en Draft, base `main`, HEAD ci-dessus ; 23 commits, 20 fichiers modifiés. Elle n'est pas fusionnée.
+- Les workflows associés à ce HEAD ont été relus : **33/33 terminés avec conclusion success** au relevé. Il s'agit de contrôles automatisés du dépôt ; cela ne vaut pas revue humaine, recette métier complète, validation scientifique ou autorisation de production.
+- La convergence conserve les 20 fichiers candidats et les archives historiques ; aucun force push n'est signalé.
+
+### Audit du ZIP de soutenance
+
+Archive : `livrables/RoboCare_Soutenance.zip`, blob Git `50d4b3a9051fa3f53908289d014e77cd5765e27e`, 79 962 octets.
+
+Contrôles consignés dans Jira le 17/12 :
+- Test CRC et lecture de l'archive : 16 entrées non chiffrées, sans chemin suspect dans les noms.
+- Les 12 fichiers d'audit et de preuve comparés correspondent octet pour octet aux blobs de la branche.
+- Le PDF est extractible et le DOCX est lisible comme archive XML.
+- Une recherche ciblée de motifs de secrets usuels dans les textes extraits n'a rien trouvé. **Ce n'est pas un audit exhaustif** de toutes les données personnelles, métadonnées, médias ou secrets possibles.
+- Le ZIP ne contient ni PPTX ni vidéo de soutenance.
+- Les deux fichiers `replay_summary` et `rcs61_baseline_mono_summary` sont identiques : ils ne constituent pas deux preuves indépendantes.
+- La provenance des quatre rendus visuels reste à documenter.
+
+### État opérationnel à présenter sans extrapolation
+
+- **Render :** la recette HTTPS du 17/12 sur le déploiement `dep-dci0qkutlv9c73cp6lpg`, commit applicatif `ac98776d1ca1059e1c05b645a7b9dc45395b8d17`, rapporte 9/9 rôles PASS. Elle couvre accès, préférences PostgreSQL, droits et révocation après déconnexion. Elle ne démontre ni l'acceptation collective, ni la reprise Ollama, ni une validation clinique.
+- **Azure :** un déploiement du socle applicatif a été rapporté réussi le 17/12 (ACR image identifiée par digest, révision Container Apps Healthy et `/healthz=alive`). Cela prouve le démarrage et la disponibilité HTTP du socle observé, pas la recette authentifiée des neuf profils, l'activation d'un LLM Azure ou une inférence réelle sur Azure. La CI/CD opt-in reste désactivée selon le relevé.
+- **RCS-91 :** cinq avis sur cinq sont désormais favorables sous conditions pour le parcours A local CPU, avec parcours C comme repli si une porte manque. Ces avis ne sont pas un GO de déploiement, de dépense, d'inférence live Azure ou de production clinique. Le parcours B GPU distant reste non autorisé.
+- **Science et IA :** les essais CPU locaux, résultats J1/J2 et mesures de charge doivent rester attachés à leur commit, jeu, modèle et périmètre exacts. Les essais ponctuels d'un cas par modèle, les clients simulés, les fixtures et les mesures API sans génération ne permettent pas de conclure à une qualité générale, une performance clinique ou un gain FinOps complet. Les cas TP04 ne sont pas déclarés gelés.
+- **Décision de démonstration :** privilégier une démonstration contrôlée sur données fictives, avec captures et scénario de repli préparés après répétition. Si un modèle ou une fonction n'est pas disponible, le dire explicitement et montrer une preuve enregistrée ; ne pas maquiller une simulation en inférence live.
+
+### Actions de clôture restantes
+
+1. Obtenir et archiver la provenance des quatre rendus visuels, puis refaire un contrôle des médias et métadonnées du ZIP.
+2. Produire le support de soutenance (PPTX ou format demandé) et, si prévue, une vidéo réelle de démonstration ; ils ne sont pas présents dans le ZIP audité.
+3. Dédupliquer ou qualifier explicitement les deux résumés identiques afin qu'ils ne soient pas comptés comme preuves indépendantes.
+4. Répéter la démonstration de bout en bout sur la version réellement retenue, avec données fictives, et consigner version, date, étapes, résultat et limites.
+5. Obtenir la revue des cinq membres sur les versions finales du rapport, du support et du scénario de démonstration ; archiver les avis et les éventuelles corrections.
+6. Synchroniser les versions finales dans l'espace de remise partagé et consigner le lien/version réellement accessible à l'équipe.
+
+**Décision de statut : RCS-68 reste En cours.** Le dossier et le ZIP constituent un candidat de livraison documenté et audité structurellement, mais le support de soutenance, la vidéo éventuelle, la provenance des rendus, la répétition et la revue finale des cinq membres restent à confirmer. Aucune clôture ni fusion de PR n'est demandée par cette actualisation.
+
+
+## Relevé de coordination — 18/12/2026, avant la soutenance de 15 h 15
+
+- Main vérifié : `e0f2e43135a75ba42587c93e530afb172f210777`, #92 fusionnée ; #91 à zéro commit de retard, mergeable au relevé sur `3dda1db`, 33/33 workflows réussis. Cela ne lève pas les revues requises ni la provenance des rendus.
+- Jira : 61 terminés, 16 en revue, 18 en cours sur 95. RCS-30 corrigé et en revue ; RCS-66/74 encore ouverts, RCS-68 en cours.
+- RCS-30 : Omar a validé favorablement les cinq corrections métier et l'import bpmn-js de la version examinée (Jira 11132). Les finitions de surveillance, préventif, réception et tracés ont été versionnées dans #90 ; validation finale sur le nouveau HEAD attendue.
+- RCS-44 : [recette TP09 50194788188 PASS](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/50194788188), SHA `69785fe41afbeb8fc2151eade8dea810426c8b43` ; [trois captures UX-04](https://github.com/GemimaOndele/Generative-ai-and-diffusion-models-project/actions/runs/50194788188/artifacts/17181647895) téléchargées, empreintes et contenu vérifiés (consignation 5/6, clôture 6/6 par responsable, technicien mobile 390 px). Recette automatisée locale, pas une recette Azure humaine. Conserver ces captures autorisées avant expiration.
+- RCS-91 : 5/5 avis conditionnels. Préparation sur Mac M2 Pro par Ayoub (Jira 11133/11134) : modèles Ollama A/B téléchargés et digests consignés, aucun smoke live. Domaine personnalisé différé après soutenance (compatibilité gateway à traiter hors gel).
+- Blocage opérationnel : Elias doit statuer sur la sortie Draft de #56, les SLO (dont RTO <= 60 s) et l'écart HTTP standard-library/FastAPI ; Omar doit consigner l'accord écrit de campagne RCS-93 sur l'hôte d'Ayoub. Vérifier droits, config et isolation avant toute exécution. Ne pas confondre passage Ready for review, approbation, autorisation live et fusion. Ordre envisagé : smoke RCS-92, exercice RCS-94, puis paliers RCS-93 si autorisés et contrôle de reprise réussi.
+- ZIP `livrables/RoboCare_Soutenance.zip` inchangé (blob `50d4b3a9051fa3f53908289d014e77cd5765e27e`) ; archive historique, pas de PPTX ni vidéo, provenance des 4 rendus à compléter par les producteurs. Les nouveaux résultats ne figurent pas dans ce ZIP ; ne pas le présenter comme paquet final actualisé. Omar et l'équipe gardent la charge du rapport et support final.
+
+**Décision de présentation :** conserver Azure SaaS académique et Render en repli ; aucun changement d'infrastructure ni domaine avant soutenance. Sur les essais non exécutés : montrer les preuves historiques ou le mode démo en l'annonçant ; aucune revendication de GO scientifique, LLM actif Azure ou usage clinique. Ce relevé ne remplace ni les signatures restantes, ni les preuves d'exécution.

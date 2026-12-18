@@ -1,0 +1,57 @@
+{
+  "commit": "ac98776d1ca1059e1c05b645a7b9dc45395b8d17",
+  "deployment": "dep-dci0qkutlv9c73cp6lpg",
+  "observed_utc": "2026-12-17T16:30:34.863011154Z",
+  "report": {
+    "scope": "remote_tls_synthetic_preferences_same_value_roundtrip",
+    "passed": 9,
+    "total": 9,
+    "checks": [
+      {
+        "role": "it_admin",
+        "status": "PASS",
+        "elapsed_ms": 18798
+      },
+      {
+        "role": "biomedical_manager",
+        "status": "PASS",
+        "elapsed_ms": 14698
+      },
+      {
+        "role": "biomedical_technician",
+        "status": "PASS",
+        "elapsed_ms": 16731
+      },
+      {
+        "role": "clinical_staff",
+        "status": "PASS",
+        "elapsed_ms": 5235
+      },
+      {
+        "role": "operator",
+        "status": "PASS",
+        "elapsed_ms": 5516
+      },
+      {
+        "role": "midwife",
+        "status": "PASS",
+        "elapsed_ms": 5415
+      },
+      {
+        "role": "finance",
+        "status": "PASS",
+        "elapsed_ms": 5226
+      },
+      {
+        "role": "procurement",
+        "status": "PASS",
+        "elapsed_ms": 5934
+      },
+      {
+        "role": "supplier",
+        "status": "PASS",
+        "elapsed_ms": 5320
+      }
+    ]
+  }
+}

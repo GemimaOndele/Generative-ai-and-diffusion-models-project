@@ -1,0 +1,215 @@
+{
+  "scope": "synthetic_nonmedical_exploratory",
+  "corpus_sha256": "67ac71b4e6806a83e0bd150f1adf1141fc2453fb1bfda58fbdd77373eb711772",
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "budgets": [
+    20,
+    250
+  ],
+  "n_binary": 7,
+  "binary_normals": 4,
+  "binary_anomalies": 3,
+  "boundary_cases": [
+    {
+      "case_id": "C3-08",
+      "status": "ND_not_executed"
+    },
+    {
+      "case_id": "C3-09",
+      "status": "ND_not_executed"
+    },
+    {
+      "case_id": "C3-10",
+      "status": "ND_not_executed"
+    }
+  ],
+  "criterion": "recall_250_gt_recall_20_all_seeds_and_FP_250_le_1",
+  "criterion_satisfied": true,
+  "runs": [
+    {
+      "seed": 42,
+      "updates": 20,
+      "loss_end": 0.6363291708645257,
+      "baseline": {
+        "threshold_validation_normal_95pct": 0.808753,
+        "TP": 1,
+        "FP": 0,
+        "TN": 4,
+        "FN": 2,
+        "precision": 1,
+        "recall": 0.3333,
+        "f1": 0.5,
+        "false_alarm_rate": 0
+      },
+      "diffusion": {
+        "threshold_validation_normal_95pct": 0.400816,
+        "TP": 1,
+        "FP": 0,
+        "TN": 4,
+        "FN": 2,
+        "precision": 1,
+        "recall": 0.3333,
+        "f1": 0.5,
+        "false_alarm_rate": 0
+      },
+      "train_sha256": "06387406be63b8243352a0270794f4d1e132b9cd678690fd9d029192a10631da",
+      "validation_sha256": "166d24698e06101a5b0bff6bb8169136100128e1eda830af948b389a920cf91a"
+    },
+    {
+      "seed": 42,
+      "updates": 250,
+      "loss_end": 0.18461137685075646,
+      "baseline": {
+        "threshold_validation_normal_95pct": 0.808753,
+        "TP": 1,
+        "FP": 0,
+        "TN": 4,
+        "FN": 2,
+        "precision": 1,
+        "recall": 0.3333,
+        "f1": 0.5,
+        "false_alarm_rate": 0
+      },
+      "diffusion": {
+        "threshold_validation_normal_95pct": 0.097659,
+        "TP": 3,
+        "FP": 0,
+        "TN": 4,
+        "FN": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "false_alarm_rate": 0
+      },
+      "train_sha256": "06387406be63b8243352a0270794f4d1e132b9cd678690fd9d029192a10631da",
+      "validation_sha256": "166d24698e06101a5b0bff6bb8169136100128e1eda830af948b389a920cf91a"
+    },
+    {
+      "seed": 43,
+      "updates": 20,
+      "loss_end": 0.6444036926074705,
+      "baseline": {
+        "threshold_validation_normal_95pct": 0.84497,
+        "TP": 1,
+        "FP": 0,
+        "TN": 4,
+        "FN": 2,
+        "precision": 1,
+        "recall": 0.3333,
+        "f1": 0.5,
+        "false_alarm_rate": 0
+      },
+      "diffusion": {
+        "threshold_validation_normal_95pct": 0.393981,
+        "TP": 1,
+        "FP": 0,
+        "TN": 4,
+        "FN": 2,
+        "precision": 1,
+        "recall": 0.3333,
+        "f1": 0.5,
+        "false_alarm_rate": 0
+      },
+      "train_sha256": "2ebef7ab6871265dc24b8719a700112f50fcfddde011eee9d392d6b6578b1a73",
+      "validation_sha256": "b43b48cdc595574b610346fdfa80db01e9c3564b23e5d07906655dd6255870b5"
+    },
+    {
+      "seed": 43,
+      "updates": 250,
+      "loss_end": 0.18162152304294735,
+      "baseline": {
+        "threshold_validation_normal_95pct": 0.84497,
+        "TP": 1,
+        "FP": 0,
+        "TN": 4,
+        "FN": 2,
+        "precision": 1,
+        "recall": 0.3333,
+        "f1": 0.5,
+        "false_alarm_rate": 0
+      },
+      "diffusion": {
+        "threshold_validation_normal_95pct": 0.087466,
+        "TP": 3,
+        "FP": 0,
+        "TN": 4,
+        "FN": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "false_alarm_rate": 0
+      },
+      "train_sha256": "2ebef7ab6871265dc24b8719a700112f50fcfddde011eee9d392d6b6578b1a73",
+      "validation_sha256": "b43b48cdc595574b610346fdfa80db01e9c3564b23e5d07906655dd6255870b5"
+    },
+    {
+      "seed": 44,
+      "updates": 20,
+      "loss_end": 0.5521241703127081,
+      "baseline": {
+        "threshold_validation_normal_95pct": 0.882434,
+        "TP": 1,
+        "FP": 0,
+        "TN": 4,
+        "FN": 2,
+        "precision": 1,
+        "recall": 0.3333,
+        "f1": 0.5,
+        "false_alarm_rate": 0
+      },
+      "diffusion": {
+        "threshold_validation_normal_95pct": 0.376171,
+        "TP": 1,
+        "FP": 0,
+        "TN": 4,
+        "FN": 2,
+        "precision": 1,
+        "recall": 0.3333,
+        "f1": 0.5,
+        "false_alarm_rate": 0
+      },
+      "train_sha256": "31702bd5bc410108a3a214495d1839f5c93a1af8c8b807eb39d768f1133af420",
+      "validation_sha256": "80b09f8e3bde12312097d36637c64cc4b7bfdf0a8109a4a0ea5554d6269c3fb8"
+    },
+    {
+      "seed": 44,
+      "updates": 250,
+      "loss_end": 0.18427791014374637,
+      "baseline": {
+        "threshold_validation_normal_95pct": 0.882434,
+        "TP": 1,
+        "FP": 0,
+        "TN": 4,
+        "FN": 2,
+        "precision": 1,
+        "recall": 0.3333,
+        "f1": 0.5,
+        "false_alarm_rate": 0
+      },
+      "diffusion": {
+        "threshold_validation_normal_95pct": 0.093469,
+        "TP": 3,
+        "FP": 0,
+        "TN": 4,
+        "FN": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "false_alarm_rate": 0
+      },
+      "train_sha256": "31702bd5bc410108a3a214495d1839f5c93a1af8c8b807eb39d768f1133af420",
+      "validation_sha256": "80b09f8e3bde12312097d36637c64cc4b7bfdf0a8109a4a0ea5554d6269c3fb8"
+    }
+  ],
+  "limitations": [
+    "Tiny common fixed test; three seeds do not create independent test cases.",
+    "Boundary cases not evaluated; no clinical, cost, energy or live LLM claims."
+  ],
+  "protocol_commit": "77ebb5fb6029b1ddf1949fe0b5589f6042f3dcd2"
+}

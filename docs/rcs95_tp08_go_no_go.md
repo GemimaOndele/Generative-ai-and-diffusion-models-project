@@ -1,15 +1,6 @@
 # RCS-95 — Consolidation TP08 : coûts, sécurité et décision GO/NO-GO
 
-## Situation opérationnelle de référence — 17/12/2026 (coordination)
-
-Ce relevé prévaut sur les états historiques ci-dessous. La refonte Omar #86 est fusionnée dans `dev/governance-integration` (b2ef92a), #85 fermée sans fusion sur décision de coordination, React différé. Le candidat applicatif `a06b96f18c8dd14d33ecc0a2430e0c2bd089e83d` est en préproduction Render (déploiement `dep-dchj3tqvcj2c73c5rg1g`, healthz alive). Le commit documentaire `8c24b47282eba407702076e2a888687960bb7a7e` avait 61/61 check-runs réussis. Les migrations v8.1/v9/v10 ont été exécutées sur Neon avec instantané et restauration isolée contrôlés (16 tables, 79 colonnes, 24 lignes historiques), voir [procédure et preuve](100_rcs_migrations_v9_v10_procedure.md). Ce n'est pas une adoption du POC V2 ni une preuve de recette humaine distante de neuf profils. Lia : CI synthétique, actifs locaux et moteur réel à vérifier sur Render.
-
-#82 est fusionnée dans dev/platform-monitoring (`3666773701df5e5d0dcf788f1f65fa2bdd4fe26b`) après revue documentaire de coordination; aucune ratification implicite. RCS-23/26/27 terminés par coordination sur leur périmètre documentaire/faisabilité, 49/95 Jira terminés à ce relevé. OneDrive consolidé le 17/12 et mis à jour en ligne par Gémima (confirmation de la coordinatrice). Aminata doit compléter les documents existants, sans inventer de preuves ni dupliquer le dossier.
-
-**Décision de pilotage :** Azure cible à réaliser pour les modèles et capacités, Render+Neon repli stable. Azure for Students annoncé par Ayoub ; aucun solde, quota, coût ni instance miroir réellement vérifiés ici. La cible ne vaut pas accord pour dépense, exposition publique d'Ollama, inférence live ni production clinique. Conserver les portes RCS-91 à 95 ; autorisation et preuves distinctes. #53 reste soumise à la protection de main et à l'approbation indépendante du HEAD intégré. Le dossier de clôture est préparatoire, pas un GO de production.
-
-
-**Mise à jour : 14/12/2026**  
+**Mise à jour : 17/12/2026 — état courant en dernière section ; relevés antérieurs historiques.**  
 **Statut : dossier de consolidation — décision collective non ratifiée.**
 
 Ce document rassemble les éléments de preuve disponibles et distingue les résultats CI, les recettes HTTPS, les tests simulés et les essais physiques. Il ne vaut ni autorisation de dépense, ni autorisation de déploiement, ni validation clinique.
@@ -197,3 +188,54 @@ Le dossier compagnon `docs/99_rcs68_dossier_cloture_2026-12-15.md` §7 donne les
 ## 12. Consolidation et correction de référence — 16/12/2026
 
 Le dossier compagnon `docs/99_rcs68_dossier_cloture_2026-12-15.md` §8 remplace les références opérationnelles anciennes. #25/#50/#51/#52/#66 ont été fermées sans fusion dans main, leurs HEAD sont ancêtres de `dev/data-benchmark` ; la voie d'intégration est #86 et non plus #52→#50→#51. Le POC V2 reste distinct et non adopté. #53 `e9c0666` 44/44, #86 `aa4bf83` 40/40 ; RCS-65 terminé après revue Omar, RCS-71 en revue après reproduction AI4I. Jira : 45/25/25, GitHub : 7 PR ouvertes et 22 branches. Le numéro 99 évite la collision avec le document UX/UI de #86. Les propositions d'arbitrage React et POC, et le GO/NO-GO RCS-91/95, restent à ratifier. Aucune nouvelle preuve de déploiement, migration, charge ou reprise réelle.
+
+
+## 17/12/2026 — recette distante finale de l'application Render
+
+Déploiement dep-dci0qkutlv9c73cp6lpg, commit ac98776d1ca1059e1c05b645a7b9dc45395b8d17, résultat enregistré à 2026-12-17T16:30:34.863011154Z UTC. [Rapport JSON](../evidence/rcs68/render_ac98776_remote_roles.json) extrait du journal Render. Les neuf rôles obtiennent PASS, soit 9/9. La recette vérifie les accès, préférences PostgreSQL (réécriture de la même valeur), droits et révocation après déconnexion. Les logs attestent également la configuration email, Google et l'initiation OAuth, sans prouver une inscription réelle. L'accueil sans clé avait déjà été contrôlé. Les modèles CPU ont généré deux réponses de démarrage ; cela ne valide pas leur pertinence métier ni la panne/reprise Ollama. Azure conserve l'ancienne page ; la CI/CD opt-in reste désactivée. Le §9 de RCS-91 compte 3/5 accords (arbitrage délégué par Gémima, Ayoub, Aminata), avis Omar et Elias attendus. La PR #56 est encore Draft, 39/39 workflows sur c69999a. Présentation Render possible avec données fictives ; NO-GO clinique et essai Ollama encore ND.
+
+
+## État courant — 17/12/2026, clôture
+
+- Architecture de démonstration : Azure existant en priorité, Render/Neon en secours ; accord Gémima confirmé, RCS-91 à 5/5 avis favorables sous conditions. Aucun GO collectif élargi ni production clinique.
+- Azure : authentification API 9/9 rapportée dans RCS-95 (11033), connexion navigateur administrateur confirmée par la coordination ; persistance PostgreSQL après redémarrage et reprise applicative 18,522 s rapportées. Ne pas assimiler à une recette graphique 9/9 ou à une reprise Ollama.
+- Lia : génération CPU FR/EN rapportée, pertinence métier non validée. RCS-92/93/94 live restent soumis aux portes de sécurité et de ratification ; aucune mesure nouvelle revendiquée.
+- Crédit Azure communiqué 90/91 EUR, à confirmer sur portail ; coûts managés ND, aucune dépense nouvelle autorisée. CI/CD Azure conditionnée à OIDC/RBAC et contrôle budgétaire.
+- GitHub : #88 fusionnée dans dev/governance-integration ; #89 CI 38/38, revue indépendante attendue ; #56 Draft ; #90 et #91 candidats documentaires Draft. Les anciennes listes de PR ci-dessus sont historiques.
+
+
+## Industrialisation et délivrance utilisateur — préproduction vers production technique
+
+Render Free a servi de MVP/préproduction pour valider les parcours, les sessions et la persistance. Azure Container Apps constitue l'environnement cloud principal de production technique dans le périmètre académique contrôlé, avec Render/Neon en secours. L'utilisateur accède à l'application SaaS par HTTPS depuis son navigateur sans installer Python, Docker, Ollama ou les poids des modèles sur son poste. Le parcours A local reste un environnement expérimental distinct, non le mode de distribution principal. La portabilité utilisateur repose sur le navigateur ; la portabilité du déploiement repose sur l'image conteneur et la configuration externe, avec adaptations propres au fournisseur. Les secrets et données restent côté serveur. Azure permet de configurer ressources CPU/RAM, révisions, autoscaling, identité, observabilité et éventuellement des services modèles séparés sous réserve de budget et de validation. Ces possibilités ne prouvent ni un gain de performance mesuré ni un GPU effectivement déployé. Comparer à charge, modèle et qualité identiques : latence p50/p95, démarrage à froid, débit, erreurs, coût par tâche réussie et couverture énergétique. Les mesures comparatives manquantes restent ND. La production technique académique ne vaut pas qualification clinique, SLA contractuel ou ratification RCS-91 ; aucune nouvelle dépense ou exposition publique du moteur d'inférence n'est autorisée.
+
+
+## Distribution utilisateur : adresse et inventaire modèles
+
+Adresse Azure actuelle : https://robocare-sentinel.redcoast-3909ee01.francecentral.azurecontainerapps.io. Cible UX : domaine personnalisé HTTPS, DNS sous contrôle de l'équipe, certificat valide, vérification des cookies, OAuth et redirections ; aucun achat ni changement DNS sans accord. Conserver l'adresse native comme secours technique. Inventaire IA : distinguer génération LFM2-350M CPU rapportée sur Azure et service canonique Multi-LLM #56 encore Draft ; Elias doit confirmer modèle/version, emplacement d'exécution, image, licence et preuve par modèle. Ne pas présenter tous les modèles comme hébergés sur Azure sans inventaire vérifié. #89 fusionnée dans main efc2e9a46cf2571c5ffe2142e645c795ac19cc2e ; déploiement distant distinct.
+
+
+## Archive de coordination issue de main — relevé antérieur du 17/12
+
+Ce relevé est historique ; les décisions et preuves plus récentes du présent document prévalent.
+
+### Relevé historique de coordination
+
+Ce relevé décrit un état antérieur. La refonte Omar #86 est fusionnée dans `dev/governance-integration` (b2ef92a), #85 fermée sans fusion sur décision de coordination, React différé. Le candidat applicatif `a06b96f18c8dd14d33ecc0a2430e0c2bd089e83d` est en préproduction Render (déploiement `dep-dchj3tqvcj2c73c5rg1g`, healthz alive). Le commit documentaire `8c24b47282eba407702076e2a888687960bb7a7e` avait 61/61 check-runs réussis. Les migrations v8.1/v9/v10 ont été exécutées sur Neon avec instantané et restauration isolée contrôlés (16 tables, 79 colonnes, 24 lignes historiques), voir [procédure et preuve](100_rcs_migrations_v9_v10_procedure.md). Ce n'est pas une adoption du POC V2 ni une preuve de recette humaine distante de neuf profils. Lia : CI synthétique, actifs locaux et moteur réel à vérifier sur Render.
+
+#82 est fusionnée dans dev/platform-monitoring (`3666773701df5e5d0dcf788f1f65fa2bdd4fe26b`) après revue documentaire de coordination; aucune ratification implicite. RCS-23/26/27 terminés par coordination sur leur périmètre documentaire/faisabilité, 49/95 Jira terminés à ce relevé. OneDrive consolidé le 17/12 et mis à jour en ligne par Gémima (confirmation de la coordinatrice). Aminata doit compléter les documents existants, sans inventer de preuves ni dupliquer le dossier.
+
+**Décision de pilotage :** Azure cible à réaliser pour les modèles et capacités, Render+Neon repli stable. Azure for Students annoncé par Ayoub ; aucun solde, quota, coût ni instance miroir réellement vérifiés ici. La cible ne vaut pas accord pour dépense, exposition publique d'Ollama, inférence live ni production clinique. Conserver les portes RCS-91 à 95 ; autorisation et preuves distinctes. #53 reste soumise à la protection de main et à l'approbation indépendante du HEAD intégré. Le dossier de clôture est préparatoire, pas un GO de production.
+
+
+## Relevé du 18/12 — portes de campagne distinctes
+
+Le Parcours A local est préparé, pas exécuté : avis §9 RCS-91 5/5 sous conditions, modèles Ollama Qwen/SmolLM2 pré-téléchargés par Ayoub et digests rapportés (§6, Jira 11133–11134), CI #56 39/39 au SHA `be25636082bdc1628c18f2fae1814bab93e6fb65`. Le statut Draft est maintenu au relevé. Elias doit confirmer l'arbitrage HTTP standard-library/FastAPI et les seuils §5.2, notamment RTO <= 60 s ; Omar doit confirmer par écrit le protocole et la machine pour RCS-93. Une sortie de Draft autorise une revue, pas une fusion ni une campagne live. Les autres portes §7 demeurent applicables. Aucune valeur SLO n'est ratifiée par ce relevé.
+
+| Étape | Preuve requise | État |
+|---|---|---|
+| RCS-92 | smoke Ollama réel avec commit, runtime, droits, digests et configuration contrôlés | ND |
+| RCS-94 | readiness 503 pendant arrêt Ollama, reprise 200 et génération valide, délai selon seuil pré-ratifié | ND |
+| RCS-93 | deux paliers sur la même machine, 12/1 puis 18/3, arrêt si palier 1 non conforme, agrégats minimisés | ND |
+| Azure | disponibilité web, révision/digest et recette authentifiée séparés de l'inférence | application documentée ; inférence active ND |
+
+Le test de reprise Azure/BDD de 18,522 s ainsi que les générations LFM2 historiques FR/EN ne remplacent pas RCS-94 Ollama. Le corpus opérationnel T01 du service #56 est distinct de la proposition de gel RCS-74 ; aucun résultat H2 n'est déduit. Domaine personnalisé reporté après soutenance pour préserver le gateway ; aucun achat ni modification de DNS. Décision de repli C si une condition manque. RCS-95 reste en cours.

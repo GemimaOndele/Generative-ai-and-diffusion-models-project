@@ -1,5 +1,7 @@
 # TP04 — Benchmark V2 Multi-LLM et décision · RCS-77 à RCS-79
 
+> Mise à jour du 18/12/2026 : voir [décision de coordination](rcs_final_coordination_2026-12-18.md). Le corpus canonique contient désormais 10 cas fictifs gelés en coordination ; le manifeste collectif reste pending, les mesures live restent ND. Les constats ci-dessous décrivent des états historiques et non le contenu actuel du corpus.
+
 > **Statut : gabarit du socle complété après rebase sur `main` (`bd1c5d1`).** Aucune mesure de qualité LLM n'est inventée. Les valeurs restent `ND`/`NM`/`À mesurer` tant qu'aucune exécution réelle, traçable et autorisée n'a été réalisée. *NM = non mesuré, et non égal à zéro.* Les seules preuves produites sont des tests logiciels en mode démo.
 
 ## 1. Contexte

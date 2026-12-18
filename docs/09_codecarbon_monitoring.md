@@ -1,6 +1,6 @@
 # Projet RoboCare Sentinel — monitoring de CodeCarbon / FinOps (RCS-83, RCS-86)
 
-> **Statut : contrat et instrument local préliminaire. Le tableau de bord applicatif n'est pas implémenté. Aucun calcul CO₂e réel de ce projet n'est publié.**
+> **Statut au 17/12/2026 : instrument local et contrat intégrés ; panneau applicatif et endpoint /api/monitoring signalés sur main dans RCS-86 (commentaire 11041). Les estimations historiques locales sont documentées dans RCS-83 (11040), mais ne constituent pas une campagne gelée et traçable RCS-89. Couverture live CodeCarbon et recette F01–F10 : ND.**
 
 ## Pourquoi ici ?
 Les quatre vues du monitoring du MVP comprennent un volet dédié à la **plateforme / qualité du modèle / Green AI**. Ce volet peut montrer le coût par tâche réussie, la qualité, la latence p95, les appels/retries et, si réellement observables, l'énergie consommée par une exécution **locale**. Cela sert le TP05 sans remplacer le jalon J1 diffusion ni créer une fonctionnalité médicale de diagnostic.
@@ -35,7 +35,7 @@ Interdits : identifiants patients, prompts contenant données personnelles, secr
 
 **Attention :** CodeCarbon peut lire certaines puissances matérielles mais estime d'autres composants ; en mode `process`, GPU reste mesuré/estimé au niveau du GPU partagé (pas uniquement le processus). L'énergie publiée par CodeCarbon peut déjà intégrer le PUE : **ne pas multiplier une seconde fois**. La précision réelle dépend du système.
 
-## Dashboard attendu (futur)
+## Dashboard : critères de recette et couverture restante
 KPI : tâches réussies, coût €/succès, p95, taux d'échecs, appels/retries, énergie locale kWh/succès **si disponible**, kg CO₂e/succès **si disponible**. Filtres modèle/version, stratégie, site (si autorisé), période de mesure, source, frontière, statut (mesuré/calculé/estimé/ND). Graphiques explicatifs de couverture : « seules N/M exécutions sont instrumentées localement ».
 
 ## Décision d'intégration
