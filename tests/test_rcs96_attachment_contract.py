@@ -10,7 +10,7 @@ UI = ROOT / "src" / "rcs" / "ui" / "equipment_ui.js"
 class AttachmentContractTests(unittest.TestCase):
     def test_picker_and_validator_advertise_the_same_supported_documents(self):
         source = UI.read_text(encoding="utf-8")
-        picker = re.search(r'attachmentInput\\.accept="([^"]+)"', source)
+        picker = re.search(r'attachmentInput\.accept="([^"]+)"', source)
         self.assertIsNotNone(picker)
         accept = picker.group(1)
         self.assertIn(".txt", accept)
@@ -19,7 +19,7 @@ class AttachmentContractTests(unittest.TestCase):
         self.assertIn(".log", accept)
         self.assertNotIn(".pdf", accept)
         self.assertNotIn(".docx", accept)
-        validator = re.search(r'const supported=/\\.\\(([^)]+)\\)\\$/i\\.test\\(file\\.name\\)', source)
+        validator = re.search(r'const supported=/\.\\(([^)]+)\\)\\$/i\.test\\(file\.name\\)', source)
         self.assertIsNotNone(validator)
         extensions = set(validator.group(1).split("|"))
         self.assertEqual(extensions, {"txt", "csv", "md", "log"})
@@ -28,7 +28,7 @@ class AttachmentContractTests(unittest.TestCase):
         source = UI.read_text(encoding="utf-8")
         self.assertIn("window.confirm", source)
         self.assertIn("slice(0,1800)", source)
-        self.assertIn("Contenu non fiable", source)
+        self.assertIn("contenu non fiable", source)
 
 
 if __name__ == "__main__":
