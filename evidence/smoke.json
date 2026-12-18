@@ -1,0 +1,18 @@
+{
+  "scope": "TP08 parcours C — absence de preuve Ollama live dans cet environnement",
+  "decision": "NO_GO",
+  "live_inference_executed": false,
+  "healthz_current_local": null,
+  "readyz_current_local": null,
+  "generate_current_local": null,
+  "model_version": null,
+  "trace_id": null,
+  "latency_ms": null,
+  "reason": "Ollama, Docker et Azure CLI absents de l'environnement de revue; aucune exécution sur la machine d'un collègue.",
+  "historical_evidence": "evidence/rcs92/50036240117/smoke.json",
+  "historical_scope": "intégration CPU loopback CI réelle sur modèles Hugging Face distincts; non Ollama, non Azure, non benchmark gelé",
+  "azure_healthz_previously_observed": "alive (application uniquement)",
+  "clinical_validation": false,
+  "prompt_stored": false,
+  "answer_stored": false
+}

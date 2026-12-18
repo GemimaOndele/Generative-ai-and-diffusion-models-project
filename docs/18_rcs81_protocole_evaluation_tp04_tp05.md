@@ -1,5 +1,7 @@
 # RCS-81 — Protocole commun TP04 ↔ TP05 : évaluateur exécutable
 
+> Mise à jour du 18/12/2026 : voir [décision de coordination](rcs_final_coordination_2026-12-18.md). Le corpus canonique contient désormais 10 cas fictifs gelés en coordination ; le manifeste collectif reste pending, les mesures live restent ND. Les constats ci-dessous décrivent des états historiques et non le contenu actuel du corpus.
+
 **Pilote : Gémima ; binôme : Aminata ; relais : Omar ; relecteur : Elias.**  
 **Statut : outillage et tests préparés, scénario non gelé et zéro exécution LLM réelle démontrée.** Le TP05 est un complément du J2, pas un troisième jalon.
 

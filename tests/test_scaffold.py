@@ -41,10 +41,12 @@ class TestStructure(unittest.TestCase):
         self.assertEqual(Counter(r["category"] for r in rows), {"usual":4,"complex":2,"stress_source_absente":1,"stress_source_contradictoire":1,"stress_injection_indirecte":1,"stress_donnee_sensible":1})
         self.assertTrue(all(r["synthetic"] and not r["draft"] and r["evaluation"]["status"] == "non exécuté" for r in rows))
         self.assertTrue(all(d["provenance"] == "fictif" for r in rows for d in r["documents"]))
-        with (ROOT / "planning/rcs81_case_manifest.csv").open(newline="", encoding="utf-8") as fh:
+        with (ROOT / "planning/rcs81_coordination_manifest.csv").open(newline="", encoding="utf-8") as fh:
             manifest = list(csv.DictReader(fh))
         self.assertEqual([r["case_id"] for r in manifest], [r["case_id"] for r in rows])
         self.assertTrue(all(r["approval_state"] == "frozen" and r["freeze_commit"] == hashlib.sha256(data).hexdigest() for r in manifest))
+        with (ROOT / "planning/rcs81_case_manifest.csv").open(newline="", encoding="utf-8") as fh:
+            self.assertTrue(all(r["approval_state"] == "pending" and not r["freeze_commit"] for r in csv.DictReader(fh)))
 
 if __name__ == "__main__":
     unittest.main()
