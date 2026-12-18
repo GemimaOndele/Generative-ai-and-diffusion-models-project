@@ -85,3 +85,8 @@ Chaque responsable pousse uniquement sur sa branche ; contribution transversale 
 ### Suite de l'arbitrage — 17/12/2026
 
 La coordination a autorisé une exception opérationnelle pour la préproduction uniquement. Candidat #53 `a06b96f` : 61/61 contrôles réussis, snapshot Neon restauré et contrôlé, v8.1/v9/v10 appliquées de façon additive, déploiement Render `dep-dchj3tqvcj2c73c5rg1g` live, healthz `alive`. Preuves et limites : [docs/100](100_rcs_migrations_v9_v10_procedure.md#8-exécution-de-préproduction--17122026-exception-de-coordination). La fusion dans main reste subordonnée à l'approbation indépendante ; aucune validation humaine des neuf profils inventée. Branches temporaires et règles administratives toujours à traiter avec une session GitHub autorisée.
+
+
+## RCS-11 — déclaration individuelle d’approbation (18/12/2026)
+
+Le 18/12/2026, Gémima a explicitement déclaré dans la conversation de coordination : « Je confirme et j'approuve la charte RCS-11 ». Cette déclaration est également consignée dans Jira RCS-11, commentaire 11257. Elle constitue une approbation textuelle individuelle de Gémima uniquement ; elle n'est pas une signature électronique ou cryptographique. Les confirmations d'Aminata, Omar, Elias et Ayoub restent **ND / à recueillir**. Le critère Jira exigeant l'approbation des cinq membres n'est donc pas encore satisfait et le ticket reste en revue.
