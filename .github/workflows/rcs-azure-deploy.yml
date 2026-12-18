@@ -35,6 +35,14 @@ jobs:
             test "$current" = "$GITHUB_SHA"
             runs="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&event=push&per_page=100" --jq '.workflow_runs[]' | jq -s .)"
             if jq -e --argjson required "$REQUIRED_WORKFLOWS" '
+              . as $runs | any($required[]; . as $name |
+                ($runs | map(select(.name == $name)) | sort_by(.id) | last | .conclusion) as $c |
+                ($c == "failure" or $c == "cancelled" or $c == "timed_out" or $c == "action_required"))
+            ' <<< "$runs" >/dev/null; then
+              echo "::error::Required CI failed; deployment blocked"
+              exit 1
+            fi
+            if jq -e --argjson required "$REQUIRED_WORKFLOWS" '
               . as $runs | all($required[]; . as $name |
                 ($runs | map(select(.name == $name)) | sort_by(.id) | last | .conclusion) == "success")
             ' <<< "$runs" >/dev/null; then
@@ -82,9 +90,12 @@ jobs:
           unset token
           az account set --subscription "$AZURE_SUBSCRIPTION_ID"
       - name: Build exact source and deploy by digest
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
           host="$(az containerapp show -g "$RG" -n "$APP" --query properties.configuration.ingress.fqdn -o tsv)"
           test "$host" = "$EXPECTED_HOST"
           server="$(az acr show -g "$RG" -n "$ACR" --query loginServer -o tsv)"
@@ -124,6 +135,7 @@ jobs:
             done
             return 1
           }
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
           if az containerapp update -g "$RG" -n "$APP" --image "$image" --output none && ready "$image"; then
             echo "Azure revision healthy; HTTPS health probe passed."
           else
